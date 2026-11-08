@@ -1,0 +1,570 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rustgrave 素材审查 · 按系列标记</title>
+<style>
+  :root{--bg:#141114;--panel:#1c1819;--card:#241f1f;--edge:#3a2f28;--ink:#e8ddcf;--dim:#a2917c;
+        --ember:#ff9b3d;--rust:#c9602a;--ok:#7fb069;--info:#6f9ec7;--bad:#c9524e}
+  *{box-sizing:border-box} html,body{margin:0;height:100%}
+  body{background:var(--bg);color:var(--ink);font:13px/1.5 "Noto Sans CJK SC","Microsoft YaHei",system-ui,sans-serif;overflow:hidden;display:flex;flex-direction:column;height:100vh}
+  header{display:flex;align-items:center;gap:12px;padding:9px 14px;background:var(--panel);border-bottom:1px solid var(--edge);flex-wrap:wrap}
+  header h1{font-size:15px;margin:0;letter-spacing:.5px}
+  header h1 small{color:var(--dim);font-weight:400;margin-left:6px}
+  .stats{color:var(--dim);font-size:12px;display:flex;gap:10px;flex-wrap:wrap}.stats b{color:var(--ink)}
+  .spacer{flex:1}
+  button{background:#2a2322;color:var(--ink);border:1px solid var(--edge);border-radius:5px;padding:5px 10px;font:inherit;cursor:pointer}
+  button:hover{border-color:var(--rust);background:#332a27}
+  button.primary{background:var(--rust);border-color:var(--ember);color:#160e08;font-weight:700}
+  button.ghost{background:transparent}
+  .modebtn.on{background:var(--ember);color:#160e08;border-color:var(--ember);font-weight:700}
+  input[type=text],textarea{background:#120f10;border:1px solid var(--edge);border-radius:4px;color:var(--ink);padding:5px 8px;font:inherit;width:100%}
+  .bar{display:flex;gap:8px;align-items:center;padding:7px 14px;background:var(--panel);border-bottom:1px solid var(--edge);flex-wrap:wrap}
+  .tabs{display:flex;gap:4px}.tabs button{padding:4px 9px;border-radius:4px}
+  .tabs button.on{background:var(--rust);color:#160e08;border-color:var(--ember);font-weight:700}
+  .chips{display:flex;gap:4px;flex-wrap:wrap}
+  .chip{padding:2px 8px;border-radius:10px;border:1px solid var(--edge);color:var(--dim);cursor:pointer;font-size:12px}
+  .chip.on{border-color:var(--ember);color:var(--ink)}
+  main{display:flex;flex:1;min-height:0}
+  #listpane{flex:1;min-width:0;display:flex;flex-direction:column}
+  #gridwrap{flex:1;overflow:auto;padding:10px 12px}
+  #grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(126px,1fr));gap:8px}
+  .cell{background:var(--card);border:1px solid var(--edge);border-radius:6px;padding:6px;cursor:pointer;position:relative;overflow:hidden}
+  .cell:hover{border-color:var(--rust)}
+  .cell.sel{outline:2px solid var(--ember);outline-offset:-1px}
+  .cell img{width:100%;height:82px;object-fit:contain;image-rendering:pixelated;background:
+     repeating-conic-gradient(#1a1618 0 25%, #221d1e 0 50%) 0 0/12px 12px;border-radius:4px;display:block}
+  .cell .nm{font-size:10px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:3px}
+  .badge{position:absolute;top:4px;left:4px;font-size:9px;padding:1px 5px;border-radius:8px;color:#111;font-weight:700}
+  .count{position:absolute;top:4px;right:4px;font-size:9px;padding:1px 5px;border-radius:8px;background:#120f10cc;border:1px solid var(--edge);color:var(--dim)}
+  .pager{display:flex;gap:8px;align-items:center;padding:6px 14px;border-top:1px solid var(--edge);background:var(--panel);color:var(--dim)}
+  #detail{width:500px;min-width:390px;max-width:47vw;border-left:1px solid var(--edge);background:var(--panel);display:flex;flex-direction:column;overflow:hidden}
+  #preview{height:260px;display:flex;align-items:center;justify-content:center;background:
+     repeating-conic-gradient(#151113 0 25%, #1d1819 0 50%) 0 0/16px 16px;border-bottom:1px solid var(--edge);position:relative}
+  #preview img{max-width:100%;max-height:100%;image-rendering:pixelated}
+  #preview .big{position:absolute;right:8px;bottom:8px;font-size:11px;color:var(--dim)}
+  #variantbar{display:flex;gap:4px;flex-wrap:wrap;padding:6px 12px;border-bottom:1px solid var(--edge);font-size:11px;max-height:66px;overflow:auto}
+  .vbtn{background:#211c1c;border:1px solid var(--edge);border-radius:4px;color:var(--dim);cursor:pointer;padding:1px 6px;font-size:11px}
+  .vbtn.on{border-color:var(--ember);color:var(--ink)}
+  #meta{padding:8px 14px;border-bottom:1px solid var(--edge);font-size:12px}
+  #meta .path{color:var(--ember);word-break:break-all;font-size:12px;margin-bottom:5px}
+  #meta table{width:100%;border-collapse:collapse}
+  #meta td{padding:1px 0;color:var(--dim);vertical-align:top}
+  #meta td:last-child{color:var(--ink);text-align:right}
+  #catbox{padding:9px 14px;overflow:auto;flex:1}
+  .cats{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  .cat{display:flex;gap:6px;align-items:flex-start;background:#211c1c;border:1px solid var(--edge);border-radius:6px;padding:6px;cursor:pointer;color:var(--ink);text-align:left}
+  .cat:hover{border-color:var(--rust)}.cat.on{border-color:var(--ember);background:#2e241c}
+  .cat .num{color:var(--dim);font-size:11px;min-width:12px}
+  .cat .lab{font-size:12px;font-weight:700}.cat .desc{font-size:10px;color:var(--dim);display:block;font-weight:400}
+  .rowline{display:flex;gap:8px;align-items:center;margin-top:9px}
+  .stars span{cursor:pointer;color:#5a4d42;font-size:16px}.stars span.on{color:var(--ember)}
+  #foot{padding:9px 14px;border-top:1px solid var(--edge);display:flex;gap:8px;align-items:center}
+  .kbd{display:inline-block;border:1px solid var(--edge);border-radius:3px;padding:0 4px;font-size:10px;color:var(--dim)}
+  .muted{color:var(--dim)} .danger{color:var(--bad)} .ok{color:var(--ok)} .info{color:var(--info)}
+  #toast{position:fixed;right:14px;bottom:14px;background:#2b2320;border:1px solid var(--ember);color:var(--ink);padding:8px 12px;border-radius:6px;opacity:0;transition:opacity .2s;pointer-events:none;font-size:12px}
+  #toast.on{opacity:1}
+  .help{font-size:11px;color:var(--dim)}
+  #batchbar{display:none;gap:8px;align-items:center;padding:7px 14px;background:#221a13;border-bottom:1px solid var(--edge);flex-wrap:wrap}
+  #batchbar.on{display:flex}
+  #batchbar .selcount{color:var(--ember);font-weight:700}
+  .catbtn{border-radius:4px;padding:3px 8px;border:1px solid var(--edge);background:#2a2322;cursor:pointer;font-size:12px;color:var(--ink)}
+  .catbtn:hover{border-color:var(--ember)}
+  .cell .chk{position:absolute;left:4px;bottom:4px;width:16px;height:16px;border:1px solid var(--edge);border-radius:3px;background:#120f10cc;color:transparent;display:flex;align-items:center;justify-content:center;font-size:11px;z-index:2}
+  .cell.picked{outline:2px solid var(--ember);outline-offset:-1px;background:#2e241c}
+  .cell.picked .chk{background:var(--ember);color:#160e08;border-color:var(--ember)}
+</style>
+</head>
+<body>
+<header>
+  <h1>Rustgrave 素材审查 <small id="modeTitle">按系列标记（同一素材的多种分辨率/帧只标一次）</small></h1>
+  <div class="stats" id="stats"></div>
+  <div class="spacer"></div>
+  <button id="btnModeSeries" class="modebtn on">按系列</button>
+  <button id="btnModeEach" class="modebtn ghost">逐张（展开）</button>
+  <button id="btnBatch" class="ghost">批量选择</button>
+  <button id="btnImport" class="ghost">导入标记</button>
+  <input id="fileImport" type="file" accept=".json" hidden>
+  <button id="btnSync" class="ghost">同步到项目</button>
+  <span class="help" id="syncState"></span>
+  <button id="btnExport">导出 JSON</button>
+  <button id="btnExportCsv" class="ghost">导出 CSV</button>
+  <button id="btnReset" class="ghost danger">清空本机标记</button>
+</header>
+<div class="bar">
+  <div class="tabs" id="tabs"></div>
+  <div class="chips" id="catChips"></div>
+  <label class="help"><input type="checkbox" id="onlyUnmarked"> 只看未标</label>
+  <input type="text" id="search" placeholder="搜索路径 / 包名 / 动作名（如 attack、door）" style="width:250px">
+  <span class="help" id="filterCount"></span>
+</div>
+<div id="batchbar">
+  <span class="selcount" id="batchCount">已选 0 个</span>
+  <button id="batchPage" class="ghost">全选本页</button>
+  <button id="batchAll" class="ghost">全选筛选结果</button>
+  <button id="batchClear" class="ghost">清空</button>
+  <span class="spacer"></span>
+  <span class="help">批量标为：</span>
+  <span id="batchCats"></span>
+  <button id="presetExternal" class="ghost">外部未标→弃用</button>
+  <button id="batchUnmark" class="ghost danger">取消标记</button>
+  <button id="batchExit" class="ghost">退出批量</button>
+</div>
+<main>
+  <section id="listpane">
+    <div id="gridwrap"><div id="grid"></div></div>
+    <div class="pager">
+      <button id="pgPrev">‹ 上一页</button><span id="pgInfo"></span><button id="pgNext">下一页 ›</button>
+      <span class="spacer"></span>
+      <span class="help">快捷键 <span class="kbd">1–9</span> 分类 · <span class="kbd">←/→</span> 切换 · <span class="kbd">Enter</span> 下一张</span>
+    </div>
+  </section>
+  <aside id="detail">
+    <div id="preview"><img id="bigimg" alt=""><span class="big" id="bigdim"></span></div>
+    <div id="variantbar"></div>
+    <div id="meta"></div>
+    <div id="catbox">
+      <div class="muted" style="margin-bottom:6px">这个系列能怎么用？（单选 <b>1–9</b>；会同时标记系列内全部文件；自动保存）</div>
+      <div class="cats" id="cats"></div>
+      <div class="rowline"><span class="help">质量/可用度</span><div class="stars" id="stars"></div><span class="help" id="starHint"></span></div>
+      <div style="margin-top:9px"><textarea id="note" rows="2" placeholder="备注（可选）：例如“只能拼背景 / 需去背 / 和 xx 重复”"></textarea></div>
+      <div class="rowline"><label class="help"><input type="checkbox" id="autoNext" checked> 标完自动下一张</label>
+        <span class="spacer"></span><button id="btnSkip" class="ghost">跳过</button></div>
+      <div class="help" style="margin-top:8px">已标系列：<span id="markedBadge" class="ok"></span> · 当前：<span id="curIdx" class="info"></span></div>
+    </div>
+    <div id="foot">
+      <button id="btnPrev">‹ 上一张</button><button id="btnNext" class="primary">下一张 ›</button>
+      <span class="spacer"></span><span class="help">标记保存在本机浏览器；标完点<b>导出 JSON</b> 交回</span>
+    </div>
+  </aside>
+</main>
+<div id="toast"></div>
+<script src="preset-marks.js"></script>
+<script src="manifest.js"></script>
+<script>
+(function(){
+  const DATA = window.REVIEW_DATA;
+  const ENTRIES = DATA.entries;
+  const FAMILIES = DATA.families || [];
+  const KEY = "rustgrave-asset-review-v1";
+  const CATS = [
+    {id:"direct",  label:"可直接使用",  desc:"完整成品，可直接进游戏",       color:"#7fb069", n:1},
+    {id:"slice",   label:"需切片/裁切",  desc:"图集、帧表、九宫格素材",       color:"#6f9ec7", n:2},
+    {id:"compose", label:"只能拼贴使用",  desc:"单独不可用，只能拼成完整贴图", color:"#c9a227", n:3},
+    {id:"rework",  label:"需二次处理",    desc:"调色/去背/重绘后才可用",       color:"#e08e3c", n:4},
+    {id:"background", label:"背景/远景层",desc:"山、城、天、雾等大图层",       color:"#8f7fd6", n:5},
+    {id:"ui",      label:"UI 元素",       desc:"面板、图标、按钮、字体贴图",   color:"#6fc9b8", n:6},
+    {id:"fx",      label:"特效/粒子",     desc:"火焰、火星、水花、光效",       color:"#d66f8f", n:7},
+    {id:"reference", label:"仅参考",      desc:"看图学结构，不直接用",         color:"#8c857c", n:8},
+    {id:"discard", label:"弃用",          desc:"风格不符/质量不够，不用",      color:"#c9524e", n:9},
+  ];
+  const CATMAP = Object.fromEntries(CATS.map(c=>[c.id,c]));
+  const GROUP_LABEL = {game:"已入库素材", external:"外部素材包", redrawn:"重绘版"};
+  const PAGE = 90;
+
+  let marks = load();
+  let units = [];               // current view units
+  let filtered = [];
+  let cur = -1;                 // index into units
+  let page = 0;
+  let mode = localStorage.getItem(KEY+":mode") || "series";
+  let batchMode = false;
+  const selected = new Set();       // keys "series:ID" / "each:ID"
+  let lastPickPos = -1;             // shift-click anchor inside `filtered`
+  let groupFilter = "all", catFilter = "all", onlyUnmarked = false, query = "";
+  let previewVariant = 0;
+
+  const el = id => document.getElementById(id);
+  const url = p => "../" + p.split("/").map(encodeURIComponent).join("/");
+  const esc = s => String(s??"").replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const fmtBytes = n => n<1024?n+" B":(n<1048576?(n/1024).toFixed(1)+" KB":(n/1048576).toFixed(2)+" MB");
+
+  // 预设标记（外部素材包默认弃用）→ 本机标记优先级更高（连"取消标记"的空记录也算）
+  let presetCount = 0;
+  try{ presetCount = Object.keys(window.REVIEW_PRESET||{}).length; }catch(e){ presetCount = 0; }
+  function load(){
+    const base = {};
+    try{ const preset = window.REVIEW_PRESET||{}; for(const p in preset) base[p] = {...preset[p]}; }catch(e){}
+    try{ const raw = localStorage.getItem(KEY); if(raw){ const local = JSON.parse(raw); for(const p in local) base[p] = local[p]; } }catch(e){}
+    return base;
+  }
+  function save(){
+    try{ localStorage.setItem(KEY, JSON.stringify(marks)); }catch(e){ toast("保存失败：localStorage 不可用"); }
+    clearTimeout(syncTimer);
+    syncTimer=setTimeout(()=>syncToProject(true), 600);
+  }
+  let toastTimer=0;
+  let syncTimer=0;
+  function syncToProject(silent){
+    try{
+      const payload={app:"rustgrave-asset-review", version:2, syncedAt:new Date().toISOString(), mode, marks};
+      fetch("/save-marks",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)})
+        .then(r=>r.json())
+        .then(j=>{ if(j && j.ok){ el("syncState").textContent=`已同步 ${j.marks} 条`; if(!silent) toast(`已同步到项目（${j.marks} 条）`); } else throw new Error("bad"); })
+        .catch(()=>{ el("syncState").textContent="同步失败"; if(!silent) toast("同步失败：请用 tools/open_asset_review.sh 重启服务"); });
+    }catch(e){}
+  }
+  function toast(msg){ const t=el("toast"); t.textContent=msg; t.classList.add("on"); clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.classList.remove("on"),1600); }
+
+  // ---------- units ----------
+  function buildUnits(){
+    if(mode==="series"){
+      units = FAMILIES.map(f=>{
+        const members = f.members.map(i=>ENTRIES[i]);
+        const rep = ENTRIES[f.rep];
+        return {kind:"series", id:f.i, label:f.label, group:f.group, rep, members,
+                count:f.count, w:f.w, h:f.h, variants:f.variants,
+                searchText:(f.label+" "+f.variants.map(v=>v.p).join(" ")).toLowerCase()};
+      });
+    } else {
+      units = ENTRIES.map((e,idx)=>({kind:"each", id:idx, label:e.p.split("/").pop(), group:e.g, rep:e,
+        members:[e], count:1, w:e.w, h:e.h,
+        variants:[{p:e.p,w:e.w,h:e.h,g:e.g}],
+        searchText:(e.p+" "+(e.pack||"")).toLowerCase()}));
+    }
+  }
+  function unitMark(u){
+    for(const e of u.members){ const m=marks[e.p]; if(m && (m.cat||m.stars||m.note)) return {m, path:e.p}; }
+    return null;
+  }
+  function applyMark(u, patch){
+    for(const e of u.members){
+      const m = marks[e.p] || {cat:"",stars:0,note:""};
+      Object.assign(m, patch);
+      marks[e.p] = m;
+    }
+    save();
+  }
+  function counts(){
+    let markedUnits=0, markedFiles=0;
+    const byCat={};
+    for(const u of units){ const m=unitMark(u); if(m){ markedUnits++; for(const e of u.members){ if(marks[e.p]) markedFiles++; } byCat[m.m.cat]=(byCat[m.m.cat]||0)+1; } }
+    return {units:units.length, markedUnits, files:ENTRIES.length, markedFiles, byCat};
+  }
+
+  // ---------- render ----------
+  function renderAll(){ buildUnits(); applyFilter(); renderTabs(); renderStats(); }
+  function renderStats(){
+    const c = counts();
+    if(mode==="series"){
+      el("stats").innerHTML = `系列 <b>${c.markedUnits}/${c.units}</b>（已覆盖 <b>${c.markedFiles}</b>/${c.files} 个文件）` + (presetCount?` · 预设弃用 <b>${presetCount}</b>`:"");
+    } else {
+      el("stats").innerHTML = `图片 <b>${c.markedUnits}/${c.units}</b> 已标`;
+    }
+    el("modeTitle").textContent = mode==="series" ? "按系列标记（同一素材的多种分辨率/帧只标一次）" : "逐张标记（展开所有文件）";
+  }
+  function renderTabs(){
+    const g = {all:units.length, game:0, external:0, redrawn:0};
+    for(const u of units) g[u.group]=(g[u.group]||0)+1;
+    el("tabs").innerHTML="";
+    for(const key of ["all","game","external","redrawn"]){
+      const b=document.createElement("button");
+      b.textContent=(key==="all"?"全部":GROUP_LABEL[key]||key)+` (${g[key]||0})`;
+      b.className=groupFilter===key?"on":"";
+      b.onclick=()=>{groupFilter=key; page=0; applyFilter(); renderTabs();};
+      el("tabs").appendChild(b);
+    }
+  }
+  function renderChips(){
+    el("catChips").innerHTML="";
+    const c=counts();
+    const all=document.createElement("span"); all.className="chip"+(catFilter==="all"?" on":""); all.textContent="全部分类"; all.onclick=()=>{catFilter="all";page=0;applyFilter();}; el("catChips").appendChild(all);
+    for(const cat of CATS){
+      const s=document.createElement("span"); s.className="chip"+(catFilter===cat.id?" on":"");
+      if(catFilter===cat.id) s.style.borderColor=cat.color;
+      s.textContent=`${cat.label} ${c.byCat[cat.id]||0}`;
+      s.onclick=()=>{catFilter=catFilter===cat.id?"all":cat.id;page=0;applyFilter();};
+      el("catChips").appendChild(s);
+    }
+  }
+  function applyFilter(){
+    const q=query.trim().toLowerCase();
+    filtered=units.filter(u=>{
+      if(groupFilter!=="all" && u.group!==groupFilter) return false;
+      if(onlyUnmarked && unitMark(u)) return false;
+      if(catFilter!=="all"){ const m=unitMark(u); if(!m || m.m.cat!==catFilter) return false; }
+      if(q && !u.searchText.includes(q)) return false;
+      return true;
+    });
+    if(page*PAGE>=filtered.length) page=0;
+    renderGrid(); renderPager(); renderStats(); renderChips();
+    el("filterCount").textContent=`筛选后 ${filtered.length} 个${mode==="series"?"系列":"文件"}`;
+    updateBatchBar();
+  }
+  function renderGrid(){
+    const grid=el("grid"); grid.innerHTML="";
+    const slice=filtered.slice(page*PAGE,page*PAGE+PAGE);
+    const frag=document.createDocumentFragment();
+    for(const u of slice){
+      const key = u.kind+":"+u.id;
+      const picked = batchMode && selected.has(key);
+      const d=document.createElement("div");
+      d.className="cell"+(u===units[cur]&&!batchMode?" sel":"")+(picked?" picked":"");
+      const m=unitMark(u);
+      if(m){ const b=document.createElement("span"); b.className="badge"; b.style.background=CATMAP[m.m.cat].color; b.textContent=CATMAP[m.m.cat].label.slice(0,3); d.appendChild(b); }
+      if(u.count>1){ const c=document.createElement("span"); c.className="count"; c.textContent="×"+u.count; d.appendChild(c); }
+      if(batchMode){ const chk=document.createElement("span"); chk.className="chk"; chk.textContent=picked?"✓":" "; d.appendChild(chk); }
+      const img=document.createElement("img"); img.loading="lazy"; img.src=u.rep.thumb; img.alt=""; d.appendChild(img);
+      const nm=document.createElement("div"); nm.className="nm"; nm.textContent=u.label; nm.title=u.searchText; d.appendChild(nm);
+      d.onclick=(ev)=>{ if(batchMode) togglePick(u, ev.shiftKey); else select(units.indexOf(u)); };
+      frag.appendChild(d);
+    }
+    grid.appendChild(frag);
+  }
+  // ---------- batch select ----------
+  function updateBatchBar(){
+    const n = batchMode ? selected.size : 0;
+    el("batchCount").textContent = `已选 ${n} 个${mode==="series"?"系列":"文件"}`;
+    el("btnBatch").className = "ghost" + (batchMode ? " modebtn on" : "");
+    el("batchbar").classList.toggle("on", batchMode);
+  }
+  function togglePick(u, shift){
+    const key = u.kind+":"+u.id;
+    const pos = filtered.indexOf(u);
+    if(shift && lastPickPos>=0 && pos>=0){
+      const a=Math.min(lastPickPos,pos), b=Math.max(lastPickPos,pos);
+      for(let i=a;i<=b;i++){ const x=filtered[i]; selected.add(x.kind+":"+x.id); }
+    } else if(selected.has(key)) {
+      selected.delete(key);
+    } else {
+      selected.add(key);
+    }
+    lastPickPos = pos;
+    renderGrid(); updateBatchBar();
+  }
+  function selectedUnits(){
+    const keys = selected;
+    return units.filter(u=>keys.has(u.kind+":"+u.id));
+  }
+  function batchApply(cat){
+    const list = selectedUnits();
+    if(!list.length){ toast("先点选卡片（可 Shift 连选）"); return; }
+    for(const u of list) applyMark(u, {cat: cat});
+    renderAll(); updateBatchBar();
+    toast(`已把 ${list.length} 个${mode==="series"?"系列":"文件"}标为：${CATMAP[cat].label}`);
+  }
+  function batchClearMarks(){
+    const list = selectedUnits();
+    if(!list.length){ toast("先点选卡片"); return; }
+    for(const u of list) applyMark(u, {cat:"", stars:0, note:""});
+    renderAll(); updateBatchBar();
+    toast(`已清除 ${list.length} 个的标记`);
+  }
+  function batchSelectVisible(scope){
+    const items = scope==="page" ? filtered.slice(page*PAGE, page*PAGE+PAGE) : filtered;
+    if(scope==="all" && items.length>200 && !confirm(`确认选中筛选结果里的全部 ${items.length} 个？（可以再点“清空”）`)) return;
+    for(const u of items) selected.add(u.kind+":"+u.id);
+    renderGrid(); updateBatchBar();
+  }
+  function setBatch(on){
+    batchMode = on;
+    selected.clear(); lastPickPos = -1;
+    if(!on) document.querySelectorAll(".cell.sel").forEach(n=>n.classList.remove("sel"));
+    updateBatchBar(); renderGrid();
+  }
+
+  function renderPager(){
+    const pages=Math.max(1,Math.ceil(filtered.length/PAGE));
+    if(page>=pages) page=pages-1;
+    el("pgInfo").textContent=`第 ${page+1} / ${pages} 页 · 每页 ${PAGE} ${mode==="series"?"系列":"文件"}`;
+  }
+  function select(i){
+    if(i<0||i>=units.length) return;
+    cur=i; previewVariant=0;
+    const u=units[i];
+    const m=unitMark(u)||{m:{cat:"",stars:0,note:""},path:""};
+    const mm=m.m;
+    el("bigimg").src=url(u.rep.p);
+    el("bigdim").textContent=`${u.rep.w}×${u.rep.h}`;
+    // variant chips
+    const vb=el("variantbar"); vb.innerHTML="";
+    if(u.variants.length>1){
+      u.variants.forEach((v,vi)=>{
+        const b=document.createElement("button"); b.className="vbtn"+(vi===previewVariant?" on":"");
+        b.textContent=`${v.w}×${v.h} · ${v.p.split("/").slice(-2).join("/")}`;
+        b.title=v.p;
+        b.onclick=()=>{previewVariant=vi; el("bigimg").src=url(v.p); el("bigdim").textContent=`${v.w}×${v.h}`; vb.querySelectorAll(".vbtn").forEach((n,j)=>n.classList.toggle("on",j===vi));};
+        vb.appendChild(b);
+      });
+    } else {
+      vb.innerHTML = `<span class="help">单文件。</span>`;
+    }
+    const packs=[...new Set(u.members.map(e=>e.pack).filter(Boolean))].slice(0,4).join(" / ");
+    el("meta").innerHTML=`
+      <div class="path">${esc(u.kind==="series"?u.label:u.rep.p)}</div>
+      <table>
+        <tr><td>系列文件数</td><td>${u.count} 个（不同分辨率/帧/版本）</td></tr>
+        <tr><td>分组 / 包</td><td>${GROUP_LABEL[u.group]||u.group} · ${esc(packs||"—")}</td></tr>
+        <tr><td>代表尺寸</td><td>${u.w}×${u.h}</td></tr>
+        <tr><td>伴生</td><td>${u.members.some(e=>e.qhd)?"QHD 4× ✓":"QHD ✗"} · ${u.members.some(e=>e.uhd)?"UHD 6× ✓":"UHD ✗"}</td></tr>
+        <tr><td>当前标记</td><td class="${mm.cat?"ok":"muted"}">${mm.cat?CATMAP[mm.cat].label+" · "+"★".repeat(mm.stars):"未标记"}</td></tr>
+      </table>`;
+    el("note").value=mm.note||"";
+    renderCats(mm.cat); renderStars(mm.stars);
+    el("curIdx").textContent=`${i+1} / ${units.length}`;
+    el("markedBadge").textContent=`${counts().markedUnits}/${counts().units}`;
+    document.querySelectorAll(".cell.sel").forEach(n=>n.classList.remove("sel"));
+    const cell=document.querySelectorAll(".cell")[filtered.slice(page*PAGE,page*PAGE+PAGE).indexOf(u)];
+    if(cell){ cell.classList.add("sel"); cell.scrollIntoView({block:"nearest"}); }
+  }
+  function renderCats(sel){
+    el("cats").innerHTML="";
+    for(const cat of CATS){
+      const b=document.createElement("button"); b.className="cat"+(sel===cat.id?" on":"");
+      b.innerHTML=`<span class="num">${cat.n}</span><span><span class="lab" style="color:${cat.color}">${cat.label}</span><span class="desc">${cat.desc}</span></span>`;
+      b.onclick=()=>setCat(cat.id);
+      el("cats").appendChild(b);
+    }
+  }
+  function renderStars(n){
+    const box=el("stars"); box.innerHTML="";
+    for(let i=1;i<=5;i++){
+      const s=document.createElement("span"); s.textContent="★"; s.className=i<=n?"on":"";
+      s.onclick=()=>{ if(cur<0)return; const u=units[cur]; const m=unitMark(u); applyMark(u,{stars:(m&&m.m.stars===i?0:i)}); renderStars(unitMark(u)?unitMark(u).m.stars:0); renderStats(); renderChips(); };
+      box.appendChild(s);
+    }
+    el("starHint").textContent=n?`${n}/5`:"（可选）";
+  }
+  function setCat(catId){
+    if(cur<0) return;
+    const u=units[cur];
+    const m=unitMark(u);
+    const next=(m && m.m.cat===catId)?"":catId;
+    applyMark(u,{cat:next, note:el("note").value});
+    const mm=unitMark(u)?unitMark(u).m:{cat:"",stars:0,note:""};
+    renderCats(mm.cat); renderStars(mm.stars);
+    renderStats(); renderChips(); renderGrid(); renderTabs();
+    toast(next?`已标：${CATMAP[next].label}（系列 ${u.count} 个文件）`:"已取消标记");
+    if(next && el("autoNext").checked) nextUnit();
+  }
+  function step(delta){
+    if(!filtered.length) return;
+    let pos=filtered.indexOf(units[cur]||filtered[0]);
+    pos=(pos+delta+filtered.length)%filtered.length;
+    const target=units.indexOf(filtered[pos]);
+    page=Math.floor(pos/PAGE); renderGrid(); renderPager(); select(target);
+  }
+  const nextUnit=()=>step(1), prevUnit=()=>step(-1);
+
+  // ---------- export / import ----------
+  function exportJson(){
+    const marksOut={}; const famOut=[];
+    for(const u of units){
+      const m=unitMark(u); if(!m || (!m.m.cat&&!m.m.stars&&!m.m.note)) continue;
+      const entry={label:u.label, group:u.group, count:u.count, cat:m.m.cat||"", stars:m.m.stars||0, note:m.m.note||"",
+                   members:u.members.map(e=>e.p)};
+      famOut.push(entry);
+      for(const e of u.members){ marksOut[e.p]={cat:m.m.cat||"", stars:m.m.stars||0, note:m.m.note||""}; }
+    }
+    const payload={app:"rustgrave-asset-review", version:2, generated:new Date().toISOString(),
+      manifest:DATA.generated, mode, totalFamilies:FAMILIES.length, totalFiles:ENTRIES.length,
+      markedFamilies:famOut.length, families:famOut, marks:marksOut};
+    const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"});
+    const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="rustgrave-asset-review.json"; a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+    toast(`已导出 ${famOut.length} 个系列标记`);
+  }
+  function exportCsv(){
+    const rows=[["label","group","files","category","stars","note","members"]];
+    for(const u of units){
+      const m=unitMark(u); if(!m || (!m.m.cat&&!m.m.stars&&!m.m.note)) continue;
+      rows.push([u.label,u.group,u.count,m.m.cat||"",m.m.stars||0,(m.m.note||"").replace(/\n/g," "),
+                 u.members.map(e=>e.p).join(" | ")]);
+    }
+    const csv=rows.map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(",")).join("\n");
+    const blob=new Blob(["\ufeff"+csv],{type:"text/csv"});
+    const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="rustgrave-asset-review.csv"; a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href),4000); toast("已导出 CSV");
+  }
+  function importJson(file){
+    const reader=new FileReader();
+    reader.onload=()=>{
+      try{
+        const data=JSON.parse(reader.result);
+        let n=0;
+        if(data.marks && typeof data.marks==="object"){
+          for(const p in data.marks){ marks[p]=data.marks[p]; n++; }
+        } else if(data.families && Array.isArray(data.families)){
+          const byPath={}; for(const e of ENTRIES) byPath[e.p]=e;
+          for(const f of data.families){ for(const p of (f.members||[])){ if(byPath[p]){ marks[p]={cat:f.cat||"",stars:f.stars||0,note:f.note||""}; n++; } } }
+        }
+        save(); renderAll(); toast(`已导入 ${n} 条记录`);
+      }catch(err){ toast("导入失败："+err.message); }
+    };
+    reader.readAsText(file);
+  }
+
+  // ---------- wiring ----------
+  el("search").oninput=ev=>{query=ev.target.value; page=0; applyFilter();};
+  el("onlyUnmarked").onchange=ev=>{onlyUnmarked=ev.target.checked; page=0; applyFilter();};
+  el("btnNext").onclick=nextUnit; el("btnPrev").onclick=prevUnit; el("btnSkip").onclick=nextUnit;
+  el("pgPrev").onclick=()=>{if(page>0){page--;renderGrid();renderPager();}};
+  el("pgNext").onclick=()=>{const pages=Math.max(1,Math.ceil(filtered.length/PAGE)); if(page<pages-1){page++;renderGrid();renderPager();}};
+  el("btnExport").onclick=exportJson; el("btnExportCsv").onclick=exportCsv;
+  el("btnSync").onclick=()=>syncToProject(false);
+  el("btnImport").onclick=()=>el("fileImport").click();
+  el("fileImport").onchange=ev=>{if(ev.target.files[0]) importJson(ev.target.files[0]);};
+  el("btnReset").onclick=()=>{if(confirm("清空本机所有标记？（不可恢复；已导出的文件不受影响）")){marks={}; save(); renderAll(); toast("已清空");}};
+  el("note").onchange=()=>{if(cur<0)return; applyMark(units[cur],{note:el("note").value}); toast("备注已保存");};
+  function setMode(m){
+    mode=m; localStorage.setItem(KEY+":mode", m);
+    selected.clear();
+    el("btnModeSeries").className="modebtn"+(m==="series"?" on":" ghost");
+    el("btnModeEach").className="modebtn"+(m==="each"?" on":" ghost");
+    page=0; cur=-1; renderAll();
+    const first=filtered.findIndex(u=>!unitMark(u));
+    if(first>=0){ page=Math.floor(first/PAGE); renderGrid(); renderPager(); select(units.indexOf(filtered[first])); }
+    else if(filtered.length){ select(units.indexOf(filtered[0])); }
+  }
+  el("btnModeSeries").onclick=()=>setMode("series");
+  el("btnModeEach").onclick=()=>setMode("each");
+  el("btnBatch").onclick=()=>setBatch(!batchMode);
+  el("batchExit").onclick=()=>setBatch(false);
+  el("batchClear").onclick=()=>{selected.clear(); renderGrid(); updateBatchBar();};
+  el("batchPage").onclick=()=>batchSelectVisible("page");
+  el("batchAll").onclick=()=>batchSelectVisible("all");
+  el("batchUnmark").onclick=batchClearMarks;
+  el("presetExternal").onclick=()=>{
+    let n=0;
+    for(const u of units){ if(u.group!=="external") continue; if(unitMark(u)) continue; applyMark(u,{cat:"discard"}); n++; }
+    renderAll(); updateBatchBar();
+    toast(n?`外部素材未标的 ${n} 个已标为弃用`:"外部素材没有未标项了");
+  };
+  el("batchCats").innerHTML="";
+  for(const cat of CATS){
+    const b=document.createElement("button"); b.className="catbtn"; b.textContent=`${cat.n} ${cat.label}`;
+    b.style.color=cat.color; b.onclick=()=>batchApply(cat.id);
+    el("batchCats").appendChild(b);
+  }
+  document.addEventListener("keydown",ev=>{
+    if(ev.target && (ev.target.tagName==="INPUT"||ev.target.tagName==="TEXTAREA")) return;
+    if(ev.key>="1"&&ev.key<="9"){ const cat=CATS[+ev.key-1]; if(cat){ if(batchMode && selected.size) batchApply(cat.id); else setCat(cat.id); ev.preventDefault(); } return; }
+    if(ev.key==="Escape" && batchMode){ setBatch(false); ev.preventDefault(); return; }
+    if((ev.key==="a"||ev.key==="A") && batchMode){ batchSelectVisible("page"); ev.preventDefault(); return; }
+    if(ev.key==="ArrowRight"||ev.key==="e"||ev.key==="E"){ nextUnit(); ev.preventDefault(); return; }
+    if(ev.key==="ArrowLeft"||ev.key==="q"||ev.key==="Q"){ prevUnit(); ev.preventDefault(); return; }
+    if(ev.key==="Enter"||ev.key===" "){ nextUnit(); ev.preventDefault(); return; }
+  });
+
+  // init
+  buildUnits();
+  el("btnModeSeries").className="modebtn"+(mode==="series"?" on":" ghost");
+  el("btnModeEach").className="modebtn"+(mode==="each"?" on":" ghost");
+  renderTabs(); applyFilter(); renderStats();
+  const params=new URLSearchParams(location.search);
+  if(params.has("batch")) setBatch(true);
+  if(params.has("pick")){
+    const n=parseInt(params.get("pick")||"0",10)||0;
+    const start=parseInt(params.get("pstart")||"0",10)||0;
+    for(let i=start;i<Math.min(start+n,filtered.length);i++){ const u=filtered[i]; selected.add(u.kind+":"+u.id); }
+    updateBatchBar(); renderGrid();
+  }
+  setTimeout(()=>syncToProject(true), 1200);
+  const firstUnmarked=filtered.findIndex(u=>!unitMark(u));
+  const start = firstUnmarked>=0 ? firstUnmarked : 0;
+  if(filtered.length){ page=Math.floor(start/PAGE); renderGrid(); renderPager(); select(units.indexOf(filtered[start])); }
+})();
+</script>
+</body>
+</html>

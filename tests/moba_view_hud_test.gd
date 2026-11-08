@@ -24,10 +24,37 @@ func _snapshot(cyan_hp: float = VIEW_MAP.CRYSTAL_HP, red_hp: float = VIEW_MAP.CR
 		"outcome": &"",
 		"wave_index": 2,
 		"next_wave_ms": 12500,
-		"blue": {"crystal_hp": cyan_hp, "crystal_max": VIEW_MAP.CRYSTAL_HP},
-		"red": {"crystal_hp": red_hp, "crystal_max": VIEW_MAP.CRYSTAL_HP},
+		"blue": {
+			"crystal_hp": cyan_hp, "crystal_max": VIEW_MAP.CRYSTAL_HP,
+			"tower_hp": VIEW_MAP.TOWER_HP, "tower_max": VIEW_MAP.TOWER_HP, "tower_alive": true,
+		},
+		"red": {
+			"crystal_hp": red_hp, "crystal_max": VIEW_MAP.CRYSTAL_HP,
+			"tower_hp": VIEW_MAP.TOWER_HP, "tower_max": VIEW_MAP.TOWER_HP, "tower_alive": true,
+		},
 		"hero": {"hp": 420.0, "max_hp": VIEW_MAP.HERO_HP, "alive": true, "respawn_ms": 0},
 	}
+
+
+func test_tower_health_sits_under_the_crystal_bars() -> void:
+	var hud := _hud()
+	var snapshot := _snapshot()
+	snapshot["blue"]["tower_hp"] = 300.0
+	snapshot["red"]["tower_hp"] = 0.0
+	snapshot["red"]["tower_alive"] = false
+	hud.apply(snapshot)
+	almost(HUD.tower_ratio(snapshot, VIEW_MAP.TEAM_BLUE), 0.25, 0.0001)
+	almost(float(hud.blue_tower_bar["ratio"]), 0.25, 0.0001)
+	eq(hud.blue_tower_bar["label"].text, "灰卫塔 300 / 1200")
+	almost(float(hud.red_tower_bar["ratio"]), 0.0, 0.0001)
+	eq(hud.red_tower_bar["label"].text, "锈誓塔 已毁")
+	ok(hud.blue_tower_bar["holder"].position.y > hud.blue_crystal_bar["holder"].position.y,
+			"the tower row is drawn under its crystal bar")
+	ok(hud.blue_tower_bar["holder"].position.y < hud.hero_bar["holder"].position.y)
+	hud.reset()
+	eq(hud.red_tower_bar["label"].text, "锈誓塔 1200 / 1200", "reset restores the tower rows")
+	almost(float(hud.red_tower_bar["ratio"]), 1.0, 0.0001)
+	hud.queue_free()
 
 
 func test_crystal_and_hero_bars_follow_the_snapshot() -> void:
@@ -124,17 +151,28 @@ func test_repeated_updates_do_not_create_nodes() -> void:
 func test_enemy_hero_bar_is_optional_and_follows_the_snapshot() -> void:
 	var hud := _hud()
 	eq(hud.enemy_bar["holder"].visible, false, "no enemy bar while the sim has one hero")
+	eq(hud.enemy_push_label.visible, false)
 	var snapshot := _snapshot()
-	snapshot["enemy_hero"] = {"visible": true, "hp": 300.0, "max_hp": VIEW_MAP.HERO_HP, "alive": true}
+	snapshot["enemy_hero"] = {
+		"visible": true, "hp": 300.0, "max_hp": VIEW_MAP.HERO_HP, "alive": true, "pushing": true,
+	}
 	hud.apply(snapshot)
 	eq(hud.enemy_bar["holder"].visible, true)
 	almost(float(hud.enemy_bar["ratio"]), 0.5, 0.0001)
 	eq(hud.enemy_bar["label"].text, "锈誓骑士 300 / 600")
-	snapshot["enemy_hero"] = {"visible": true, "hp": 0.0, "max_hp": VIEW_MAP.HERO_HP, "alive": false}
+	eq(hud.enemy_push_label.visible, true, "the red AI push is announced")
+	eq(hud.enemy_push_label.text, "锈誓推进中")
+	ok(hud.enemy_push_label.position.y > hud.enemy_bar["holder"].position.y,
+			"the push hint sits under the enemy bar")
+	snapshot["enemy_hero"] = {
+		"visible": true, "hp": 0.0, "max_hp": VIEW_MAP.HERO_HP, "alive": false, "pushing": false,
+	}
 	hud.apply(snapshot)
 	almost(float(hud.enemy_bar["ratio"]), 0.0, 0.0001)
+	eq(hud.enemy_push_label.visible, false, "a dead enemy no longer warns about a push")
 	hud.reset()
 	eq(hud.enemy_bar["holder"].visible, false, "a restart hides the enemy bar again")
+	eq(hud.enemy_push_label.visible, false)
 	hud.queue_free()
 
 

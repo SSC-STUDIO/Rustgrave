@@ -214,14 +214,15 @@ func test_lit_nest_light_uses_platform_occluder() -> void:
 	eq(occ.occluder.polygon[2], Vector2(plat.size.x, plat.size.y))
 
 
-func test_unlit_has_no_warm_shaft() -> void:
+func test_lit_nest_has_a_halo_and_no_shaft() -> void:
 	var nest := EmberNest.new()
 	add_child(nest)
 	await flush(1)
-	var beam := nest.get_node_or_null("WarmShaft") as Sprite2D
-	ok(beam != null)
-	if beam != null:
-		ok(not beam.visible, "unlit nest has no volume shaft")
+	ok(nest.get_node_or_null("WarmShaft") == null, "the nest does not draw a vertical shaft")
+	var halo := nest.get_node_or_null("Halo") as Sprite2D
+	ok(halo != null, "the circular halo exists")
+	if halo != null:
+		ok(not halo.visible, "unlit nest keeps the halo off")
 	WorldClock.wind_heading = 1.0
 	WorldClock._snap_wind_speed()
 	nest.apply_persistent_state({"lit": true})
@@ -229,8 +230,8 @@ func test_unlit_has_no_warm_shaft() -> void:
 	ok(flame != null and flame.visible)
 	if flame != null:
 		ok(absf(flame.rotation) > 0.0001, "lit flame leans with the wind")
-	if beam != null:
-		ok(beam.visible, "lit nest shows a warm shaft")
+	if halo != null:
+		ok(halo.visible, "lit nest shows the circular halo")
 
 
 func test_rain_soaks_outdoor_nest() -> void:

@@ -95,10 +95,10 @@ func _exit_tree() -> void:
 
 func _build() -> void:
 	_shell = Modal.build(self, {
-		"title": "回 看 余 烬",
+		"title": LocaleCatalog.translate("回 看 余 烬"),
 		"size": CARD_SIZE,
-		"hint": "↑↓ 选择 · Enter 确认",
-		"back": "Esc 返回",
+		"hint": LocaleCatalog.translate("↑↓ 选择 · Enter 确认"),
+		"back": LocaleCatalog.translate("Esc 返回"),
 	})
 	_root = _shell["root"] as Control
 	_root.theme = UiKit.extras_theme()
@@ -115,7 +115,7 @@ func _build() -> void:
 	_column.offset_top = HEAD_TOP
 	_column.add_theme_constant_override("separation", 0)
 	body.add_child(_column)
-	var entries := GlassKit.kicker("行 程 入 口", HORIZONTAL_ALIGNMENT_LEFT)
+	var entries := GlassKit.kicker(LocaleCatalog.translate("行 程 入 口"), HORIZONTAL_ALIGNMENT_LEFT)
 	entries.name = "EntriesKicker"
 	_column.add_child(entries)
 	_build_dossier(body)
@@ -198,7 +198,7 @@ func _rebuild() -> void:
 	# 「再入某章」分组标题：插在菜单项之间的普通子节点，不参与上下键顺序。
 	var chapter_rows := chapter_ids_for(flags)
 	if not chapter_rows.is_empty():
-		var section := UiKit.label("再 入 某 章 · 从 该 章 入 口 出 发", &"TinyStrongLabel")
+		var section := UiKit.label(LocaleCatalog.translate("再 入 某 章 · 从 该 章 入 口 出 发"), &"TinyStrongLabel")
 		section.name = "ChapterSection"
 		section.modulate = UiKit.EMBER
 		section.custom_minimum_size = Vector2(0.0, 28.0)
@@ -253,7 +253,7 @@ func _fill_dossier(ending: String, flags: Variant) -> void:
 	for old in _dossier_box.get_children():
 		_dossier_box.remove_child(old)
 		old.queue_free()
-	_dossier_box.add_child(GlassKit.kicker("旅 程 档 案", HORIZONTAL_ALIGNMENT_CENTER))
+	_dossier_box.add_child(GlassKit.kicker(LocaleCatalog.translate("旅 程 档 案"), HORIZONTAL_ALIGNMENT_CENTER))
 	_dossier_box.add_child(GlassKit.spacer())
 	var seal := GlassKit.SealMark.new()
 	seal.name = "Seal"
@@ -297,7 +297,8 @@ func _endings_row(seen: Array[String]) -> HBoxContainer:
 	for kind in ENDING_KINDS:
 		var known := seen.has(kind)
 		# 没见过的结局只写「？？」：三格的数量是摆在明面上的，名字留到看过再说。
-		var text := _spaced(ending_short_name(kind)) if known else "？？"
+		var short_name := ending_short_name(kind) if LocaleCatalog.is_english() else _spaced(ending_short_name(kind))
+		var text := short_name if known else "？？"
 		var cell := UiKit.label(text, &"FootnoteLabel", HORIZONTAL_ALIGNMENT_CENTER)
 		cell.name = "Ending_" + kind
 		cell.modulate = ENDING_COLORS[kind] if known else Color(UiKit.ASH.r, UiKit.ASH.g, UiKit.ASH.b, 0.7)
@@ -318,7 +319,9 @@ static func seen_endings_for(info: Dictionary) -> Array[String]:
 ## 页面标题：「结局 · 还火」/「尚无结局」。不认识的结局 id 写「旅程已终」（旧存档兜底）。
 static func heading_for(ending: String) -> String:
 	if ending == "":
-		return NO_ENDING_HEADING
+		return LocaleCatalog.translate(NO_ENDING_HEADING)
+	if LocaleCatalog.is_english():
+		return "Ending · %s" % ending_short_name(ending)
 	return "结局 · %s" % ending_short_name(ending)
 
 
@@ -326,7 +329,9 @@ static func heading_for(ending: String) -> String:
 static func ending_short_name(kind: String) -> String:
 	var summary := ChapterText.ending_summary_of(kind)
 	var cut := summary.find("：")
-	return summary.substr(0, cut) if cut > 0 else UNKNOWN_ENDING_NAME
+	if cut < 0:
+		cut = summary.find(":")
+	return summary.substr(0, cut).strip_edges() if cut > 0 else LocaleCatalog.translate(UNKNOWN_ENDING_NAME)
 
 
 ## 总结段：有结局 = 结局概述；没有 = 最近一两章的前情（没通关任何一章就是兜底句）。
@@ -346,6 +351,8 @@ static func summary_for(ending: String, flags: Variant) -> String:
 
 
 static func count_line(cleared: int) -> String:
+	if LocaleCatalog.is_english():
+		return "Cleared %d / %d Chapters" % [cleared, ChapterText.order().size()]
 	return "已过 %d / %d 章" % [cleared, ChapterText.order().size()]
 
 
@@ -360,6 +367,8 @@ static func chapter_ids_for(flags: Variant) -> Array[String]:
 
 
 static func chapter_text(id: String) -> String:
+	if LocaleCatalog.is_english():
+		return "Re-enter %s · %s" % [ChapterText.number_of(id), ChapterText.name_of(id)]
 	return "再入 %s · %s" % [ChapterText.number_of(id), ChapterText.name_of(id)]
 
 
@@ -367,22 +376,27 @@ static func chapter_text(id: String) -> String:
 static func rows_for(info: Dictionary) -> Array[Dictionary]:
 	var rows: Array[Dictionary] = []
 	if bool(info.get("has_save", false)):
-		rows.append({"id": ID_CONTINUE, "text": "继 续 旅 程"})
+		rows.append({"id": ID_CONTINUE, "text": LocaleCatalog.translate("继 续 旅 程")})
 	var replays := replay_ids_for(info)
 	for board_id in replays:
 		if board_id == Boards.PROLOGUE:
-			rows.append({"id": ID_PROLOGUE, "text": "重 温 序 章"})
+			rows.append({"id": ID_PROLOGUE, "text": LocaleCatalog.translate("重 温 序 章")})
 		elif board_id.begins_with("ending_"):
 			var kind := board_id.trim_prefix("ending_")
+			var ending_label := Boards.ending_name(kind) if LocaleCatalog.is_english() else _spaced(Boards.ending_name(kind))
+			var prefix := "Replay Ending · %s" if LocaleCatalog.is_english() else "重 温 结 局 · %s"
 			rows.append({"id": StringName(ROW_ENDING + kind),
-					"text": "重 温 结 局 · %s" % _spaced(Boards.ending_name(kind))})
-	rows.append({"id": ID_ARENA, "text": "余 烬 竞 技 场"})
+					"text": prefix % ending_label})
+	rows.append({"id": ID_ARENA, "text": LocaleCatalog.translate("余 烬 竞 技 场")})
 	var trial_ready := bool(info.get("trial_ready", true))
-	var trial_text := "回 火 试 炼"
+	var trial_text := LocaleCatalog.translate("回 火 试 炼")
 	if not trial_ready:
-		trial_text = "回 火 试 炼 · %s后解锁" % ChapterText.number_of("stage05")
+		if LocaleCatalog.is_english():
+			trial_text = "Tempering Trial · Unlocks after %s" % ChapterText.number_of("stage05")
+		else:
+			trial_text = "回 火 试 炼 · %s后解锁" % ChapterText.number_of("stage05")
 	rows.append({"id": ID_TRIAL, "disabled": not trial_ready, "text": trial_text})
-	rows.append({"id": ID_BACK, "text": "返 回"})
+	rows.append({"id": ID_BACK, "text": LocaleCatalog.translate("返 回")})
 	return rows
 
 
@@ -649,7 +663,10 @@ func _refresh_scroll_chrome() -> void:
 	if more:
 		var flags: Variant = _info.get("flags", PackedStringArray())
 		var n := chapter_ids_for(flags).size()
-		_more.text = "↓ 还有 %d 章 · 上下键滚动" % n if n > 0 else "↓ 还有内容 · 上下键滚动"
+		if LocaleCatalog.is_english():
+			_more.text = ("↓ %d more chapters · ↑↓ to scroll" % n) if n > 0 else "↓ More below · ↑↓ to scroll"
+		else:
+			_more.text = "↓ 还有 %d 章 · 上下键滚动" % n if n > 0 else "↓ 还有内容 · 上下键滚动"
 	_refreshing_scroll = false
 
 

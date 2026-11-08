@@ -523,6 +523,9 @@ func set_chapter(id: String) -> void:
 
 ## 把四页的内容按当前存档重读一遍（每次打开都会调）。
 func refresh() -> void:
+	for i in _tab_buttons.size():
+		if i < TAB_TITLES.size():
+			_tab_buttons[i].text = LocaleCatalog.translate(TAB_TITLES[i])
 	_chapter_id = current_chapter_id()
 	var title := ChapterText.title_of(_chapter_id)
 	_chapter_label.text = title if title != "" else "锈 墓"
@@ -534,9 +537,10 @@ func refresh() -> void:
 	if _truth_label != null:
 		var fcnt := NarrativeCatalog.fragment_count(SaveData.flags)
 		if fcnt <= 0:
-			_truth_label.text = "已拾得 0 / 5 枚。顺从路标只会重蹈柴薪覆辙；试着违抗指引探查裂隙。"
+			_truth_label.text = LocaleCatalog.translate("已拾得 0 / 5 枚。顺从路标只会重蹈柴薪覆辙；试着违抗指引探查裂隙。")
 		else:
-			var lines := PackedStringArray(["已拾得 %d / 5 枚：" % fcnt])
+			var head := ("Collected %d / 5:" % fcnt) if LocaleCatalog.is_english() else ("已拾得 %d / 5 枚：" % fcnt)
+			var lines := PackedStringArray([head])
 			for fid in NarrativeCatalog.FRAGMENT_IDS:
 				if SaveData.flags.has(fid):
 					var fspec := NarrativeCatalog.fragment_spec(fid)
@@ -558,15 +562,19 @@ func _apply_reveals() -> void:
 
 func _reveal_rows(rows: Array[Control], is_cast: bool, progress: int) -> void:
 	for row in rows:
+		var who := String(row.name).trim_prefix("Entry_")
 		var name_label := row.get_node_or_null("Name") as Label
-		var who := ""
 		if name_label != null:
-			who = name_label.text
+			name_label.text = LocaleCatalog.translate(who)
 		var first := ChapterText.term_first_chapter(who)
 		if is_cast:
 			first = ChapterText.cast_first_chapter(who)
 			if row is CastCard:
 				(row as CastCard).set_text(ChapterText.cast_of_with_flags(who, SaveData.flags))
+		else:
+			var body := row.get_node_or_null("Text") as Label
+			if body != null:
+				body.text = ChapterText.term_of(who)
 		row.visible = ChapterText.is_revealed(first, progress)
 
 

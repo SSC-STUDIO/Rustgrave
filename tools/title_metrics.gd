@@ -63,9 +63,9 @@ func _ready() -> void:
 			i += 1
 		var quit := menu.items()[menu.items().size() - 1] as Control
 		var epitaph := rects.get("Epitaph", Rect2()) as Rect2
-		print("quit centre y=%.1f  epitaph centre y=%.1f  (must match within 2px: %s)" % [
-				title.design_rect(quit).get_center().y, epitaph.get_center().y,
-				"ok" if absf(title.design_rect(quit).get_center().y - epitaph.get_center().y) <= 2.0 else "BAD"])
+		print("quit centre y=%.1f  epitaph rect=%s  (bottom-right: %s)" % [
+				title.design_rect(quit).get_center().y, epitaph,
+				"ok" if epitaph.position.x > 640.0 and epitaph.position.y > 650.0 else "BAD"])
 
 	# 重叠检查（设计空间）。
 	print("--- overlaps (design space) ---")

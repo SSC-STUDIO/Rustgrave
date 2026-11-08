@@ -20,6 +20,9 @@ var strip_style := false
 var lamp_style := false
 ## 账簿/手札版式：墨色字，选中时字变暖 + 行首余烬点 + 淡墨下划线。
 var ink_style := false
+## 标题屏的机务行：id -> TitleMachineStation.Kind。命中的行只是输入代理，
+## 视觉在 TitleWorld 的桥头机务台上（设置=齿轮 / 操作说明=挂手册 / 离开=熄火阀轮）。
+var machine_kinds: Dictionary = {}
 
 var _items: Array[MenuItem] = []
 var _ids: Array[StringName] = []
@@ -31,6 +34,8 @@ func add_item(id: StringName, text: String, item_disabled: bool = false,
 		compact: bool = false) -> MenuItem:
 	var item := MenuItem.new(text, kind)
 	item.id = id
+	if machine_kinds.has(id):
+		item.machine_kind = int(machine_kinds[id])
 	item.compact = compact
 	item.lamp = lamp_style
 	item.strip = strip_style and not lamp_style
@@ -52,6 +57,11 @@ func compact(item: MenuItem) -> MenuItem:
 	if item.kind == MenuItem.Kind.GHOST:
 		item.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	return item
+
+
+## 确认当前选中项（鼠标/触屏点中世界里的机件时用）。走和回车同一条路径。
+func activate_selected() -> void:
+	_activate_index(_index)
 
 
 func selected_id() -> StringName:
@@ -84,6 +94,9 @@ func select(index: int, play_sound: bool = true) -> void:
 	_items[_index].selected = true
 	if play_sound:
 		Sfx.play(&"ui_move")
+		var accent := _items[_index].move_sfx
+		if accent != &"":
+			Sfx.play(accent, 0.12, -8.0)
 	focus_changed.emit(_ids[_index])
 
 

@@ -24,8 +24,23 @@ const CORE_DROP := 30.0
 ## 链子的上端（设计像素）。菜单在它下面。
 var anchor := Vector2(90.0, 176.0)
 
+## 标题屏：灯不再挂在一根"从半空垂下来"的长链上，而是用支臂铆在左侧菜单挂板上。
+## （用户：这个怎么是悬空的）
+var wall_mount := false
+## 挂板右缘的设计 x（TitleScreen 的 MenuMount 是 RAIL_X-26 起、宽 16 → 右缘 62）。
+var wall_x := 62.0
+
+## 选中项在世界里（机务台）时，TitleScreen 每帧写进来的设计层坐标。
+## 非 INF 时灯笼不再只沿字列上下走，而是横摆到那个卡座上方。
+var target_override := Vector2.INF
+## 灯到机务台上方时把 UI 光晕压暗，照明交给世界里的工作灯。
+var halo_scale := 1.0
+
 var _menu: MenuList
 var _target_y := 280.0
+var _target_x := 90.0
+var _x := 90.0
+var _vx := 0.0
 var _y := 176.0
 var _vy := 0.0
 var _swing := 0.0
@@ -45,6 +60,8 @@ func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	_y = anchor.y + CORE_DROP
 	_target_y = _y
+	_x = anchor.x
+	_target_x = anchor.x
 	var sheet := load(LANTERN) as Texture2D
 	_atlas = AtlasTexture.new()
 	_atlas.atlas = sheet
@@ -87,11 +104,26 @@ func advance(delta: float, menu: MenuList) -> void:
 	queue_redraw()
 
 
+## 选中项在世界的机务台上（设计层坐标）；TitleScreen 每帧调用。
+func set_target_override(point: Vector2) -> void:
+	target_override = point
+
+
+func clear_target_override() -> void:
+	target_override = Vector2.INF
+
+
+func set_halo_scale(value: float) -> void:
+	halo_scale = clampf(value, 0.0, 1.0)
+
+
 ## 测试用：立刻落到当前选中行，不走弹簧。
 func snap() -> void:
 	_pick_target()
 	_y = _target_y
 	_vy = 0.0
+	_x = _target_x
+	_vx = 0.0
 	_swing = 0.0
 	_place()
 	_light_rows()
@@ -124,12 +156,21 @@ func _integrate(dt: float) -> void:
 	var acc := (_target_y - _y) * STIFFNESS - _vy * DAMPING
 	_vy += acc * dt
 	_y += _vy * dt
+	var acc_x := (_target_x - _x) * STIFFNESS * 0.7 - _vx * DAMPING
+	_vx += acc_x * dt
+	_x += _vx * dt
 	var pend := clampf(-_vy * 0.04, -16.0, 16.0)
 	_swing = lerpf(_swing, pend, 1.0 - exp(-7.0 * dt))
 
 
 func _pick_target() -> void:
 	if _menu == null:
+		return
+	_target_x = anchor.x
+	if target_override != Vector2.INF:
+		var local := get_global_transform().affine_inverse() * target_override
+		_target_x = local.x
+		_target_y = local.y
 		return
 	var id := _menu.selected_id()
 	for item in _menu.items():
@@ -152,7 +193,7 @@ func _flicker() -> void:
 
 func _lantern_x() -> float:
 	var idle := sin(_t * TAU / 3.6) * 2.0 * _lit
-	return anchor.x + _swing + idle
+	return _x + _swing + idle
 
 
 func _place() -> void:
@@ -170,7 +211,7 @@ func _place() -> void:
 	_halo.visible = energy > 0.02
 	_halo.size = Vector2(pool, pool)
 	_halo.position = (core - _halo.size * 0.5).round()
-	var a := clampf(0.34 * energy, 0.0, 0.72)
+	var a := clampf(0.34 * energy, 0.0, 0.72) * halo_scale
 	_halo.modulate = Color(1.0, 0.62, 0.28, a)
 
 
@@ -190,8 +231,33 @@ func _light_rows() -> void:
 		row.set_lamp_light(light * _lit)
 
 
+## 铆在挂板上的支臂 + 两节短链 + 挂钩：灯有了受力点，不再是悬空的一串。
+func _draw_wall_mount(end: Vector2) -> void:
+	var arm_y := end.y - 24.0
+	var span := maxf(end.x - wall_x + 3.0, 10.0)
+	# 支臂
+	draw_rect(Rect2(wall_x, arm_y, span, 3.0), Color("#4A3E44"))
+	draw_rect(Rect2(wall_x, arm_y, span, 1.0), Color("#7A6258"))
+	draw_rect(Rect2(wall_x, arm_y + 2.0, span, 1.0), Color("#241C22"))
+	# 挂板上的固定座与两颗螺栓
+	draw_rect(Rect2(wall_x - 4.0, arm_y - 6.0, 8.0, 15.0), Color("#241C22"))
+	draw_rect(Rect2(wall_x - 3.0, arm_y - 5.0, 1.0, 13.0), Color("#4A3E44"))
+	draw_rect(Rect2(wall_x - 3.0, arm_y - 4.0, 2.0, 2.0), Color("#8A6A46"))
+	draw_rect(Rect2(wall_x - 3.0, arm_y + 6.0, 2.0, 2.0), Color("#8A6A46"))
+	# 短链两节 + 挂钩
+	var cx := roundf(end.x)
+	draw_rect(Rect2(cx - 1.5, arm_y + 3.0, 3.0, 8.0), Color("#4A3E44"))
+	draw_rect(Rect2(cx - 1.5, arm_y + 3.0, 1.0, 8.0), Color("#7A6258"))
+	draw_rect(Rect2(cx - 1.5, arm_y + 11.0, 3.0, 8.0), Color("#7A6258"))
+	draw_rect(Rect2(cx - 1.5, arm_y + 11.0, 1.0, 8.0), Color("#241C22"))
+	draw_rect(Rect2(cx - 2.5, arm_y + 19.0, 5.0, 2.0), Color("#241C22"))
+
+
 func _draw() -> void:
 	var end := lantern_center() - Vector2(0.0, CORE_DROP)
+	if wall_mount:
+		_draw_wall_mount(end)
+		return
 	var drop := end.y - anchor.y
 	if drop < LINK_H:
 		return

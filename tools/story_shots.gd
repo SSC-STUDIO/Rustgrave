@@ -130,7 +130,7 @@ func _write_save(variant: String) -> void:
 	cfg.set_value("player", "origin", "ember_vanguard")
 	cfg.set_value("profile", "ember_rank", 4)
 	cfg.set_value("profile", "skin_id", "skin_fantasy_knight")
-	if CHAPTER_SCENES.has(variant):
+	if CHAPTER_SCENES.has(variant) and GameContext.LEVELS.has(String(CHAPTER_SCENES[variant][0])):
 		var spec: Array = CHAPTER_SCENES[variant]
 		var level := String(spec[0])
 		cfg.set_value("meta", "scene", String(GameContext.LEVELS[level]))
@@ -140,7 +140,9 @@ func _write_save(variant: String) -> void:
 			flags.append(String(StoryFlow.DONE_FLAGS[id]))
 		cfg.set_value("story", "flags", flags)
 	else:
-		cfg.set_value("meta", "scene", String(GameContext.LEVELS["level10"]))
+		# 关卡 id 随章节重命名过：尾声变体落到最后一关，别再写死旧 id。
+		var last_id := String(GameContext.LEVEL_ORDER[GameContext.LEVEL_ORDER.size() - 1])
+		cfg.set_value("meta", "scene", String(GameContext.LEVELS[last_id]))
 		cfg.set_value("meta", "ending", variant)
 		var all: Array = []
 		for id in GameContext.LEVEL_ORDER:
@@ -256,14 +258,40 @@ func _boards() -> void:
 	if player == null:
 		_misses.append("no storyboard player")
 		return
+	await _world_primer(player)
 	await _prologue(player)
 	await _fallback(player, "prologue", 0, "fallback_prologue")
-	for from_id in ["level01", "level04", "level09b"]:
+	# 间章 board 只在存在时抓（旧 level01/04/09b 的间章已并入章节 id，缺的别算 miss）。
+	var interludes: Array[String] = []
+	for id in GameContext.LEVEL_ORDER:
+		var iid := String(BOARDS.interlude_id(String(id)))
+		if BOARDS.has(iid):
+			interludes.append(String(id))
+	if interludes.is_empty():
+		print("STORY_SHOTS info no interlude boards registered")
+	for from_id in interludes.slice(0, 3):
 		await _interlude(player, from_id)
 	for kind in ["give", "keep", "snuff"]:
 		await _ending(player, kind)
 	await _fallback(player, "ending_give", _art_index("ending_give"), "fallback_ending_give")
 	await _credits(player)
+
+
+## 世界序章：五张过场原画（primer_01..05）逐镜出图。
+func _world_primer(player: Object) -> void:
+	if not bool(player.call("play_board", BOARDS.PRIMER)):
+		_misses.append("primer start")
+		return
+	var shots: Array = BOARDS.shots(BOARDS.PRIMER)
+	for i in shots.size():
+		var lines: Array = (shots[i] as Dictionary).get("lines", [])
+		var line_i := maxi(lines.size() - 1, 0)
+		if not await _await_line(player, i, line_i):
+			_misses.append("primer_%02d" % i)
+			break
+		await _shot("boards", "primer_%02d" % i)
+	player.call("abort")
+	await _frames(2)
 
 
 func _prologue(player: Object) -> void:

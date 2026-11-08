@@ -47,12 +47,21 @@ const BannerScript := preload("res://scripts/ui/title_banner.gd")
 const BrazierScript := preload("res://scripts/ui/title_braziers.gd")
 const FlameScript := preload("res://scripts/ui/title_flame.gd")
 const GhostScript := preload("res://scripts/ui/title_ghosts.gd")
+const FarBackdropScript := preload("res://scripts/ui/title_far_backdrop.gd")
+const BridgeSupportsScript := preload("res://scripts/ui/title_bridge_supports.gd")
 const SoulScript := preload("res://scripts/ui/title_souls.gd")
+const MachineStationScript := preload("res://scripts/ui/title_machine_station.gd")
+const SignboardScript := preload("res://scripts/ui/title_signboard.gd")
+const BridgeDecalsScript := preload("res://scripts/ui/title_bridge_decals.gd")
+const RawTextureScript := preload("res://scripts/visuals/raw_texture.gd")
 
 const WORLD := Vector2(640.0, 360.0)
 const CENTER := Vector2(320.0, 180.0)
 const DIR := "res://assets/title/"
-const MAX_LIGHTS := 8
+const DIR_QHD := "res://assets/qhd/title/"
+## 3 ambient + 5 lantern pools + the service board lamp = 9. The board lamp is the only
+## new light and the only one whose shadows are on the board itself (blocky, pixel-art).
+const MAX_LIGHTS := 9
 const LANTERN_COUNT := 14
 const CHAPTERS := 14
 const LIGHT_POOL_FIXTURES := [1, 4, 7, 10, 13]
@@ -86,7 +95,9 @@ const VARIANTS: Array[StringName] = [VARIANT_COLD, VARIANT_JOURNEY, VARIANT_GIVE
 ## --- living details (see the header) ---
 ## 对岸细栈桥的桥面高度。比近桥栏杆顶（y≈249）高出一截，才不会被近景的桥面、栏杆和火盆挡住。
 ## 锻锤的垫墩和亡魂的脚线都站在这一高度上（亡魂见 title_ghosts.gd 的 FLOOR_Y，需同步）。
-const FAR_DECK_Y := 215.0
+## 对岸细栈桥的桥面高度。上一版 215：比近桥高 51px，透视上偏「悬」了一点
+## （用户反馈第二座吊桥偏高），压到 222，仍高于近桥但不飘。
+const FAR_DECK_Y := 230.0
 ## Where the far trip-hammer stands (its anvil sits on the far catwalk).
 const HAMMER_POS := Vector2(392.0, FAR_DECK_Y)
 const BANNER_XS: Array[float] = [148.0, 508.0]
@@ -209,6 +220,14 @@ var _pit_glow: Sprite2D
 var _mouth: Sprite2D
 var _stage: Node2D
 var _knight: Node2D
+var _knight_visual: Node2D
+var _knight_home_x := 0.0
+var _knight_walk: Tween
+var _knight_anim: FrameAnimSprite
+## 走路帧（SkinCatalog 的 run），菜单左/右走时播放，结束后回 idle。
+var _knight_walk_frames: Array[Texture2D] = []
+var _knight_run_offset := Vector2.ZERO
+var _knight_breath_t := 0.0
 var _planted: Sprite2D
 var _nest: Node2D
 ## 巢火（title_flame.gd，粒子火焰道具；无 class_name，按鸭子类型用）。
@@ -256,6 +275,16 @@ var _sword_chain
 var _banner_host: Node2D
 var _banners: Array = []
 var _braziers
+var _station
+var _sign
+var _sign_base := Vector2(123.0, 23.0)
+## 吊牌开屏垂降：负值 = 还在上面。UI 字标每帧读 sign_screen_offset() 跟着走。
+var _sign_drop := 0.0:
+	set(value):
+		_sign_drop = value
+		if _sign != null:
+			_sign.drop = value
+var _sign_tween: Tween
 var _souls
 ## Everything that wants the furnace heat + the ambient lift pushed in every frame.
 var _heat_props: Array = []
@@ -518,6 +547,12 @@ func _tex(file: String) -> Texture2D:
 	# 标题屏是主场景：缺一张图就黑屏会连带所有运行验证都跑不了。没有导入的贴图
 	# 直接返回 null，调用方各自降级（不建节点 / 空贴图），不要崩在启动上。
 	var path := DIR + file
+	# 没有 QHD 伴生图的贴图（如 beam）优先直接读 PNG：编辑器导入不落盘时 load()
+	# 会拿回旧缓存，改了像素也看不见。
+	if not ResourceLoader.exists(DIR_QHD + file) and RawTextureScript.should_use_raw(path):
+		var raw := RawTextureScript.load_png(path)
+		if raw != null:
+			return raw
 	if not ResourceLoader.exists(path):
 		return null
 	return DensityTextures.load_texture(path)
@@ -615,6 +650,14 @@ func _build() -> void:
 	bridge.z_index = -5
 	bridge.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_stage.add_child(bridge)
+	# 桥下支撑：三根铁桩打进熔河（用户反馈桥是"全空的"）。
+	var supports := BridgeSupportsScript.new()
+	supports.z_index = -6
+	_stage.add_child(supports)
+	# 桥面铁件：铆钉/锈水/拼板缝，叠在桥图之上、演员之下（stage z 10 + (-4)）。
+	var decals := BridgeDecalsScript.new()
+	decals.z_index = -4
+	_stage.add_child(decals)
 	_occluder(_stage, "BridgeShadow", Rect2(150, DECK_Y + 2, 344, 9))
 	# 近侧栏杆单独一层画在演员前面（tools/gen_bridge_front.py 从 bridge.png 切出）：
 	# 骑士 / 火盆 / 余烬巢都站在栏杆后面，不再是浮在桥上。
@@ -633,8 +676,20 @@ func _build() -> void:
 	_build_overhead_props()
 
 	_layer("Roof", "roof.png", Vector2(-32.0, -10.0), 0.5, 30, self)
+	# 字标不是悬浮贴图：一块挂在桁架下的大木牌，字标 UI 贴着牌面。
+	_sign = SignboardScript.new()
+	_sign.name = "TitleSign"
+	_sign.position = _sign_base
+	_sign.z_index = 46
+	add_child(_sign)
 
-	_layer("MassLeft", "mass_left.png", MASS_LEFT_POS, 1.0, 40, self)
+	var mass_left := _layer("MassLeft", "mass_left.png", MASS_LEFT_POS, 1.0, 40, self)
+	# The system menu's physical home: a service board bolted across the machinery block
+	# and the bridge-head abutment, plumbed into the existing steam nozzle.
+	_station = MachineStationScript.new()
+	_station.name = "ServiceBoard"
+	_station.position = Vector2(176.0, 258.0)
+	mass_left.add_child(_station)
 	var mass_right := _layer("MassRight", "mass_right.png", MASS_RIGHT_POS, 1.0, 40, self)
 	_mouth = Sprite2D.new()
 	_mouth.name = "ForgeMouth"
@@ -759,6 +814,10 @@ func _build_far_props() -> void:
 	_far.name = "FarProps"
 	_far.z_index = 2
 	add_child(_far)
+	# 栈桥后面的远景：立柱、横梁、吊链与远处炉门暖光（先加，垫在栈桥后面）。
+	var far_bg := FarBackdropScript.new()
+	far_bg.name = "FarBackdrop"
+	_far.add_child(far_bg)
 	# 对岸细栈桥（tools/gen_far_walkway.py）：锻锤的垫墩顶面与亡魂的脚线都站在 FAR_DECK_Y 上，
 	# 没有这条桥它们全是悬空的。先加，垫在坩埚 / 锻锤 / 亡魂后面。
 	var walkway := Sprite2D.new()
@@ -920,6 +979,8 @@ func _build_glow_layer() -> void:
 # ----------------------------------------------------------------- apply -------
 
 func _apply_state() -> void:
+	if _station != null and is_instance_valid(_station):
+		_station.apply_state(state)
 	var gid := grade_id(state)
 	_grade = GRADES[gid]
 	var var_id := variant()
@@ -988,6 +1049,8 @@ func _place_knight(skin: StringName, x: float, seated: bool = false) -> void:
 	var visual := Node2D.new()
 	visual.name = "Visual"
 	_knight.add_child(visual)
+	_knight_visual = visual
+	_knight_home_x = visual.position.x
 	# rests facing away from the furnace; looks at it now and then (_update_gaze)
 	visual.scale.x = float(rest_facing_for(variant()))
 	var frames := SkinCatalog.frames_for(skin, &"idle")
@@ -1001,6 +1064,12 @@ func _place_knight(skin: StringName, x: float, seated: bool = false) -> void:
 	elif not frames.is_empty():
 		anim.register("idle", frames, 10.0, true, SkinCatalog.offset_for(skin, &"idle"))
 		anim.play("idle")
+		# 菜单焦点移动时的走路帧（若该皮肤有 run）。
+		_knight_anim = anim
+		_knight_walk_frames = SkinCatalog.frames_for(skin, &"run")
+		_knight_run_offset = SkinCatalog.offset_for(skin, &"run")
+		if not _knight_walk_frames.is_empty():
+			anim.register("walk", _knight_walk_frames, 13.0, true, _knight_run_offset)
 		_occluder(_knight, "KnightShadow", Rect2(-5, -34, 10, 34))
 	anim.modulate = SkinCatalog.tint_of(skin)
 	visual.add_child(anim)
@@ -1157,6 +1226,7 @@ func _process(delta: float) -> void:
 	var cam := CENTER + Vector2(0.0, roundf(_breath))
 	if _camera.position != cam:
 		_camera.position = cam
+
 	_apply_parallax(false)
 	_animate_props(delta)
 	_update_lights(delta)
@@ -1175,6 +1245,11 @@ func _apply_parallax(force: bool) -> void:
 		var node := _px_nodes[i]
 		if force or node.position != pos:
 			node.position = pos
+
+
+## 字标牌在屏幕上的纵向偏移（世界像素）：垂降 + 相机呼吸。UI 每帧乘 2 跟过去。
+func sign_screen_offset() -> float:
+	return _sign_drop + (CENTER.y - _camera.position.y)
 
 
 ## The only writer of `_mouth.frame` (do not add another one: a second writer here silently
@@ -1228,6 +1303,7 @@ func _animate_props(delta: float) -> void:
 			_beam.modulate.a = alpha_now
 	_update_wave(delta)
 	_update_gaze(delta)
+	_update_knight_breath(delta)
 	if _far_vault != null and is_instance_valid(_far_vault):
 		_far_vault.set_cloud(_cloud)
 	_push_prop_look()
@@ -1244,6 +1320,9 @@ func _push_prop_look() -> void:
 	var heat := float(_grade["forge"]) * level * (1.0 + _surge * 0.5)
 	for prop in _heat_props:
 		prop.set_look(heat, lift)
+	# 机务台不是 §6.1 的常驻道具（prop_nodes 仍是那 7 件），单独喂炉温与环境色。
+	if _station != null and is_instance_valid(_station):
+		_station.set_look(heat, lift)
 	_braziers.boost = _brazier_boost
 	# 巢火不是 §6.1 的常驻道具（只有守炉结局在）：单独喂炉温与环境色。
 	if _nest_flame != null and is_instance_valid(_nest_flame):
@@ -1278,6 +1357,16 @@ func _update_gaze(delta: float) -> void:
 	if _gaze_wait <= 0.0:
 		_gaze_wait = GAZE_PERIOD
 		gaze_at_forge(GAZE_HOLD)
+
+
+## 骑士的呼吸：整像素的 1px 起伏（4.2s 一次），配合转头让桥上的人有活着的感觉。
+## 像素艺术不做亚像素位移，所以只在呼吸顶点抬 1px，其余时间落回 0。
+func _update_knight_breath(delta: float) -> void:
+	if _knight_visual == null or not is_instance_valid(_knight_visual):
+		return
+	_knight_breath_t = fposmod(_knight_breath_t + delta, 4.2)
+	var bob := 1 if sin(_knight_breath_t / 4.2 * TAU) > 0.35 else 0
+	_knight_visual.position.y = -bob
 
 
 ## The knight turns to look at the furnace for `hold` seconds (the forge flares a little as he
@@ -1326,6 +1415,9 @@ func _on_crucible_splash(at: Vector2) -> void:
 func _on_hammer_struck(at: Vector2) -> void:
 	_sparks.burst(_hammer.to_global(at), 14, 84.0)
 	_flare = maxf(_flare, 0.65)
+	# 落砧的声音：一记铁砧闷响 + 一点低频，和锤头落点同拍。
+	Sfx.play(&"hit_metal", 0.05, -7.0)
+	Sfx.play(&"land", 0.12, -15.0)
 
 
 func _on_sword_delivered(at: Vector2) -> void:
@@ -1354,6 +1446,7 @@ func react_to(menu_id: StringName) -> bool:
 			_surge = 1.0
 			_flare = maxf(_flare, 0.6)
 			_sparks.burst(_mouth_center(), 14, 72.0)
+			_knight_walk_step(-1)
 		&"continue":
 			gaze_at_forge(GAZE_HOLD)
 			_wave = 0.0
@@ -1362,6 +1455,7 @@ func react_to(menu_id: StringName) -> bool:
 			_hammer.strike_now()
 		&"arena":
 			_brazier_boost = 1.0
+			_knight_walk_step(1)
 		&"settings":
 			_cloud_target = CLOUD_SLOW
 		&"controls":
@@ -1369,7 +1463,44 @@ func react_to(menu_id: StringName) -> bool:
 		&"quit":
 			_soul_boost = 1.0
 			_souls.kick(6)
+	# 其它行：回到原位站好（不抢镜，只让"左=点燃余烬 / 右=余烬竞技场"读得出来）。
+	if menu_id != &"new" and menu_id != &"arena":
+		_knight_walk_step(0)
 	return true
+
+
+## 菜单焦点换行时骑士的走动：向左 = 点燃余烬，向右 = 余烬竞技场，其它行回到中间。
+## 移动期间播放该皮肤的 run 帧（不是把站姿往左/右平移），结束回 idle。
+## y 仍交给呼吸 bob 每帧写，避免抢属性。
+func _knight_walk_step(dir: int) -> void:
+	if _knight_visual == null or not is_instance_valid(_knight_visual):
+		return
+	var target := _knight_home_x + float(dir) * 12.0
+	if dir == 0 and is_equal_approx(_knight_visual.position.x, _knight_home_x):
+		return
+	if _knight_walk != null and _knight_walk.is_valid():
+		_knight_walk.kill()
+	_play_knight_frames(true)
+	var away := 0.26 if dir != 0 else 0.20
+	_knight_walk = create_tween()
+	_knight_walk.tween_property(_knight_visual, "position:x", target, away) \
+			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	if dir != 0:
+		Sfx.play(&"step", 0.08, -16.0)
+		_knight_walk.tween_interval(0.10)
+		_knight_walk.tween_property(_knight_visual, "position:x", _knight_home_x, 0.28) \
+				.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_knight_walk.tween_callback(_play_knight_frames.bind(false))
+
+
+## true = 走路帧（没有 run 帧的皮肤退回原地不动，但至少不会只剩平移）。
+func _play_knight_frames(walking: bool) -> void:
+	if _knight_anim == null or not is_instance_valid(_knight_anim):
+		return
+	if walking and not _knight_walk_frames.is_empty():
+		_knight_anim.play("walk")
+	else:
+		_knight_anim.play("idle")
 
 
 func last_reaction() -> StringName:
@@ -1433,6 +1564,13 @@ func burst_at(world_pos: Vector2, count: int = 10) -> void:
 ## Boot: the hall starts dark, camera dollys down from the vault to the bridge,
 ## lanterns come on one by one. Returns the duration.
 func play_intro(stagger: float = 0.16) -> float:
+	# 吊牌从画面上方垂下来：牌子与字标一起落位，链子随下降变长。
+	_sign_drop = -130.0
+	if _sign_tween != null and _sign_tween.is_valid():
+		_sign_tween.kill()
+	_sign_tween = create_tween()
+	_sign_tween.tween_property(self, "_sign_drop", 0.0, 1.35) \
+			.set_delay(0.2).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	_intro_level = 0.0
 	_dolly = DOLLY_FROM * Settings.shake_scale
 	_apply_parallax(true)
@@ -1478,6 +1616,9 @@ func _finish_intro() -> void:
 
 ## Land in the final state at once (skip / tests).
 func skip_intro() -> void:
+	if _sign_tween != null and _sign_tween.is_valid():
+		_sign_tween.kill()
+	_sign_drop = 0.0
 	if _intro_tween != null and _intro_tween.is_valid():
 		_intro_tween.kill()
 	_dolly = Vector2.ZERO
@@ -1577,6 +1718,10 @@ func lit_lanterns() -> int:
 
 func lanterns() -> Array[TitleLantern]:
 	return _lanterns
+
+
+func station():
+	return _station
 
 
 func gears() -> Array[TitleGear]:

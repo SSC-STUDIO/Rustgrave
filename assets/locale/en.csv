@@ -1,0 +1,160 @@
+keys,zh_CN,en
+向左移动,向左移动,Move Left
+向右移动,向右移动,Move Right
+跳跃,跳跃,Jump
+冲刺,冲刺,Dash
+挥砍,挥砍,Attack
+交互,交互,Interact
+镶入 1 号插座,镶入 1 号插座,Socket Core 1
+镶入 2 号插座,镶入 2 号插座,Socket Core 2
+钩锁,钩锁,Hookshot
+主动技能 1,主动技能 1,Skill 1
+主动技能 2,主动技能 2,Skill 2
+地图,地图,Map
+空格,空格,Space
+回车,回车,Enter
+退格,退格,Bksp
+十字上,十字上,D-Up
+十字下,十字下,D-Down
+十字左,十字左,D-Left
+十字右,十字右,D-Right
+锈 墓 · 余 烬 骑 士,锈 墓 · 余 烬 骑 士,RUSTGRAVE · EMBER KNIGHT
+继 续 旅 程,继 续 旅 程,CONTINUE
+回 看 余 烬,回 看 余 烬,RECAP EMBER
+点 燃 余 烬,点 燃 余 烬,KINDLE EMBER
+回 火 试 炼,回 火 试 炼,TRIALS
+余 烬 竞 技 场,余 烬 竞 技 场,ARENA
+设 置,设 置,SETTINGS
+操 作 说 明,操 作 说 明,CONTROLS
+离 开 锈 墓,离 开 锈 墓,LEAVE
+点燃余烬 · 选出身，开始新的旅程,点燃余烬 · 选出身，开始新的旅程,Kindle Ember · Choose origin & begin
+继续旅程 · 回到上次的余烬巢,继续旅程 · 回到上次的余烬巢,Continue · Return to last Ember Nest
+回火试炼 · 单场挑战，刷新最佳成绩,回火试炼 · 单场挑战，刷新最佳成绩,Trials · Boss & combat challenges
+余烬竞技场 · 炉城演武，推塔与挥剑,余烬竞技场 · 炉城演武，推塔与挥剑,Arena · Single-lane forge skirmish
+设置 · 音量、画面、键位与辅助,设置 · 音量、画面、键位与辅助,"Settings · Audio, display, keys & assist"
+操作说明 · 当前键位与手柄按键,操作说明 · 当前键位与手柄按键,Controls · Keyboard & gamepad bindings
+离开锈墓 · 退出游戏,离开锈墓 · 退出游戏,Leave · Quit to desktop
+回看余烬 · 翻看行程，重温序章与结局,回看余烬 · 翻看行程，重温序章与结局,Recap Ember · Review your journey & endings
+↑↓ 选择 · Enter 确认 · Tab/Y 档案,↑↓ 选择 · Enter 确认 · Tab/Y 档案,↑↓ Select · Enter Confirm · Tab/Y Dossier
+余 烬 熄 灭。,余 烬 熄 灭。,THE EMBER FADES.
+炉前演武,炉前演武,Forge Skirmish
+尚无旅程,尚无旅程,No Journey Yet
+未踏足,未踏足,Untested
+声 音,声 音,AUDIO
+画 面,画 面,DISPLAY
+键 位,键 位,KEYS
+辅 助,辅 助,ASSIST
+主音量,主音量,Master
+音乐,音乐,Music
+音效,音效,SFX
+氛围,氛围,Ambience
+返 回,返 回,Back
+恢复默认键位,恢复默认键位,Reset Keys
+壹,壹,I
+裂·壹,裂·壹,Rift I
+贰,贰,II
+裂·贰,裂·贰,Rift II
+叁,叁,III
+裂·叁,裂·叁,Rift III
+腐液墓园,腐液墓园,Putrid Graveyard
+废冢尸堆,废冢尸堆,Boneyard Pit
+沉钟水渠,沉钟水渠,Sunken Bell Sluice
+灰铁弃槽,灰铁弃槽,Grey-Iron Chute
+死城圣殿,死城圣殿,Dead-City Sanctuary
+司书暗阁,司书暗阁,Archivist's Vault
+顺着路标去炉座续火,顺着路标去炉座续火,Follow the beacons to feed the hearth
+查验封坟墙后的弃骸,查验封坟墙后的弃骸,Inspect the discarded husks behind the wall
+斩停回声，开闸放渣,斩停回声，开闸放渣,Silence the echo and open the slag gate
+闯过清道夫的回收围剿,闯过清道夫的回收围剿,Break through the scavenger ambush
+穿过圣殿，解放唱诗班,穿过圣殿，解放唱诗班,Cross the sanctuary and free the choir
+听取暗阁里的原声母盘,听取暗阁里的原声母盘,Listen to the master cylinder in the vault
+守 座 的 刽 子 手,守 座 的 刽 子 手,HEARTH EXECUTIONER
+绞 盘 守 渠 人,绞 盘 守 渠 人,CAPSTAN WARDEN
+无 声 唱 诗 班,无 声 唱 诗 班,THE SILENT CHOIR
+伊尔：火种快灭了。顺箭头去炉座续一口火。,伊尔：火种快灭了。顺箭头去炉座续一口火。,Yir: The ember fades. Follow the arrows to the hearth.
+伊尔？：这里只是废铁坑，别往下翻了。,伊尔？：这里只是废铁坑，别往下翻了。,Yir?: Just a scrap pit here. Stop digging deeper.
+伊尔：借系核跃过水渠，别碰底下的排渣口。,伊尔：借系核跃过水渠，别碰底下的排渣口。,Yir: Use the tether core across the sluice. Avoid the drain.
+司炉回声：第四十九号偏离动线，锁死闸门。,司炉回声：第四十九号偏离动线，锁死闸门。,Stoker Echo: Unit 49 off-route. Seal the gates.
+伊尔：顺着圣殿长明灯往下走，别看穹顶。,伊尔：顺着圣殿长明灯往下走，别看穹顶。,Yir: Follow the sanctuary lamps downward. Do not look up.
+伊尔？：别碰那些旧蜡筒，快跳回中庭去！,伊尔？：别碰那些旧蜡筒，快跳回中庭去！,Yir?: Leave those old wax cylinders! Jump back to the nave!
+你斩倒拦路的刽子手，在炉座续火后踏入沉钟水渠。,你斩倒拦路的刽子手，在炉座续火后踏入沉钟水渠。,"You felled the Executioner, fed the hearth, and descended into the Sluice."
+你在废冢坑底发现了四十八具同模残骸，拾得第一枚真名残片。,你在废冢坑底发现了四十八具同模残骸，拾得第一枚真名残片。,Beneath the pit you found forty-eight identical husks and the first True-Name Shard.
+你斩停空钟回声并击败守渠人，开闸升向死城圣殿。,你斩停空钟回声并击败守渠人，开闸升向死城圣殿。,"You silenced the Hollow Bell, defeated the Warden, and rose toward the Sanctuary."
+你杀穿灰铁弃槽的清道夫围剿，识破沿途关卡皆为蓄火流水线。,你杀穿灰铁弃槽的清道夫围剿，识破沿途关卡皆为蓄火流水线。,You cut through the scavenger ambush and exposed the stages as a soul-harvesting line.
+你在圣殿地窖送别无声唱诗班，习得踏空二段跳。,你在圣殿地窖送别无声唱诗班，习得踏空二段跳。,You laid the Silent Choir to rest in the crypt and learned the Ember Step double-jump.
+你在司书暗阁听见原声母盘：剑里的温柔引导只是合成的牧火回声。,你在司书暗阁听见原声母盘：剑里的温柔引导只是合成的牧火回声。,In the vault you heard the master cylinder: the gentle voice in your blade is a synthetic lure.
+行 程 暂 停,行 程 暂 停,JOURNEY PAUSED
+暂 停,暂 停,PAUSED
+回 到 锈 墓,回 到 锈 墓,RESUME
+角 色 与 装 备,角 色 与 装 备,LOADOUT
+地 图,地 图,MAP
+故 事,故 事,JOURNAL
+教 程 回 看,教 程 回 看,TUTORIALS
+返 回 标 题,返 回 标 题,QUIT TO TITLE
+重 开 本 场,重 开 本 场,RETRY TRIAL
+退 出 试 炼,退 出 试 炼,EXIT TRIAL
+继 续,继 续,RESUME
+重 开 对 局,重 开 对 局,RESTART MATCH
+退 出 竞 技 场,退 出 竞 技 场,LEAVE ARENA
+肆,肆,IV
+伍,伍,V
+陆,陆,VI
+裂·肆,裂·肆,Rift IV
+柒,柒,VII
+裂·伍,裂·伍,Rift V
+捌,捌,VIII
+终,终,Finale
+切槽工坊,切槽工坊,Fluting Workshop
+夜雨锻冢,夜雨锻冢,Rain-Swept Forgebarrow
+无舌钟楼,无舌钟楼,Tongueless Belltower
+无舌钟顶,无舌钟顶,Tongueless Belfry
+熔渣城墙,熔渣城墙,Slag Ramparts
+绝壁古厩,绝壁古厩,Cliffside Old Stables
+炉心门前,炉心门前,Before the Hearth Gate
+归零母模,归零母模,Zeroed Master Mold
+杀穿淬火线，查验剑槽,杀穿淬火线，查验剑槽,Cut through the quench line and inspect the blade groove
+突围冷雨群骸，抵达钟楼,突围冷雨群骸，抵达钟楼,Break through the rain-drenched husks to the belltower
+下铸钟厅，夺取开门火钥,下铸钟厅，夺取开门火钥,Descend to the foundry hall and claim the fire-key
+逆攀钟顶，查验无舌真钟,逆攀钟顶，查验无舌真钟,Climb to the belfry and inspect the tongueless bell
+翻越城墙，击败炉风先驱,翻越城墙，击败炉风先驱,Scale the ramparts and defeat the Furnace-Wind Herald
+探访崖底古厩的战马鞍具,探访崖底古厩的战马鞍具,Search the cliffside stables for the warhorse tack
+迎战梦魇，在炉门前抉择,迎战梦魇，在炉门前抉择,Face the Nightmare and choose before the hearth gate
+越过俯首战马，斩碎炉约母模,越过俯首战马，斩碎炉约母模,Pass the bowing steed and shatter the Master Mold
+铸 钟 人,铸 钟 人,THE BELL-FOUNDER
+炉 风 先 驱,炉 风 先 驱,FURNACE-WIND HERALD
+护 门 战 马 · 梦 魇,护 门 战 马 · 梦 魇,GATE-STEED · NIGHTMARE
+司 炉 母 模 · 牧 火 回 声,司 炉 母 模 · 牧 火 回 声,MASTER MOLD · SHEPHERD ECHO
+现 在,现 在,NOW
+人 物,人 物,CAST
+名 词,名 词,TERMS
+重 看,重 看,REPLAY
+炉约,炉约,The Furnace Pact
+炉心,炉心,The Hearth Core
+火种,火种,The Ember Core
+守炉人,守炉人,Hearth-Keepers
+锈核,锈核,Rust Core
+余烬巢,余烬巢,Ember Nest
+真名残片,真名残片,True-Name Shard
+余烬骑士,余烬骑士,Ember Knight
+伊尔,伊尔,Yir
+刽子手,刽子手,Hearth Executioner
+灰卫,灰卫,Ash-Guard
+哈伦,哈伦,Hallen
+薇尔,薇尔,Veil
+梦魇,梦魇,Nightmare
+行 程 入 口,行 程 入 口,JOURNEY ENTRIES
+旅 程 档 案,旅 程 档 案,JOURNEY DOSSIER
+尚无结局,尚无结局,No Ending Yet
+重 温 序 章,重 温 序 章,REPLAY PROLOGUE
+再 入 某 章 · 从 该 章 入 口 出 发,再 入 某 章 · 从 该 章 入 口 出 发,RE-ENTER CHAPTER · START AT ENTRY
+序章 · 炉约与牧火,序章 · 炉约与牧火,Prologue · The Furnace Pact
+滚动字幕,滚动字幕,Credits
+假结局·还火,假结局·还火,False Ending · Return the Fire
+假结局·守炉,假结局·守炉,False Ending · Keep the Vigil
+拒燃·灭芯,拒燃·灭芯,Refusal · Snuff the Core
+真结局·破约,真结局·破约,True Ending · Break the Pact
+真名残片·壹｜第四十九号胸牌,真名残片·壹｜第四十九号胸牌,True-Name Fragment I | Chestplate No. 49
+真名残片·贰｜淬火试炼工单,真名残片·贰｜淬火试炼工单,True-Name Fragment II | Quenching Work Order
+真名残片·叁｜剪接牧火母盘,真名残片·叁｜剪接牧火母盘,True-Name Fragment III | Spliced Herding Master Disc
+真名残片·肆｜钟舌起爆图纸,真名残片·肆｜钟舌起爆图纸,True-Name Fragment IV | Bell-Tongue Detonator Blueprint
+真名残片·伍｜梦魇旧鞍铁誓,真名残片·伍｜梦魇旧鞍铁誓,True-Name Fragment V | Nightmare's Iron Saddle Oath

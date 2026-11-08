@@ -195,6 +195,7 @@ position = Vector2(150, 306)
 
 [node name="Spitter1" parent="Props" unique_id=1426501202 instance=ExtResource("12_spitter")]
 position = Vector2(812, 288)
+variant = &"scatter_spitter"
 aggro_range = 260.0
 
 [node name="Spitter2" parent="Props" unique_id=1079775903 instance=ExtResource("12_spitter")]
@@ -203,11 +204,13 @@ aggro_range = 140.0
 
 [node name="Scrapper1" parent="Props" unique_id=1590711696 instance=ExtResource("23_scrapper")]
 position = Vector2(930, 320)
+variant = &"armored_scrapper"
 patrol_range = 16.0
 aggro_range = 140.0
 
 [node name="GearShield1" parent="Props" unique_id=1913946978 instance=ExtResource("24_gearshield")]
 position = Vector2(1568, 320)
+variant = &"heavy_guard"
 patrol_range = 16.0
 aggro_range = 240.0
 alert_radius = 150.0

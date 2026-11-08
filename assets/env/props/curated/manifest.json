@@ -1,0 +1,424 @@
+{
+  "generator": "tools/art/curate_external.py",
+  "spec": "docs/art-spec.md 16-colour palette, binary alpha, 1x + 4x QHD + 6x UHD",
+  "items": [
+    {
+      "name": "barrel_cask",
+      "path": "res://assets/env/props/curated/barrel_cask.png",
+      "size": [
+        24,
+        30
+      ],
+      "frames": 1,
+      "frame_size": [
+        24,
+        30
+      ],
+      "anchor": "bottom",
+      "hanging": false,
+      "kind": "stone",
+      "note": "木桶/废液桶 16x20",
+      "source": "OpenGameArt - GothicVania Town (ansimuz)",
+      "license": "CC0",
+      "qhd": "qhd/env/props/curated/barrel_cask.png",
+      "uhd": "uhd/env/props/curated/barrel_cask.png",
+      "sha256": "2d04e990d6cde227"
+    },
+    {
+      "name": "control_terminal_a",
+      "path": "res://assets/env/props/curated/control_terminal_a.png",
+      "size": [
+        32,
+        30
+      ],
+      "frames": 1,
+      "frame_size": [
+        32,
+        30
+      ],
+      "anchor": "bottom",
+      "hanging": false,
+      "kind": "metal",
+      "note": "工业配电/控制箱 A 16x32",
+      "source": "OpenGameArt - Warped City (ansimuz)",
+      "license": "CC0",
+      "qhd": "qhd/env/props/curated/control_terminal_a.png",
+      "uhd": "uhd/env/props/curated/control_terminal_a.png",
+      "sha256": "a04762cca115fd66"
+    },
+    {
+      "name": "control_terminal_b",
+      "path": "res://assets/env/props/curated/control_terminal_b.png",
+      "size": [
+        17,
+        27
+      ],
+      "frames": 1,
+      "frame_size": [
+        17,
+        27
+      ],
+      "anchor": "bottom",
+      "hanging": false,
+      "kind": "metal",
+      "note": "工业配电/控制箱 B 24x32",
+      "source": "OpenGameArt - Warped City (ansimuz)",
+      "license": "CC0",
+      "qhd": "qhd/env/props/curated/control_terminal_b.png",
+      "uhd": "uhd/env/props/curated/control_terminal_b.png",
+      "sha256": "0ab4d9419ba6e0fe"
+    },
+    {
+      "name": "control_terminal_c",
+      "path": "res://assets/env/props/curated/control_terminal_c.png",
+      "size": [
+        62,
+        30
+      ],
+      "frames": 1,
+      "frame_size": [
+        62,
+        30
+      ],
+      "anchor": "bottom",
+      "hanging": false,
+      "kind": "metal",
+      "note": "工业配电/控制箱 C 16x24",
+      "source": "OpenGameArt - Warped City (ansimuz)",
+      "license": "CC0",
+      "qhd": "qhd/env/props/curated/control_terminal_c.png",
+      "uhd": "uhd/env/props/curated/control_terminal_c.png",
+      "sha256": "2b1dd46ebe656270"
+    },
+    {
+      "name": "crate_cargo",
+      "path": "res://assets/env/props/curated/crate_cargo.png",
+      "size": [
+        39,
+        35
+      ],
+      "frames": 1,
+      "frame_size": [
+        39,
+        35
+      ],
+      "anchor": "bottom",
+      "hanging": false,
+      "kind": "stone",
+      "note": "木箱 16x16",
+      "source": "OpenGameArt - GothicVania Town (ansimuz)",
+      "license": "CC0",
+      "qhd": "qhd/env/props/curated/crate_cargo.png",
+      "uhd": "uhd/env/props/curated/crate_cargo.png",
+      "sha256": "cd021b2960bef09b"
+    },
+    {
+      "name": "crate_stack_heavy",
+      "path": "res://assets/env/props/curated/crate_stack_heavy.png",
+      "size": [
+        73,
+        68
+      ],
+      "frames": 1,
+      "frame_size": [
+        73,
+        68
+      ],
+      "anchor": "bottom",
+      "hanging": false,
+      "kind": "stone",
+      "note": "堆叠箱堆 28x28",
+      "source": "OpenGameArt - GothicVania Town (ansimuz)",
+      "license": "CC0",
+      "qhd": "qhd/env/props/curated/crate_stack_heavy.png",
+      "uhd": "uhd/env/props/curated/crate_stack_heavy.png",
+      "sha256": "ceb3d147d9cadbac"
+    },
+    {
+      "name": "gargoyle_perch",
+      "path": "res://assets/env/props/curated/gargoyle_perch.png",
+      "size": [
+        39,
+        38
+      ],
+      "frames": 1,
+      "frame_size": [
+        39,
+        38
+      ],
+      "anchor": "bottom",
+      "hanging": false,
+      "kind": "stone",
+      "note": "盘踞石像鬼 39x38（教堂章/钟楼章）",
+      "source": "OpenGameArt - Misc Dark Fantasy Scenery (ettingrinder)",
+      "license": "CC0",
+      "qhd": "qhd/env/props/curated/gargoyle_perch.png",
+      "uhd": "uhd/env/props/curated/gargoyle_perch.png",
+      "sha256": "3161f29a38a0d1c8"
+    },
+    {
+      "name": "hanging_gibbet_cage",
+      "path": "res://assets/env/props/curated/hanging_gibbet_cage.png",
+      "size": [
+        32,
+        77
+      ],
+      "frames": 1,
+      "frame_size": [
+        32,
+        77
+      ],
+      "anchor": "top",
+      "hanging": true,
+      "kind": "metal",
+      "note": "吊顶铁笼（刑具/囚笼）32x77",
+      "source": "OpenGameArt - Misc Dark Fantasy Scenery (ettingrinder)",
+      "license": "CC0",
+      "qhd": "qhd/env/props/curated/hanging_gibbet_cage.png",
+      "uhd": "uhd/env/props/curated/hanging_gibbet_cage.png",
+      "sha256": "ae4e94c19336c972"
+    },
+    {
+      "name": "industrial_antenna",
+      "path": "res://assets/env/props/curated/industrial_antenna.png",
+      "size": [
+        22,
+        96
+      ],
+      "frames": 1,
+      "frame_size": [
+        22,
+        96
+      ],
+      "anchor": "bottom",
+      "hanging": false,
+      "kind": "metal",
+      "note": "通讯天线 24x48",
+      "source": "OpenGameArt - Warped City (ansimuz)",
+      "license": "CC0",
+      "qhd": "qhd/env/props/curated/industrial_antenna.png",
+      "uhd": "uhd/env/props/curated/industrial_antenna.png",
+      "sha256": "d2cfbba390a2599a"
+    },
+    {
+      "name": "industrial_power_cell",
+      "path": "res://assets/env/props/curated/industrial_power_cell.png",
+      "size": [
+        22,
+        28
+      ],
+      "frames": 1,
+      "frame_size": [
+        22,
+        28
+      ],
+      "anchor": "bottom",
+      "hanging": false,
+      "kind": "metal",
+      "note": "工业蓄电池/储能罐 22x28",
+      "source": "OpenGameArt - Rough Industrial Combat Props (reactorcore)",
+      "license": "CC0",
+      "qhd": "qhd/env/props/curated/industrial_power_cell.png",
+      "uhd": "uhd/env/props/curated/industrial_power_cell.png",
+      "sha256": "d7f5f63510ce3f3d"
+    },
+    {
+      "name": "ruined_stone_well",
+      "path": "res://assets/env/props/curated/ruined_stone_well.png",
+      "size": [
+        65,
+        65
+      ],
+      "frames": 1,
+      "frame_size": [
+        65,
+        65
+      ],
+      "anchor": "bottom",
+      "hanging": false,
+      "kind": "stone",
+      "note": "石井/下水道口 48x44",
+      "source": "OpenGameArt - GothicVania Town (ansimuz)",
+      "license": "CC0",
+      "qhd": "qhd/env/props/curated/ruined_stone_well.png",
+      "uhd": "uhd/env/props/curated/ruined_stone_well.png",
+      "sha256": "924b7859f5e54da2"
+    },
+    {
+      "name": "street_lamp_iron",
+      "path": "res://assets/env/props/curated/street_lamp_iron.png",
+      "size": [
+        35,
+        108
+      ],
+      "frames": 1,
+      "frame_size": [
+        35,
+        108
+      ],
+      "anchor": "bottom",
+      "hanging": false,
+      "kind": "metal",
+      "note": "铸铁街灯柱 16x48",
+      "source": "OpenGameArt - GothicVania Town (ansimuz)",
+      "license": "CC0",
+      "qhd": "qhd/env/props/curated/street_lamp_iron.png",
+      "uhd": "uhd/env/props/curated/street_lamp_iron.png",
+      "sha256": "bd81e8ff3e213eb2"
+    },
+    {
+      "name": "sword_in_boulder",
+      "path": "res://assets/env/props/curated/sword_in_boulder.png",
+      "size": [
+        27,
+        38
+      ],
+      "frames": 1,
+      "frame_size": [
+        27,
+        38
+      ],
+      "anchor": "bottom",
+      "hanging": false,
+      "kind": "metal",
+      "note": "石中残剑 27x38",
+      "source": "OpenGameArt - Misc Dark Fantasy Scenery (ettingrinder)",
+      "license": "CC0",
+      "qhd": "qhd/env/props/curated/sword_in_boulder.png",
+      "uhd": "uhd/env/props/curated/sword_in_boulder.png",
+      "sha256": "6a489b2465f7fe7f"
+    },
+    {
+      "name": "toxic_hazard_drum",
+      "path": "res://assets/env/props/curated/toxic_hazard_drum.png",
+      "size": [
+        23,
+        34
+      ],
+      "frames": 1,
+      "frame_size": [
+        23,
+        34
+      ],
+      "anchor": "bottom",
+      "hanging": false,
+      "kind": "metal",
+      "note": "毒液桶/辐射桶 23x34",
+      "source": "OpenGameArt - Rough Industrial Combat Props (reactorcore)",
+      "license": "CC0",
+      "qhd": "qhd/env/props/curated/toxic_hazard_drum.png",
+      "uhd": "uhd/env/props/curated/toxic_hazard_drum.png",
+      "sha256": "5873be42f0dd36f3"
+    },
+    {
+      "name": "tree_dead_gnarled",
+      "path": "res://assets/env/props/curated/tree_dead_gnarled.png",
+      "size": [
+        52,
+        128
+      ],
+      "frames": 1,
+      "frame_size": [
+        52,
+        128
+      ],
+      "anchor": "bottom",
+      "hanging": false,
+      "kind": "stone",
+      "note": "盘虬枯树 52x128",
+      "source": "OpenGameArt - Haunted Forest Trees (ettingrinder)",
+      "license": "CC0",
+      "qhd": "qhd/env/props/curated/tree_dead_gnarled.png",
+      "uhd": "uhd/env/props/curated/tree_dead_gnarled.png",
+      "sha256": "c670ca8b4e4080e2"
+    },
+    {
+      "name": "tree_dead_large",
+      "path": "res://assets/env/props/curated/tree_dead_large.png",
+      "size": [
+        66,
+        148
+      ],
+      "frames": 1,
+      "frame_size": [
+        66,
+        148
+      ],
+      "anchor": "bottom",
+      "hanging": false,
+      "kind": "stone",
+      "note": "枯死古树（大）66x148",
+      "source": "OpenGameArt - Haunted Forest Trees (ettingrinder)",
+      "license": "CC0",
+      "qhd": "qhd/env/props/curated/tree_dead_large.png",
+      "uhd": "uhd/env/props/curated/tree_dead_large.png",
+      "sha256": "3f3ffe9a9edfcf98"
+    },
+    {
+      "name": "tree_dead_slender",
+      "path": "res://assets/env/props/curated/tree_dead_slender.png",
+      "size": [
+        43,
+        128
+      ],
+      "frames": 1,
+      "frame_size": [
+        43,
+        128
+      ],
+      "anchor": "bottom",
+      "hanging": false,
+      "kind": "stone",
+      "note": "瘦枯树 43x128",
+      "source": "OpenGameArt - Haunted Forest Trees (ettingrinder)",
+      "license": "CC0",
+      "qhd": "qhd/env/props/curated/tree_dead_slender.png",
+      "uhd": "uhd/env/props/curated/tree_dead_slender.png",
+      "sha256": "7eab55fa77455d84"
+    },
+    {
+      "name": "tree_dead_tall",
+      "path": "res://assets/env/props/curated/tree_dead_tall.png",
+      "size": [
+        42,
+        148
+      ],
+      "frames": 1,
+      "frame_size": [
+        42,
+        148
+      ],
+      "anchor": "bottom",
+      "hanging": false,
+      "kind": "stone",
+      "note": "孤立立高枯树 42x148",
+      "source": "OpenGameArt - Haunted Forest Trees (ettingrinder)",
+      "license": "CC0",
+      "qhd": "qhd/env/props/curated/tree_dead_tall.png",
+      "uhd": "uhd/env/props/curated/tree_dead_tall.png",
+      "sha256": "8cce74296f6d285b"
+    },
+    {
+      "name": "wagon_wreck",
+      "path": "res://assets/env/props/curated/wagon_wreck.png",
+      "size": [
+        93,
+        75
+      ],
+      "frames": 1,
+      "frame_size": [
+        93,
+        75
+      ],
+      "anchor": "bottom",
+      "hanging": false,
+      "kind": "metal",
+      "note": "倾覆货车 48x32",
+      "source": "OpenGameArt - GothicVania Town (ansimuz)",
+      "license": "CC0",
+      "qhd": "qhd/env/props/curated/wagon_wreck.png",
+      "uhd": "uhd/env/props/curated/wagon_wreck.png",
+      "sha256": "2271d38e97402748"
+    }
+  ]
+}

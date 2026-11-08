@@ -54,8 +54,8 @@ const FLOAT_MIDS: Array[String] = [
 	"res://assets/env/float_mid_c.png",
 	"res://assets/env/float_mid_d.png",
 ]
-## 悬浮石台整体略偏冷灰，和草顶暖土在同一色板里拉开对比。
-const FLOAT_TONE := Color(0.82, 0.8, 0.95)
+## 悬浮石台是锈铁/石，不是薰衣草紫（用户反馈和墓园场景不搭）。
+const FLOAT_TONE := Color(1.06, 0.92, 0.72)
 ## 48×48 教堂石板：上 16px 带亮沿的板面，16–32px 是裂纹石身，下面是残缺底。
 const STONE_SLABS: Array[String] = [
 	"res://assets/env/slab_a.png",

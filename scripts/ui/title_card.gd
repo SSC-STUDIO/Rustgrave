@@ -11,6 +11,8 @@ const RIVET := Color("#FFC14A")
 
 ## 卡片本体的透明度倍率（1 = 标题屏档案卡原样；回看页的玻璃卡会调低，与外壳同一透明度）。
 var body_alpha := 1.0
+## 标题屏的行程档案不再画这张「硬边卡片」：它要和右侧那一列长在一起，只留一层软暗斑。
+var framed := true
 
 
 func _init() -> void:
@@ -18,6 +20,8 @@ func _init() -> void:
 
 
 func _draw() -> void:
+	if not framed:
+		return
 	var w := size.x
 	var h := size.y
 	var fill := Color(FILL.r, FILL.g, FILL.b, FILL.a * body_alpha)

@@ -67,11 +67,19 @@ static func is_gamepad() -> bool:
 	return _device == DEVICE_GAMEPAD
 
 
+## 手柄操作时（且非触屏模式）自动隐藏系统鼠标光标，避免光标悬停在画面中央遮挡像素场景；
+## 一旦移动或点击鼠标则立即恢复显示。
+static func should_hide_mouse_cursor() -> bool:
+	return _device == DEVICE_GAMEPAD and not TouchInput.wants_overlay()
+
+
 static func set_device(dev: StringName) -> void:
 	var next := DEVICE_GAMEPAD if dev == DEVICE_GAMEPAD else DEVICE_KEYBOARD
 	if _device == next:
 		return
 	_device = next
+	if DisplayServer.get_name() != "headless":
+		Input.set_mouse_mode(Input.MOUSE_MODE_HIDDEN if should_hide_mouse_cursor() else Input.MOUSE_MODE_VISIBLE)
 	if is_instance_valid(Settings):
 		Settings.changed.emit(&"keys")
 
@@ -90,10 +98,13 @@ static func notify_input(event: InputEvent) -> void:
 	elif event is InputEventMouseButton:
 		if (event as InputEventMouseButton).pressed:
 			set_device(DEVICE_KEYBOARD)
+	elif event is InputEventMouseMotion:
+		if (event as InputEventMouseMotion).relative.length_squared() >= 4.0:
+			set_device(DEVICE_KEYBOARD)
 
 
 static func pretty(raw: String) -> String:
-	return String(PRETTY.get(raw, raw))
+	return LocaleCatalog.translate(String(PRETTY.get(raw, raw)))
 
 
 static func pad_token_label(token: String) -> String:
@@ -101,7 +112,7 @@ static func pad_token_label(token: String) -> String:
 		return "—"
 	if token.begins_with("btn:"):
 		var idx := int(token.substr(4))
-		return String(PAD_BUTTON_NAMES.get(idx, "手柄%d" % idx))
+		return LocaleCatalog.translate(String(PAD_BUTTON_NAMES.get(idx, "手柄%d" % idx)))
 	if token.begins_with("axis:"):
 		var parts := token.split(":")
 		if parts.size() >= 3:
@@ -109,13 +120,13 @@ static func pad_token_label(token: String) -> String:
 			var dir := int(parts[2])
 			match axis:
 				JOY_AXIS_LEFT_X:
-					return "左摇杆左" if dir < 0 else "左摇杆右"
+					return LocaleCatalog.translate("左摇杆左" if dir < 0 else "左摇杆右")
 				JOY_AXIS_LEFT_Y:
-					return "左摇杆上" if dir < 0 else "左摇杆下"
+					return LocaleCatalog.translate("左摇杆上" if dir < 0 else "左摇杆下")
 				JOY_AXIS_RIGHT_X:
-					return "右摇杆左" if dir < 0 else "右摇杆右"
+					return LocaleCatalog.translate("右摇杆左" if dir < 0 else "右摇杆右")
 				JOY_AXIS_RIGHT_Y:
-					return "右摇杆上" if dir < 0 else "右摇杆下"
+					return LocaleCatalog.translate("右摇杆上" if dir < 0 else "右摇杆下")
 				JOY_AXIS_TRIGGER_LEFT:
 					return "LT"
 				JOY_AXIS_TRIGGER_RIGHT:
@@ -141,7 +152,7 @@ static func gamepad_label(action: StringName) -> String:
 
 
 static func action_name(action: StringName) -> String:
-	return String(ACTION_NAMES.get(action, String(action)))
+	return LocaleCatalog.translate(String(ACTION_NAMES.get(action, String(action))))
 
 
 ## InputMap 里 action 的其余键盘键（箭头、K 之类 Settings 不改的备用键），

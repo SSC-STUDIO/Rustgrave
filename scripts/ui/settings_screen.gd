@@ -96,6 +96,8 @@ class ReadoutCell:
 ## 提示开关等没有专属接口的选项走 Settings.value；键名与各系统约定一致。
 const OPT_FULLSCREEN := &"fullscreen"
 const OPT_SMOOTHING := &"pixel_smoothing"
+const LOCALE_CODES: Array[String] = ["zh_CN", "en"]
+const LOCALE_LABELS: Array[String] = ["简体中文", "English"]
 var _display_choices: Dictionary = {}
 
 var _root: Control
@@ -378,6 +380,7 @@ func _build_display_page(host: Control) -> Control:
 	page.add_child(_display_choice(&"resolution", "窗 口 分 辨 率"))
 	page.add_child(_display_choice(&"display_fit", "缩 放 策 略"))
 	page.add_child(_display_choice(&"vsync", "垂 直 同 步"))
+	page.add_child(_display_choice(&"locale", "语 言"))
 	page.add_child(_toggle_row(OPT_FULLSCREEN, "全 屏"))
 	page.add_child(_toggle_row(OPT_SMOOTHING, "像 素 平 滑"))
 	page.add_child(_slider_row(&"shake", "震 屏 强 度"))
@@ -403,6 +406,10 @@ func _display_choice(id: StringName, title: String) -> Control:
 		for text in ["等比自适应", "扩展视野", "整数像素"]:
 			choice.add_item(text)
 		choice.select(int(Settings.value(id, DisplayFit.FitMode.INTEGER)))
+	elif id == &"locale":
+		for text in LOCALE_LABELS:
+			choice.add_item(text)
+		choice.select(maxi(0, LOCALE_CODES.find(Settings.locale())))
 	else:
 		choice.add_item("关")
 		choice.add_item("开")
@@ -422,6 +429,9 @@ func _on_display_selected(index: int, id: StringName) -> void:
 			DisplayFit.apply_fit_mode(index as DisplayFit.FitMode, null, true)
 		&"vsync":
 			DisplayFit.apply_vsync(index == 1)
+		&"locale":
+			if index >= 0 and index < LOCALE_CODES.size():
+				Settings.set_locale(LOCALE_CODES[index], true)
 
 
 func _build_assist_page(host: Control) -> Control:
@@ -674,7 +684,30 @@ func _sync_all() -> void:
 		_sync_slider(id)
 	for id in _toggles:
 		_sync_toggle(id)
+	_sync_locale_choice()
+	_refresh_locale_texts()
 	_sync_keys()
+
+
+func _sync_locale_choice() -> void:
+	var choice := _display_choices.get(&"locale") as OptionButton
+	if choice == null:
+		return
+	var idx := maxi(0, LOCALE_CODES.find(Settings.locale()))
+	if choice.selected != idx:
+		choice.select(idx)
+
+
+func _refresh_locale_texts() -> void:
+	for i in _tab_buttons.size():
+		if i < TAB_TITLES.size():
+			_tab_buttons[i].text = LocaleCatalog.translate(TAB_TITLES[i])
+	if _back != null:
+		_back.text = LocaleCatalog.translate("返 回")
+	if _reset_keys != null:
+		_reset_keys.text = LocaleCatalog.translate("恢复默认键位")
+	if _page_caption != null and _tab >= 0 and _tab < TAB_TITLES.size():
+		_page_caption.text = LocaleCatalog.translate(TAB_TITLES[_tab]).replace(" ", "")
 
 
 func _slider_percent(id: StringName) -> float:
@@ -715,6 +748,11 @@ func _sync_toggle(id: StringName) -> void:
 
 func _sync_keys() -> void:
 	for action in _key_caps:
+		var btn := _key_buttons.get(action) as Button
+		if btn != null:
+			var name_lbl := btn.get_node_or_null("Content/Name") as Label
+			if name_lbl != null:
+				name_lbl.text = KeyLabels.action_name(action)
 		var cap := _key_caps[action] as Label
 		if action == _capturing:
 			cap.text = "按下新按键…"
@@ -761,6 +799,10 @@ func _on_setting_changed(key: StringName) -> void:
 	if _building or _root == null:
 		return
 	if key == &"keys":
+		_sync_keys()
+	elif key == &"locale":
+		_sync_locale_choice()
+		_refresh_locale_texts()
 		_sync_keys()
 	elif _sliders.has(key):
 		_sync_slider(key)
@@ -1124,6 +1166,10 @@ func _step_tab(step: int) -> void:
 
 func slider_for(id: StringName) -> HSlider:
 	return _sliders.get(id) as HSlider
+
+
+func choice_for(id: StringName) -> OptionButton:
+	return _display_choices.get(id) as OptionButton
 
 
 func toggle_for(id: StringName) -> Button:

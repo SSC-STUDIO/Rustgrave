@@ -49,6 +49,11 @@ const TABLE := {
 		"pip": Color(0.55, 1.0, 0.5),
 		"props": {"burst": 3, "spread_deg": 15.0, "shoot_interval": 2.7, "projectile_speed": 128.0},
 	},
+	&"screeching_demon": {
+		"base": &"flying_demon", "label": "尖啸魔", "hp": 2,
+		"tint": Color(1.14, 0.98, 0.72), "pip": Color(1.0, 0.84, 0.35),
+		"props": {"fly_speed": 62.0, "swoop_speed": 150.0, "aggro_range": 280.0},
+	},
 	&"exploder_skeleton": {
 		"base": &"skeleton", "label": "爆裂骸骨", "hp": 2,
 		"tint": Color(1.3, 0.86, 0.72), "pip": Color(1.0, 0.36, 0.25), "blast": true,

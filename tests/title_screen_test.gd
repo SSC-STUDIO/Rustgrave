@@ -1,6 +1,7 @@
 extends TestCase
 ## 标题屏版式回归（灯标版）：菜单是左下一列刻字（行动 / 模式 / 系统 / 离开
-## 四组、七行、每行 52px 触控高度），光标是 LampCursor 那盏吊灯；右侧是旅程标尺 +
+## 四组、七行、每行 52px 触控高度；系统组三行是机器上的实体机件，见
+## test_system_rows_are_machine_parts_not_text），光标是 LampCursor 那盏吊灯；右侧是旅程标尺 +
 ## 数据片（悬停 / Tab 展开完整档案）、
 ## 底部是打字机墓志与页脚；所有区块在 1280x720 / 1920x1080 / 非 16:9 窗口里互不重叠、
 ## 都落在内容矩形内。异形板（menu_plate.gd）仍服务暂停菜单等其它屏，这里一并守住它。
@@ -140,7 +141,8 @@ func test_rail_stays_clear_of_the_keyart_center() -> void:
 		var box: Rect2 = title.design_rect(epitaph)
 		ok(box.position.x > TitleScreen.EPITAPH_RECT.position.x - 1.0, "墓志落在墓志区内（避开左侧菜单）")
 		ok(box.position.y > 360.0, "墓志在画面下半边")
-		ok(box.end.x <= TitleScreen.JOURNEY_X + 1.0, "墓志右端停在旅程列之前")
+		ok(box.position.x > 640.0, "墓志在右下角")
+		ok(box.end.x <= 1208.0, "墓志不越过内容右缘")
 
 	title.queue_free()
 	await get_tree().process_frame
@@ -291,6 +293,105 @@ func test_quit_plays_an_exit_sequence_and_can_be_skipped() -> void:
 	await get_tree().process_frame
 
 
+## 系统组是 TitleWorld 里的桥头机务台：三行菜单只是输入代理，视觉在活景里；
+## 三块铭牌上的字是投影上去的 UI Label（随视差/相机呼吸整像素移动）。
+func test_system_rows_are_board_proxies() -> void:
+	var title: TitleScreen = await _open_title()
+	title._skip_intro()
+	var expected := {
+		&"settings": TitleMachineStation.Kind.GEAR,
+		&"controls": TitleMachineStation.Kind.MANUAL,
+		&"quit": TitleMachineStation.Kind.VALVE,
+	}
+	for item in _items(title):
+		var row := item as MenuItem
+		if expected.has(row.id):
+			eq(row.machine_kind, int(expected[row.id]), "%s 是机务行" % row.id)
+			ok(row.get_node_or_null("MachinePart") == null, "%s 不在 UI 层画机件" % row.id)
+			eq(row.mouse_filter, Control.MOUSE_FILTER_IGNORE, "%s 的鼠标命中交给世界" % row.id)
+			ok(row.custom_minimum_size.y >= MenuItem.HEIGHT, "%s 行高仍是触控下限" % row.id)
+		else:
+			eq(row.machine_kind, -1, "%s 仍是刻字行" % row.id)
+	var world := title.world()
+	ok(world != null, "活景存在")
+	if world == null:
+		title.queue_free()
+		return
+	var board := world.station() as TitleMachineStation
+	ok(board != null, "桥头机务台存在")
+	if board != null:
+		eq(board.get_parent().name, "MassLeft", "机务台挂在宿主钢板上（同视差）")
+		eq(title._station_labels.size(), 3, "三块铭牌各有一个投影标签")
+		ok(title.get_node_or_null("StationLabels") != null, "投影标签挂在 UI 层")
+	title.queue_free()
+	await get_tree().process_frame
+
+
+## 机务台在活景里：聚焦时齿轮换到另一帧（转得更快）；铭牌字钉在世界的锚点上。
+func test_board_focus_spins_and_labels_follow() -> void:
+	var title: TitleScreen = await _open_title()
+	title._skip_intro()
+	var world := title.world()
+	var board := world.station() as TitleMachineStation if world != null else null
+	ok(board != null, "机务台存在")
+	if board == null:
+		title.queue_free()
+		return
+	board.set_focus(-1)
+	board.advance(0.5)
+	var idle_frame := board.gear_frame()
+	board.set_focus(0)
+	board.advance(0.5)
+	ok(board.gear_frame() != idle_frame, "灯照过来后齿轮换到另一帧（转得更快）")
+	title._update_station_labels()
+	for i in 3:
+		var centre := title._world_to_design(board.name_anchor(i))
+		var label: Label = title._station_labels[i]
+		almost(label.position.x + label.size.x * 0.5, centre.x, 1.5, "铭牌 %d 的字在锚点上" % i)
+		almost(label.position.y + label.size.y * 0.5, centre.y, 1.5, "铭牌 %d 的字在中线上" % i)
+	title.queue_free()
+	await get_tree().process_frame
+
+
+## 指针反投影：点世界里的齿轮 = 选「设置」，点阀轮 = 选「离开」；视差移动后仍命中。
+func test_station_pointer_hits_world_mounts() -> void:
+	var title: TitleScreen = await _open_title()
+	title._skip_intro()
+	var world := title.world()
+	var board := world.station() as TitleMachineStation if world != null else null
+	ok(board != null, "机务台存在")
+	if board == null:
+		title.queue_free()
+		return
+	world.set_pointer(Vector2(1.0, 1.0))
+	await get_tree().process_frame
+	await get_tree().process_frame
+	eq(title._station_kind_at(title._world_to_design(board.anchor(0))), 0, "指针落在齿轮上命中设置")
+	eq(title._station_kind_at(title._world_to_design(board.anchor(2))), 2, "指针落在阀轮上命中离开")
+	title.queue_free()
+	await get_tree().process_frame
+
+
+## 确认「离开锈墓」= 先把世界里的阀轮拧死（炉压灯灭、法兰泄汽），再走原来的退场。
+func test_quit_closes_the_fuel_valve_before_the_exit() -> void:
+	var title: TitleScreen = await _open_title()
+	title.quit_on_finish = false
+	var world := title.world()
+	var board := world.station() as TitleMachineStation if world != null else null
+	ok(board != null, "机务台存在")
+	if board == null:
+		title.queue_free()
+		return
+	ok(not board.engaged, "还没确认时阀轮是开的")
+	title._on_chosen(&"quit")
+	await get_tree().process_frame
+	ok(board.engaged, "确认离开后阀轮拧死")
+	ok(title.is_quitting(), "阀关完照常进入退场")
+	title._finish_quit()
+	title.queue_free()
+	await get_tree().process_frame
+
+
 ## 退场：吊灯一盏盏熄灭，活景自己暗下去（只剩巨剑剪影），而不是被一块黑幕盖掉。
 func test_quit_puts_the_lanterns_out_one_by_one() -> void:
 	# 中期存档：第三幕，四盏吊灯亮着
@@ -360,7 +461,7 @@ func test_dossier_has_placeholders_without_a_save() -> void:
 	var trials := title.find_child("DossierTrials", true, false) as Label
 	ok(trials != null and trials.text.contains("未踏足"))
 	var arena := title.find_child("DossierArena", true, false) as Label
-	ok(arena != null and arena.text == "3D场景试演", "3D原型不展示尚不存在的胜场")
+	ok(arena != null and arena.text == "炉前演武", "演武模式不展示尚不存在的胜场")
 	ok(title.find_child("ChipArena", true, false) == null, "竞技场不再折成芯片")
 	ok(title.find_child("ChipTrials", true, false) == null, "试炼不再折成芯片")
 	var legacy := ConfigFile.new()
@@ -371,14 +472,14 @@ func test_dossier_has_placeholders_without_a_save() -> void:
 	await get_tree().process_frame
 	title = await _open_title()
 	arena = title.find_child("DossierArena", true, false) as Label
-	ok(arena != null and arena.text == "3D场景试演", "旧2.5D记录不混入3D场景")
+	ok(arena != null and arena.text == "炉前演武", "旧2.5D记录不混入演武场景")
 	legacy.set_value("meta", "wins", 7)
 	legacy.save(arena_path)
 	title.queue_free()
 	await get_tree().process_frame
 	title = await _open_title()
 	arena = title.find_child("DossierArena", true, false) as Label
-	ok(arena != null and arena.text == "3D场景试演", "旧2.5D胜场不冒充3D战绩")
+	ok(arena != null and arena.text == "炉前演武", "旧2.5D胜场不冒充演武战绩")
 	var chapter := title.find_child("JourneyChapter", true, false) as Label
 	ok(chapter != null and chapter.text.contains("尚无旅程"), "旅程列的章节行有占位")
 	var gauge := title.find_child("JourneyGauge", true, false) as TitleGauge
@@ -481,7 +582,8 @@ func test_tab_pins_and_unpins_the_full_dossier() -> void:
 
 
 ## 排版约束：左下"离开锈墓"和底部墓志在同一条中心线上（屏幕底部的两个重音）。
-func test_quit_aligns_with_epitaph() -> void:
+## 离开行仍是最后一格（中心 640）；墓志已按反馈挪到右下角，不再和它同基线。
+func test_quit_row_center_and_epitaph_bottom_right() -> void:
 	var title: TitleScreen = await _open_title()
 	var menu := title.get_node("Menu") as MenuList
 	var epitaph := title.get_node_or_null("Inscription/EpitaphRow/Epitaph") as Label
@@ -489,9 +591,11 @@ func test_quit_aligns_with_epitaph() -> void:
 	if epitaph != null:
 		var quit_item: MenuItem = menu.items()[menu.items().size() - 1]
 		var quit_center := title.design_rect(quit_item).get_center().y
-		var ep_center := title.design_rect(epitaph).get_center().y
-		almost(quit_center, ep_center, 2.0, "离开锈墓与墓志同基线")
-		almost(quit_center, TitleScreen.QUIT_CENTER_Y, 1.0, "基线就是设计里的 640")
+		var ep := title.design_rect(epitaph)
+		almost(quit_center, TitleScreen.QUIT_CENTER_Y, 1.0, "离开行中心仍是设计里的 640")
+		ok(ep.position.x > 640.0 and ep.position.y > 650.0, "墓志在右下角 %s" % ep)
+		ok(ep.end.y <= 688.0, "墓志不压页脚")
+		ok(ep.end.x <= 988.0, "墓志避开右下角的版本按钮")
 	title.queue_free()
 	await get_tree().process_frame
 
@@ -768,8 +872,8 @@ func test_epitaph_clears_recap_button() -> void:
 		title._update_epitaph(TitleScreen.EPITAPH_CHAR * 40.0)
 		var ep := title.design_rect(epitaph)
 		var rc := title.design_rect(recap)
-		ok(ep.end.x <= rc.position.x - 8.0,
-				"墓志右端 %.0f 与回看条左端 %.0f 至少留 8px" % [ep.end.x, rc.position.x])
+		ok(not ep.intersects(rc),
+				"墓志与回看条不相交（%s vs %s）" % [ep, rc])
 	title.queue_free()
 	await get_tree().process_frame
 
@@ -858,9 +962,8 @@ func test_lamp_cursor_dimensions_and_halo() -> void:
 	await get_tree().process_frame
 
 
-## T5 + B2: 页脚渐变暗斑（截止在熔河上方）与完整署名（全员 + 字体，≥4.5:1 暖灰）。
-## 旧版为了 35 字上限删掉了作者/字体名；现在完整列出，并用字宽证明最后一位没被省略号吃掉。
-func test_footer_shade_and_complete_credits() -> void:
+## T5: 页脚渐变暗斑（截止在熔河上方）+ 导航提示；致谢行按用户要求整行删除，不再出现在标题上。
+func test_footer_shade_has_no_credits_line() -> void:
 	var original_scale := Settings.assist(&"text_scale")
 	Settings.set_value(&"text_scale", 1.0, false)
 	var title: TitleScreen = await _open_title()
@@ -871,37 +974,21 @@ func test_footer_shade_and_complete_credits() -> void:
 		ok(shade.position.y <= 660.0, "暗渐变顶端截止在熔河上方 (y=%.0f <= 660)" % shade.position.y)
 		ok(shade.position.y + shade.size.y >= 716.0, "暗渐变覆盖整个页脚高度")
 		ok(shade.mouse_filter == Control.MOUSE_FILTER_IGNORE, "FooterShade 忽略鼠标事件")
-	var credits := title.find_child("Credits", true, false) as Label
-	ok(credits != null, "致谢文本存在")
+	var credits := title.find_child("Credits", true, false)
+	ok(credits == null, "底部署名行已删除（用户明确要求，不再出现在标题上）")
 	var hint := title.find_child("FooterHint", true, false) as Label
 	ok(hint != null, "导航提示存在")
-	if credits != null:
-		eq(credits.text, TitleScreen.CREDITS, "页脚列的是完整署名")
-		for name in ["ansimuz", "aamatniekss", "Kronovi", "CodeManu", "Kenney", "Jacquard 24"]:
-			ok(credits.text.contains(name), "署名包含 %s" % name)
-		ok(credits.text.contains("Jacquard 24"), "最后一位署名 Jacquard 24 在文案里")
-		eq(credits.get_theme_color("font_color"), TitleScreen.CREDITS_INK,
-				"署名叫暖灰，不是压暗的灰（对比度 ≥4.5:1）")
-		var credits_rect := title.design_rect(credits)
-		# 没有被省略号截断：整串字形宽度放得进标签（最后一位 Jacquard 24 的右缘也在标签内）。
-		var font := credits.get_theme_font(&"font")
-		var font_size := credits.get_theme_font_size(&"font_size")
-		var glyph_w := 0.0
-		if font != null:
-			glyph_w = font.get_string_size(credits.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
-		ok(glyph_w <= credits_rect.size.x + 0.5,
-				"整串字形宽 %.0f 放得进署名条 %.0f：最后一位没被省略" % [glyph_w, credits_rect.size.x])
-		# 设计空间里：署名右端 < 页脚提示左端（band 坐标 736，绝对坐标 72+736=808）。
+	if hint != null:
+		ok(hint.text != "", "页脚仍然给操作提示")
 		var hint_rect := title.design_rect(hint)
-		ok(credits_rect.end.x < hint_rect.position.x + 0.5,
-				"署名右端 %.0f 停在导航提示左端 %.0f 之前" % [credits_rect.end.x, hint_rect.position.x])
-		ok(credits_rect.end.x < TitleScreen.FOOTER_RECT.position.x + 736.0 + 0.5, "署名右端 < 736（band 坐标）")
+		ok(hint_rect.position.x >= TitleScreen.FOOTER_RECT.position.x + 640.0,
+				"导航提示停在页脚右侧（x=%.0f）" % hint_rect.position.x)
 	Settings.set_value(&"text_scale", original_scale, false)
 	title.queue_free()
 	await get_tree().process_frame
 
 
-## 光源预算：UI 层不增加任何 PointLight2D，TitleWorld 光源不超过预算 8。
+## 光源预算：UI 层不增加任何 PointLight2D，TitleWorld 光源不超过预算 9。
 func test_ui_light_budget_has_zero_point_lights() -> void:
 	var title: TitleScreen = await _open_title()
 	var ui_lights: Array[Node] = []
@@ -911,7 +998,7 @@ func test_ui_light_budget_has_zero_point_lights() -> void:
 			ui_lights.append(light)
 	eq(ui_lights.size(), 0, "TitleScreen UI 层中不新增任何 PointLight2D 节点 (当前 %d)" % ui_lights.size())
 	if world != null and world.has_method(&"light_count"):
-		ok(world.light_count() <= TitleWorld.MAX_LIGHTS, "TitleWorld 光源不超过预算 8 (当前 %d)" % world.light_count())
+		ok(world.light_count() <= TitleWorld.MAX_LIGHTS, "TitleWorld 光源不超过预算 %d (当前 %d)" % [TitleWorld.MAX_LIGHTS, world.light_count()])
 	title.queue_free()
 	await get_tree().process_frame
 
@@ -973,7 +1060,7 @@ func test_footer_labels_fit_at_every_supported_text_scale() -> void:
 		Settings.set_value(&"text_scale", 1.35 if text_scale < 1.35 else 0.85, false)
 		Settings.set_value(&"text_scale", text_scale, false)
 		await flush(3)
-		for node_name in ["Credits", "FooterHint"]:
+		for node_name in ["FooterHint"]:
 			var label := title.get_node("CreditBand/" + node_name) as Label
 			var rect := title.design_rect(label)
 			ok(TitleScreen.FOOTER_RECT.encloses(rect),
@@ -1341,7 +1428,8 @@ func test_seal_hold_cancels_early_and_completes() -> void:
 	title._update_seal_hold(TitleScreen.SEAL_HOLD_TIME + 0.02)
 	await get_tree().process_frame
 	ok(not title.confirm_open(), "按满后确认信收起")
-	ok(char_select.is_open(), "按满后进入角色选择")
+	ok(not char_select.is_open(), "按满后直接启程（唯一角色，不再打开角色选择）")
+	ok(bool(title.get("_started")), "唯一角色：新旅程已开始")
 	title.queue_free()
 	await get_tree().process_frame
 	_end_recap_env(saved)
@@ -1385,10 +1473,11 @@ func test_title_blocks_do_not_overlap_at_three_text_scales() -> void:
 		if masthead_column != null:
 			var col := title.design_rect(masthead_column)
 			ok(col.end.y <= TitleScreen.RAIL_TOP, "字标列底不压菜单顶 @%.2f (%.0f)" % [text_scale, col.end.y])
-		# 墓志：字号封顶 30、底边停在 656。
+		# 墓志：字号封顶 26、底边停在 EPITAPH_RECT 的下沿（右下角）。
 		var epitaph := title.find_child("Epitaph", true, false) as Control
-		ok(epitaph.get_theme_font_size("font_size") <= 30, "墓志字号封顶 30 @%.2f" % text_scale)
-		almost(title.design_rect(epitaph).end.y, 656.0, 1.0, "墓志底边停在 656 @%.2f" % text_scale)
+		ok(epitaph.get_theme_font_size("font_size") <= 26, "墓志字号封顶 26 @%.2f" % text_scale)
+		almost(title.design_rect(epitaph).end.y, TitleScreen.EPITAPH_RECT.end.y, 1.0,
+				"墓志底边停在右下角条底 @%.2f" % text_scale)
 		# 档案卡：135% 收紧行距、底注封顶，内容最小高不超过卡身。
 		var dossier := title.find_child("Dossier", true, false) as Control
 		var contents := title._dossier_contents as Control
@@ -1464,6 +1553,10 @@ func test_menu_rows_use_hand_cursor_and_lamp_underline() -> void:
 	title._skip_intro()
 	var items := _items(title)
 	for i in items.size():
+		if items[i].machine_kind >= 0:
+			# 机务行的鼠标命中在世界里的机务台上，UI 行本身不收鼠标。
+			eq(items[i].mouse_default_cursor_shape, Control.CURSOR_ARROW, "第 %d 行（机务）不收鼠标" % i)
+			continue
 		var expected := Control.CURSOR_ARROW if items[i].disabled else Control.CURSOR_POINTING_HAND
 		eq(items[i].mouse_default_cursor_shape, expected, "第 %d 行光标形状（禁用=%s）" % [i, items[i].disabled])
 	# 禁用行改状态后光标跟着变（_refresh 同步，不是构造时定死）。

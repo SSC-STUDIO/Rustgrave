@@ -59,6 +59,10 @@ func on_room_entered(_host: Node2D, p_room_id: String) -> void:
 			GameEvents.voice_triggered.emit("s1_r6_heart", false)
 
 
+const OpeningDoorScript := preload("res://scripts/levels/stage01_opening_door.gd")
+const StartForegroundScript := preload("res://scripts/levels/stage01_foreground.gd")
+
+
 func build_room(host: Node2D, p_room_id: String) -> void:
 	match p_room_id:
 		"S1":
@@ -90,9 +94,25 @@ func _build_s1(host: Node2D) -> void:
 	prop(host, "grave_cross", Vector2(336.0, FLOOR_Y))
 	prop(host, "stone_1", Vector2(412.0, FLOOR_Y))
 	prop(host, "statue", Vector2(616.0, FLOOR_Y))
+	# 起点房不是光板：西侧补一棵矮树与一丛灌木，尺度/色温与东侧那棵错开，避免重复感。
+	foliage(host, "tree_2_px", Vector2(120.0, FLOOR_Y), 1.05, true, Color(0.78, 0.82, 0.76))
+	foliage(host, "bush_l_px", Vector2(178.0, FLOOR_Y), 0.92, false, Color(0.70, 0.78, 0.68))
 	foliage(host, "tree_1_px", Vector2(688.0, FLOOR_Y), 1.0, true, Color(0.75, 0.78, 0.72))
 
+	# ICEY 式开场：西墙一整块巨大的铁门，玩家从门里出来（门半开、里面透出炉火）。
+	var door := OpeningDoorScript.new()
+	door.name = "OpeningDoor"
+	door.z_index = -6
+	host.add_child(door)
+	# 前景层：脚下粗铁管 + 右上断链，给起点房一点纵深压叠。
+	var fg := StartForegroundScript.new()
+	fg.name = "StartForeground"
+	fg.z_index = 40
+	host.add_child(fg)
 	guide_arrow(host, "ArrowEast", Vector2(760.0, FLOOR_Y - 56.0), GuideArrow.Dir.RIGHT, "前进", true)
+	# 起点房也有活物：一只在余烬巢与东侧闸门之间巡走的疾行碎铁犬。
+	enemy(host, "WakeHound", "scrapper", Vector2(646.0, FLOOR_Y),
+			{"variant": &"swift_scrapper", "patrol_range": 36.0, "aggro_range": 130.0})
 	touch_gate_east(host, "S2", "west")
 
 
@@ -105,11 +125,20 @@ func _build_s2(host: Node2D) -> void:
 
 	# 弹反教学残魂 + 熔热核（kiln_core）+ 热锻锈门
 	enemy(host, "ParrySpitter", "spitter", Vector2(488.0, FLOOR_Y))
+	# 墓园不是只有一只喷吐者：东侧补一只疾行碎铁犬、一只重盾卫和一只尖啸魔，
+	# 三种读招节奏（扑咬 / 齐射+盾 / 俯冲），让同一段路不再只面对一种敌人。
+	enemy(host, "AshHound", "scrapper", Vector2(720.0, FLOOR_Y),
+			{"variant": &"swift_scrapper", "patrol_range": 40.0})
+	enemy(host, "RustGuard", "gear_shield", Vector2(980.0, FLOOR_Y),
+			{"variant": &"heavy_guard", "patrol_range": 24.0, "alert_radius": 150.0})
+	enemy(host, "Screech", "flying_demon", Vector2(600.0, FLOOR_Y - 130.0),
+			{"variant": &"screeching_demon"})
 	pickup(host, "KilnCorePickup", Vector2(592.0, FLOOR_Y - 52.0), &"kiln_core")
 	rusty_gate(host, "KilnGate", Vector2(716.0, FLOOR_Y - 64.0))
 
 	prop(host, "grave_cross", Vector2(180.0, FLOOR_Y))
 	prop(host, "bones", Vector2(664.0, FLOOR_Y))
+	foliage(host, "tree_2_px", Vector2(844.0, FLOOR_Y), 1.2, true, Color(0.72, 0.78, 0.70))
 	guide_arrow(host, "ArrowEast", Vector2(796.0, FLOOR_Y - 56.0), GuideArrow.Dir.RIGHT, "热锻破门", true)
 	touch_gate_east(host, "S3", "west")
 

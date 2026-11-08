@@ -72,9 +72,11 @@ func test_beat_sheet_fits_the_budget_and_uses_only_known_step_kinds() -> void:
 		elif step.get("kind", "") == "board":
 			boards.append(String(step.get("id", "")))
 	eq(captions, Opening.LINES, "situation, sword, echo, anomaly, goal, route, obstacle — in that order")
-	eq(boards, [Opening.PROLOGUE_ID], "the world is told by the prologue storyboard, once, before the knight wakes")
+	eq(boards, [Opening.PRIMER_ID, Opening.PROLOGUE_ID],
+			"the world primer runs first, then the prologue storyboard, once, before the knight wakes")
+	ok(Boards.has(Opening.PRIMER_ID), "the world primer storyboard exists")
 	ok(Boards.has(Opening.PROLOGUE_ID), "the prologue storyboard exists")
-	var in_level := seconds - Boards.seconds_of(Opening.PROLOGUE_ID)
+	var in_level := seconds - Boards.seconds_of(Opening.PRIMER_ID) - Boards.seconds_of(Opening.PROLOGUE_ID)
 	ok(in_level <= Opening.MAX_IN_LEVEL_SECONDS,
 			"the in-level part is short now (%.1fs, budget %.1fs)" % [in_level, Opening.MAX_IN_LEVEL_SECONDS])
 	eq(Opening.LINES.size(), 7, "seven beats: wake, sword, echo, anomaly, goal, route, obstacle")
@@ -346,9 +348,16 @@ func test_rise_pose_and_dolly_are_restored_by_every_exit() -> void:
 	almost(cam.zoom.x, GameCamera.ZOOM, 0.001, "zoom is back to 1x")
 	Opening.reset()
 
-	# Exit 2: run past the stand-up and the pull-back, then skip.
+	# Exit 2: 先跳过世界序章 + 序章两块 board，再跑过起身与后拉。
 	SaveData.flags.clear()
 	ok(Opening.try_start(player, nest))
+	for _i in 400:
+		if real.visible:
+			break
+		# 只在 board 播放时跳过；关内段落要自然跑，别把起身/后拉也按掉。
+		if Director.board_active():
+			_accept()
+		await flush(2)
 	await wait_until(func() -> bool: return real.visible, 200)
 	ok(real.visible, "the knight stands up on his own and the real sprite returns")
 	await wait_until(func() -> bool: return arena.get_node_or_null("OpeningDolly") != null, 400)

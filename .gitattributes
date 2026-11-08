@@ -1,0 +1,56 @@
+# Normalize all text files to LF in the index and working tree so dual-OS
+# (Windows / Linux) checkouts on shared drives never produce CRLF diff noise.
+* text=auto eol=lf
+
+# Godot project & source files
+*.gd text eol=lf
+*.gdshader text eol=lf
+*.tscn text eol=lf
+*.tres text eol=lf
+*.godot text eol=lf
+*.import text eol=lf
+*.uid text eol=lf
+*.cfg text eol=lf
+*.gdignore text eol=lf
+
+# Scripts, docs & config
+*.md text eol=lf
+*.json text eol=lf
+*.py text eol=lf
+*.ps1 text eol=lf
+*.cjs text eol=lf
+*.js text eol=lf
+*.txt text eol=lf
+*.xml text eol=lf
+*.svg text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.tmx text eol=lf
+*.url text eol=lf
+*.log text eol=lf
+.gitignore text eol=lf
+.gitattributes text eol=lf
+.zcodeignore text eol=lf
+
+# Binary assets
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.psd binary
+*.ogg binary
+*.wav binary
+*.mp3 binary
+*.ttf binary
+*.otf binary
+*.woff binary
+*.woff2 binary
+*.glb binary
+*.gltf binary
+*.swf binary
+*.pck binary
+*.exe binary
+*.dll binary
+*.so binary

@@ -4,9 +4,9 @@ extends RefCounted
 
 const WORLD_SIZE := Vector2i(640, 360)
 const UI_SIZE := Vector2i(1280, 720)
-## Four physical samples per world unit at QHD; cap at QHD on 4K displays.
+## Physical samples per world unit. 4 = QHD (2560x1440), 6 = 4K (3840x2160).
 ## size_2d_override preserves camera framing, input and every gameplay coordinate.
-const MAX_WORLD_DENSITY := 4
+const MAX_WORLD_DENSITY := 6
 
 
 static func configure_world(viewport: SubViewport, metrics: Dictionary) -> void:

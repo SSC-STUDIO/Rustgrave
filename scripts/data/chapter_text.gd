@@ -523,12 +523,20 @@ static func act_of(id: String) -> Dictionary:
 	return ACTS[0].duplicate(true)
 
 
+static func _tr(raw: String) -> String:
+	if raw.is_empty():
+		return ""
+	if not TranslationServer.get_locale().to_lower().begins_with("en"):
+		return raw
+	return String(TranslationServer.translate(StringName(raw)))
+
+
 static func number_of(id: String) -> String:
-	return String(_entry(id).get("number", ""))
+	return _tr(String(_entry(id).get("number", "")))
 
 
 static func name_of(id: String) -> String:
-	return String(_entry(id).get("name", ""))
+	return _tr(String(_entry(id).get("name", "")))
 
 
 ## "锈墓・<number> — <name>"。PauseMenu / MapScreen / ChapterLevel 统一认这个格式。
@@ -536,26 +544,33 @@ static func title_of(id: String) -> String:
 	var entry := _entry(id)
 	if entry.is_empty():
 		return ""
-	return "锈墓・%s — %s" % [String(entry.get("number", "")), String(entry.get("name", ""))]
+	var num := number_of(id)
+	var nm := name_of(id)
+	if TranslationServer.get_locale().to_lower().begins_with("en"):
+		return "Rustgrave · %s — %s" % [num, nm]
+	return "锈墓・%s — %s" % [num, nm]
 
 
 static func subtitle_of(id: String) -> String:
 	var entry := _entry(id)
 	if entry.is_empty():
 		return ""
-	return "锈墓・%s" % String(entry.get("number", ""))
+	var num := number_of(id)
+	if TranslationServer.get_locale().to_lower().begins_with("en"):
+		return "Rustgrave · %s" % num
+	return "锈墓・%s" % num
 
 
 static func wake_of(id: String) -> String:
-	return String(_entry(id).get("wake", ""))
+	return _tr(String(_entry(id).get("wake", "")))
 
 
 static func objective_of(id: String) -> String:
-	return String(_entry(id).get("objective", ""))
+	return _tr(String(_entry(id).get("objective", "")))
 
 
 static func exit_label_of(id: String) -> String:
-	return String(_entry(id).get("exit_label", ""))
+	return _tr(String(_entry(id).get("exit_label", "")))
 
 
 static func exit_captions_of(id: String) -> PackedStringArray:
@@ -574,11 +589,11 @@ static func stele_of(id: String, node_name: String) -> Dictionary:
 
 
 static func recap_of(id: String) -> String:
-	return String(_entry(id).get("recap", ""))
+	return _tr(String(_entry(id).get("recap", "")))
 
 
 static func boss_intro_of(id: String) -> String:
-	return String(_entry(id).get("boss_intro", ""))
+	return _tr(String(_entry(id).get("boss_intro", "")))
 
 
 static func endings() -> Array[String]:
@@ -595,7 +610,7 @@ static func ending_lines_of(kind: String) -> PackedStringArray:
 
 
 static func ending_summary_of(kind: String) -> String:
-	return String(ENDINGS.get(kind, {}).get("summary", ""))
+	return _tr(String(ENDINGS.get(kind, {}).get("summary", "")))
 
 
 static func terms() -> Array[String]:
@@ -607,7 +622,7 @@ static func terms() -> Array[String]:
 
 
 static func term_of(term: String) -> String:
-	return String(TERMS.get(term, ""))
+	return _tr(String(TERMS.get(term, "")))
 
 
 static func cast_names() -> Array[String]:
@@ -619,7 +634,7 @@ static func cast_names() -> Array[String]:
 
 
 static func cast_of(who: String) -> String:
-	return String(CAST.get(who, ""))
+	return _tr(String(CAST.get(who, "")))
 
 
 ## 随真相残片动态翻转的人物说明（JournalScreen 实时调用）。
@@ -628,7 +643,7 @@ static func cast_of_with_flags(who: String, flags: Variant) -> String:
 		var truth_entry: Dictionary = CAST_TRUTH[who]
 		var req_flag := String(truth_entry.get("flag", ""))
 		if (req_flag != "" and flags.has(req_flag)) or NarrativeCatalog.all_fragments_collected(flags):
-			return String(truth_entry.get("text", CAST.get(who, "")))
+			return _tr(String(truth_entry.get("text", CAST.get(who, ""))))
 	return cast_of(who)
 
 

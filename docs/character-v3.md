@@ -69,7 +69,7 @@ Player 侧可读：`player.passive_id()`、`player.passive_state()`（id/name/he
   | `hollow_guard` | 炉心格挡 | 10s | 2 秒防御 +2、毒素抗性 +40% |
   | `rust_lance` | 锈枪突进 | 8s | 向前 430 速度突进 + 路径判定 1 伤害 |
   | `toxin_purge` | 滤毒净化 | 12s | 排掉 50% 毒素并回复 1 HP |
-- 输入：`project.godot` 新增 `skill_1`(Q) / `skill_2`(E)；`Settings.REBINDABLE`、`KeyLabels.ACTION_NAMES`、
+- 输入：`project.godot` 新增 `skill_1`(Q) / `skill_2`(R)；`Settings.REBINDABLE`、`KeyLabels.ACTION_NAMES`、
   `ControlsPanel.ROWS/GROUPS`（战斗组新增"主动技能 1/2 · 冷却好了才能放"）。
 - `Player`：两个槽 + 冷却数组；新档槽 1 默认 `ember_burst`、槽 2 空；从 `SaveData.skill_1/2` 读取。
   API：`equip_skill(slot, id, persist)`、`cast_skill(slot)`、`skill_slot_id/skill_cooldown/skill_ready/skill_state`

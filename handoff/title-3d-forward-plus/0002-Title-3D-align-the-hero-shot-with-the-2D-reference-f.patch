@@ -1,0 +1,247 @@
+From f319a766d9ed36b34d971a1a8cd6b571c0ea6774 Mon Sep 17 00:00:00 2001
+From: rustgrave-dev <dev@rustgrave.local>
+Date: Sat, 31 Oct 2026 19:33:08 +0800
+Subject: [PATCH 2/6] Title 3D: align the hero shot with the 2D reference
+ framing
+
+- camera: straight-on eye level (no yaw/elevation), look target lowered so the
+  bridge sits in the lower third and the knight reads at reference scale
+- set dressing: overhead catwalk with hanging lamps, big diagonal pipe, extra
+  gear silhouettes, centre back-wall pipe/chimney cluster, hazard stripes,
+  foreground cables
+- grade: cool steel ambient + blue fog for the journey acts, more exposure and
+  contrast, softer light-shaft card, stronger dither/grain
+- one warm hero fill light (13/14 budget) + knight scale 1.15 so the hero reads
+  between the braziers
+- verified: title_screen_test 48/48, title3d 106/106
+---
+ scripts/title3d/title_dressing.gd | 76 ++++++++++++++++++++++++++++++-
+ scripts/title3d/title_look.gd     | 31 +++++++------
+ scripts/title3d/title_world3d.gd  | 21 ++++++++-
+ 3 files changed, 111 insertions(+), 17 deletions(-)
+
+diff --git a/scripts/title3d/title_dressing.gd b/scripts/title3d/title_dressing.gd
+index 3f1a9379..05d19978 100644
+--- a/scripts/title3d/title_dressing.gd
++++ b/scripts/title3d/title_dressing.gd
+@@ -1,4 +1,4 @@
+-extends RefCounted
++﻿extends RefCounted
+ ## Extra set dressing that thickens the 3D title hall without touching the frozen
+ ## kit builders: foreground framing masses, a far arcade behind the bridge, roof
+ ## bracing, wall pipes/ducts, hanging chains and deck clutter.
+@@ -191,3 +191,77 @@ static func _deck_clutter(host: Node3D, kit: GDScript) -> void:
+ 					kit.xform(Vector3(9.9 * side + 1.6 * float(i) * side, 0.55, 2.6)),
+ 					IRON_DARK))
+ 	_mesh(kit, parts, host, "DressDeckClutter")
++
++
++## Elements the 2D reference (screenshots/acceptance/overhaul-v3/title-perf) has that
++## the bare generated hall lacks: an overhead catwalk band with many dangling chains
++## and small lamps, the big diagonal pipe in the upper left, extra gear silhouettes,
++## hazard-striped bands and foreground cables. Straight-on framing needs these to
++## read as the same place.
++static func _reference_set(host: Node3D, kit: GDScript) -> void:
++	var parts: Array = []
++	# --- overhead catwalk across the hall, in front of the far machinery ---------
++	var cat_y := 8.4
++	var cat_z := -5.4
++	parts.append(kit.part_box(Vector3(30.0, 0.5, 2.6), kit.xform(Vector3(0.0, cat_y, cat_z)), IRON_DARK))
++	parts.append(kit.part_box(Vector3(30.0, 0.16, 0.16), kit.xform(Vector3(0.0, cat_y + 1.15, cat_z + 1.2)), IRON))
++	parts.append(kit.part_box(Vector3(30.0, 0.16, 0.16), kit.xform(Vector3(0.0, cat_y + 0.62, cat_z + 1.2)), IRON_LIGHT))
++	for i in 16:
++		var x := -14.4 + 1.92 * float(i)
++		parts.append(kit.part_box(Vector3(0.12, 1.2, 0.12), kit.xform(Vector3(x, cat_y + 0.6, cat_z + 1.2)), IRON_LIGHT))
++		# support strut under the deck
++		parts.append(kit.part_box(Vector3(0.18, 1.4, 0.18),
++				kit.xform(Vector3(x, cat_y - 0.85, cat_z), Vector3(20.0, 0.0, 0.0)), IRON))
++		# dangling chain + small lamp every second bay
++		if i % 2 == 0:
++			var drop := 1.4 + 0.5 * float(i % 3)
++			parts.append(kit.part_box(Vector3(0.06, drop, 0.06), kit.xform(Vector3(x, cat_y - drop * 0.5, cat_z + 1.4)), IRON))
++			parts.append(kit.part_box(Vector3(0.3, 0.42, 0.3), kit.xform(Vector3(x, cat_y - drop - 0.2, cat_z + 1.4)),
++					Color(1.0, 0.72, 0.35), 1.0))
++	# --- the big diagonal pipe in the upper left (reference landmark) -----------
++	var pipe_from := Vector3(-15.0, 7.4, -2.6)
++	var pipe_to := Vector3(-5.6, 12.4, -3.4)
++	var pipe_mid := (pipe_from + pipe_to) * 0.5
++	var pipe_dir := (pipe_to - pipe_from).normalized()
++	var pipe_len := pipe_from.distance_to(pipe_to)
++	var pipe_basis := Basis.looking_at(pipe_dir, Vector3.UP)
++	var pipe_xform := Transform3D(pipe_basis, pipe_mid)
++	parts.append(kit.part_cyl(1.05, pipe_len, 10, pipe_xform, IRON))
++	parts.append(kit.part_cyl(1.15, 0.5, 10, Transform3D(pipe_basis, pipe_from), RUST))
++	parts.append(kit.part_cyl(1.15, 0.5, 10, Transform3D(pipe_basis, pipe_to), RUST))
++	# --- extra gear silhouettes behind the kit gear pair ------------------------
++	var shapes: GDScript = null
++	if ResourceLoader.exists("res://scripts/title3d/kit/shapes.gd"):
++		shapes = load("res://scripts/title3d/kit/shapes.gd") as GDScript
++	if shapes != null:
++		for i in 2:
++			var radius := 1.5 + 0.5 * float(i)
++			var gear_mesh: ArrayMesh = shapes.call("gear", radius, 12 + 4 * i, 0.4, radius * 0.28, IRON_DARK)
++			var gear_part: Dictionary = kit.part_mesh(gear_mesh,
++					kit.xform(Vector3(-15.4 + 2.4 * float(i), 9.2 + 1.4 * float(i), -6.4),
++							Vector3(0.0, 0.0, 12.0 * float(i + 1))), 0.0)
++			parts.append(gear_part)
++	# --- hazard stripes on the two bridge ends ----------------------------------
++	for side: float in [-1.0, 1.0]:
++		for k in 6:
++			var stripe_color := Color(0.72, 0.55, 0.12) if k % 2 == 0 else Color(0.10, 0.09, 0.10)
++			parts.append(kit.part_box(Vector3(0.36, 0.5, 0.9),
++					kit.xform(Vector3(5.4 * side + 0.36 * float(k) * side, 0.3, 3.4)), stripe_color))
++	# --- central back wall cluster: pipes/chimney/arch behind the knight, so the
++	# straight-on hero shot does not look at an empty wall between the two banks.
++	for i in 3:
++		var px := -2.6 + 2.6 * float(i)
++		parts.append(kit.part_cyl(0.62, 11.0, 8, kit.xform(Vector3(px, 5.5, -13.5)), IRON_DARK))
++		parts.append(kit.part_box(Vector3(1.5, 0.6, 1.5), kit.xform(Vector3(px, 2.2, -13.5)), RUST))
++		parts.append(kit.part_box(Vector3(0.9, 0.35, 0.9), kit.xform(Vector3(px, 8.6, -13.5)), IRON_LIGHT))
++	parts.append(kit.part_box(Vector3(7.6, 0.5, 0.8), kit.xform(Vector3(0.0, 9.1, -13.5)), IRON))
++	parts.append(kit.part_box(Vector3(7.6, 0.5, 0.8), kit.xform(Vector3(0.0, 6.4, -13.5)), IRON_DARK))
++	# arch cut-out suggestion over the bridge axis
++	parts.append(kit.part_box(Vector3(5.2, 0.6, 0.7), kit.xform(Vector3(0.0, 4.6, -14.2)), STONE_DARK))
++	parts.append(kit.part_box(Vector3(1.0, 3.6, 0.7), kit.xform(Vector3(-2.2, 6.6, -14.2)), STONE_DARK))
++	parts.append(kit.part_box(Vector3(1.0, 3.6, 0.7), kit.xform(Vector3(2.2, 6.6, -14.2)), STONE_DARK))
++	# --- foreground cables slung under the bridge ------------------------------
++	for i in 5:
++		var x := -6.0 + 3.0 * float(i)
++		parts.append(kit.part_box(Vector3(0.08, 2.6, 0.08), kit.xform(Vector3(x, -1.6, 3.3)), IRON_DARK))
++	_mesh(kit, parts, host, "DressReference")
+diff --git a/scripts/title3d/title_look.gd b/scripts/title3d/title_look.gd
+index 36cbf75f..f57bbc5f 100644
+--- a/scripts/title3d/title_look.gd
++++ b/scripts/title3d/title_look.gd
+@@ -1,4 +1,4 @@
+-extends RefCounted
++﻿extends RefCounted
+ ## Final look pass for the 3D title, on top of the modules' own grade.
+ ##
+ ## The kit / lighting / props modules own their data, but a few values still read
+@@ -28,7 +28,7 @@ const KIT_PATH := "res://scripts/title3d/kit/title_kit.gd"
+ ## air directly under the skylight. band_count 0 = smooth gradient (no hard
+ ## stepped edges), wide radial falloff hides the quad/cross seam.
+ const BEAM_ENERGY := 0.10
+-const BEAM_OPACITY := 0.65
++const BEAM_OPACITY := 0.40
+ const BEAM_RADIAL_SOFTNESS := 3.8
+ const BEAM_END_SOFTNESS := 1.25
+ const BEAM_CORE_POWER := 0.75
+@@ -54,7 +54,7 @@ const LOOKS := {
+ 		"vol_energy": 2.6, "beam": 1.0,
+ 		"vol_emission": Color(0.02, 0.026, 0.038), "vol_emission_energy": 0.40,
+ 		"glow": 1.15, "glow_threshold": 1.05,
+-		"tint": Color(0.94, 0.97, 1.0), "vignette": 0.32, "saturation": 1.10,
++		"tint": Color(0.94, 0.97, 1.0), "vignette": 0.30, "saturation": 1.12,
+ 	},
+ 	&"snuff": {
+ 		"exposure": 2.4,
+@@ -74,17 +74,17 @@ const LOOKS := {
+ 		"vol_energy": 2.3, "beam": 1.0,
+ 		"vol_emission": Color(0.024, 0.028, 0.036), "vol_emission_energy": 0.38,
+ 		"glow": 1.10, "glow_threshold": 1.05,
+-		"tint": Color(0.95, 0.98, 1.0), "vignette": 0.32, "saturation": 1.10,
++		"tint": Color(0.95, 0.98, 1.0), "vignette": 0.30, "saturation": 1.12,
+ 	},
+ 	&"act2": {
+-		"exposure": 1.33,
+-		"ambient": Color(0.56, 0.57, 0.64), "ambient_energy": 0.27,
+-		"fog_density": 1.5, "fog_light": Color(0.38, 0.40, 0.46),
++		"exposure": 1.55,
++		"ambient": Color(0.50, 0.55, 0.66), "ambient_energy": 0.52,
++		"fog_density": 1.0, "fog_light": Color(0.36, 0.42, 0.54),
+ 		"fog_energy": 0.44, "fog_aerial": 0.40,
+ 		"vol_energy": 2.0, "beam": 1.0,
+ 		"vol_emission": Color(0.030, 0.032, 0.040), "vol_emission_energy": 0.40,
+ 		"glow": 1.05, "glow_threshold": 1.10,
+-		"tint": Color(0.98, 0.99, 1.0), "vignette": 0.32, "saturation": 1.10,
++		"tint": Color(0.98, 0.99, 1.0), "vignette": 0.30, "saturation": 1.12,
+ 	},
+ 	&"act3": {
+ 		"exposure": 1.15,
+@@ -134,7 +134,7 @@ const LOOKS := {
+ 		"vol_energy": 2.0, "beam": 1.0,
+ 		"vol_emission": Color(0.024, 0.042, 0.055), "vol_emission_energy": 0.44,
+ 		"glow": 1.05, "glow_threshold": 1.05,
+-		"tint": Color(0.95, 0.99, 1.0), "vignette": 0.32, "saturation": 1.10,
++		"tint": Color(0.95, 0.99, 1.0), "vignette": 0.30, "saturation": 1.12,
+ 	},
+ }
+ 
+@@ -254,8 +254,8 @@ static func apply_post(world: Node, look: Dictionary) -> void:
+ 		return
+ 	stage.call("set_post_params", {
+ 		"vignette_strength": float(look.get("vignette", 0.30)),
+-		"grain_strength": 0.05,
+-		"dither_strength": 0.16,
++		"grain_strength": 0.075,
++		"dither_strength": 0.22,
+ 		"tint": look.get("tint", Color(0.98, 0.98, 1.0)),
+ 	})
+ 
+@@ -266,10 +266,10 @@ static func apply_post(world: Node, look: Dictionary) -> void:
+ ## camera around the look target, pull in slightly and rise a little, and aim at a
+ ## touch above the deck. Intro/confirm/quit samples go through the same transform,
+ ## so the whole title keeps one consistent camera language.
+-const CAMERA_YAW_DEG := -10.0
+-const CAMERA_DISTANCE_SCALE := 0.95
+-const CAMERA_RISE := 1.8
+-const CAMERA_TARGET_RISE := 0.5
++const CAMERA_YAW_DEG := 0.0
++const CAMERA_DISTANCE_SCALE := 1.05
++const CAMERA_RISE := 0.0
++const CAMERA_TARGET_RISE := -1.6
+ const CAMERA_FOV_SCALE := 1.0
+ ## The kit's window glass has its own material; the module's gain still blooms the
+ ## centre window out to near-white, so the look pass pins it to a calmer value.
+@@ -283,6 +283,7 @@ static func adjust_sample(sample: Dictionary) -> Dictionary:
+ 	var pos: Vector3 = sample.get("pos", Vector3.ZERO)
+ 	var target: Vector3 = sample.get("target", Vector3.ZERO)
+ 	var offset := pos - target
++	offset.y = 0.0
+ 	offset = offset.rotated(Vector3.UP, deg_to_rad(CAMERA_YAW_DEG))
+ 	offset *= CAMERA_DISTANCE_SCALE
+ 	offset.y += CAMERA_RISE
+diff --git a/scripts/title3d/title_world3d.gd b/scripts/title3d/title_world3d.gd
+index 859a1e96..5a57c008 100644
+--- a/scripts/title3d/title_world3d.gd
++++ b/scripts/title3d/title_world3d.gd
+@@ -1,4 +1,4 @@
+-class_name TitleWorld3D
++﻿class_name TitleWorld3D
+ extends Node3D
+ ## The title screen's live 3D forge hall (replaces the retired 2D TitleWorld).
+ ##
+@@ -92,6 +92,7 @@ func _ready() -> void:
+ 	_build_geometry()
+ 	_build_camera()
+ 	_build_props()
++	_build_hero_fill()
+ 	_build_shots()
+ 	_built = true
+ 	_apply_grade()
+@@ -632,3 +633,21 @@ static func _script(path: String) -> GDScript:
+ 		return null
+ 	var res := load(path)
+ 	return res as GDScript
++
++
++## One extra warm fill light on the hero, on top of the 12-light rig (budget is 14).
++## The reference frame makes the knight the brightest readable silhouette; the
++## module lights alone leave him as a dark cut-out between the braziers.
++func _build_hero_fill() -> void:
++	var fill := OmniLight3D.new()
++	fill.name = "HeroFill"
++	fill.light_color = Color(1.0, 0.82, 0.62)
++	fill.light_energy = 0.75
++	fill.omni_range = 5.0
++	fill.shadow_enabled = false
++	fill.position = Vector3(0.0, 2.3, 2.6)
++	add_child(fill)
++	if _props.has("knight_actor"):
++		var knight: Node3D = _props["knight_actor"]
++		if is_instance_valid(knight):
++			knight.scale = Vector3.ONE * 1.15
+-- 
+2.55.0.windows.3
+

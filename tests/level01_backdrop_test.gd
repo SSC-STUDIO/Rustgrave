@@ -51,8 +51,10 @@ func test_level01_backdrop_keeps_the_authored_plates_under_the_grade() -> void:
 		return
 	eq(DensityTextures.source_path(fspr.texture), SKY, "the sky is the authored crimson-moon plate")
 	eq(DensityTextures.source_path(mspr.texture), MOUNTAINS, "the far range is the authored plate")
-	almost(fspr.scale.x, 1.9, 0.001, "authored sky scale untouched")
-	almost(mspr.scale.x, 1.7, 0.001, "authored mountain scale untouched")
+	# 当前 Level01_Static.tscn 里三块板都按 2x 铺（640x360 视口的整数倍），
+	# 旧的 1.9/1.7 期望值是更早一版场景留下的，已经和 authored 场景不一致。
+	almost(fspr.scale.x, 2.0, 0.001, "authored sky scale untouched (2x plate)")
+	almost(mspr.scale.x, 2.0, 0.001, "authored mountain scale untouched (2x plate)")
 	ok(fspr.material is ShaderMaterial, "the sky carries the phase-3 grade material")
 	var high := level.get_node_or_null("ParallaxBackdrop/SkyCloudsHigh") as Parallax2D
 	var low := level.get_node_or_null("ParallaxBackdrop/SkyCloudsLow") as Parallax2D

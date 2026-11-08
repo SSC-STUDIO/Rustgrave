@@ -46,10 +46,10 @@ const ROWS: Array[Array] = [
 ## 分组：{起始行, 组名}。12 行摊成移动 / 战斗 / 交互与剑核 / 系统四张卡（2×2），
 ## 行序就是这个分组顺序，key_text(index) 仍按行号取。
 const GROUPS: Array[Dictionary] = [
-	{"start": 0, "count": 4, "title": "移 动"},
-	{"start": 4, "count": 3, "title": "战 斗"},
-	{"start": 7, "count": 2, "title": "交 互 · 剑 核"},
-	{"start": 9, "count": 3, "title": "系 统"},
+	{"start": 0, "count": 4, "title": "移 动", "blurb": "重剑压身，每一步都带着惯性。"},
+	{"start": 4, "count": 3, "title": "战 斗", "blurb": "判定帧里抬刃，能把刀锋送回去。"},
+	{"start": 7, "count": 2, "title": "交 互 · 剑 核", "blurb": "炉厅的东西，得用手去碰。"},
+	{"start": 9, "count": 3, "title": "系 统", "blurb": "Tab 是这块炉厅的仪表盘。"},
 ]
 
 var _root: Control
@@ -89,18 +89,20 @@ class PaperPin extends Node2D:
 		var p := pin_center()
 		# Short shaft shadow, stepped forged head, worn highlight and screwdriver
 		# slot distinguish an installed pin from the texture's dark empty hole.
-		draw_rect(Rect2(p + Vector2(-6, -2), Vector2(16, 12)), Color("#66553F"))
+		# 锈铁钉：钉帽是锈的，不是干净黄铜；槽里积着锈水。
+		draw_rect(Rect2(p + Vector2(-6, -2), Vector2(16, 12)), Color("#3A2A1E"))
 		var head := PackedVector2Array([
 			p + Vector2(-6, -8), p + Vector2(4, -8), p + Vector2(8, -4),
 			p + Vector2(8, 4), p + Vector2(4, 8), p + Vector2(-6, 8),
 			p + Vector2(-10, 4), p + Vector2(-10, -4)])
-		draw_colored_polygon(head, Color("#3A2B1B"))
-		draw_rect(Rect2(p + Vector2(-6, -6), Vector2(10, 12)), Color("#A67D3D"))
-		draw_rect(Rect2(p + Vector2(-8, -4), Vector2(14, 8)), Color("#A67D3D"))
-		draw_rect(Rect2(p + Vector2(-6, -6), Vector2(8, 2)), Color("#E2BC72"))
-		draw_rect(Rect2(p + Vector2(-8, -4), Vector2(2, 6)), Color("#CDA35B"))
-		draw_line(p + Vector2(-4, 2), p + Vector2(4, -2), Color("#382C20"), 2.0)
-		draw_rect(Rect2(p + Vector2(-2, 4), Vector2(6, 2)), Color("#72502A"))
+		draw_colored_polygon(head, Color("#241812"))
+		draw_rect(Rect2(p + Vector2(-6, -6), Vector2(10, 12)), Color("#6B4A2E"))
+		draw_rect(Rect2(p + Vector2(-8, -4), Vector2(14, 8)), Color("#5A3A24"))
+		draw_rect(Rect2(p + Vector2(-6, -6), Vector2(8, 2)), Color("#B06A38"))
+		draw_rect(Rect2(p + Vector2(-8, -4), Vector2(2, 6)), Color("#8A5A32"))
+		draw_line(p + Vector2(-4, 2), p + Vector2(4, -2), Color("#1A120C"), 2.0)
+		draw_rect(Rect2(p + Vector2(-2, 4), Vector2(6, 2)), Color("#4A2E1A"))
+		draw_rect(Rect2(p + Vector2(2, -2), Vector2(1, 2)), Color("#C08048"))
 
 
 func _ready() -> void:
@@ -187,6 +189,16 @@ func _group_card(group: Dictionary) -> Control:
 	inner.add_theme_constant_override("separation", 2)
 	card.add_child(inner)
 	inner.add_child(_group_header(title))
+	# 每组一句短注：操作说明不再只是键位表，先给出这组动作的手感。
+	var blurb := String(group.get("blurb", ""))
+	if blurb != "":
+		var note := UiKit.label(blurb, &"FootnoteLabel", HORIZONTAL_ALIGNMENT_LEFT)
+		note.name = "GroupBlurb"
+		note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		note.add_theme_color_override("font_color", FADED_INK)
+		note.add_theme_font_size_override("font_size", 16)
+		note.modulate.a = 0.9
+		inner.add_child(note)
 	var start_index := int(group["start"])
 	for i in range(start_index, start_index + int(group["count"])):
 		inner.add_child(_key_row(i))
@@ -343,7 +355,7 @@ func _arrows_for(template: String) -> String:
 
 
 func _on_setting_changed(key: StringName) -> void:
-	if key == &"keys":
+	if key == &"keys" or key == &"locale":
 		refresh()
 
 

@@ -42,7 +42,7 @@
 | `Chains` (`Chain0..5` + `Lantern0..13`) | 20（吊灯局部 `+25`） | `-0.10 .. +0.70` | 6 条装饰铁链与 14 盏进度吊灯；灯笼排在世界 `x=80..483`、顶 `y=38`，置于前景机壳前，避开 Logo/菜单/右栏；每通关一章点亮一盏 |
 | `Roof` (`Sprite2D`) | 30 | `+0.50` | 顶部桁架与天窗裂口（`roof.png`） |
 | `MassLeft` / `MassRight` (`Sprite2D`) | 40 | `+1.00` | 左右近景机械山体；右侧含自发光炉门 `ForgeMouth` 与前景齿轮 `GearFront` |
-| `PitLight` / `ShaftLight` / `ForgeLight` | — | — | 3 盏环境光与 5 个吊灯光池共 **8 盏点光**；光柱、炉门及 2 个吊灯光池开启阴影，桥身/炉柱/骑士有真实 `LightOccluder2D` |
+| `PitLight` / `ShaftLight` / `ForgeLight` / `ServiceLight` | — | — | 3 盏环境光 + 5 个吊灯光池 + 桥头机务台的工作灯共 **9 盏点光**；光柱、炉门及 2 个吊灯光池开启阴影，桥身/炉柱/骑士有真实 `LightOccluder2D`。机务台的灯不投影（避免桥面遮挡体把整块台面吃掉），接地靠接触阴影与烘焙受光边 |
 | `Glow` (`CanvasLayer` layer `1`) | — | `-0.20 / +0.45` | 不受 `CanvasModulate` 压暗的 `Motes`、`Sparks`、`Vignette` 与入场白热 `Flash` |
 | `Camera` (`Camera2D`) | — | — | 居中于 `(320, 180)`，7s 周期 `±1px` 整数像素垂直呼吸 |
 
@@ -69,26 +69,35 @@
 ### 3.1 四大区域布局
 
 1. **顶部字标（`MastheadColumn` / `Masthead` / `TitleLogo` + `Subtitle`）**：
-   - 居中偏上（`y = 28..178`），不遮挡画面中段的铁桥与骑士。
-   - 挂载 `assets/shaders/title_forge.gdshader`：开屏时斜向白热前沿从左向右扫过，量化为 4 阶像素热区（白热 → 余烬橙 → 字标本色），沿途由 `UiSparks` 迸出火星；副题「锈 墓 · 余 烬 骑 士」随后淡入。
+   - 居中偏上（落位后字标 `y = 54..164`，副题到 `202`），不遮挡画面中段的铁桥与骑士。
+   - **开屏垂降**：字标与吊牌是一体的——牌子从画面上方垂下（链条随之变长），字标同时
+     「锻入」（`title_forge` 的白热前沿在下降过程中扫完），约 1.55s 落位；`MastheadColumn`、
+     副题每帧读 `TitleWorld.sign_screen_offset()`，和铁架的网格严格对齐，不再有两层
+     透明贴图相对滑动。
+   - **字标现在挂在一块锈铁镂空吊牌上**：`TitleWorld` 里的 `TitleSign`（`title_signboard.gd`）是一副 394×85 世界像素的锈铁支架——外框、立柱、横撑、交错的斜撑，网格之间**透空**，能看见后面的炉厅；铁件是锈的（橙锈、暗锈、锈水、点蚀），两条链子从画面上沿垂到顶梁。牌面世界矩形 `(123,23)-(517,108)`，即设计层 `(246,46)-(1034,216)`。它不参与指针视差，只反向补偿相机呼吸，保证和 UI 字标严格对齐；网格/锈斑/链子在字标透明处露出来，字标本体像一块挂在铁架上的金属字牌。
+   - **和背景分开**（第一版太暗、和炉厅糊在一起）：整副铁架有一圈近黑外描边和向下 3–4px 的投影；铁面比背景亮一档，上缘受光、下缘背光，锈用暖橙而不是暗褐；构件加粗、网格放大，斜撑只打在横撑以上，下半部留空给副题。
+   - 字标本体 `TitleLogo` 仍挂 `assets/shaders/title_forge.gdshader`：开屏时斜向白热前沿从左向右扫过，量化为 4 阶像素热区（白热 → 余烬橙 → 字标本色），沿途由 `UiSparks` 迸出火星；副题「锈 墓 · 余 烬 骑 士」随后淡入，落在吊牌下半。
 2. **左下刻字菜单（`Menu`，`MenuList.lamp_style = true`）**：
    - 起点 `RAIL_X = 72, RAIL_TOP = 254`，7 个 `MenuItem`（每行高 `52px` 满足触控下限），按**行动**（有存档：继续旅程或回看余烬 / 点燃余烬；无存档：只有点燃余烬，「继续」行隐藏、整列下移一行，离开锈墓仍在 `QUIT_CENTER_Y`）、**模式**（回火试炼 / 余烬竞技场）、**系统**（设置 / 操作说明）、**离开**（离开锈墓）四组排列，组间 `16px` 留白。刻字下方是羽化的 `MenuShade` 烟斑，中心约压暗 35%，没有硬面板边。
    - 三档宽度递减：主行动 `344px`、模式与系统 `304px`、离开 `248px`（全部严格停在画面中线 `x = 640` 左侧）。宽度是触控区，不是条身。
    - 光标是 `LampCursor`：一根链子从字标下沿垂下来，36×51px 的灯笼停在选中行左侧，252px 暖光池随确认闪光扩大。离灯近的字被烤暖，136px 外光照归零，选中行底下一条烧着的细线。聚焦时灯闪一下、迸火星，并联动 `TitleWorld.nudge()` 使厅里的吊灯闪亮、镜头微推 `1~2px`。
+   - **系统组三行不是字**：设置 / 操作说明 / 离开锈墓各自是一枚画在机器上的实体机件（调校齿轮 / 挂在钩上的检修手册 / 熄火阀轮），挂在同一根燃料管（`MachineBank`）上；题字退成机件右侧 16px 的刻名，被灯照到才浮亮。机件仍占 52px 行高与整行命中区，行序、行宽、键盘/手柄/触屏路径不变。设计、实现与测试见 [`title-machine-bank.md`](./title-machine-bank.md)。
    - 锁定试炼的解锁条件贴在该行题字右侧、同一基线（`LockTag`，14px 淡字，不画铁签）。锁定行保留清晰冷灰字和 1px 暗描边。菜单字随行高做空气透视。
    - **有存档时「继续旅程」排第一格并默认选中**（索引 `0`）；行内注（章节 · 进度）紧跟在行字后面。无存档时「继续」行隐藏，整列下移一行，离开锈墓仍在 `QUIT_CENTER_Y`。
 3. **右侧旅程刻度列（`JourneyColumn`）与可展开档案卡（`DossierWrap/Dossier`）**：
    - 收起态是右上一条短注 `JourneyColumn`（`Rect2(1000, 188, 208, 92)`），平时很淡，焦点停在「继续旅程」才亮，并跟厅里 14 盏吊灯同一档呼吸。内容只有四行：`旅 程` + `04 / 14`、当前章名、`TitleGauge` 的横向 14 格（`use_horizontal()`，幕界仍用 `ACT_STARTS`，亮格数和当前格的接口不变）、`回看余烬`。没有竖排章号，也没有 `ChipRank / ChipSkin / ChipTrials / ChipArena`。阶位、外观、试炼、竞技场只在 Tab 展开的档案卡里。无存档时章名是「尚无旅程」，14 格全冷。
-   - 鼠标悬停旅程列或按 **`Tab` 键**滑出展开 `DossierWrap/Dossier`（`Rect2(820, 184, 388, 424)`），完整保留 `DossierRank`、`DossierSkin`、`DossierTrials`、`DossierArena`、`DossierChapter`、`DossierRecap`、`TrialLockHint`、`DossierFoot` 等节点。
+   - 鼠标悬停旅程列或按 **`Tab` 键**展开 `DossierWrap/Dossier`（`Rect2(880, 210, 328, 440)`）。**它不再从右边滑进来，也不画硬边卡片**：位置就贴着右列（x 880..1208），原地淡入；`TitleCard.framed = false`，底板换成一张径向渐变的软暗斑 `DossierWash`（中心暗、边缘透明），和场景融在一起。完整保留 `DossierRank`、`DossierSkin`、`DossierTrials`、`DossierArena`、`DossierChapter`、`DossierRecap`、`TrialLockHint`、`DossierFoot` 等节点。
 4. **底部打字机墓志（`Inscription/EpitaphRow/Epitaph`）与页脚（`CreditBand`）**：
-   - 墓志位于 `Rect2(584, 624, 404, 32)`，中心线 `y = 640` 与左下「离开锈墓」行中心线对齐。没有底板、顶线和钉子，只有右下炉影里一块径向暗斑，字本身压得很淡。以 `0.085s/字` 打字机逐字显现，首句恒为 `没用上的人偶，自己先锈透了。`，停留 `5.5s` 后淡出轮换。
-   - 页脚位于 `Rect2(72, 688, 1136, 28)`：致谢缩成「致谢 ansimuz · Kenney · Fusion Pixel」，文字 alpha 0.72；`FooterShade` 从 y=648 到底部渐暗，压住熔河亮纹。右侧导航提示仍是余烬色。标题屏不用四角角标；上下是一层软渐变，不再用左右硬遮罩。字标底下在活景里加一张加色光斑（`LogoWash`，`glow.png`），不新增 `PointLight2D`。
+   - 墓志位于右下角 `Rect2(660, 660, 320, 28)`（避开右侧档案列与右下角版本按钮），右对齐；不再与「离开锈墓」行同基线。没有底板、顶线和钉子，只有右下炉影里一块径向暗斑，字本身压得很淡。以 `0.085s/字` 打字机逐字显现，首句恒为 `没用上的人偶，自己先锈透了。`，停留 `5.5s` 后淡出轮换。
+   - 页脚位于 `Rect2(72, 688, 1136, 28)`：致谢是素材授权要求（ansimuz / aamatniekss / Kronovi / CodeManu / Kenney / Fusion Pixel / Jacquard 24），**不能删**；标题里统一压到 `modulate.a = 0.45`（`CREDITS_DIM`），只在需要时阅读。页脚提示仍是余烬色；`FooterShade` 从 y=648 到底部渐暗，压住熔河亮纹。右侧导航提示仍是余烬色。标题屏不用四角角标；上下是一层软渐变，不再用左右硬遮罩。字标底下在活景里加一张加色光斑（`LogoWash`，`glow.png`），不新增 `PointLight2D`。
 
 ### 3.2 开场、进关与退场动效
 
 - **开场（`_play_intro`）**：黑幕 0.5s 退去；视差推镜从 `DOLLY_FROM=(0,-26)` 在 1.6s 内降到桥面，所有图层每帧取整。0.30s 起，当前进度允许点亮的吊灯按短链高灯→长链低灯依次亮起（每盏 0.16s）。1.60s 落位时闷锤响起、字标开始 0.80s 锻入并迸五簇火星；1.95s 起菜单逐行落位（间隔 0.07s、单行 0.26s），旅程列与页脚跟上，整段约 2.8s。任意键盘、鼠标按下或手柄按钮在 `_input` 阶段立即跳过，同一次输入仍交给菜单。`skip_intro()` 同步杀掉推镜 tween、清零 `_dolly`、恢复存档灯数。
 - **舒适性**：新增推镜、鼠标视差和镜头呼吸跟随 `Settings.shake_scale`；字标落锤闪光、灯标耀斑和场景白热跟随 `Settings.flash_scale`，关闭时不播放这些效果。
-- **确认进关（`_confirm_effect`）**：触发 `TitleWorld.enter_push(5.0, 0.55)`（白热闪光 + 镜头向骑士推进 5px + 吊灯齐闪）+ 选中条火星迸发 + `gate` 音效 + `Director.fade_to`。
+- **前情提要**：继续旅程时，熔铁幕上会压一句「前情 · 」+ `ChapterText.recap_of(当前章)`（无存档/新开局则用序章钩子「锈墓。一座靠烧死人名字亮了两百年的铁城。」）。节点 `WipeCaption`，只在窗口模式出现，headless 测试仍是同步换场。
+- **确认进关（`_confirm_effect`）**：触发 `TitleWorld.enter_push(5.0, 0.55)`（白热闪光 + 镜头向骑士推进 5px + 吊灯齐闪）+ 选中条火星迸发 + `gate` 音效，然后播 **熔铁幕**（`title_forge_wipe.gd` + `assets/shaders/forge_wipe.gdshader`）：白热前缘斜扫过屏、后面留下焦黑，0.5s 盖死后再交给 `Director.fade_to` 的黑幕，接缝藏在全黑里。竞技场/回火试炼用 `style=1`（从中心烧开），和进关的斜扫区分。headless 直接换场，测试同步。
+- **黑幕修复**：`_fade` / `ForgeWipe` 直接挂在 TitleScreen（CanvasLayer）下，没有 Control 父级可参照，`PRESET_FULL_RECT` 会得到 0×0；现在显式给 `PresentationMetrics.UI_SIZE`（1280×720），退场的压黑和「余烬熄灭」字幕才真的盖住整屏。
 - **竞技场入口修复（`ID_ARENA`）**：在 `_on_chosen` 中接入 `_start_arena()` → `ArenaRun.start()`（支持 `arena_start` 测试接缝）；启动成功即切入竞技场，若返回 `false` 则恢复菜单激活并播放 `ui_denied`。
 - **退出（`_quit_sequence`）**：菜单行自上而下逐格熄灭，活景调用 `TitleWorld.quit_out(0.2)` 将亮着的吊灯逐盏吹灭、环境光压暗，只留巨剑剪影在黑暗中微亮，随后浮现 `QuitCaption`（「余 烬 熄 灭。」）再退出；期间任意按键/点击立即调用 `_finish_quit()`。
 
@@ -100,9 +109,10 @@
 
 | 常量 | 默认值 | 说明 |
 |---|---|---|
-| `MAX_LIGHTS` | `8` | 视口内 `PointLight2D` 预算上限（3 环境光 + 5 吊灯） |
+| `MAX_LIGHTS` | `9` | 视口内 `PointLight2D` 预算上限（3 环境光 + 5 吊灯 + 机务台工作灯） |
 | `LANTERN_COUNT` / `CHAPTERS` | `14` / `14` | 可见吊灯总数与战役总章数 |
 | `LIGHT_POOL_FIXTURES` | `[1,4,7,10,13]` | 带物理光池的吊灯索引；其中 4、10 开启投影 |
+| `BridgeDecals` | — | 桥面铆钉/锈水/拼板缝/烟熏点（`title_bridge_decals.gd`，画在桥贴图之上、演员之下） |
 | `DECK_Y` / `KNIGHT_X` / `KEEP_X` | `266.0` / `326.0` / `420.0` | 铁桥桥面 Y、骑士默认 X、守火结局骑士 X |
 | `PARALLAX` / `POINTER_EASE` | `Vector2(9.0, 4.5)` / `3.2` | 深度 `1.0` 层的最大鼠标整像素偏移与平滑系数 |
 | `DOLLY_FROM` / `DOLLY_TIME` | `Vector2(0, -26)` / `1.6` | 开屏抬高起点与推镜时间（秒） |
@@ -117,7 +127,7 @@
 | `RAIL_X` / `RAIL_TOP` / `GROUP_GAP` | `72.0` / `254.0` / `16.0` | 左下菜单列起点与组间距（离开行中心 `QUIT_CENTER_Y = 640.0`） |
 | `JOURNEY_X/Y/W/H` | `1000, 188, 208, 92` | 右侧短注矩形（计数、章名、横轨、回看） |
 | `CARD_RECT` | `Rect2(820, 184, 388, 424)` | 展开态完整档案卡矩形 |
-| `EPITAPH_RECT` / `FOOTER_RECT` | `Rect2(584, 624, 404, 32)` / `Rect2(72, 688, 1136, 28)` | 墓志与页脚矩形 |
+| `EPITAPH_RECT` / `FOOTER_RECT` | `Rect2(660, 660, 320, 28)` / `Rect2(72, 688, 1136, 28)` | 墓志（右下角，避开档案列与版本按钮）与页脚矩形 |
 | `BOOT_FADE` / `LOGO_AT` / `LOGO_TIME` / `MENU_AT` | `0.5` / `1.60` / `0.80` / `1.95` | 开屏动画各阶段时间点（秒） |
 | `EPITAPH_CHAR` / `EPITAPH_HOLD` / `EPITAPH_FADE` | `0.085` / `5.5` / `0.7` | 墓志打字机单字间隔、停留与淡出时长 |
 

@@ -34,10 +34,12 @@ const FLAG := "opening_seen"
 const WAKE_FLAG := "wake"
 ## 序章分镜的 id（storyboards.gd）。
 const PROLOGUE_ID := "prologue"
+## 世界序章（五张过场原画）：先用大景讲火之心文明，再进炉约/火种的 prologue。
+const PRIMER_ID := "primer"
 static var CHAPTER: String = ChapterText.title_of("stage01")
 const CARD_SECONDS := 2.6
 ## 整段（不跳过，含序章分镜）的预算。测试按步骤估算，不许超。
-const MAX_SECONDS := 72.0
+const MAX_SECONDS := 120.0
 ## 低于这个时长就说明被删成了幻灯片：前 3 分钟的可读性靠序章 + 这一段铺。
 const MIN_SECONDS := 32.0
 ## 关内部分（不含序章）的预算。
@@ -132,7 +134,9 @@ static func steps() -> Array:
 	card["tag"] = "card"
 	return [
 		{"kind": "lock"},
-		# 世界观先交给序章分镜：全屏、逐句，骑士这时已经趴在黑幕后面（try_start 先摆好姿势）。
+		# 世界观先交给世界序章（图集过场），再进 prologue 的炉约/火种；全屏、逐句，可按住 Enter 跳过。
+		{"kind": "board", "id": PRIMER_ID, "skip_all": false},
+		# 序章分镜：全屏、逐句，骑士这时已经趴在黑幕后面（try_start 先摆好姿势）。
 		{"kind": "board", "id": PROLOGUE_ID, "skip_all": false},
 		{"kind": "cam_focus", "target": knight, "zoom": ZOOM_CLOSE, "duration": 0.12, "tag": "rouse"},
 		{"kind": "fx", "id": "rust_flake", "target": knight, "seconds": 0.5},

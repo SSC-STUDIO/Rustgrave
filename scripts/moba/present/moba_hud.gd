@@ -20,12 +20,15 @@ const HERO_COLOR := Color("#ffc14a")
 const BAR_HEIGHT := 16.0
 const MIN_BAR_WIDTH := 200.0
 
-## Bars are dictionaries: {holder, label, border, fill, ratio, text}.
+## Bars are dictionaries: {holder, label, border, fill, ratio, text, height}.
 var root: Control
 var blue_crystal_bar: Dictionary = {}
 var red_crystal_bar: Dictionary = {}
+var blue_tower_bar: Dictionary = {}
+var red_tower_bar: Dictionary = {}
 var hero_bar: Dictionary = {}
 var enemy_bar: Dictionary = {}
+var enemy_push_label: Label
 var wave_label: Label
 var respawn_label: Label
 var result_panel: Control
@@ -46,10 +49,27 @@ func build(overlay: CanvasLayer) -> void:
 			_hud_color(VIEW_MAP.TEAM_BLUE), HORIZONTAL_ALIGNMENT_LEFT, VIEW_MAP.TEAM_BLUE)
 	red_crystal_bar = _make_bar("RedCrystal", VIEW_MAP.team_name(VIEW_MAP.TEAM_RED),
 			_hud_color(VIEW_MAP.TEAM_RED), HORIZONTAL_ALIGNMENT_RIGHT, VIEW_MAP.TEAM_RED)
+	# The tower gates the crystal, so its health sits right under the same bar.
+	blue_tower_bar = _make_bar("BlueTower", VIEW_MAP.team_name(VIEW_MAP.TEAM_BLUE) + "塔",
+			_hud_color(VIEW_MAP.TEAM_BLUE).darkened(0.25), HORIZONTAL_ALIGNMENT_LEFT,
+			VIEW_MAP.TEAM_BLUE, 9.0, 11)
+	red_tower_bar = _make_bar("RedTower", VIEW_MAP.team_name(VIEW_MAP.TEAM_RED) + "塔",
+			_hud_color(VIEW_MAP.TEAM_RED).darkened(0.25), HORIZONTAL_ALIGNMENT_RIGHT,
+			VIEW_MAP.TEAM_RED, 9.0, 11)
 	hero_bar = _make_bar("HeroBar", "余烬骑士", HERO_COLOR, HORIZONTAL_ALIGNMENT_LEFT, -1)
 	enemy_bar = _make_bar("EnemyHeroBar", "锈誓骑士", _hud_color(VIEW_MAP.TEAM_RED),
 			HORIZONTAL_ALIGNMENT_RIGHT, VIEW_MAP.TEAM_RED)
+	(enemy_bar["label"] as Label).add_theme_color_override("font_color",
+			_hud_color(VIEW_MAP.TEAM_RED).lightened(0.4))
 	enemy_bar["holder"].visible = false
+	# Warning strip under the enemy hero bar: the red AI knight is pushing.
+	enemy_push_label = _make_label(13)
+	enemy_push_label.name = "EnemyPush"
+	enemy_push_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	enemy_push_label.add_theme_color_override("font_color", _hud_color(VIEW_MAP.TEAM_RED).lightened(0.35))
+	enemy_push_label.text = "锈誓推进中"
+	enemy_push_label.visible = false
+	root.add_child(enemy_push_label)
 	wave_label = _make_label(14)
 	wave_label.name = "WaveClock"
 	wave_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -105,13 +125,17 @@ func layout(width: float) -> void:
 	var gap := 84.0
 	_place_bar(blue_crystal_bar, Vector2(centre - gap - bar_width, 54.0), bar_width)
 	_place_bar(red_crystal_bar, Vector2(centre + gap, 54.0), bar_width)
+	_place_bar(blue_tower_bar, Vector2(centre - gap - bar_width, 88.0), bar_width)
+	_place_bar(red_tower_bar, Vector2(centre + gap, 88.0), bar_width)
 	wave_label.position = Vector2(centre - gap, 56.0)
 	wave_label.size = Vector2(gap * 2.0, 44.0)
 	var hero_width := clampf(width * 0.24, MIN_BAR_WIDTH, 320.0)
 	_place_bar(hero_bar, Vector2(18.0, 566.0), hero_width)
-	# Enemy hero bar tucks under the red crystal bar, right-aligned with it.
+	# Enemy hero bar tucks under the red tower bar, right-aligned with it.
 	var enemy_width := clampf(bar_width * 0.7, 170.0, 280.0)
-	_place_bar(enemy_bar, Vector2(centre + gap + bar_width - enemy_width, 110.0), enemy_width)
+	_place_bar(enemy_bar, Vector2(centre + gap + bar_width - enemy_width, 124.0), enemy_width)
+	enemy_push_label.position = Vector2(centre + gap + bar_width - enemy_width, 152.0)
+	enemy_push_label.size = Vector2(enemy_width, 20.0)
 	respawn_label.position = Vector2(18.0, 538.0)
 	respawn_label.size = Vector2(hero_width + 160.0, 22.0)
 	var result_width := minf(width - 96.0, 760.0)
@@ -133,8 +157,8 @@ func layout(width: float) -> void:
 func apply(snapshot: Dictionary) -> void:
 	if root == null:
 		return
-	_apply_crystal(blue_crystal_bar, snapshot.get("blue", {}))
-	_apply_crystal(red_crystal_bar, snapshot.get("red", {}))
+	_apply_side(blue_crystal_bar, blue_tower_bar, snapshot.get("blue", {}))
+	_apply_side(red_crystal_bar, red_tower_bar, snapshot.get("red", {}))
 	var wave := wave_text(
 			int(snapshot.get("wave_index", 0)),
 			int(snapshot.get("next_wave_ms", 0)),
@@ -162,10 +186,15 @@ func reset() -> void:
 	respawn_label.text = ""
 	result_panel.visible = false
 	result_label.text = ""
-	_apply_crystal(blue_crystal_bar, {"crystal_hp": VIEW_MAP.CRYSTAL_HP, "crystal_max": VIEW_MAP.CRYSTAL_HP})
-	_apply_crystal(red_crystal_bar, {"crystal_hp": VIEW_MAP.CRYSTAL_HP, "crystal_max": VIEW_MAP.CRYSTAL_HP})
+	var full := {
+		"crystal_hp": VIEW_MAP.CRYSTAL_HP, "crystal_max": VIEW_MAP.CRYSTAL_HP,
+		"tower_hp": VIEW_MAP.TOWER_HP, "tower_max": VIEW_MAP.TOWER_HP, "tower_alive": true,
+	}
+	_apply_side(blue_crystal_bar, blue_tower_bar, full)
+	_apply_side(red_crystal_bar, red_tower_bar, full)
 	_apply_hero({"hp": VIEW_MAP.HERO_HP, "max_hp": VIEW_MAP.HERO_HP, "alive": true, "respawn_ms": 0})
 	_apply_enemy({})
+	enemy_push_label.visible = false
 
 
 func hero_ratio() -> float:
@@ -184,11 +213,27 @@ static func crystal_ratio(snapshot: Dictionary, team: int) -> float:
 	return hp_ratio(float(side.get("crystal_hp", 0.0)), float(side.get("crystal_max", VIEW_MAP.CRYSTAL_HP)))
 
 
+## Tower health fraction (the tower gates the crystal, so it gets its own row).
+static func tower_ratio(snapshot: Dictionary, team: int) -> float:
+	var side: Dictionary = snapshot.get("blue", {}) if team == VIEW_MAP.TEAM_BLUE else snapshot.get("red", {})
+	return hp_ratio(float(side.get("tower_hp", 0.0)), float(side.get("tower_max", VIEW_MAP.TOWER_HP)))
+
+
 static func crystal_text(side: Dictionary, team: int) -> String:
 	return "%s水晶 %d / %d" % [
 		VIEW_MAP.team_name(team),
 		int(round(float(side.get("crystal_hp", 0.0)))),
 		int(round(float(side.get("crystal_max", VIEW_MAP.CRYSTAL_HP)))),
+	]
+
+
+static func tower_text(side: Dictionary, team: int) -> String:
+	if not bool(side.get("tower_alive", true)):
+		return "%s塔 已毁" % VIEW_MAP.team_name(team)
+	return "%s塔 %d / %d" % [
+		VIEW_MAP.team_name(team),
+		int(round(float(side.get("tower_hp", 0.0)))),
+		int(round(float(side.get("tower_max", VIEW_MAP.TOWER_HP)))),
 	]
 
 
@@ -237,17 +282,27 @@ static func result_text(outcome: StringName) -> String:
 
 # ------------------------------------------------------------------ private --
 
-func _apply_crystal(bar: Dictionary, side: Dictionary) -> void:
-	if bar.is_empty():
+func _apply_side(crystal: Dictionary, tower: Dictionary, side: Dictionary) -> void:
+	if crystal.is_empty():
 		return
-	var current := float(side.get("crystal_hp", VIEW_MAP.CRYSTAL_HP))
-	var maximum := float(side.get("crystal_max", VIEW_MAP.CRYSTAL_HP))
-	var team := int(bar.get("team", 0))
-	_set_bar(bar, hp_ratio(current, maximum))
-	var label := crystal_text(side, team)
-	if bar.get("text", "") != label:
-		bar["text"] = label
-		(bar["label"] as Label).text = label
+	var crystal_hp := float(side.get("crystal_hp", VIEW_MAP.CRYSTAL_HP))
+	var crystal_max := float(side.get("crystal_max", VIEW_MAP.CRYSTAL_HP))
+	var team := int(crystal.get("team", 0))
+	_set_bar(crystal, hp_ratio(crystal_hp, crystal_max))
+	_set_label(crystal, crystal_text(side, team))
+	if tower.is_empty():
+		return
+	var tower_hp := float(side.get("tower_hp", VIEW_MAP.TOWER_HP))
+	var tower_max := float(side.get("tower_max", VIEW_MAP.TOWER_HP))
+	_set_bar(tower, hp_ratio(tower_hp, tower_max))
+	_set_label(tower, tower_text(side, team))
+
+
+func _set_label(bar: Dictionary, label: String) -> void:
+	if bar.get("text", "") == label:
+		return
+	bar["text"] = label
+	(bar["label"] as Label).text = label
 
 
 func _apply_hero(hero: Dictionary) -> void:
@@ -266,41 +321,42 @@ func _apply_hero(hero: Dictionary) -> void:
 		respawn_label.text = respawn
 
 
-## The red AI knight (multi-instance heroes): optional extra bar, only shown
-## once the simulation publishes an enemy hero.
+## The red AI knight (multi-instance heroes): optional extra bar plus the
+## "enemy is pushing" strip, only shown while an enemy hero is alive.
 func _apply_enemy(enemy: Dictionary) -> void:
 	if enemy_bar.is_empty():
 		return
 	var visible := bool(enemy.get("visible", false)) and not enemy.is_empty()
 	(enemy_bar["holder"] as Control).visible = visible
+	var pushing := visible and bool(enemy.get("pushing", false))
+	enemy_push_label.visible = pushing
 	if not visible:
 		return
 	var hp := float(enemy.get("hp", 0.0))
 	var max_hp := float(enemy.get("max_hp", VIEW_MAP.HERO_HP))
 	_set_bar(enemy_bar, hp_ratio(hp, max_hp))
-	var label := enemy_text({"hp": hp, "max_hp": max_hp})
-	if enemy_bar.get("text", "") != label:
-		enemy_bar["text"] = label
-		(enemy_bar["label"] as Label).text = label
+	_set_label(enemy_bar, enemy_text({"hp": hp, "max_hp": max_hp}))
 
 
 func _set_bar(bar: Dictionary, ratio: float) -> void:
 	bar["ratio"] = ratio
 	var fill: ColorRect = bar["fill"]
 	var width := float(bar.get("width", MIN_BAR_WIDTH)) - 4.0
-	fill.size = Vector2(maxf(width * ratio, 0.0), BAR_HEIGHT - 4.0)
+	var height := float(bar.get("height", BAR_HEIGHT))
+	fill.size = Vector2(maxf(width * ratio, 0.0), height - 4.0)
 
 
 func _bar_ratio(bar: Dictionary) -> float:
 	return float(bar.get("ratio", 0.0))
 
 
-func _make_bar(bar_name: String, title: String, color: Color, align: int, team: int) -> Dictionary:
+func _make_bar(bar_name: String, title: String, color: Color, align: int, team: int,
+		height: float = BAR_HEIGHT, font_size: int = 12) -> Dictionary:
 	var holder := Control.new()
 	holder.name = bar_name
 	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(holder)
-	var label := _make_label(12)
+	var label := _make_label(font_size)
 	label.name = "Title"
 	label.horizontal_alignment = align
 	label.text = title
@@ -322,7 +378,7 @@ func _make_bar(bar_name: String, title: String, color: Color, align: int, team: 
 	holder.add_child(fill)
 	return {
 		"holder": holder, "label": label, "border": border, "back": back, "fill": fill,
-		"ratio": 1.0, "text": "", "width": 0.0, "team": team,
+		"ratio": 1.0, "text": "", "width": 0.0, "team": team, "height": height,
 	}
 
 
@@ -330,15 +386,16 @@ func _place_bar(bar: Dictionary, origin: Vector2, width: float) -> void:
 	if bar.is_empty():
 		return
 	bar["width"] = width
+	var height := float(bar.get("height", BAR_HEIGHT))
 	var holder: Control = bar["holder"]
 	holder.position = origin
-	holder.size = Vector2(width, BAR_HEIGHT + 18.0)
+	holder.size = Vector2(width, height + 18.0)
 	(bar["label"] as Label).position = Vector2.ZERO
 	(bar["label"] as Label).size = Vector2(width, 16.0)
 	(bar["border"] as Control).position = Vector2(0.0, 17.0)
-	(bar["border"] as Control).size = Vector2(width, BAR_HEIGHT)
+	(bar["border"] as Control).size = Vector2(width, height)
 	(bar["back"] as Control).position = Vector2(2.0, 19.0)
-	(bar["back"] as Control).size = Vector2(width - 4.0, BAR_HEIGHT - 4.0)
+	(bar["back"] as Control).size = Vector2(width - 4.0, height - 4.0)
 	(bar["fill"] as Control).position = Vector2(2.0, 19.0)
 	_set_bar(bar, float(bar.get("ratio", 1.0)))
 

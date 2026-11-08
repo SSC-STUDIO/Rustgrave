@@ -33,19 +33,22 @@ func test_default_skin_covers_the_full_knight_action_set() -> void:
 
 
 func test_action_slices_reduce_frame_counts() -> void:
+	# 三套人物贴图现在共用同一套完整动画源（同帧数、同画布），只换调色；
+	# 不再有"墓园/哥特缺动作、用 3 帧切片凑"的旧特例。
 	var cemetery := SkinCatalog.action_frame_counts(&"skin_cemetery_hero")
-	eq(int(cemetery[&"attack1"]), 3, "墓园行客 attack1 取 3 帧")
+	eq(int(cemetery[&"attack1"]), 4, "墓园行客 attack1 与余烬骑士同帧数")
 	ok(int(cemetery[&"attack_combo"]) > int(cemetery[&"attack1"]))
 	var gothic := SkinCatalog.action_frame_counts(&"skin_gothic_hero")
-	eq(int(gothic[&"attack1"]), 3)
-	eq(int(gothic[&"attack_combo"]), 6)
+	eq(int(gothic[&"attack1"]), 4)
+	eq(int(gothic[&"attack_combo"]), 10)
 
 
 func test_offsets_and_tints_are_per_skin() -> void:
 	eq(SkinCatalog.offset_for(&"skin_fantasy_knight", &"idle"), Vector2(6, -40))
-	eq(SkinCatalog.offset_for(&"skin_cemetery_hero", &"idle"), Vector2(12, -29))
-	eq(SkinCatalog.offset_for(&"skin_cemetery_hero", &"attack1"), Vector2(7, -29),
-			"攻击动作有单独偏移")
+	eq(SkinCatalog.offset_for(&"skin_cemetery_hero", &"idle"), Vector2(6, -40),
+			"同一套动画源 → 同一偏移")
+	eq(SkinCatalog.offset_for(&"skin_cemetery_hero", &"attack1"), Vector2(6, -40),
+			"不再需要攻击动作单独偏移")
 	ok(SkinCatalog.tint_of(&"skin_ash_runner") != Color.WHITE)
 	eq(SkinCatalog.tint_of(&"skin_fantasy_knight"), Color.WHITE)
 

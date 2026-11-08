@@ -322,13 +322,11 @@ func test_title_failure_returns_to_selection_and_success_is_idempotent() -> void
 	await get_tree().process_frame
 	refusing._on_char_select_embark(&"rust_automaton", {})
 	ok(not refusing._started)
-	ok(refusing.character_select_screen().is_open(), "failed save returns to a usable selection")
-	ok(not (refusing.get_node("Menu") as MenuList).active)
-	var hint := refusing.character_select_screen()._shell["hint"] as Label
-	ok(hint.text.contains("保存失败"))
+	ok(not refusing.character_select_screen().is_open(), "single character: no selection screen to return to")
+	ok((refusing.get_node("Menu") as MenuList).active, "failed save returns the title menu to the player")
+	var hint := refusing.find_child("FooterHint", true, false) as Label
+	ok(hint != null and hint.text.contains("保存失败"), "footer explains the failed save")
 	eq(FileAccess.get_file_as_bytes(TEST_SAVE), old_bytes)
-	refusing.character_select_screen().cancel()
-	ok((refusing.get_node("Menu") as MenuList).active, "cancel remains available after failure")
 	refusing.queue_free()
 	await get_tree().process_frame
 	var title := TitleScreen.new()

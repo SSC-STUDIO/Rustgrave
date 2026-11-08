@@ -126,6 +126,45 @@ func _ready() -> void:
 	WorldClock.isolate_ui_layer(self)
 	_build()
 	PresentationMetrics.bind_layer(self)
+	Settings.changed.connect(_on_pause_setting_changed)
+	if LocaleCatalog.is_english():
+		_refresh_locale_texts()
+
+
+func _exit_tree() -> void:
+	if Settings.changed.is_connected(_on_pause_setting_changed):
+		Settings.changed.disconnect(_on_pause_setting_changed)
+
+
+func _on_pause_setting_changed(key: StringName) -> void:
+	if key == &"locale":
+		_refresh_locale_texts()
+
+
+func _refresh_locale_texts() -> void:
+	var row_titles := {
+		ID_RESUME: "回 到 锈 墓",
+		ID_EQUIPMENT: "角 色 与 装 备",
+		ID_SETTINGS: "设 置",
+		ID_MAP: "地 图",
+		ID_STORY: "故 事",
+		ID_TUTORIAL: "教 程 回 看",
+		ID_CONTROLS: "操 作 说 明",
+		ID_TITLE: "返 回 标 题",
+		ID_TRIAL_RESTART: "重 开 本 场",
+		ID_TRIAL_EXIT: "退 出 试 炼",
+		ID_ARENA_RESTART: "重 开 对 局",
+		ID_ARENA_EXIT: "退 出 竞 技 场",
+	}
+	for list in [_menu, _trial_menu, _arena_menu]:
+		if list == null:
+			continue
+		for child in list.items():
+			var row := child as MenuItem
+			if row != null and row_titles.has(row.id):
+				var zh := "继 续" if (list == _arena_menu and row.id == ID_RESUME) else String(row_titles[row.id])
+				row.set_text(LocaleCatalog.translate(zh))
+	_refresh_dossier()
 
 
 func _build() -> void:
@@ -519,8 +558,9 @@ func _chapter_heading() -> Array:
 		chapter_name = full.substr(cut + 3)
 	var id := String(_journal.current_chapter_id()) if _journal != null else ""
 	var index := ChapterText.index_of(id) if id != "" else -1
-	var kicker := HEAD_KICKER if number == "" else "%s · %s" % [number, HEAD_KICKER]
-	var title := chapter_name if chapter_name != "" else HEAD_FALLBACK
+	var kicker_base := LocaleCatalog.translate(HEAD_KICKER)
+	var kicker := kicker_base if number == "" else "%s · %s" % [number, kicker_base]
+	var title := chapter_name if chapter_name != "" else LocaleCatalog.translate(HEAD_FALLBACK)
 	return [kicker, title, index]
 
 

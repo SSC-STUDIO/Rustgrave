@@ -1,0 +1,14 @@
+"AppBuild"
+{
+	"AppID" "__STEAM_APP_ID__"
+	"Desc" "Rustgrave v__APP_VERSION__ (__GIT_SHA__)"
+	"ContentRoot" "__CONTENT_ROOT__"
+	"BuildOutput" "__BUILD_OUTPUT__"
+	"SetLive" "__STEAM_BRANCH__"
+	"Preview" "__STEAM_PREVIEW__"
+	"Depots"
+	{
+		"__WINDOWS_DEPOT_ID__" "depot_windows.vdf"
+		"__LINUX_DEPOT_ID__" "depot_linux.vdf"
+	}
+}

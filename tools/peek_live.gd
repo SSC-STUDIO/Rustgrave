@@ -96,6 +96,15 @@ func _ready() -> void:
 		return
 	Director.abort()
 	Director.set_letterbox(false, true)
+	# 诊断用：RUSTGRAVE_PEEK_HIDE=Name1,Name2 隐藏指定 CanvasItem，用来逐层定位背景物件。
+	var hide_names := OS.get_environment("RUSTGRAVE_PEEK_HIDE")
+
+	if hide_names != "":
+		var wanted := hide_names.split(",", false)
+		for node in get_tree().root.find_children("*", "CanvasItem", true, false):
+			if String(node.name) in wanted:
+				(node as CanvasItem).visible = false
+				print("PEEK hide ", node.get_path())
 	var player := get_tree().get_first_node_in_group("player") as Player
 	var camera := get_tree().get_first_node_in_group("game_camera") as GameCamera
 	player.set_physics_process(false)

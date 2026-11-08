@@ -39,6 +39,9 @@ const SIL_PATTERN := [
 	[Level01Env.DECOR_TREE_3, 430.0, 320.0, 0.38],
 	[Level01Env.DECOR_BUSH_L, 360.0, 322.0, 0.42],
 	[Level01Env.DECOR_TREE_2, 470.0, 320.0, 0.30],
+	# 两个小的填充剪影：512px 循环里再拆一点节奏。
+	[Level01Env.DECOR_BUSH_S, 96.0, 322.0, 0.42],
+	[Level01Env.DECOR_TREE_3, 520.0, 320.0, 0.22],
 ]
 const SIL_TINT := Color(0.16, 0.11, 0.10, 0.95)
 const SIL_FEET_MIN := 300.0
@@ -650,16 +653,24 @@ func _add_silhouette_layer(backdrop: Node) -> Parallax2D:
 	layer.repeat_size = Vector2(SIL_SPAN, 0)
 	layer.repeat_times = MIN_REPEAT_TIMES
 	var any := false
+	var index := 0
 	for item in SIL_PATTERN:
 		var path := item[0] as String
+		# 每丛剪影的底色/朝向略作变化，平铺时不再是一模一样的贴纸。
+		var tint: Color = _palette().get("sil_tint", SIL_TINT)
+		var wobble := float((index * 37) % 3 - 1) * 0.05
+		tint = Color(tint.r * (1.0 + wobble), tint.g * (1.0 + wobble * 0.8),
+				tint.b * (1.0 + wobble * 0.6), tint.a)
 		var spr := Level01Env.plant(
 				layer,
 				path,
 				Vector2(float(item[1]), float(item[2])),
 				float(item[3]),
-				_palette().get("sil_tint", SIL_TINT))
+				tint)
 		if spr != null:
+			spr.flip_h = (index * 7 + int(float(item[1]))) % 2 == 0
 			any = true
+		index += 1
 	if any:
 		backdrop.add_child(layer)
 		return layer

@@ -7,7 +7,7 @@ const Stage := preload("res://scripts/ui/storyboard_stage.gd")
 const PlayerScript := preload("res://scripts/ui/storyboard_player.gd")
 
 const ART_IDS: Array[String] = [
-	"prologue_city", "prologue_names", "prologue_yir", "prologue_knight",
+	"opening_01", "opening_02", "opening_03", "opening_04", "opening_05", "opening_06",
 	"ending_give", "ending_keep", "ending_snuff", "ending_true_break",
 ]
 

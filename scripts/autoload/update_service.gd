@@ -37,13 +37,16 @@ var _manifest_override := ""
 ## True whenever the network path must stay closed: the suite runs with
 ## RUSTGRAVE_NO_UPDATE_CHECK set, and only update_service_test re-arms it.
 var _offline := true
+## Test seam: simulates a managed store build (Steam) without mutating OS features.
+var _store_build_override := false
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	# Web builds ship as a page the server already updated — checking from them
-	# would either 404 or fight the browser cache for no gain.
-	if OS.get_name() == "Web":
+	# Web builds ship as a page the server already updated; Steam / managed store
+	# builds delegate all updates to the platform client and must never ping a raw IP.
+	if OS.get_name() == "Web" or is_managed_store_build():
+		_offline = true
 		_status = &"current"
 		return
 	# The suite sets RUSTGRAVE_NO_UPDATE_CHECK so no case hangs on the network;
@@ -57,6 +60,16 @@ func _ready() -> void:
 	_request.name = "UpdateRequest"
 	add_child(_request)
 	_request.request_completed.connect(_on_request_completed)
+
+
+## True when running as a Steam / managed store build where self-updating over HTTP
+## is unwanted and updates are handled by the store client.
+func is_managed_store_build() -> bool:
+	if _store_build_override:
+		return true
+	if OS.has_feature("steam"):
+		return true
+	return OS.get_environment("SteamAppId") != "" or OS.get_environment("SteamGameId") != ""
 
 
 ## The build's own version, read from ProjectSettings at runtime so a stale
@@ -100,8 +113,12 @@ func skip_version() -> void:
 	checked.emit(_status, _entry)
 
 
-## Start a check. No-op while one is already in flight or on the web build.
+## Start a check. No-op while one is already in flight, on the web build, or on Steam.
 func check_async() -> void:
+	if is_managed_store_build():
+		_offline = true
+		_status = &"current"
+		return
 	if _checking or _status == &"current" or _offline:
 		return
 	_checking = true
@@ -141,6 +158,15 @@ func reset_for_test() -> void:
 	_skipped_version = ""
 	_checking = false
 	_offline = true
+	_store_build_override = false
+
+
+## Test seam: simulate a Steam / managed-store build where HTTP update checks are disabled.
+func set_store_build_for_test(enabled: bool) -> void:
+	_store_build_override = enabled
+	if enabled:
+		_offline = true
+		_status = &"current"
 
 
 ## Test seam: opt back in to network checks (update_service_test calls this

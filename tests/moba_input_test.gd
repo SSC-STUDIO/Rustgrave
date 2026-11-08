@@ -73,7 +73,7 @@ func _pad_button(action: StringName) -> InputEventJoypadButton:
 func test_normal_overlay_keeps_render_controls_behind_f3() -> void:
 	var spike := await _spike()
 	ok(Run.active(), "a standalone preview attaches its protected session")
-	eq(spike._mode_label.text, "余烬竞技场 · 3D试演")
+	eq(spike._mode_label.text, "余烬竞技场 · 炉城演武")
 	ok(spike._player_hint.visible and spike._return_button.visible)
 	ok(not spike._info.visible and not spike._help.visible,
 			"the normal screen does not expose render statistics")

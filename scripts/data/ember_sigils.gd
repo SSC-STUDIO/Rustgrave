@@ -29,6 +29,8 @@ var recording_enabled := true
 
 var visits: Array[Dictionary] = []
 var deaths: Array[Dictionary] = []
+var telemetry: PlaytestTelemetry
+var steam: SteamPlatform
 
 
 func _ready() -> void:
@@ -36,6 +38,12 @@ func _ready() -> void:
 	# 玩家倒下时记一笔「殁」。标题屏不在场也要记——炉厅一直醒着。
 	GameEvents.player_died.connect(_on_player_died)
 	load_store()
+	telemetry = PlaytestTelemetry.new()
+	telemetry.name = "PlaytestTelemetry"
+	add_child(telemetry)
+	steam = SteamPlatform.new()
+	steam.name = "SteamPlatform"
+	add_child(steam)
 
 
 ## 记一次「点燃」。kind: "new"（新旅程）| "continue"（继续 / 再入）。

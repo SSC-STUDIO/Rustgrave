@@ -152,3 +152,21 @@ Night is a cold corridor (`mood_tint` ≈ 30–40% luminance). Lights carve warm
 `SaveData.persist_progress()` writes player state, pouch/sockets, consumed paths, switches, Boss flags, checkpoints, weather and ending state as one atomic snapshot. The saved identifier remains `scenes/levels/Level01_Static.tscn` even though the presentation wrapper owns display. Legacy absolute node paths are resolved, and uncertain old pickup records are made obtainable again after a `.before_progress_repair.bak` backup.
 
 Zero-dependency harness under `tests/`. See the Testing section in `README.md`.
+
+## 贴图直读兜底（2026-11-07）
+
+这台开发机的 Godot 编辑器导入会**扫完资源但不落盘**：`--import` 只打印 `update_scan_actions`，
+不生成新的 `.ctex`，改过像素的 PNG 在游戏里仍是旧缓存。`scripts/visuals/raw_texture.gd`
+提供 `load_png()`：`Image.load_from_file` + `ImageTexture` 直接读源 PNG，
+- 设置账簿/旧纸（`scripts/ui/ui_object.gd::_baked_texture`）与标题无 QHD 的贴图
+  （`title_world.gd::_tex`）优先走它；
+- 尺寸与导入设置没变的贴图不受影响；导出包缺 PNG 时自动回落到 `load()`。
+
+修导入前的临时状态：AI 重绘的 `parallax_sky` 丢过 `.ctex`，`redrawn_texture_catalog.gd`
+里天空暂时回落到 `assets/env/parallax_sky.png`（像素锈色版）。
+
+## 夜色暖调（默认开）
+
+`GamePresentation` 在世界图上方叠一层 `+8%` 暖加色（`Color(1.0, 0.82, 0.64, 0.08)`，`BLEND_MODE_ADD`），
+压掉墓园夜景的紫味，只影响画面、不碰光照/材质/HUD。开发对比用
+`RUSTGRAVE_WARM_NIGHT=0` 关闭；对比图见 `screenshots/night_compare.png`。

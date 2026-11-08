@@ -843,8 +843,23 @@ static func speaker_of_clip(clip_id: String) -> String:
 	return String(SPEAKER_BY_TONE.get(tone, "伊尔"))
 
 
+static func _tr(raw: String) -> String:
+	if raw.is_empty():
+		return ""
+	if not TranslationServer.get_locale().to_lower().begins_with("en"):
+		return raw
+	return String(TranslationServer.translate(StringName(raw)))
+
+
 static func fragment_spec(fragment_id: String) -> Dictionary:
-	return (TRUTH_FRAGMENTS.get(fragment_id, {}) as Dictionary).duplicate(true)
+	var out := (TRUTH_FRAGMENTS.get(fragment_id, {}) as Dictionary).duplicate(true)
+	if out.is_empty():
+		return out
+	if TranslationServer.get_locale().to_lower().begins_with("en"):
+		out["title"] = _tr(String(out.get("title", "")))
+		out["summary"] = _tr(String(out.get("summary", "")))
+		out["line"] = _tr(String(out.get("line", "")))
+	return out
 
 
 static func fragment_count(flags: Variant) -> int:

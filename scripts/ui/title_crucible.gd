@@ -167,7 +167,7 @@ func stream_max() -> float:
 
 ## 铁水落到河面的位置（本节点坐标）。火星和落点光团都用它。
 ## 落点在吊点左侧的熔河上；弧身往右鼓，从口沿送出去再落回来。
-const IMPACT_X := POUR_X - 18.0
+const IMPACT_X := POUR_X - 6.0
 
 
 func impact_point() -> Vector2:
@@ -175,9 +175,9 @@ func impact_point() -> Vector2:
 
 
 ## 倾倒时的口沿：坩埚绕吊点转了 90°，铁水从口沿出去，不是从吊点笔直掉下来。
-const LIP_LOCAL := Vector2(8.0, 15.0)
-## 中段往右鼓，但收着：弧还在，不扫过桥上的骑士。
-const ARC_BULGE := 18.0
+const LIP_LOCAL := Vector2(5.0, 15.0)
+## 中段只轻轻鼓一点：上一版弧太鼓，整根铁水读成一条斜着飘的亮线（用户反馈）。
+const ARC_BULGE := 6.0
 
 
 func lip_point() -> Vector2:
@@ -280,7 +280,10 @@ func _stream_depth(y: float) -> float:
 	return 1.0
 
 
-## 铁水沿弧落下：连续 2px 折线（1px 白热芯 + 橙色外缘）；落到河面溅起短促亮斑、冠、涟漪和一缕汽。
+## 铁水是一道**粘稠的铁柱**，不是一根亮线：
+##   暗红结壳外缘 → 橙红铁体（宽 3px 左右、随流缓慢起伏）→ 白热芯；
+##   每隔十几像素鼓出一颗「铁珠」（结壳 + 亮芯），远看是一串往下坠的稠液；
+##   柱身有很慢的横向摆动，越靠近河面越细、越冷。
 func _draw_stream() -> void:
 	if _stream_bot <= _stream_top:
 		return
@@ -293,12 +296,29 @@ func _draw_stream() -> void:
 		var p1 := pts[i + 1]
 		var mid_y := (p0.y + p1.y) * 0.5
 		var depth := _stream_depth(mid_y)
-		var edge_col := em(HOT)
-		edge_col.a *= depth
-		var core_col := em(HOT_CORE)
-		core_col.a *= depth
-		draw_line(p0, p1, edge_col, 2.0)
-		draw_line(p0, p1, core_col, 1.0)
+		var k := clampf(float(i) / float(n_segs), 0.0, 1.0)
+		# 粘稠：柱身缓慢左右摆，粗细随高度起伏，越往河面越细。
+		var wob := roundf(sin(p0.y * 0.045 + _t * 1.4) * 0.9)
+		var width := (3.4 - 1.0 * k) + 0.8 * sin(p0.y * 0.11 - _t * 2.2)
+		width = clampf(width, 2.0, 4.6)
+		var a := Vector2(p0.x + wob, p0.y)
+		var b := Vector2(p1.x + wob, p1.y)
+		var crust := em(Color(HOT_DEEP.r * 0.7, HOT_DEEP.g * 0.7, HOT_DEEP.b * 0.7, 0.55 * depth))
+		var body := em(HOT)
+		body.a *= depth
+		var core := em(HOT_CORE)
+		core.a *= depth
+		draw_line(a, b, crust, width + 2.0)
+		draw_line(a, b, body, width)
+		draw_line(a, b, core, 1.0)
+		# 铁珠：粘稠液体往下坠时鼓出的节，结壳外沿 + 亮芯。
+		if i % 14 == 7:
+			var bx := roundf(p0.x + wob) - 2.0
+			var by := roundf(p0.y) - 1.0
+			var bead := em(Color(HOT_DEEP.r * 0.6, HOT_DEEP.g * 0.55, HOT_DEEP.b * 0.5, 0.7 * depth))
+			draw_rect(Rect2(bx - 1.0, by - 1.0, 6.0, 4.0), bead)
+			draw_rect(Rect2(bx, by, 4.0, 3.0), em(HOT) if depth >= 1.0 else bead)
+			draw_rect(Rect2(bx + 1.0, by + 1.0, 2.0, 1.0), core)
 	if _landed:
 		_draw_splash(pts[pts.size() - 1])
 

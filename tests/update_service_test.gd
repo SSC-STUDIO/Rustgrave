@@ -149,6 +149,20 @@ func test_skip_without_entry_is_a_noop() -> void:
 	eq(UpdateService.status(), &"idle", "状态不动")
 
 
+func test_steam_store_build_stays_offline_and_skips_requests() -> void:
+	UpdateService.set_store_build_for_test(true)
+	ok(UpdateService.is_managed_store_build(), "Steam / 商店构建被识别为受管构建")
+	eq(UpdateService.status(), &"current", "商店构建直接标记为 current")
+	var got: Array = []
+	UpdateService.checked.connect(func(status, _entry): got.append(status))
+	UpdateService.set_manifest_url_for_test("http://127.0.0.1:1/update.json")
+	UpdateService.check_async()
+	eq(UpdateService.status(), &"current", "check_async 在商店构建下不发起请求")
+	eq(got.size(), 0, "不触发任何网络完成信号")
+	ok(not UpdateService.available(), "不提示外部更新")
+
+
+
 # ===========================================================================
 # 4. 真实 HTTP 链路（本地一次性 server；缺少 Node 或启动失败必须失败）
 # ===========================================================================

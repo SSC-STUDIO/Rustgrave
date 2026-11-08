@@ -14,8 +14,8 @@ const WORLD := Vector2(640.0, 360.0)
 const GROUND_Y := 286.0
 const DIR_TITLE := "res://assets/title/"
 const ART_DIR := "res://assets/story/"
-const PROLOGUE_VIDEO := "res://assets/story/prologue.ogv"
-const PROLOGUE_SHOT_OFFSETS: Array[float] = [0.0, 4.3, 8.6, 13.0, 17.4, 21.8]
+
+
 ## 关键插图认的扩展名，按顺序找第一个存在的（生成工具给的是 .jpg，手绘 / 导出可能是 .png）。
 const ART_EXTS: Array[String] = ["png", "jpg"]
 ## 数据层（storyboards.gd）能用的词汇：新增演员 / 布景 / 运镜 / 粒子要和这里一起改，
@@ -78,7 +78,8 @@ var _motes_back: Node2D
 var _motes_front: Node2D
 var _black: ColorRect
 var _vignette: Sprite2D
-var _video: VideoStreamPlayer
+## 单镜视频（shot["video"]）：这一镜放一段视频而不是插图；和序章整段视频互斥。
+var _shot_video: VideoStreamPlayer
 var _board_id := ""
 var _shot_idx := 0
 var _layers: Array[Dictionary] = []
@@ -158,44 +159,50 @@ func set_board_context(board_id: String, shot_index: int) -> void:
 
 
 func set_video_paused(paused: bool) -> void:
-	if _video != null and is_instance_valid(_video):
-		_video.paused = paused
+	if _shot_video != null and is_instance_valid(_shot_video):
+		_shot_video.paused = paused
 
 
+## 播放器隐藏舞台时调用：停掉当前这一镜的视频（单镜视频时代，旧的整段序章视频已移除）。
 func stop_video() -> void:
-	if _video != null and is_instance_valid(_video):
-		_video.stop()
-		_video.visible = false
+	stop_shot_video()
 
 
-func _sync_prologue_video() -> bool:
-	if _board_id != "prologue" or DisplayServer.get_name() == "headless":
-		stop_video()
+func stop_shot_video() -> void:
+	if _shot_video != null and is_instance_valid(_shot_video):
+		_shot_video.stop()
+		_shot_video.visible = false
+
+
+## shot["video"]（res:// 路径）→ 这一镜用视频代替插图；headless 返回 false 走回退布景。
+func _sync_shot_video(path: String) -> bool:
+	if path == "" or DisplayServer.get_name() == "headless":
+		stop_shot_video()
 		return false
-	if not ResourceLoader.exists(PROLOGUE_VIDEO):
-		stop_video()
+	if not ResourceLoader.exists(path):
+		stop_shot_video()
 		return false
-	if _video == null or not is_instance_valid(_video):
-		_video = VideoStreamPlayer.new()
-		_video.name = "PrologueVideo"
-		_video.size = WORLD
-		_video.expand = true
-		_video.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_video.z_index = 2
-		add_child(_video)
-		move_child(_video, 1)
-	var stream := load(PROLOGUE_VIDEO) as VideoStream
+	if _shot_video == null or not is_instance_valid(_shot_video):
+		_shot_video = VideoStreamPlayer.new()
+		_shot_video.name = "ShotVideo"
+		_shot_video.size = WORLD
+		_shot_video.expand = true
+		_shot_video.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_shot_video.z_index = 2
+		add_child(_shot_video)
+		move_child(_shot_video, 1)
+	var stream := load(path) as VideoStream
 	if stream == null:
-		stop_video()
+		stop_shot_video()
 		return false
-	if _video.stream != stream:
-		_video.stream = stream
-	_video.visible = true
-	if not _video.is_playing():
-		_video.play()
-	if _shot_idx >= 0 and _shot_idx < PROLOGUE_SHOT_OFFSETS.size():
-		_video.stream_position = PROLOGUE_SHOT_OFFSETS[_shot_idx]
+	_shot_video.stream = stream
+	_shot_video.visible = true
+	_shot_video.play()
+	_shot_video.stream_position = 0.0
 	return true
+
+
+
 
 ## 换一个镜头。expected_seconds 只用来算运镜进度（镜头真实时长由播放器决定）。
 func show_shot(shot: Dictionary, expected_seconds: float) -> void:
@@ -207,21 +214,27 @@ func show_shot(shot: Dictionary, expected_seconds: float) -> void:
 	var set_id := String(shot.get("set", "dark"))
 	var art_path := resolve_art(shot)
 	# 文件在却加载失败（损坏 / 导入到一半）也退回实时拼，不留一整块黑。
-	var video_used := _sync_prologue_video()
-	var art_used := art_path != "" and _build_art(art_path)
+	var shot_video_path := String(shot.get("video", ""))
+	var video_used := false
+	if shot_video_path != "":
+		video_used = _sync_shot_video(shot_video_path)
+	else:
+		stop_shot_video()
+	var art_used := (not video_used) and art_path != "" and _build_art(art_path)
 	_using_art = art_used
-	if not art_used:
+	if not art_used and not video_used:
 		art_path = ""
 		_build_backdrop(set_id)
 		_build_ground()
 		for raw in shot.get("actors", []):
 			_add_actor(raw as Array)
 	_build_motes(String(shot.get("fx", "none")))
-	if _vignette != null and not _using_art:
-		_vignette.modulate.a = 1.0
+	if _vignette != null:
+		# 单镜视频已经自带暗角：别再叠一层，也不要把像素演员/背景压上去。
+		_vignette.modulate.a = 0.0 if video_used else (1.0 if not _using_art else 0.0)
 	_info = {
 		"set": set_id, "cam": _cam, "art": String(shot.get("art", "")), "art_used": art_used,
-		"video_used": video_used,
+		"video_used": video_used, "shot_video": shot_video_path,
 		"art_path": art_path,
 		"layers": _layers.size(), "actors": _animated.size() + _count_extra_actors(),
 		"motes": _motes.size(),

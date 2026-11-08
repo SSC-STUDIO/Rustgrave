@@ -12,8 +12,9 @@ extends Node
 ##                 personal epitaphs / dossier row render (CI screenshots do this)
 ## --variants  cold | act1..act4 | mid (= act2) | give | keep | snuff | true_break     (default: all but true_break)
 ## --sizes     window sizes, e.g. 1280x720,1920x1080,1600x900          (default: 1280x720)
-## --shots     boot,idle,focus,dossier,recap,all  (default: idle,focus; 'boot' adds the intro frames,
-##             'dossier' pins the journey dossier card open, 'recap' opens the recap page)
+## --shots     boot,idle,focus,dossier,recap,wipe,quit,all  (default: idle,focus; 'boot' adds the intro frames,
+##             'dossier' pins the journey dossier card open, 'recap' opens the recap page,
+##             'wipe' captures the forge transition mid-sweep)
 ## --bare      hide the UI and show only the live scene (art review)
 
 const TITLE := preload("res://scenes/ui/TitleScreen.tscn")
@@ -25,6 +26,7 @@ var _out := "res://screenshots/acceptance/overhaul-v3/title"
 var _sizes: Array[Vector2i] = [Vector2i(960, 540), Vector2i(1280, 720), Vector2i(1920, 1080)]
 var _variants: PackedStringArray = ["cold", "act1", "act2", "act3", "act4", "give", "keep", "snuff"]
 var _shots: PackedStringArray = ["idle", "focus"]
+var _caption := "前情 · 你斩倒拦路的刽子手，在炉座续火后踏入沉钟水渠。"
 var _bare := false
 var _skin := ""
 var _count := 0
@@ -55,6 +57,8 @@ func _ready() -> void:
 			_variants = arg.trim_prefix("--variants=").split(",", false)
 		elif arg.begins_with("--shots="):
 			_shots = arg.trim_prefix("--shots=").split(",", false)
+		elif arg.begins_with("--caption="):
+			_caption = arg.trim_prefix("--caption=")
 		elif arg.begins_with("--skin="):
 			_skin = arg.trim_prefix("--skin=")
 		elif arg == "--bare":
@@ -216,7 +220,7 @@ func _variant(variant: String, size: Vector2i) -> void:
 	if _shots.has("focus"):
 		var menu := title.get_node("Menu") as MenuList
 		var ids := menu.item_ids()
-		for pick in [0, 1, 3, 6]:
+		for pick in [0, 2, 3, 4, 5, 6]:
 			if pick < ids.size():
 				menu.select(pick, false)
 				await get_tree().create_timer(0.45).timeout
@@ -226,6 +230,23 @@ func _variant(variant: String, size: Vector2i) -> void:
 		title._set_dossier_open(true)
 		await get_tree().create_timer(0.5).timeout
 		await _shot(variant, "dossier", size)
+	if _shots.has("wipe"):
+		title._play_forge_wipe(0, func() -> void: pass, _caption)
+		var prev := 0.0
+		for t in [0.14, 0.28, 0.42]:
+			await get_tree().create_timer(t - prev).timeout
+			prev = t
+			await _shot(variant, "wipe_%03d" % int(t * 100.0), size)
+		title._forge_wipe.reset()
+	if _shots.has("quit"):
+		# 退场：先关阀/熄灯（约 1.9s），然后墓志浮出并烧尽。quit_on_finish=false 防止真的退出。
+		title.quit_on_finish = false
+		title._quit_sequence()
+		var prev := 0.0
+		for t in [2.4, 2.9, 3.3, 3.7, 4.1]:
+			await get_tree().create_timer(t - prev).timeout
+			prev = t
+			await _shot(variant, "quit_%04d" % int(t * 100.0), size)
 	if _shots.has("recap"):
 		title.open_recap()
 		await get_tree().create_timer(0.6).timeout

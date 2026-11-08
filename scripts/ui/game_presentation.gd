@@ -5,6 +5,7 @@ extends Control
 ## at native density so it cannot erase the extra samples in detailed artwork.
 
 const SMOOTH_SHADER := preload("res://assets/shaders/pixel_smooth.gdshader")
+const AMBIENCE_SCRIPT := preload("res://scripts/ui/world_ambience.gd")
 
 static var pixel_smoothing := true
 
@@ -40,6 +41,7 @@ func _ready() -> void:
 	world_viewport = SubViewport.new()
 	world_viewport.name = "WorldViewport"
 	PresentationMetrics.configure_world(world_viewport, PresentationMetrics.for_window(get_tree().root))
+	DensityTextures.set_world_density(mini(PresentationMetrics.MAX_WORLD_DENSITY, int(PresentationMetrics.for_window(get_tree().root)["scale"])))
 	world_viewport.world_2d = World2D.new()
 	world_viewport.disable_3d = true
 	world_viewport.snap_2d_transforms_to_pixel = true
@@ -58,6 +60,21 @@ func _ready() -> void:
 	_smooth_material.set_shader_parameter("smoothing", pixel_smoothing)
 	world_image.material = _smooth_material
 	add_child(world_image)
+	# 炉厅底噪：合成的低频循环 + 稀疏锤声，垫在章节 bed 音乐下面。
+	if get_node_or_null("WorldAmbience") == null:
+		add_child(AMBIENCE_SCRIPT.new())
+	# 夜色暖调：默认开（+8% 暖加色，压掉墓园的紫味）；RUSTGRAVE_WARM_NIGHT=0 可关。
+	# 只影响画面，不碰光照/材质/HUD，出问题一行即可关掉。
+	if OS.get_environment("RUSTGRAVE_WARM_NIGHT") != "0":
+		var warm := ColorRect.new()
+		warm.name = "WarmNightGrade"
+		warm.set_anchors_preset(Control.PRESET_FULL_RECT)
+		warm.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		warm.color = Color(1.0, 0.82, 0.64, 0.08)
+		var warm_mat := CanvasItemMaterial.new()
+		warm_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+		warm.material = warm_mat
+		add_child(warm)
 	var packed := load(GameContext.pending_world_path) as PackedScene
 	if packed == null:
 		packed = load(GameContext.WORLD_PATH) as PackedScene
@@ -72,6 +89,7 @@ func _ready() -> void:
 func _layout() -> void:
 	var metrics := PresentationMetrics.for_window(get_tree().root)
 	PresentationMetrics.configure_world(world_viewport, metrics)
+	DensityTextures.set_world_density(mini(PresentationMetrics.MAX_WORLD_DENSITY, int(metrics["scale"])))
 	var rect: Rect2 = metrics["canvas_rect"]
 	world_image.position = rect.position
 	world_image.size = rect.size

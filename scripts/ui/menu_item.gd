@@ -54,6 +54,8 @@ const STRIP_EMBER := Color("#FFC14A")
 const LAMP_LABEL_X := 56.0
 ## 灯标行右侧的行内小注（「继续旅程」行的章节/进度，10px 小字）：贴右缘、不撑高行。
 const NOTE_INLINE_W := 96.0
+## 注记固定列：所有行的行内/行尾小注都右对齐到这一列，行长短不再影响对齐。
+const NOTE_FIXED_X := 200.0
 const NOTE_INLINE_RIGHT := 8.0
 const NOTE_INLINE_SIZE := 10
 ## 灯标行：行内注离字尾的距离。
@@ -69,6 +71,11 @@ var strip := false
 var lamp := false
 ## 0 = 这行在灯的照不到的地方，1 = 灯芯正对着这行。
 var lamp_light := 0.0
+## 机务行（标题屏三个系统项）：>= 0 时这一行只是输入代理，视觉在 TitleWorld 的
+## 桥头机务台上。由 MenuList.machine_kinds 在 add_child 之前写入。
+var machine_kind := -1
+## 选中这一行时额外叠的一声（机务行是一记金属轻响，不是纸面的 ui_move）。
+var move_sfx: StringName = &""
 ## 账簿/手札的墨水版式：墨水字、选中时变暖、行首余烬点、淡墨下划线。
 var ink := false
 ## 压在不透明深色面板上的铁条（回看页）：底色更深、几乎不透明，才不会和卡片的紫底混成一片。
@@ -153,6 +160,8 @@ func _ready() -> void:
 		_build_default_row()
 	elif ink:
 		_build_ink_row()
+	elif machine_kind >= 0:
+		_build_machine_row()
 	elif lamp:
 		_build_lamp_row()
 	elif strip:
@@ -182,8 +191,8 @@ func _build_ink_row() -> void:
 	add_child(_label)
 
 	_note = UiKit.label("", &"FootnoteLabel", HORIZONTAL_ALIGNMENT_RIGHT)
-	_note.position = Vector2(width - 124.0, 0.0)
-	_note.size = Vector2(100.0, HEIGHT)
+	_note.position = Vector2(NOTE_FIXED_X, 0.0)
+	_note.size = Vector2(NOTE_INLINE_W, HEIGHT)
 	_note.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_note.visible = false
 	add_child(_note)
@@ -289,6 +298,17 @@ func _build_strip_row() -> void:
 	add_child(_cursor)
 
 
+## 机务行（spike）：不再画任何东西 —— 视觉在 TitleWorld 的桥头机务板上，这一行只保留
+## 52px 的行高与 id，作为键盘/手柄导航的输入代理；鼠标命中由 TitleScreen 投到世界层。
+func _build_machine_row() -> void:
+	var width: float = STRIP_WIDTH[kind]
+	custom_minimum_size = Vector2(width, HEIGHT)
+	size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	show_tick = false
+	move_sfx = &"ui_tick"
+
+
 ## 灯标行：和铁条一样宽、一样高（触控区不变），但不画条身。字从左侧让开一盏灯的位置。
 func _build_lamp_row() -> void:
 	var width: float = STRIP_WIDTH[kind]
@@ -305,8 +325,8 @@ func _build_lamp_row() -> void:
 	add_child(_label)
 
 	_note = UiKit.label("", &"FootnoteLabel", HORIZONTAL_ALIGNMENT_RIGHT)
-	_note.position = Vector2(width - 124.0, 0.0)
-	_note.size = Vector2(100.0, HEIGHT)
+	_note.position = Vector2(NOTE_FIXED_X, 0.0)
+	_note.size = Vector2(NOTE_INLINE_W, HEIGHT)
 	_note.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_note.visible = false
 	add_child(_note)
@@ -342,7 +362,7 @@ func set_note(value: String, inline: bool = false) -> void:
 		_note.add_theme_color_override("font_color", Color(0.73, 0.67, 0.58, 0.92))
 		_note.add_theme_constant_override("outline_size", 1)
 		_note.add_theme_color_override("font_outline_color", Color(0.04, 0.03, 0.06, 0.92))
-		_note.position = Vector2(_inline_note_x(), 0.0)
+		_note.position = Vector2(NOTE_FIXED_X, 0.0)
 		_note.size = Vector2(NOTE_INLINE_W, HEIGHT)
 		queue_redraw()
 		return
@@ -388,13 +408,9 @@ func _apply_land() -> void:
 
 
 ## 行内注的左端：灯标行紧跟在字后面（不悬在条的右端），其余版式靠右。
+## 行内小注统一贴固定列：所有行的注记左缘相同（用户反馈左侧文字块不够对称）。
 func _inline_note_x() -> float:
-	var right: float = STRIP_WIDTH.get(kind, 344.0) - NOTE_INLINE_RIGHT - NOTE_INLINE_W
-	if not lamp or _label == null:
-		return right
-	var text_w := _label.get_theme_font(&"font").get_string_size(_label.text,
-			HORIZONTAL_ALIGNMENT_LEFT, -1.0, _label.get_theme_font_size(&"font_size")).x
-	return minf(LAMP_LABEL_X + text_w + NOTE_INLINE_GAP, right)
+	return NOTE_FIXED_X
 
 
 func set_text(value: String) -> void:

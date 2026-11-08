@@ -42,11 +42,11 @@ const PAL := {
 	"stitch_dim": Color("#6E5422"),
 
 	## 纸页与中缝
-	"parchment_dark": Color("#8A765A"),
-	"parchment_shadow": Color("#AFA080"),
-	"parchment_base": Color("#D8C8A6"),
-	"parchment_light": Color("#E8DCBE"),
-	"parchment_pure": Color("#F4ECDC"),
+	"parchment_dark": Color("#6B5740"),
+	"parchment_shadow": Color("#96835F"),
+	"parchment_base": Color("#C6B48C"),
+	"parchment_light": Color("#D8C8A4"),
+	"parchment_pure": Color("#E6D8B8"),
 	"gutter_deep": Color("#140E0A"),
 	"gutter_shadow": Color("#402E1E"),
 
@@ -236,6 +236,9 @@ static func _baked_style_box(kind: Kind) -> StyleBoxTexture:
 	return sb
 
 
+const RawTexture := preload("res://scripts/visuals/raw_texture.gd")
+
+
 static func _baked_texture(key: Variant, path: String) -> Texture2D:
 	if _baked_texture_cache.has(key):
 		return _baked_texture_cache[key]
@@ -243,7 +246,10 @@ static func _baked_texture(key: Variant, path: String) -> Texture2D:
 	# source PNG directly in that case, while retaining the source path as metadata
 	# for diagnostics and keeping the same ImageTexture in an imported build.
 	var tex: Texture2D = null
-	if ResourceLoader.exists(path):
+	# 优先直接读 PNG：编辑器导入在这台机器上不落盘，load() 会拿回旧 .ctex。
+	if RawTexture.should_use_raw(path):
+		tex = RawTexture.load_png(path)
+	if tex == null and ResourceLoader.exists(path):
 		tex = load(path) as Texture2D
 	if tex == null:
 		var image := Image.load_from_file(ProjectSettings.globalize_path(path))
@@ -396,7 +402,7 @@ static func _paint_ledger(img: Image, w: int, h: int) -> void:
 	var left_rect := Rect2i(page_margin_side, page_margin_top, cx - gutter_half - page_margin_side, h - page_margin_top - page_margin_bottom)
 	var right_rect := Rect2i(cx + gutter_half, page_margin_top, w - page_margin_side - (cx + gutter_half), h - page_margin_top - page_margin_bottom)
 
-	for r in [left_rect, right_rect]:
+	for r: Rect2i in [left_rect, right_rect]:
 		# 纸页基底
 		img.fill_rect(r, PAL["parchment_base"])
 		# 纸页叠层阴影（顶光与边缘）
@@ -408,6 +414,19 @@ static func _paint_ledger(img: Image, w: int, h: int) -> void:
 				var n := int((px * 2654435761 + py * 2246822519) ^ 0x9e3779b9) & 0x7fffffff
 				if n % 43 < 2:
 					img.fill_rect(Rect2i(px, py, CELL, CELL), PAL["parchment_shadow"])
+
+	# 2b. 锈墓里的纸不是干净的：烟熏斑、铁锈水渍、边缘焦痕、从包角往下爬的锈水。
+	_stain_pages(img, left_rect, 0x9E3779B9)
+	_stain_pages(img, right_rect, 0x85EBCA6B)
+	for r: Rect2i in [left_rect, right_rect]:
+		for k in 5:
+			var sx: int = r.position.x + 8 + int((r.size.x * (k * 37 + 11)) % maxi(r.size.x - 16, 1))
+			var top: int = r.position.y + 2
+			var run: int = 4 + int((sx * 13 + k * 7) % 9)
+			for dy in run:
+				img.fill_rect(Rect2i(sx, top + dy, 1, 1), PAL["parchment_dark"] if dy < run / 2 else PAL["parchment_shadow"])
+			var by: int = r.position.y + r.size.y - 3
+			img.fill_rect(Rect2i(sx, by - run + 1, 1, run), PAL["parchment_shadow"])
 
 	# 3. 中缝装订与阴影过渡（Gutter shadow）
 	for y in range(page_margin_top, h - page_margin_bottom, CELL):
@@ -438,14 +457,53 @@ static func _draw_corner_plate(img: Image, x: int, y: int, flip_x: bool, flip_y:
 			var px := x - dx - 1 if flip_x else x + dx
 			var py := y - dy - 1 if flip_y else y + dy
 			if px >= 0 and px < img.get_width() and py >= 0 and py < img.get_height():
-				var c: Color = PAL["brass_base"]
-				if dx + dy < 4:
-					c = PAL["brass_lit"]
+				# 包角是锈铁，不是黄铜：底铁 + 受光锈边 + 点蚀。
+				var c: Color = PAL["iron_mid"]
+				var n := (px * 73856093 ^ py * 19349663) & 0x7FFFFFFF
+				if dx + dy < 3:
+					c = PAL["rust_bright"]
 				elif dx + dy == sz - dy - 1:
-					c = PAL["brass_shadow"]
-				elif (dx == 4 and dy == 4):
-					c = PAL["brass_spark"]
+					c = PAL["iron_dark"]
+				elif n % 11 < 3:
+					c = PAL["rust_orange"]
+				elif n % 17 < 2:
+					c = PAL["iron_light"]
 				img.set_pixel(px, py, c)
+
+
+## 一片烟熏/锈水渍：确定性的圆斑，用 lerp 压进纸色里，不是贴一层半透明色块。
+static func _stain(img: Image, cx: int, cy: int, radius: int, col: Color, strength: float) -> void:
+	var r2 := radius * radius
+	for dy in range(-radius, radius + 1):
+		for dx in range(-radius, radius + 1):
+			if dx * dx + dy * dy > r2:
+				continue
+			var px := cx + dx
+			var py := cy + dy
+			if px < 1 or py < 1 or px >= img.get_width() - 1 or py >= img.get_height() - 1:
+				continue
+			var t := 1.0 - sqrt(float(dx * dx + dy * dy)) / float(radius)
+			t = t * t * strength
+			var base := img.get_pixel(px, py)
+			if base.a < 0.5:
+				continue
+			img.set_pixel(px, py, base.lerp(col, t))
+
+
+## 一页纸上的锈迹：烟熏、锈水、指印、边缘焦痕。
+static func _stain_pages(img: Image, rect: Rect2i, seed: int) -> void:
+	var rng := seed
+	for i in 10:
+		rng = (rng * 1103515245 + 12345) & 0x7FFFFFFF
+		var cx := rect.position.x + 6 + int(rng % maxi(rect.size.x - 12, 1))
+		rng = (rng * 1103515245 + 12345) & 0x7FFFFFFF
+		var cy := rect.position.y + 6 + int(rng % maxi(rect.size.y - 12, 1))
+		rng = (rng * 1103515245 + 12345) & 0x7FFFFFFF
+		var radius := 2 + int(rng % 4)
+		var rust := i % 3 == 0
+		_stain(img, cx, cy, radius,
+				Color(0.30, 0.16, 0.08) if rust else Color(0.16, 0.12, 0.08),
+				0.30 if rust else 0.22)
 
 
 static func _setup_ledger_stylebox(sb: StyleBoxTexture, img: Image, w: int, h: int) -> void:

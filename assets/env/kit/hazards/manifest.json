@@ -1,0 +1,270 @@
+{
+  "generator": "tools/art/kit_hazards.py",
+  "spec": "docs/art-spec.md 16-colour palette, binary alpha, 1x + 4x QHD + 6x UHD",
+  "items": [
+    {
+      "name": "candelabra_lit",
+      "path": "res://assets/env/kit/hazards/candelabra_lit.png",
+      "size": [
+        48,
+        32
+      ],
+      "frames": 3,
+      "frame_size": [
+        16,
+        32
+      ],
+      "anchor": "bottom",
+      "hanging": false,
+      "kind": "metal",
+      "note": "烛台燃火 3 帧 48x32",
+      "source": "original",
+      "license": "project-original",
+      "qhd": "qhd/env/kit/hazards/candelabra_lit.png",
+      "uhd": "uhd/env/kit/hazards/candelabra_lit.png",
+      "sha256": "e45262e983c5fda2"
+    },
+    {
+      "name": "candelabra_unlit",
+      "path": "res://assets/env/kit/hazards/candelabra_unlit.png",
+      "size": [
+        16,
+        32
+      ],
+      "frames": 1,
+      "frame_size": [
+        16,
+        32
+      ],
+      "anchor": "bottom",
+      "hanging": false,
+      "kind": "metal",
+      "note": "烛台（未燃）16x32",
+      "source": "original",
+      "license": "project-original",
+      "qhd": "qhd/env/kit/hazards/candelabra_unlit.png",
+      "uhd": "uhd/env/kit/hazards/candelabra_unlit.png",
+      "sha256": "255e05472fa6421a"
+    },
+    {
+      "name": "collapse_slab",
+      "path": "res://assets/env/kit/hazards/collapse_slab.png",
+      "size": [
+        48,
+        16
+      ],
+      "frames": 1,
+      "frame_size": [
+        48,
+        16
+      ],
+      "anchor": "bottom",
+      "hanging": false,
+      "kind": "stone",
+      "note": "崩落石台（完整）48x16",
+      "source": "original",
+      "license": "project-original",
+      "qhd": "qhd/env/kit/hazards/collapse_slab.png",
+      "uhd": "uhd/env/kit/hazards/collapse_slab.png",
+      "sha256": "2f8fdacb32abd3a3"
+    },
+    {
+      "name": "collapse_slab_broken",
+      "path": "res://assets/env/kit/hazards/collapse_slab_broken.png",
+      "size": [
+        48,
+        16
+      ],
+      "frames": 1,
+      "frame_size": [
+        48,
+        16
+      ],
+      "anchor": "bottom",
+      "hanging": false,
+      "kind": "stone",
+      "note": "崩落石台（破损裂解）48x16",
+      "source": "original",
+      "license": "project-original",
+      "qhd": "qhd/env/kit/hazards/collapse_slab_broken.png",
+      "uhd": "uhd/env/kit/hazards/collapse_slab_broken.png",
+      "sha256": "a76c9f55d0454622"
+    },
+    {
+      "name": "conveyor_frame",
+      "path": "res://assets/env/kit/hazards/conveyor_frame.png",
+      "size": [
+        32,
+        16
+      ],
+      "frames": 1,
+      "frame_size": [
+        32,
+        16
+      ],
+      "anchor": "bottom",
+      "hanging": false,
+      "kind": "metal",
+      "note": "传送带 32x16",
+      "source": "original",
+      "license": "project-original",
+      "qhd": "qhd/env/kit/hazards/conveyor_frame.png",
+      "uhd": "uhd/env/kit/hazards/conveyor_frame.png",
+      "sha256": "5030d5365abc1398"
+    },
+    {
+      "name": "conveyor_strip",
+      "path": "res://assets/env/kit/hazards/conveyor_strip.png",
+      "size": [
+        128,
+        16
+      ],
+      "frames": 4,
+      "frame_size": [
+        32,
+        16
+      ],
+      "anchor": "bottom",
+      "hanging": false,
+      "kind": "metal",
+      "note": "传送带循环 4 帧 128x16",
+      "source": "original",
+      "license": "project-original",
+      "qhd": "qhd/env/kit/hazards/conveyor_strip.png",
+      "uhd": "uhd/env/kit/hazards/conveyor_strip.png",
+      "sha256": "4e0b3e5e2ebb9f88"
+    },
+    {
+      "name": "crusher_head",
+      "path": "res://assets/env/kit/hazards/crusher_head.png",
+      "size": [
+        48,
+        32
+      ],
+      "frames": 1,
+      "frame_size": [
+        48,
+        32
+      ],
+      "anchor": "bottom",
+      "hanging": false,
+      "kind": "metal",
+      "note": "压机重锤 48x32",
+      "source": "original",
+      "license": "project-original",
+      "qhd": "qhd/env/kit/hazards/crusher_head.png",
+      "uhd": "uhd/env/kit/hazards/crusher_head.png",
+      "sha256": "afe4b4589eb21010"
+    },
+    {
+      "name": "floor_vent_flame",
+      "path": "res://assets/env/kit/hazards/floor_vent_flame.png",
+      "size": [
+        24,
+        10
+      ],
+      "frames": 1,
+      "frame_size": [
+        24,
+        10
+      ],
+      "anchor": "bottom",
+      "hanging": false,
+      "kind": "metal",
+      "note": "熔火排气口 24x10",
+      "source": "original",
+      "license": "project-original",
+      "qhd": "qhd/env/kit/hazards/floor_vent_flame.png",
+      "uhd": "uhd/env/kit/hazards/floor_vent_flame.png",
+      "sha256": "f5333705de1562a0"
+    },
+    {
+      "name": "floor_vent_steam",
+      "path": "res://assets/env/kit/hazards/floor_vent_steam.png",
+      "size": [
+        24,
+        10
+      ],
+      "frames": 1,
+      "frame_size": [
+        24,
+        10
+      ],
+      "anchor": "bottom",
+      "hanging": false,
+      "kind": "metal",
+      "note": "蒸汽排气口 24x10",
+      "source": "original",
+      "license": "project-original",
+      "qhd": "qhd/env/kit/hazards/floor_vent_steam.png",
+      "uhd": "uhd/env/kit/hazards/floor_vent_steam.png",
+      "sha256": "c2e5c16b04dbc629"
+    },
+    {
+      "name": "pendulum_blade",
+      "path": "res://assets/env/kit/hazards/pendulum_blade.png",
+      "size": [
+        28,
+        28
+      ],
+      "frames": 1,
+      "frame_size": [
+        28,
+        28
+      ],
+      "anchor": "center",
+      "hanging": false,
+      "kind": "metal",
+      "note": "钟摆弧月闸刃 28x28",
+      "source": "original",
+      "license": "project-original",
+      "qhd": "qhd/env/kit/hazards/pendulum_blade.png",
+      "uhd": "uhd/env/kit/hazards/pendulum_blade.png",
+      "sha256": "e5d45f847a99eaeb"
+    },
+    {
+      "name": "pendulum_clapper",
+      "path": "res://assets/env/kit/hazards/pendulum_clapper.png",
+      "size": [
+        24,
+        24
+      ],
+      "frames": 1,
+      "frame_size": [
+        24,
+        24
+      ],
+      "anchor": "center",
+      "hanging": false,
+      "kind": "metal",
+      "note": "钟摆撞槌 24x24",
+      "source": "original",
+      "license": "project-original",
+      "qhd": "qhd/env/kit/hazards/pendulum_clapper.png",
+      "uhd": "uhd/env/kit/hazards/pendulum_clapper.png",
+      "sha256": "5d9bc42d48d23518"
+    },
+    {
+      "name": "pendulum_mace",
+      "path": "res://assets/env/kit/hazards/pendulum_mace.png",
+      "size": [
+        24,
+        24
+      ],
+      "frames": 1,
+      "frame_size": [
+        24,
+        24
+      ],
+      "anchor": "center",
+      "hanging": false,
+      "kind": "metal",
+      "note": "钟摆蒺藜铁球 24x24",
+      "source": "original",
+      "license": "project-original",
+      "qhd": "qhd/env/kit/hazards/pendulum_mace.png",
+      "uhd": "uhd/env/kit/hazards/pendulum_mace.png",
+      "sha256": "c67b3d4a13afa053"
+    }
+  ]
+}

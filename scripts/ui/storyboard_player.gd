@@ -22,6 +22,8 @@ signal line_started(index: int, text: String)
 
 const Boards := preload("res://scripts/data/storyboards.gd")
 const StageScript := preload("res://scripts/ui/storyboard_stage.gd")
+## 世界序章（primer）专用的氛围乐：合成的 D 小调 60s 循环。
+const INTRO_AMBIENCE := "res://assets/story/intro_ambience.ogg"
 
 const LAYER := 13
 ## 故事页回放（replay）从暂停菜单里点开，菜单在 20–22 层：回放必须盖在它上面（结局选择在 25）。
@@ -50,6 +52,7 @@ var phase: Phase = Phase.IDLE
 
 var _root: Control
 var _stage: Control
+var _ambience: AudioStreamPlayer
 var _dark: ColorRect
 var _panel: Control
 var _text: Label
@@ -254,6 +257,7 @@ func play_board(id: String, opts: Dictionary = {}) -> bool:
 	_dark.color.a = 0.0
 	visible = true
 	board_started.emit(id)
+	_sync_ambience(id)
 	_set_phase(Phase.OPEN)
 	return true
 
@@ -491,8 +495,37 @@ func _finish(completed: bool) -> void:
 	board_finished.emit(id, completed)
 
 
+## 世界序章有自己的氛围乐；其它分镜（结局/字幕）回到游戏音乐，不叠。
+func _sync_ambience(id: String) -> void:
+	if id != "primer":
+		_stop_ambience()
+		return
+	if _ambience == null or not is_instance_valid(_ambience):
+		_ambience = AudioStreamPlayer.new()
+		_ambience.name = "IntroAmbience"
+		_ambience.bus = &"Ambience" if AudioServer.get_bus_index(&"Ambience") >= 0 else &"Master"
+		add_child(_ambience)
+	if _ambience.stream == null and ResourceLoader.exists(INTRO_AMBIENCE):
+		_ambience.stream = load(INTRO_AMBIENCE) as AudioStream
+	if _ambience.stream == null:
+		return
+	_ambience.volume_db = -60.0
+	_ambience.play()
+	var tw := create_tween()
+	tw.tween_property(_ambience, "volume_db", -14.0, 2.0)
+
+
+func _stop_ambience() -> void:
+	if _ambience == null or not is_instance_valid(_ambience) or not _ambience.playing:
+		return
+	var tw := create_tween()
+	tw.tween_property(_ambience, "volume_db", -60.0, 1.0)
+	tw.tween_callback(_ambience.stop)
+
+
 func _hide_now() -> void:
 	_reveal_left = 0.0
+	_stop_ambience()
 	if _stage != null:
 		_stage.call("stop_video")
 	visible = false

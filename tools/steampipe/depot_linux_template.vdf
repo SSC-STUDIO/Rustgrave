@@ -1,0 +1,14 @@
+"DepotBuild"
+{
+	"DepotID" "__LINUX_DEPOT_ID__"
+	"ContentRoot" "__LINUX_CONTENT_DIR__"
+	"FileMapping"
+	{
+		"LocalPath" "*"
+		"DepotPath" "."
+		"recursive" "1"
+	}
+	"FileExclusion" "*.debug"
+	"FileExclusion" "*.tmp"
+	"FileExclusion" "*.bak"
+}

@@ -238,32 +238,35 @@ func test_invalid_origin_and_trinket_are_safely_ignored() -> void:
 # 6. Title Screen Flow: No Save -> Opens Select Screen Directly
 # ===========================================================================
 
-func test_title_screen_new_game_without_save_opens_character_select() -> void:
+func test_title_screen_new_game_without_save_starts_single_character() -> void:
 	ok(not SaveData.has_save(), "Precondition: No save file exists")
 
 	var title: TitleScreen = await _create_title_screen()
 	var char_select := title.character_select_screen()
-	ok(char_select != null, "TitleScreen contains CharacterSelectScreen instance")
+	ok(char_select != null, "TitleScreen still owns the (unused) character screen")
 	ok(not char_select.is_open(), "CharacterSelectScreen is initially closed")
-	ok((title.get_node("Menu") as MenuList).active, "Title menu is initially active")
 
-	# Select "点燃余烬" (ID_NEW)
+	# 唯一角色：确认「点燃余烬」后不打开选人，直接以余烬骑士启程。
 	title._on_chosen(TitleScreen.ID_NEW)
 	await get_tree().process_frame
 
 	ok(not title.confirm_open(), "No overwrite confirm dialog shown when no save exists")
-	ok(char_select.is_open(), "CharacterSelectScreen opens directly")
-	ok(not (title.get_node("Menu") as MenuList).active, "Title menu is inactive while modal is open")
+	ok(not char_select.is_open(), "CharacterSelectScreen never opens (single playable character)")
+	ok(bool(title.get("_started")), "the new run starts immediately")
+	ok(SaveData.has_save(), "the new game save is written")
+	eq(SaveData.get_current_origin(), &"ember_vanguard", "fixed hero: ember vanguard")
 
+	Director.abort()
+	SaveData.delete_save()
 	title.queue_free()
 	await get_tree().process_frame
 
 
 # ===========================================================================
-# 7. Title Screen Flow: Save Exists -> Confirm -> Overwrite -> Select Screen
+# 7. Title Screen Flow: Save Exists -> Confirm -> Overwrite -> Direct Start
 # ===========================================================================
 
-func test_title_screen_new_game_with_save_prompts_confirm_then_character_select() -> void:
+func test_title_screen_new_game_with_save_prompts_confirm_then_starts() -> void:
 	# Create mock save file
 	var file := FileAccess.open(TEST_SAVE_PATH, FileAccess.WRITE)
 	ok(file != null, "Able to create test save file")
@@ -280,7 +283,7 @@ func test_title_screen_new_game_with_save_prompts_confirm_then_character_select(
 	await get_tree().process_frame
 
 	ok(title.confirm_open(), "Overwrite confirm dialog opened because save exists")
-	ok(not char_select.is_open(), "CharacterSelectScreen not yet open")
+	ok(not char_select.is_open(), "CharacterSelectScreen not open")
 
 	# Cancel confirm
 	title._on_confirm_chosen(TitleScreen.ID_KEEP)
@@ -299,9 +302,12 @@ func test_title_screen_new_game_with_save_prompts_confirm_then_character_select(
 	await get_tree().process_frame
 
 	ok(not title.confirm_open(), "Confirm dialog closed on overwrite")
-	ok(char_select.is_open(), "CharacterSelectScreen opened upon overwrite confirmation")
-	ok(not (title.get_node("Menu") as MenuList).active, "Title menu inactive while select screen is open")
+	ok(not char_select.is_open(), "no character select after overwrite (single character)")
+	ok(bool(title.get("_started")), "the overwritten run starts immediately")
+	eq(SaveData.get_current_origin(), &"ember_vanguard", "still the single ember vanguard")
 
+	Director.abort()
+	SaveData.delete_save()
 	title.queue_free()
 	await get_tree().process_frame
 

@@ -341,3 +341,27 @@ func test_rebinding_refreshes_every_key_label() -> void:
 	controls.queue_free()
 	await get_tree().process_frame
 	KeyLabels.set_device(previous_device)
+
+
+## 所有可改键动作的出厂默认键盘与手柄绑定必须两两互不冲突（例如 interact 与 skill_2
+## 不能同时落到 E 键，否则按 E 交互会同时触发技能 2）。
+func test_default_rebindable_actions_have_unique_bindings() -> void:
+	Settings.reset_keys(false)
+	var seen_keys: Dictionary = {}
+	var seen_pads: Dictionary = {}
+	for action in Settings.REBINDABLE:
+		var k := Settings.default_key_for(action)
+		ok(k > 0, "%s has a default keyboard key" % String(action))
+		ok(not seen_keys.has(k),
+				"%s default key (%d) does not collide with %s"
+				% [String(action), k, String(seen_keys.get(k, &""))])
+		seen_keys[k] = action
+		var p := Settings.default_pad_for(action)
+		ok(not p.is_empty(), "%s has a default gamepad binding" % String(action))
+		ok(not seen_pads.has(p),
+				"%s default pad (%s) does not collide with %s"
+				% [String(action), p, String(seen_pads.get(p, &""))])
+		seen_pads[p] = action
+	eq(Settings.default_key_for(&"interact"), int(KEY_E), "interact defaults to E")
+	eq(Settings.default_key_for(&"skill_2"), int(KEY_R), "skill_2 defaults to R")
+

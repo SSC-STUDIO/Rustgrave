@@ -52,6 +52,7 @@ var _save_pending := false
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	LocaleCatalog.ensure_registered()
 	_capture_default_keys()
 	load_settings()
 
@@ -135,6 +136,8 @@ func save_settings() -> bool:
 
 
 func apply_all() -> void:
+	LocaleCatalog.ensure_registered()
+	TranslationServer.set_locale(locale())
 	for bus in VOLUME_BUSES:
 		_apply_volume(bus)
 	for action in REBINDABLE:
@@ -486,6 +489,14 @@ func value(key: StringName, default: Variant = null) -> Variant:
 	return _extra.get(key, default)
 
 
+func locale() -> String:
+	return LocaleCatalog.normalize_locale(String(_extra.get(&"locale", LocaleCatalog.LOCALE_ZH)))
+
+
+func set_locale(loc: String, persist: bool = true) -> void:
+	set_value(&"locale", LocaleCatalog.normalize_locale(loc), persist)
+
+
 func assist(key: StringName) -> float:
 	var limits: Vector2 = ASSIST_LIMITS.get(key, Vector2.ONE)
 	var result := float(value(key, 1.0))
@@ -497,9 +508,14 @@ func set_value(key: StringName, v: Variant, persist: bool = true) -> void:
 		var limits: Vector2 = ASSIST_LIMITS[key]
 		var number := float(v)
 		v = clampf(number, limits.x, limits.y) if is_finite(number) else 1.0
+	elif key == &"locale":
+		v = LocaleCatalog.normalize_locale(String(v))
 	_extra[key] = v
 	if key == &"text_scale":
 		UiKit.apply_text_scale(assist(key))
+	elif key == &"locale":
+		LocaleCatalog.ensure_registered()
+		TranslationServer.set_locale(String(v))
 	if persist:
 		save_settings()
 	changed.emit(key)

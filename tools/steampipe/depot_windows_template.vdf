@@ -1,0 +1,14 @@
+"DepotBuild"
+{
+	"DepotID" "__WINDOWS_DEPOT_ID__"
+	"ContentRoot" "__WINDOWS_CONTENT_DIR__"
+	"FileMapping"
+	{
+		"LocalPath" "*"
+		"DepotPath" "."
+		"recursive" "1"
+	}
+	"FileExclusion" "*.pdb"
+	"FileExclusion" "*.tmp"
+	"FileExclusion" "*.bak"
+}

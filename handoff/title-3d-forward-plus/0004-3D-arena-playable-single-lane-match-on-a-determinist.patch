@@ -1,0 +1,5286 @@
+From fccda86c6cf824faab123ff6dd3a78f9bb259654 Mon Sep 17 00:00:00 2001
+From: rustgrave-dev <dev@rustgrave.local>
+Date: Sat, 31 Oct 2026 21:52:08 +0800
+Subject: [PATCH 4/6] 3D arena: playable single-lane match on a deterministic
+ 30Hz sim
+
+- new deterministic core (scripts/moba/sim/moba_sim.gd): integer-millimetre state,
+  seeded LCG rng, 30Hz fixed tick, command API (set_move/command_attack), towers/
+  crystals/minion waves/player hero + red AI hero, death/respawn, win-freeze and a
+  per-tick FNV-1a state_hash (21 headless tests, replay-identical)
+- presentation layer rewritten around the sim (scripts/moba/present/*): pooled
+  minions, per-team hero views (red-tinted enemy), tower/crystal 3D with floating
+  HP + hit flash + collapse/shatter, HUD (crystal bars, wave countdown, hero HP and
+  respawn, enemy hero bar, result banner with R restart / Esc return), all old
+  render options and F3/P keys preserved
+- RenderSpike.tscn entry unchanged: title -> ArenaRun.start -> MobaRun -> match;
+  --auto drives a full match for fixture screenshots (win at ~54.6s, idle loss at
+  ~62.1s against the AI hero)
+- calm the Forward+ light-pool/gem bloom that read as a flat pale octagon
+- moba suites 66/66 green; docs/arena-mode.md + moba-3d-plan.md updated to the
+  playable-loop status
+---
+ docs/arena-mode.md                            |   11 +-
+ docs/moba-3d-plan.md                          |    8 +-
+ scripts/moba/present/moba_hud.gd              |  357 ++++++
+ scripts/moba/present/moba_hud.gd.uid          |    1 +
+ scripts/moba/present/moba_impact_pool.gd      |   98 ++
+ scripts/moba/present/moba_impact_pool.gd.uid  |    1 +
+ scripts/moba/present/moba_minion_view.gd      |  206 ++++
+ scripts/moba/present/moba_minion_view.gd.uid  |    1 +
+ scripts/moba/present/moba_structure_view.gd   |  274 +++++
+ .../moba/present/moba_structure_view.gd.uid   |    1 +
+ scripts/moba/present/moba_unit_fx.gd          |   92 ++
+ scripts/moba/present/moba_unit_fx.gd.uid      |    1 +
+ scripts/moba/present/moba_unit_pool.gd        |  178 +++
+ scripts/moba/present/moba_unit_pool.gd.uid    |    1 +
+ scripts/moba/present/moba_view_map.gd         |  107 ++
+ scripts/moba/present/moba_view_map.gd.uid     |    1 +
+ scripts/moba/sim/moba_sim.gd                  |  782 ++++++++++++
+ scripts/moba/sim/moba_sim.gd.uid              |    1 +
+ scripts/moba/spike/render_spike.gd            | 1052 +++++++++++++++--
+ scripts/moba/spike/spike_map.gd               |   72 +-
+ tests/moba_sim_ai_test.gd                     |  149 +++
+ tests/moba_sim_ai_test.gd.uid                 |    1 +
+ tests/moba_sim_core_test.gd                   |  334 ++++++
+ tests/moba_sim_core_test.gd.uid               |    1 +
+ tests/moba_sim_rules_test.gd                  |  313 +++++
+ tests/moba_sim_rules_test.gd.uid              |    1 +
+ tests/moba_view_hud_test.gd                   |  145 +++
+ tests/moba_view_hud_test.gd.uid               |    1 +
+ tests/moba_view_map_test.gd                   |   76 ++
+ tests/moba_view_map_test.gd.uid               |    1 +
+ tests/moba_view_match_test.gd                 |  244 ++++
+ tests/moba_view_match_test.gd.uid             |    1 +
+ tests/moba_view_pool_test.gd                  |  124 ++
+ tests/moba_view_pool_test.gd.uid              |    1 +
+ tests/moba_view_structure_test.gd             |   98 ++
+ tests/moba_view_structure_test.gd.uid         |    1 +
+ 36 files changed, 4553 insertions(+), 183 deletions(-)
+ create mode 100644 scripts/moba/present/moba_hud.gd
+ create mode 100644 scripts/moba/present/moba_hud.gd.uid
+ create mode 100644 scripts/moba/present/moba_impact_pool.gd
+ create mode 100644 scripts/moba/present/moba_impact_pool.gd.uid
+ create mode 100644 scripts/moba/present/moba_minion_view.gd
+ create mode 100644 scripts/moba/present/moba_minion_view.gd.uid
+ create mode 100644 scripts/moba/present/moba_structure_view.gd
+ create mode 100644 scripts/moba/present/moba_structure_view.gd.uid
+ create mode 100644 scripts/moba/present/moba_unit_fx.gd
+ create mode 100644 scripts/moba/present/moba_unit_fx.gd.uid
+ create mode 100644 scripts/moba/present/moba_unit_pool.gd
+ create mode 100644 scripts/moba/present/moba_unit_pool.gd.uid
+ create mode 100644 scripts/moba/present/moba_view_map.gd
+ create mode 100644 scripts/moba/present/moba_view_map.gd.uid
+ create mode 100644 scripts/moba/sim/moba_sim.gd
+ create mode 100644 scripts/moba/sim/moba_sim.gd.uid
+ create mode 100644 tests/moba_sim_ai_test.gd
+ create mode 100644 tests/moba_sim_ai_test.gd.uid
+ create mode 100644 tests/moba_sim_core_test.gd
+ create mode 100644 tests/moba_sim_core_test.gd.uid
+ create mode 100644 tests/moba_sim_rules_test.gd
+ create mode 100644 tests/moba_sim_rules_test.gd.uid
+ create mode 100644 tests/moba_view_hud_test.gd
+ create mode 100644 tests/moba_view_hud_test.gd.uid
+ create mode 100644 tests/moba_view_map_test.gd
+ create mode 100644 tests/moba_view_map_test.gd.uid
+ create mode 100644 tests/moba_view_match_test.gd
+ create mode 100644 tests/moba_view_match_test.gd.uid
+ create mode 100644 tests/moba_view_pool_test.gd
+ create mode 100644 tests/moba_view_pool_test.gd.uid
+ create mode 100644 tests/moba_view_structure_test.gd
+ create mode 100644 tests/moba_view_structure_test.gd.uid
+
+diff --git a/docs/arena-mode.md b/docs/arena-mode.md
+index 7168b661..3b388725 100644
+--- a/docs/arena-mode.md
++++ b/docs/arena-mode.md
+@@ -1,4 +1,4 @@
+-# 余烬竞技场：3D 版本
++﻿# 余烬竞技场：3D 版本
+ 
+ 2026-10-31 按用户决定，竞技场采用远端 `cursor/moba-3d-render-spike-4fbe` 的 3D 像素版本，来源提交 `b54acec96e832d295c4f22cef7ce09d31516aa73`。旧 2.5D 大厅与对局已撤下玩家入口，不迁移其玩法到新版本。
+ 
+@@ -17,7 +17,14 @@ Esc、手柄返回动作以及屏幕「返回标题」按钮共用退出流程
+ - 原分支的低分辨率整数放大、纹素吸附、色阶光照、外壳描边和步进动画。
+ - 普通入口显示简短操作提示；F3 可展开开发统计与画面验证选项。
+ 
+-**采用的是远端现有 P0 渲染原型。** 骑士挥剑目前只有动画和特效，循环小兵不进行完整战斗；没有伤害／生命结算、塔攻击、胜负、经济、商店或完整 5v5。标题档案显示「3D场景试演」，不会沿用旧 2.5D 胜场冒充新模式成绩。后续 3D 开发阶段见 [3D 计划](moba-3d-plan.md)。
++**已完成第一条可玩闭环（2026-10-31，P1 + P3 的最小切片）。** 现在是一场**单路 1v1 对局**：
++
++- 双方各 1 座塔（HP 1200，先打小兵再打英雄）与 1 个水晶（HP 2400）；每 20s 双方各出 3 个小兵沿路推进、遇敌互殴；首波 5s。
++- 玩家操控余烬骑士（HP 600，攻击 55/0.6s，射程 2.2m，移速 4.5m/s，死亡 6s 后基地复活），红方由**确定性 AI 英雄**推进对线。
++- 任意水晶被摧毁即结算：HUD 顶部双方水晶血条、波次倒计时、英雄血条/复活倒计时，结算条显示「灰卫攻破锈誓水晶 / 锈誓攻破灰卫水晶」，`R` 重开、`Esc` 返回。
++- 模拟核心 `scripts/moba/sim/moba_sim.gd` 是 30Hz 固定步进的**确定性**模拟（整数毫米、种子 RNG、逐 tick `state_hash()`），表现层只读状态不结算伤害；测试 `tests/moba_sim_*_test.gd` + `tests/moba_view_*_test.gd` 共 66 例。
++- 实测：会用命令的玩家约 **54.6s** 可拆掉红水晶获胜；完全挂机约 **62.1s** 被红方 AI 推平。胜负窗口还偏窄，后续 P3/P5 调 AI 与技能会拉开。
++- 仍未做：英雄技能/大招（P3 后续）、经济/商店/装备（P4）、5v5 三路与野区（P5）、完整 HUD/小地图/触屏技能盘（P6）、正式美术与音效（P7）。标题档案显示「3D场景试演」，不会沿用旧 2.5D 胜场冒充新模式成绩。
+ 
+ ## 操作
+ 
+diff --git a/docs/moba-3d-plan.md b/docs/moba-3d-plan.md
+index 1aada5a9..016c6edb 100644
+--- a/docs/moba-3d-plan.md
++++ b/docs/moba-3d-plan.md
+@@ -1,4 +1,4 @@
+-# 3D 像素风 MOBA 模式计划（仿王者荣耀）
++﻿# 3D 像素风 MOBA 模式计划（仿王者荣耀）
+ 
+ > **渲染器说明（2026-10-31）**：整个工程已从 GL Compatibility 切到 **Forward+**（开始界面 3D 化
+ > 的同一决定，见 [docs/title-3d.md](title-3d.md) 与 `reports/renderer-switch-forward-plus.md`）。
+@@ -186,6 +186,12 @@ scenes/moba/         场景（P0 渲染验证、正式对局场景）
+ 
+ ## 当前状态
+ 
++- **P1（确定性模拟核心）最小切片已完成（2026-10-31）**：`scripts/moba/sim/moba_sim.gd`（30Hz、整数毫米、种子 RNG、逐 tick `state_hash()`、命令 API），单路 1v1：塔/水晶/波次/小兵/玩家英雄/红方 AI 英雄/死亡复活/胜负冻结；测试 21 例。
++- **P3 的最小切片**：玩家移动与普攻、受击/死亡/复活、AI 英雄对线已可玩；技能/大招未做。
++- **表现层**：`scripts/moba/present/*`（sim 驱动单位/小兵对象池/塔水晶视图/HUD/受击特效），`RenderSpike` 重写为对局场景；66 例 moba 测试绿；实测 54.6s 可赢、挂机 62.1s 会输。
++- **P2 地图数据化 / P4 经济商店 / P5 5v5 AI / P6 UI 触屏 / P7 美术音频仍待做。**
++
++
+ - P0 已在分支 `cursor/moba-3d-render-spike-4fbe` 上完成并通过云端验证（见上），
+   等待在真机（桌面显卡、中端 Android）上确认画面与性能。
+ - 已知小问题（不阻塞 P1）：蓝方水晶的光池在暖色地面上偏灰；验证地图只是中路切片，水晶附近能看到切片边缘。
+diff --git a/scripts/moba/present/moba_hud.gd b/scripts/moba/present/moba_hud.gd
+new file mode 100644
+index 00000000..d6c4c858
+--- /dev/null
++++ b/scripts/moba/present/moba_hud.gd
+@@ -0,0 +1,357 @@
++extends Node
++## Match HUD for the sim-driven 3D arena.
++##
++## The HUD never reads MobaSim directly. RenderSpike hands it one plain
++## snapshot dictionary every frame, which keeps the display unit-testable with
++## crafted values and keeps all formatting in one place:
++##   {outcome, wave_index, next_wave_ms, blue{...}, red{...}, hero{...}}
++## Node creation happens once in build(); apply() only moves rectangles and
++## changes text, so no HUD node is ever created per frame.
++
++const VIEW_MAP := preload("res://scripts/moba/present/moba_view_map.gd")
++
++const TEXT_COLOR := Color("#f2e8da")
++const MUTED_COLOR := Color("#c8c2b8")
++const DEAD_COLOR := Color("#e8735a")
++const BAR_BACK := Color(0.05, 0.03, 0.04, 0.92)
++const BAR_BORDER := Color(0.02, 0.01, 0.015, 0.98)
++const PLATE_COLOR := Color(0.06, 0.04, 0.05, 0.86)
++const HERO_COLOR := Color("#ffc14a")
++const BAR_HEIGHT := 16.0
++const MIN_BAR_WIDTH := 200.0
++
++## Bars are dictionaries: {holder, label, border, fill, ratio, text}.
++var root: Control
++var blue_crystal_bar: Dictionary = {}
++var red_crystal_bar: Dictionary = {}
++var hero_bar: Dictionary = {}
++var enemy_bar: Dictionary = {}
++var wave_label: Label
++var respawn_label: Label
++var result_panel: Control
++var result_label: Label
++var result_hint: Label
++
++var _last_wave := ""
++var _last_respawn := ""
++var _result_text := ""
++
++
++func build(overlay: CanvasLayer) -> void:
++	root = Control.new()
++	root.name = "MobHud"
++	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
++	overlay.add_child(root)
++	blue_crystal_bar = _make_bar("BlueCrystal", VIEW_MAP.team_name(VIEW_MAP.TEAM_BLUE),
++			_hud_color(VIEW_MAP.TEAM_BLUE), HORIZONTAL_ALIGNMENT_LEFT, VIEW_MAP.TEAM_BLUE)
++	red_crystal_bar = _make_bar("RedCrystal", VIEW_MAP.team_name(VIEW_MAP.TEAM_RED),
++			_hud_color(VIEW_MAP.TEAM_RED), HORIZONTAL_ALIGNMENT_RIGHT, VIEW_MAP.TEAM_RED)
++	hero_bar = _make_bar("HeroBar", "余烬骑士", HERO_COLOR, HORIZONTAL_ALIGNMENT_LEFT, -1)
++	enemy_bar = _make_bar("EnemyHeroBar", "锈誓骑士", _hud_color(VIEW_MAP.TEAM_RED),
++			HORIZONTAL_ALIGNMENT_RIGHT, VIEW_MAP.TEAM_RED)
++	enemy_bar["holder"].visible = false
++	wave_label = _make_label(14)
++	wave_label.name = "WaveClock"
++	wave_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
++	wave_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
++	wave_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
++	root.add_child(wave_label)
++	respawn_label = _make_label(15)
++	respawn_label.name = "Respawn"
++	respawn_label.add_theme_color_override("font_color", DEAD_COLOR)
++	respawn_label.visible = false
++	root.add_child(respawn_label)
++	_build_result()
++	reset()
++
++
++func _build_result() -> void:
++	result_panel = Control.new()
++	result_panel.name = "Result"
++	result_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
++	result_panel.visible = false
++	root.add_child(result_panel)
++	var border := ColorRect.new()
++	border.name = "Border"
++	border.color = BAR_BORDER
++	border.mouse_filter = Control.MOUSE_FILTER_IGNORE
++	result_panel.add_child(border)
++	var plate := ColorRect.new()
++	plate.name = "Plate"
++	plate.color = PLATE_COLOR
++	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
++	result_panel.add_child(plate)
++	result_label = _make_label(30)
++	result_label.name = "ResultText"
++	result_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
++	result_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
++	result_panel.add_child(result_label)
++	result_hint = _make_label(14)
++	result_hint.name = "ResultHint"
++	result_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
++	result_hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
++	result_hint.text = "R 重开 · Esc 返回"
++	result_panel.add_child(result_hint)
++
++
++## Places everything in the overlay's uniform units (the window is always
++## `window.y` tall, so `width` is the current aspect-ratio dependent width).
++func layout(width: float) -> void:
++	if root == null:
++		return
++	root.size = Vector2(width, 720.0)
++	var centre := width * 0.5
++	var bar_width := clampf(width * 0.26, MIN_BAR_WIDTH, 400.0)
++	var gap := 84.0
++	_place_bar(blue_crystal_bar, Vector2(centre - gap - bar_width, 54.0), bar_width)
++	_place_bar(red_crystal_bar, Vector2(centre + gap, 54.0), bar_width)
++	wave_label.position = Vector2(centre - gap, 56.0)
++	wave_label.size = Vector2(gap * 2.0, 44.0)
++	var hero_width := clampf(width * 0.24, MIN_BAR_WIDTH, 320.0)
++	_place_bar(hero_bar, Vector2(18.0, 566.0), hero_width)
++	# Enemy hero bar tucks under the red crystal bar, right-aligned with it.
++	var enemy_width := clampf(bar_width * 0.7, 170.0, 280.0)
++	_place_bar(enemy_bar, Vector2(centre + gap + bar_width - enemy_width, 110.0), enemy_width)
++	respawn_label.position = Vector2(18.0, 538.0)
++	respawn_label.size = Vector2(hero_width + 160.0, 22.0)
++	var result_width := minf(width - 96.0, 760.0)
++	result_panel.position = Vector2(centre - result_width * 0.5, 286.0)
++	result_panel.size = Vector2(result_width, 150.0)
++	var plate: Control = result_panel.get_node("Plate")
++	plate.position = Vector2(4.0, 4.0)
++	plate.size = Vector2(result_width - 8.0, 142.0)
++	var border: Control = result_panel.get_node("Border")
++	border.position = Vector2.ZERO
++	border.size = Vector2(result_width, 150.0)
++	result_label.position = Vector2(0.0, 24.0)
++	result_label.size = Vector2(result_width, 52.0)
++	result_hint.position = Vector2(0.0, 92.0)
++	result_hint.size = Vector2(result_width, 26.0)
++
++
++## One snapshot of the match; see the class comment for the keys.
++func apply(snapshot: Dictionary) -> void:
++	if root == null:
++		return
++	_apply_crystal(blue_crystal_bar, snapshot.get("blue", {}))
++	_apply_crystal(red_crystal_bar, snapshot.get("red", {}))
++	var wave := wave_text(
++			int(snapshot.get("wave_index", 0)),
++			int(snapshot.get("next_wave_ms", 0)),
++			bool(snapshot.get("wave_active", false)))
++	if wave != _last_wave:
++		_last_wave = wave
++		wave_label.text = wave
++	var hero: Dictionary = snapshot.get("hero", {})
++	_apply_hero(hero)
++	_apply_enemy(snapshot.get("enemy_hero", {}))
++	var outcome := StringName(snapshot.get("outcome", &""))
++	var banner := result_text(outcome)
++	if banner != _result_text:
++		_result_text = banner
++		result_label.text = banner
++	result_panel.visible = not banner.is_empty()
++
++
++func reset() -> void:
++	_last_wave = ""
++	_last_respawn = ""
++	_result_text = ""
++	wave_label.text = "等待模拟核心"
++	respawn_label.visible = false
++	respawn_label.text = ""
++	result_panel.visible = false
++	result_label.text = ""
++	_apply_crystal(blue_crystal_bar, {"crystal_hp": VIEW_MAP.CRYSTAL_HP, "crystal_max": VIEW_MAP.CRYSTAL_HP})
++	_apply_crystal(red_crystal_bar, {"crystal_hp": VIEW_MAP.CRYSTAL_HP, "crystal_max": VIEW_MAP.CRYSTAL_HP})
++	_apply_hero({"hp": VIEW_MAP.HERO_HP, "max_hp": VIEW_MAP.HERO_HP, "alive": true, "respawn_ms": 0})
++	_apply_enemy({})
++
++
++func hero_ratio() -> float:
++	return _bar_ratio(hero_bar)
++
++
++# ------------------------------------------------------------ pure helpers --
++
++static func hp_ratio(current: float, maximum: float) -> float:
++	return clampf(current / maxf(maximum, 1.0), 0.0, 1.0)
++
++
++## Crystal health fractions, exposed for the tests and the render layer.
++static func crystal_ratio(snapshot: Dictionary, team: int) -> float:
++	var side: Dictionary = snapshot.get("blue", {}) if team == VIEW_MAP.TEAM_BLUE else snapshot.get("red", {})
++	return hp_ratio(float(side.get("crystal_hp", 0.0)), float(side.get("crystal_max", VIEW_MAP.CRYSTAL_HP)))
++
++
++static func crystal_text(side: Dictionary, team: int) -> String:
++	return "%s水晶 %d / %d" % [
++		VIEW_MAP.team_name(team),
++		int(round(float(side.get("crystal_hp", 0.0)))),
++		int(round(float(side.get("crystal_max", VIEW_MAP.CRYSTAL_HP)))),
++	]
++
++
++static func hero_text(hero: Dictionary) -> String:
++	return "余烬骑士 %d / %d" % [
++		int(round(float(hero.get("hp", 0.0)))),
++		int(round(float(hero.get("max_hp", VIEW_MAP.HERO_HP)))),
++	]
++
++
++static func enemy_text(hero: Dictionary) -> String:
++	return "锈誓骑士 %d / %d" % [
++		int(round(float(hero.get("hp", 0.0)))),
++		int(round(float(hero.get("max_hp", VIEW_MAP.HERO_HP)))),
++	]
++
++
++static func respawn_text(hero: Dictionary) -> String:
++	var seconds := float(hero.get("respawn_ms", 0.0)) / 1000.0
++	if seconds <= 0.01:
++		return "余烬骑士阵亡 · 等待复活"
++	return "余烬骑士阵亡 · %s 后复活" % clock_text(seconds * 1000.0)
++
++
++static func wave_text(wave_index: int, next_wave_ms: int, wave_active: bool = false) -> String:
++	if wave_active:
++		return "第 %d 波 · 兵线交战中" % maxi(wave_index, 1)
++	if wave_index <= 0:
++		return "首波 %s" % clock_text(next_wave_ms)
++	return "第 %d 波 · 下一波 %s" % [wave_index, clock_text(next_wave_ms)]
++
++
++static func clock_text(ms: int) -> String:
++	return "%.1fs" % maxf(float(ms) / 1000.0, 0.0)
++
++
++## Original Rustgrave wording: 灰卫 is the blue side, 锈誓 the red side.
++static func result_text(outcome: StringName) -> String:
++	match String(outcome):
++		"blue":
++			return "%s攻破%s水晶" % [VIEW_MAP.team_name(VIEW_MAP.TEAM_BLUE), VIEW_MAP.team_name(VIEW_MAP.TEAM_RED)]
++		"red":
++			return "%s攻破%s水晶" % [VIEW_MAP.team_name(VIEW_MAP.TEAM_RED), VIEW_MAP.team_name(VIEW_MAP.TEAM_BLUE)]
++	return ""
++
++
++# ------------------------------------------------------------------ private --
++
++func _apply_crystal(bar: Dictionary, side: Dictionary) -> void:
++	if bar.is_empty():
++		return
++	var current := float(side.get("crystal_hp", VIEW_MAP.CRYSTAL_HP))
++	var maximum := float(side.get("crystal_max", VIEW_MAP.CRYSTAL_HP))
++	var team := int(bar.get("team", 0))
++	_set_bar(bar, hp_ratio(current, maximum))
++	var label := crystal_text(side, team)
++	if bar.get("text", "") != label:
++		bar["text"] = label
++		(bar["label"] as Label).text = label
++
++
++func _apply_hero(hero: Dictionary) -> void:
++	if hero_bar.is_empty():
++		return
++	var alive := bool(hero.get("alive", true))
++	_set_bar(hero_bar, hp_ratio(float(hero.get("hp", 0.0)), float(hero.get("max_hp", VIEW_MAP.HERO_HP))))
++	var label := hero_text(hero)
++	if hero_bar.get("text", "") != label:
++		hero_bar["text"] = label
++		(hero_bar["label"] as Label).text = label
++	var respawn := "" if alive else respawn_text(hero)
++	if respawn != _last_respawn:
++		_last_respawn = respawn
++		respawn_label.visible = not respawn.is_empty()
++		respawn_label.text = respawn
++
++
++## The red AI knight (multi-instance heroes): optional extra bar, only shown
++## once the simulation publishes an enemy hero.
++func _apply_enemy(enemy: Dictionary) -> void:
++	if enemy_bar.is_empty():
++		return
++	var visible := bool(enemy.get("visible", false)) and not enemy.is_empty()
++	(enemy_bar["holder"] as Control).visible = visible
++	if not visible:
++		return
++	var hp := float(enemy.get("hp", 0.0))
++	var max_hp := float(enemy.get("max_hp", VIEW_MAP.HERO_HP))
++	_set_bar(enemy_bar, hp_ratio(hp, max_hp))
++	var label := enemy_text({"hp": hp, "max_hp": max_hp})
++	if enemy_bar.get("text", "") != label:
++		enemy_bar["text"] = label
++		(enemy_bar["label"] as Label).text = label
++
++
++func _set_bar(bar: Dictionary, ratio: float) -> void:
++	bar["ratio"] = ratio
++	var fill: ColorRect = bar["fill"]
++	var width := float(bar.get("width", MIN_BAR_WIDTH)) - 4.0
++	fill.size = Vector2(maxf(width * ratio, 0.0), BAR_HEIGHT - 4.0)
++
++
++func _bar_ratio(bar: Dictionary) -> float:
++	return float(bar.get("ratio", 0.0))
++
++
++func _make_bar(bar_name: String, title: String, color: Color, align: int, team: int) -> Dictionary:
++	var holder := Control.new()
++	holder.name = bar_name
++	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
++	root.add_child(holder)
++	var label := _make_label(12)
++	label.name = "Title"
++	label.horizontal_alignment = align
++	label.text = title
++	holder.add_child(label)
++	var border := ColorRect.new()
++	border.name = "Border"
++	border.color = BAR_BORDER
++	border.mouse_filter = Control.MOUSE_FILTER_IGNORE
++	holder.add_child(border)
++	var back := ColorRect.new()
++	back.name = "Back"
++	back.color = BAR_BACK
++	back.mouse_filter = Control.MOUSE_FILTER_IGNORE
++	holder.add_child(back)
++	var fill := ColorRect.new()
++	fill.name = "Fill"
++	fill.color = color
++	fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
++	holder.add_child(fill)
++	return {
++		"holder": holder, "label": label, "border": border, "back": back, "fill": fill,
++		"ratio": 1.0, "text": "", "width": 0.0, "team": team,
++	}
++
++
++func _place_bar(bar: Dictionary, origin: Vector2, width: float) -> void:
++	if bar.is_empty():
++		return
++	bar["width"] = width
++	var holder: Control = bar["holder"]
++	holder.position = origin
++	holder.size = Vector2(width, BAR_HEIGHT + 18.0)
++	(bar["label"] as Label).position = Vector2.ZERO
++	(bar["label"] as Label).size = Vector2(width, 16.0)
++	(bar["border"] as Control).position = Vector2(0.0, 17.0)
++	(bar["border"] as Control).size = Vector2(width, BAR_HEIGHT)
++	(bar["back"] as Control).position = Vector2(2.0, 19.0)
++	(bar["back"] as Control).size = Vector2(width - 4.0, BAR_HEIGHT - 4.0)
++	(bar["fill"] as Control).position = Vector2(2.0, 19.0)
++	_set_bar(bar, float(bar.get("ratio", 1.0)))
++
++
++func _make_label(font_size: int) -> Label:
++	var label := Label.new()
++	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
++	label.add_theme_font_size_override("font_size", font_size)
++	label.add_theme_color_override("font_color", TEXT_COLOR)
++	label.add_theme_color_override("font_outline_color", Color(0.04, 0.02, 0.03, 0.92))
++	label.add_theme_constant_override("outline_size", 5)
++	return label
++
++
++static func _hud_color(team: int) -> Color:
++	return Color("#4f7db8") if team == VIEW_MAP.TEAM_BLUE else Color("#b23a2e")
+diff --git a/scripts/moba/present/moba_hud.gd.uid b/scripts/moba/present/moba_hud.gd.uid
+new file mode 100644
+index 00000000..3a48208c
+--- /dev/null
++++ b/scripts/moba/present/moba_hud.gd.uid
+@@ -0,0 +1 @@
++uid://oom6kwxri6e2
+diff --git a/scripts/moba/present/moba_impact_pool.gd b/scripts/moba/present/moba_impact_pool.gd
+new file mode 100644
+index 00000000..b91af1a6
+--- /dev/null
++++ b/scripts/moba/present/moba_impact_pool.gd
+@@ -0,0 +1,98 @@
++extends Node3D
++## Pooled hit sparks for the arena.
++##
++## Every damage event the simulation settles spawns one short-lived ring and a
++## few ember shards. They are not gameplay objects: the sim already applied the
++## damage, this is only the "something got hit" read. Building the ring mesh on
++## every hit would allocate a node and a mesh per exchange, so a fixed set of
++## premade ember rings is animated and recycled instead.
++
++const KIT := preload("res://scripts/moba/view/toon_kit.gd")
++const TOON_PART := preload("res://scripts/moba/view/toon_part.gd")
++const FX := preload("res://scripts/moba/present/moba_unit_fx.gd")
++
++const POOL_SIZE := 14
++const LIFE := 0.22
++
++var _idle: Array[TOON_PART] = []
++var _active: Array[Dictionary] = []
++## Ring -> its mesh parts, collected once (the fade walks them every frame).
++var _parts: Dictionary = {}
++var _serial := 0
++
++
++func _ready() -> void:
++	for i in POOL_SIZE:
++		var ring := _make_ring()
++		add_child(ring)
++		ring.visible = false
++		_parts[ring] = FX.collect_parts(ring)
++		_idle.append(ring)
++
++
++## `at` is a world position, `strength` 0.5 for minion hits and 1.0 for a hero
++## swing or a structure dropping.
++func spawn(at: Vector3, strength: float = 0.6) -> void:
++	if _idle.is_empty():
++		return
++	var ring: TOON_PART = _idle.pop_back()
++	_serial += 1
++	ring.visible = true
++	ring.global_position = at + Vector3(0.0, 0.08, 0.0)
++	ring.rotation.y = float(_serial % 8) * TAU / 8.0
++	ring.scale = Vector3.ONE * (0.45 + 0.35 * strength)
++	FX.set_fade(_parts[ring], 1.0)
++	_active.append({"node": ring, "t": 0.0, "strength": clampf(strength, 0.2, 1.4)})
++
++
++func advance(delta: float) -> void:
++	for i in range(_active.size() - 1, -1, -1):
++		var entry: Dictionary = _active[i]
++		var ring: TOON_PART = entry["node"]
++		if not is_instance_valid(ring):
++			_active.remove_at(i)
++			continue
++		entry["t"] = float(entry["t"]) + delta
++		var t: float = float(entry["t"])
++		if t >= LIFE:
++			ring.visible = false
++			_active.remove_at(i)
++			_idle.append(ring)
++			continue
++		var u := t / LIFE
++		var strength: float = float(entry["strength"])
++		ring.scale = Vector3.ONE * ((0.45 + 0.35 * strength) + u * 1.5 * strength)
++		FX.set_fade(_parts[ring], 1.0 - u)
++
++
++func active_count() -> int:
++	return _active.size()
++
++
++func idle_count() -> int:
++	return _idle.size()
++
++
++func clear() -> void:
++	for entry: Dictionary in _active:
++		var ring: TOON_PART = entry["node"]
++		if is_instance_valid(ring):
++			ring.visible = false
++			_idle.append(ring)
++	_active.clear()
++
++
++## Eight flat ember shards make one ring, merged into a single draw call and
++## without the inverted-hull outline (a spark should not have a dark edge).
++func _make_ring() -> TOON_PART:
++	var ring := TOON_PART.new()
++	ring.name = "HitSpark"
++	var fx := KIT.EMISSIVE | KIT.NO_OUTLINE
++	for i in 8:
++		var angle := TAU * float(i) / 8.0
++		ring.box(Vector3(0.16, 0.05, 0.36), Vector3(cos(angle) * 0.5, 0.0, sin(angle) * 0.5),
++				Palette.EMBER, Vector3(0.0, -rad_to_deg(angle), 0.0), fx)
++	ring.box(Vector3(0.3, 0.05, 0.3), Vector3.ZERO, Palette.EMBER_ASH, Vector3.ZERO, fx)
++	ring.build()
++	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
++	return ring
+diff --git a/scripts/moba/present/moba_impact_pool.gd.uid b/scripts/moba/present/moba_impact_pool.gd.uid
+new file mode 100644
+index 00000000..6fd445f1
+--- /dev/null
++++ b/scripts/moba/present/moba_impact_pool.gd.uid
+@@ -0,0 +1 @@
++uid://dkpd400kooouj
+diff --git a/scripts/moba/present/moba_minion_view.gd b/scripts/moba/present/moba_minion_view.gd
+new file mode 100644
+index 00000000..c0fe8341
+--- /dev/null
++++ b/scripts/moba/present/moba_minion_view.gd
+@@ -0,0 +1,206 @@
++extends Node3D
++## Sim-driven lane minion for the 3D arena.
++##
++## Unlike the retired render-spike walker this unit never moves or decides
++## anything itself: MobaUnitPool feeds it the lane position, facing and anim
++## state that MobaSim publishes every tick. The view only plays the matching
++## cartoon pose (idle bob / walk cycle / attack lunge / death fade) and the hit
++## flash. Damage itself is settled by the simulation.
++##
++## Two silhouettes are built from the same pooled node, picked by the pool:
++## a melee iron husk and a floating lantern skull caster.
++
++const KIT := preload("res://scripts/moba/view/toon_kit.gd")
++const TOON_PART := preload("res://scripts/moba/view/toon_part.gd")
++const FX := preload("res://scripts/moba/present/moba_unit_fx.gd")
++
++const POSE_FPS := 12.0
++const WALK_PHASE_RATE := 3.2
++const DEATH_FADE_TIME := 0.45
++const FLASH_TIME := 0.09
++
++var team := 0
++var caster := false
++## Child that receives the texel-snap offset; the root stays on the sim position.
++var visual: Node3D
++
++var _rig: Node3D
++var _legs: Array[Node3D] = []
++var _parts: Array[MeshInstance3D] = []
++var _phase := 0.0
++var _clock := 0.0
++var _pose_clock := 0.0
++var _anim: StringName = &"idle"
++var _attack_elapsed := 0.0
++var _fade := 1.0
++var _flash_timer := 0.0
++var _retiring := false
++var _pose_dirty := true
++
++
++func _ready() -> void:
++	visual = Node3D.new()
++	visual.name = "Visual"
++	add_child(visual)
++	visual.add_child(KIT.blob_shadow(0.3 if caster else 0.38))
++	_rig = Node3D.new()
++	_rig.name = "Rig"
++	visual.add_child(_rig)
++	if caster:
++		_build_caster()
++	else:
++		_build_husk()
++	_parts = FX.collect_parts(self)
++	_apply_pose()
++
++
++## Called by the pool every frame with the current simulation state.
++func apply(move_to: Vector3, yaw: float, anim: StringName, alive: bool) -> void:
++	global_position = move_to
++	visual.rotation.y = yaw
++	set_anim(&"dead" if not alive else anim)
++
++
++func set_anim(anim: StringName) -> void:
++	if anim == _anim:
++		return
++	var was_dead := _anim == &"dead"
++	_anim = anim
++	_pose_dirty = true
++	if anim == &"attack":
++		_attack_elapsed = 0.0
++	if anim == &"dead":
++		_retiring = true
++	elif was_dead:
++		reset_visual()
++
++
++func flash() -> void:
++	if _retiring:
++		return
++	_flash_timer = FLASH_TIME
++	FX.set_flash(_parts, true)
++
++
++func advance(delta: float) -> void:
++	_clock += delta
++	if _flash_timer > 0.0:
++		_flash_timer -= delta
++		if _flash_timer <= 0.0:
++			FX.set_flash(_parts, false)
++	if _anim == &"run":
++		_phase = fmod(_phase + delta * WALK_PHASE_RATE, TAU)
++	elif _anim == &"attack":
++		_attack_elapsed += delta
++		_pose_dirty = true
++	if _anim == &"dead" and _fade > 0.0:
++		var step := delta / DEATH_FADE_TIME
++		_fade = maxf(0.0, _fade - step)
++		FX.set_fade(_parts, _fade)
++		_pose_dirty = true
++	# The 12 fps stepped look of the retired spike walkers: poses only refresh
++	# on a fixed animation tick, never every rendered frame.
++	_pose_clock += delta
++	var stepped := _pose_clock >= 1.0 / POSE_FPS
++	if stepped:
++		_pose_clock = fmod(_pose_clock, 1.0 / POSE_FPS)
++	if _pose_dirty or stepped:
++		_apply_pose()
++
++
++func retire() -> void:
++	set_anim(&"dead")
++
++
++func retire_done() -> bool:
++	return _anim == &"dead" and _fade <= 0.0
++
++
++func reset_visual() -> void:
++	_fade = 1.0
++	_retiring = false
++	_anim = &"idle"
++	_attack_elapsed = 0.0
++	_flash_timer = 0.0
++	_pose_clock = 0.0
++	_phase = 0.0
++	visible = true
++	visual.position = Vector3.ZERO
++	visual.rotation = Vector3.ZERO
++	_rig.position = Vector3.ZERO
++	_rig.rotation = Vector3.ZERO
++	FX.set_fade(_parts, 1.0)
++	FX.set_flash(_parts, false)
++	_pose_dirty = true
++	_apply_pose()
++
++
++func _apply_pose() -> void:
++	_pose_dirty = false
++	if _anim == &"dead":
++		_rig.rotation.x = deg_to_rad(78.0) * (1.0 - _fade)
++		_rig.position = Vector3(0.0, -0.3 * (1.0 - _fade), 0.0)
++		return
++	if caster:
++		_rig.rotation = Vector3.ZERO
++		_rig.position = Vector3(0.0, sin(_clock * 3.0) * 0.08, 0.0)
++		if _anim == &"attack":
++			_rig.position.z = -0.22 * _attack_pulse()
++		return
++	var swing := 0.0
++	if _anim == &"run":
++		swing = sin(_phase)
++	elif _anim == &"attack":
++		swing = sin(_clock * 10.0) * 0.4
++	if not _legs.is_empty():
++		_legs[0].rotation.x = deg_to_rad(32.0) * swing
++		_legs[1].rotation.x = -deg_to_rad(32.0) * swing
++	var bob := absf(swing) * 0.04
++	var lunge := -0.3 * _attack_pulse() if _anim == &"attack" else 0.0
++	_rig.rotation = Vector3.ZERO
++	_rig.position = Vector3(0.0, bob, lunge)
++
++
++func _attack_pulse() -> float:
++	return sin(clampf(_attack_elapsed / 0.28, 0.0, 1.0) * PI)
++
++
++func _build_husk() -> void:
++	var body := TOON_PART.new()
++	body.name = "Body"
++	_rig.add_child(body)
++	body.box(Vector3(0.44, 0.46, 0.3), Vector3(0.0, 0.7, 0.0), Palette.IRON)
++	body.box(Vector3(0.3, 0.36, 0.04), Vector3(0.0, 0.7, -0.17), KIT.team_color(team))
++	body.box(Vector3(0.3, 0.28, 0.28), Vector3(0.0, 1.08, 0.0), Palette.PALE)
++	body.box(Vector3(0.2, 0.05, 0.03), Vector3(0.0, 1.1, -0.15), Palette.EMBER, Vector3.ZERO, KIT.EMISSIVE)
++	body.box(Vector3(0.12, 0.4, 0.14), Vector3(-0.3, 0.66, 0.0), Palette.SHADOW, Vector3(-10.0, 0.0, 0.0))
++	body.box(Vector3(0.12, 0.4, 0.14), Vector3(0.3, 0.66, 0.0), Palette.SHADOW, Vector3(20.0, 0.0, 0.0))
++	body.box(Vector3(0.06, 0.12, 0.42), Vector3(0.32, 0.46, -0.2), Palette.CONCRETE)
++	body.build()
++	for i in 2:
++		var side := -1.0 if i == 0 else 1.0
++		var pivot := Node3D.new()
++		pivot.name = "Leg%d" % i
++		pivot.position = Vector3(0.11 * side, 0.46, 0.0)
++		_rig.add_child(pivot)
++		var leg := TOON_PART.new()
++		leg.box(Vector3(0.14, 0.4, 0.16), Vector3(0.0, -0.22, 0.0), Palette.SHADOW)
++		leg.box(Vector3(0.16, 0.08, 0.22), Vector3(0.0, -0.42, -0.03), Palette.RUST_SHADOW)
++		leg.build()
++		pivot.add_child(leg)
++		_legs.append(pivot)
++
++
++func _build_caster() -> void:
++	var team_col := KIT.team_color(team)
++	var part := TOON_PART.new()
++	part.name = "Body"
++	_rig.add_child(part)
++	part.box(Vector3(0.4, 0.34, 0.38), Vector3(0.0, 1.06, 0.0), Palette.PALE)
++	part.box(Vector3(0.3, 0.1, 0.3), Vector3(0.0, 0.84, -0.02), Palette.CONCRETE)
++	part.box(Vector3(0.1, 0.08, 0.04), Vector3(-0.09, 1.07, -0.2), team_col, Vector3.ZERO, KIT.EMISSIVE)
++	part.box(Vector3(0.1, 0.08, 0.04), Vector3(0.09, 1.07, -0.2), team_col, Vector3.ZERO, KIT.EMISSIVE)
++	part.prism(Vector3(0.44, 0.5, 0.36), Vector3(0.0, 0.56, 0.02), KIT.team_dark(team), Vector3(180.0, 0.0, 0.0))
++	part.cylinder(0.08, 0.1, 0.18, Vector3(0.34, 0.8, -0.1), Palette.EMBER, 6, Vector3.ZERO, KIT.EMISSIVE)
++	part.box(Vector3(0.02, 0.2, 0.02), Vector3(0.34, 0.98, -0.1), Palette.VOID)
++	part.build()
+diff --git a/scripts/moba/present/moba_minion_view.gd.uid b/scripts/moba/present/moba_minion_view.gd.uid
+new file mode 100644
+index 00000000..77f8bcfb
+--- /dev/null
++++ b/scripts/moba/present/moba_minion_view.gd.uid
+@@ -0,0 +1 @@
++uid://cp657xt827mi8
+diff --git a/scripts/moba/present/moba_structure_view.gd b/scripts/moba/present/moba_structure_view.gd
+new file mode 100644
+index 00000000..62638a87
+--- /dev/null
++++ b/scripts/moba/present/moba_structure_view.gd
+@@ -0,0 +1,274 @@
++﻿extends Node3D
++## Visible tower / crystal for the sim-driven arena.
++##
++## MobaSim publishes the structure health and the winner; the world position
++## comes from MobaViewMap (tower lane x = +-16, crystal lane x = +-26). This node
++## owns the 3D structure, its floating health bar, the beam/light pool, the hit
++## flash and the destruction animation (tower topples and goes dark, crystal
++## gem shatters into the plinth). It never decides damage by itself: apply() is
++## fed the values the simulation settled.
++
++const KIT := preload("res://scripts/moba/view/toon_kit.gd")
++const TOON_PART := preload("res://scripts/moba/view/toon_part.gd")
++const FX := preload("res://scripts/moba/present/moba_unit_fx.gd")
++const VIEW_MAP := preload("res://scripts/moba/present/moba_view_map.gd")
++
++const TOWER_STONE := Color("#8a8680")
++const TOWER_DARK := Color("#4a3e36")
++const COLLAPSE_TIME := 0.9
++const FLASH_TIME := 0.12
++
++var kind: StringName = &"tower"
++var team := 0
++var max_hp := 1200.0
++var hp := 1200.0
++var destroyed := false
++
++var _root: Node3D
++var _gem: TOON_PART
++var _flame: TOON_PART
++var _pool: MeshInstance3D
++var _bar_root: Node3D
++var _bar_back: MeshInstance3D
++var _bar_fill: MeshInstance3D
++var _bar_width := 2.6
++var _parts: Array[MeshInstance3D] = []
++var _flash_timer := 0.0
++var _collapse_t := -1.0
++var _clock := 0.0
++var _gem_base_y := 2.85
++
++
++## Configured before add_child() so _ready() builds the right silhouette.
++func setup(structure_kind: StringName, structure_team: int) -> void:
++	kind = structure_kind
++	team = structure_team
++	max_hp = VIEW_MAP.structure_hp(kind)
++	hp = max_hp
++
++
++func _ready() -> void:
++	_root = Node3D.new()
++	_root.name = "Visual"
++	add_child(_root)
++	if kind == &"crystal":
++		_build_crystal()
++	else:
++		_build_tower()
++	_build_bar()
++	_parts = FX.collect_parts(_root)
++	_apply_bar()
++	_apply_look()
++
++
++## Fed with the simulation's structure state (hp possibly float/int).
++func apply(hp_value: float, max_hp_value: float, alive: bool) -> void:
++	var new_max := maxf(1.0, max_hp_value)
++	if new_max != max_hp:
++		max_hp = new_max
++	var new_hp := clampf(hp_value, 0.0, max_hp)
++	if new_hp < hp - 0.01 and not destroyed:
++		flash()
++	hp = new_hp
++	_apply_bar()
++	if destroyed:
++		return
++	if not alive or hp <= 0.0:
++		destroy()
++
++
++## Collapse without a health change (the crystal itself never gets destroyed
++## twice; kept public so the restart flow can reset through reset_state()).
++func destroy() -> void:
++	if destroyed:
++		return
++	destroyed = true
++	_collapse_t = 0.0
++	_bar_root.visible = false
++	_flash_timer = FLASH_TIME
++	FX.set_flash(_parts, true)
++	if _flame != null:
++		_flame.visible = false
++	if _pool != null:
++		_pool.visible = false
++
++
++func reset_state() -> void:
++	destroyed = false
++	_collapse_t = -1.0
++	_flash_timer = 0.0
++	hp = max_hp
++	_root.rotation = Vector3.ZERO
++	_root.position = Vector3.ZERO
++	if _gem != null:
++		_gem.scale = Vector3.ONE
++		_gem.position = Vector3(0.0, _gem_base_y, 0.0)
++	if _flame != null:
++		_flame.visible = true
++	if _pool != null:
++		_pool.visible = true
++	_bar_root.visible = true
++	FX.set_flash(_parts, false)
++	FX.set_fade(_parts, 1.0)
++	_apply_bar()
++
++
++func flash() -> void:
++	if destroyed:
++		return
++	_flash_timer = FLASH_TIME
++	FX.set_flash(_parts, true)
++
++
++func advance(delta: float) -> void:
++	_clock += delta
++	if _flash_timer > 0.0:
++		_flash_timer -= delta
++		if _flash_timer <= 0.0:
++			FX.set_flash(_parts, false)
++	if _gem != null and not destroyed:
++		_gem.rotation.y += delta * 0.8
++		_gem.position.y = _gem_base_y + sin(_clock * 2.0) * 0.12
++	if _collapse_t >= 0.0:
++		_collapse_t += delta
++		var u := clampf(_collapse_t / COLLAPSE_TIME, 0.0, 1.0)
++		var ease := u * u
++		if kind == &"crystal":
++			if _gem != null:
++				_gem.scale = Vector3.ONE * lerpf(1.0, 0.18, ease)
++				_gem.position.y = lerpf(_gem_base_y, 1.55, ease)
++				_gem.rotation.y += delta * 6.0
++			_root.rotation.y = deg_to_rad(6.0) * ease
++		else:
++			_root.rotation.z = deg_to_rad(78.0) * ease
++			_root.position.y = -0.35 * ease
++
++
++func bar_ratio() -> float:
++	return clampf(hp / maxf(max_hp, 1.0), 0.0, 1.0)
++
++
++func bar_fill_width() -> float:
++	return _bar_fill.scale.x if _bar_fill != null else 0.0
++
++
++func _apply_bar() -> void:
++	if _bar_fill == null:
++		return
++	var ratio := bar_ratio()
++	# The fill mesh is a unit quad scaled by the ratio; the bar stays one mesh
++	# so the HUD and the floating bar always agree on the number.
++	_bar_fill.scale = Vector3(ratio, 1.0, 1.0)
++	_bar_fill.position.x = -(1.0 - ratio) * _bar_width * 0.5
++
++
++func _apply_look() -> void:
++	var team_col := KIT.team_color(team)
++	_bar_fill.material_override = _unshaded(team_col, false)
++
++
++func _build_bar() -> void:
++	_bar_root = Node3D.new()
++	_bar_root.name = "HealthBar"
++	_bar_root.position = Vector3(0.0, VIEW_MAP.structure_bar_height(kind), 0.0)
++	# Flat against the fixed pixel camera so it reads as a 2D bar.
++	_bar_root.rotation_degrees = Vector3(VIEW_MAP.CAMERA_PITCH_DEG, 0.0, 0.0)
++	add_child(_bar_root)
++	_bar_width = 3.0 if kind == &"crystal" else 2.4
++	var height := 0.32 if kind == &"crystal" else 0.26
++	_bar_back = _quad(_bar_width + 0.1, height + 0.1, Color(0.05, 0.03, 0.04, 0.92))
++	_bar_root.add_child(_bar_back)
++	_bar_fill = _quad(_bar_width, height, KIT.team_color(team))
++	_bar_fill.position.z = 0.01
++	_bar_root.add_child(_bar_fill)
++	_bar_back.position.z = 0.0
++
++
++func _quad(width: float, height: float, color: Color) -> MeshInstance3D:
++	var mesh := QuadMesh.new()
++	mesh.size = Vector2(width, height)
++	var node := MeshInstance3D.new()
++	node.mesh = mesh
++	node.material_override = _unshaded(color, true)
++	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
++	return node
++
++
++static func _unshaded(color: Color, transparent: bool) -> StandardMaterial3D:
++	var material := StandardMaterial3D.new()
++	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
++	material.albedo_color = color
++	if transparent and color.a < 1.0:
++		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
++	material.cull_mode = BaseMaterial3D.CULL_DISABLED
++	return material
++
++
++func _build_tower() -> void:
++	var team_col := KIT.team_color(team)
++	var stone := TOON_PART.new()
++	stone.name = "Stone"
++	stone.material_override = KIT.textured_material("brick", 16.0)
++	stone.box(Vector3(2.8, 0.6, 2.8), Vector3(0.0, 0.3, 0.0), TOWER_DARK)
++	stone.box(Vector3(2.2, 0.5, 2.2), Vector3(0.0, 0.85, 0.0), TOWER_STONE)
++	stone.box(Vector3(1.3, 3.0, 1.3), Vector3(0.0, 2.6, 0.0), TOWER_STONE)
++	stone.build()
++	_root.add_child(stone)
++	var trim := TOON_PART.new()
++	trim.name = "Trim"
++	trim.box(Vector3(1.44, 0.22, 1.44), Vector3(0.0, 2.9, 0.0), team_col)
++	trim.box(Vector3(2.0, 0.25, 2.0), Vector3(0.0, 4.0, 0.0), Palette.IRON)
++	for sx: float in [-1.0, 1.0]:
++		for sz: float in [-1.0, 1.0]:
++			trim.box(Vector3(0.36, 0.36, 0.36), Vector3(sx * 0.82, 4.3, sz * 0.82), Palette.IRON)
++	trim.cylinder(0.32, 0.46, 0.4, Vector3(0.0, 4.33, 0.0), Palette.RUST_DARK, 8)
++	trim.box(Vector3(0.08, 1.7, 0.08), Vector3(0.82, 5.0, 0.82), Palette.VOID)
++	trim.box(Vector3(0.55, 0.6, 0.04), Vector3(0.52, 5.5, 0.82), team_col)
++	trim.build()
++	_root.add_child(trim)
++	_flame = TOON_PART.new()
++	_flame.name = "Flame"
++	_flame.material_override = KIT.flame_material()
++	_flame.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
++	var fx := KIT.EMISSIVE | KIT.NO_OUTLINE
++	_flame.box(Vector3(0.5, 0.3, 0.5), Vector3(0.0, 4.66, 0.0), Palette.TOXIC, Vector3(0.0, 45.0, 0.0), fx)
++	_flame.box(Vector3(0.32, 0.42, 0.32), Vector3(0.0, 4.85, 0.0), Palette.EMBER, Vector3(0.0, 20.0, 0.0), fx)
++	_flame.box(Vector3(0.14, 0.28, 0.14), Vector3(0.04, 5.14, 0.0), Palette.EMBER_ASH, Vector3(0.0, 60.0, 0.0), fx)
++	_flame.build()
++	_root.add_child(_flame)
++	_pool = KIT.light_pool(3.2, Palette.EMBER, 0.06, 0.3)
++	_root.add_child(_pool)
++	var deck_glow := KIT.light_pool(0.95, Palette.EMBER, 0.12, 0.3)
++	deck_glow.position.y = 4.14
++	_root.add_child(deck_glow)
++
++
++func _build_crystal() -> void:
++	var team_col := KIT.team_color(team)
++	var plinth := TOON_PART.new()
++	plinth.name = "Plinth"
++	plinth.material_override = KIT.textured_material("brick", 16.0)
++	plinth.box(Vector3(3.6, 0.5, 3.6), Vector3(0.0, 0.25, 0.0), TOWER_DARK)
++	plinth.box(Vector3(2.8, 0.5, 2.8), Vector3(0.0, 0.75, 0.0), TOWER_STONE)
++	plinth.box(Vector3(1.8, 0.4, 1.8), Vector3(0.0, 1.2, 0.0), TOWER_DARK)
++	plinth.build()
++	_root.add_child(plinth)
++	var claws := TOON_PART.new()
++	claws.name = "Claws"
++	claws.box(Vector3(1.9, 0.14, 1.9), Vector3(0.0, 1.45, 0.0), KIT.team_dark(team))
++	for sx: float in [-1.0, 1.0]:
++		for sz: float in [-1.0, 1.0]:
++			claws.box(Vector3(0.22, 1.5, 0.22), Vector3(sx * 0.8, 1.95, sz * 0.8),
++					Palette.IRON, Vector3(-8.0 * sz, 0.0, 8.0 * sx))
++	claws.build()
++	_root.add_child(claws)
++	_gem = TOON_PART.new()
++	_gem.name = "Gem"
++	_gem.position = Vector3(0.0, _gem_base_y, 0.0)
++	# Forward+'s glow blooms a white-hot gem into a flat pale octagon; keep the
++	# crystal silhouette in its team colour and let the light pool carry the glow.
++	_gem.sphere(0.62, 2.6, Vector3.ZERO, KIT.team_dark(team), 6, 3, Vector3.ZERO, KIT.HALF_EMISSIVE)
++	_gem.build()
++	_root.add_child(_gem)
++	_pool = KIT.light_pool(4.6, team_col, 0.12)
++	_root.add_child(_pool)
+diff --git a/scripts/moba/present/moba_structure_view.gd.uid b/scripts/moba/present/moba_structure_view.gd.uid
+new file mode 100644
+index 00000000..ef2c2092
+--- /dev/null
++++ b/scripts/moba/present/moba_structure_view.gd.uid
+@@ -0,0 +1 @@
++uid://bw68usapafp7b
+diff --git a/scripts/moba/present/moba_unit_fx.gd b/scripts/moba/present/moba_unit_fx.gd
+new file mode 100644
+index 00000000..aed0eb78
+--- /dev/null
++++ b/scripts/moba/present/moba_unit_fx.gd
+@@ -0,0 +1,92 @@
++extends RefCounted
++## Shared hit feedback for the procedural arena units.
++##
++## A unit is built from several TOON_PART meshes that share cached materials
++## between every unit on screen, so per-unit feedback cannot recolour a
++## material. Instead this helper walks the unit once, keeps the mesh list, fades
++## the whole group through GeometryInstance3D.transparency (death fade) and
++## flashes it with an additive white `material_overlay` (hit flash). Neither
++## touches the shared toon/outline materials, so the look of the rest of the
++## arena is unchanged.
++
++const FLASH_COLOR := Color(1.0, 0.9, 0.78, 0.5)
++
++static var _flash: StandardMaterial3D
++static var _tints: Dictionary = {}
++
++
++## Every solid mesh below `root` (parts and their inverted-hull outlines), in
++## tree order. Ground decals (blob shadows, light pools, lava) are skipped: they
++## are additive/alpha planes, and flashing or fading one paints a bright quad
++## over the floor instead of lighting up the unit.
++static func collect_parts(root: Node) -> Array[MeshInstance3D]:
++	var out: Array[MeshInstance3D] = []
++	_collect_into(root, out)
++	return out
++
++
++static func _collect_into(node: Node, out: Array[MeshInstance3D]) -> void:
++	for child in node.get_children():
++		if child is MeshInstance3D and not _is_decal(child as MeshInstance3D):
++			out.append(child as MeshInstance3D)
++		_collect_into(child, out)
++
++
++static func _is_decal(mesh: MeshInstance3D) -> bool:
++	var material := mesh.material_override
++	if material is ShaderMaterial:
++		var shader := (material as ShaderMaterial).shader
++		if shader != null:
++			var path := shader.resource_path
++			return path.ends_with("blob_shadow.gdshader") \
++					or path.ends_with("light_pool.gdshader") \
++					or path.ends_with("lava.gdshader")
++	return false
++
++
++## `fade` 1.0 keeps the unit opaque, 0.0 makes it fully transparent.
++static func set_fade(parts: Array[MeshInstance3D], fade: float) -> void:
++	var transparency := clampf(1.0 - fade, 0.0, 1.0)
++	for part in parts:
++		if is_instance_valid(part):
++			part.transparency = transparency
++
++
++static func flash_material() -> StandardMaterial3D:
++	if _flash == null:
++		_flash = StandardMaterial3D.new()
++		_flash.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
++		_flash.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
++		_flash.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
++		_flash.albedo_color = FLASH_COLOR
++		_flash.cull_mode = BaseMaterial3D.CULL_DISABLED
++	return _flash
++
++
++static func set_flash(parts: Array[MeshInstance3D], on: bool) -> void:
++	var material: Material = flash_material() if on else null
++	for part in parts:
++		if is_instance_valid(part):
++			part.material_overlay = material
++
++
++## A permanent additive team tint used to tell the enemy heroes apart from the
++## player knight without touching the shared toon materials.
++static func tint_material(color: Color, strength: float = 0.22) -> StandardMaterial3D:
++	var key := "%s@%.2f" % [color.to_html(), strength]
++	if _tints.has(key):
++		return _tints[key]
++	var material := StandardMaterial3D.new()
++	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
++	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
++	material.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
++	material.albedo_color = Color(color.r, color.g, color.b, strength)
++	material.cull_mode = BaseMaterial3D.CULL_DISABLED
++	_tints[key] = material
++	return material
++
++
++static func set_overlay(parts: Array[MeshInstance3D], material: Material) -> void:
++	for part in parts:
++		if is_instance_valid(part):
++			part.material_overlay = material
+diff --git a/scripts/moba/present/moba_unit_fx.gd.uid b/scripts/moba/present/moba_unit_fx.gd.uid
+new file mode 100644
+index 00000000..c25114cf
+--- /dev/null
++++ b/scripts/moba/present/moba_unit_fx.gd.uid
+@@ -0,0 +1 @@
++uid://b3gy83r1wqmxo
+diff --git a/scripts/moba/present/moba_unit_pool.gd b/scripts/moba/present/moba_unit_pool.gd
+new file mode 100644
+index 00000000..9ab7b8f4
+--- /dev/null
++++ b/scripts/moba/present/moba_unit_pool.gd
+@@ -0,0 +1,178 @@
++extends Node3D
++## Object pool for sim-driven lane minions.
++##
++## MobaSim owns the minion lifecycle: a wave spawns entities with ids and ids
++## disappear when the unit dies. Creating a Node3D per spawn would churn the
++## scene tree every wave, so this pool keeps minion views alive, hands them to
++## new ids and only creates a view when no retired one of the same silhouette
++## and team is free. Views are never created in steady state.
++##
++## `sync()` is fed the simulation's entity dictionaries every frame; the hero
++## itself has its own dedicated view and is not part of this pool.
++
++const MINION_VIEW := preload("res://scripts/moba/present/moba_minion_view.gd")
++const VIEW_MAP := preload("res://scripts/moba/present/moba_view_map.gd")
++
++## id -> minion view that is currently showing a live sim entity.
++var _views: Dictionary = {}
++## variant key ("team:caster") -> recycled views, hidden and reset.
++var _free: Dictionary = {}
++## Views fading out after their sim entity disappeared.
++var _retiring: Array = []
++var _seen: Dictionary = {}
++var created_count := 0
++
++
++func sync(entities: Array, delta: float) -> void:
++	var seen := _seen
++	seen.clear()
++	for raw in entities:
++		if raw is not Dictionary:
++			continue
++		var entity: Dictionary = raw
++		var id := int(entity.get("id", 0))
++		var team := int(entity.get("team", 0))
++		var variant := variant_of(entity)
++		var view: Variant = _views.get(id)
++		if view == null or not is_instance_valid(view):
++			view = _acquire(team, variant)
++			_views[id] = view
++		seen[id] = true
++		var anim := anim_of(entity)
++		var alive := bool(entity.get("alive", anim != &"dead"))
++		var lane := lane_of(entity)
++		view.apply(
++				VIEW_MAP.lane_to_world(lane),
++				VIEW_MAP.yaw_for_facing(int(entity.get("facing", 1))),
++				anim,
++				alive)
++		view.advance(delta)
++	for id_v in _views.keys():
++		var id := int(id_v)
++		if seen.has(id):
++			continue
++		var view: Variant = _views[id]
++		_views.erase(id)
++		if is_instance_valid(view):
++			view.retire()
++			_retiring.append(view)
++	for i in range(_retiring.size() - 1, -1, -1):
++		var view: Variant = _retiring[i]
++		if not is_instance_valid(view):
++			_retiring.remove_at(i)
++			continue
++		view.advance(delta)
++		if view.retire_done():
++			_recycle(view)
++			_retiring.remove_at(i)
++
++
++func flash(id: int) -> void:
++	var view: Variant = _views.get(id)
++	if view != null and is_instance_valid(view):
++		view.flash()
++
++
++func view_for(id: int) -> Node3D:
++	var view: Variant = _views.get(id)
++	if view != null and is_instance_valid(view):
++		return view as Node3D
++	return null
++
++
++func active_views() -> Array:
++	var out: Array = []
++	for view in _views.values():
++		if is_instance_valid(view):
++			out.append(view)
++	return out
++
++
++func active_count() -> int:
++	return _views.size()
++
++
++func retiring_count() -> int:
++	return _retiring.size()
++
++
++func free_count() -> int:
++	var total := 0
++	for bucket: Array in _free.values():
++		total += bucket.size()
++	return total
++
++
++func pool_children() -> int:
++	return get_child_count()
++
++
++func clear() -> void:
++	for view in _views.values():
++		if is_instance_valid(view):
++			view.queue_free()
++	for view in _retiring:
++		if is_instance_valid(view):
++			view.queue_free()
++	for bucket: Array in _free.values():
++		for view in bucket:
++			if is_instance_valid(view):
++				view.queue_free()
++	_views.clear()
++	_retiring.clear()
++	_free.clear()
++	_seen.clear()
++	created_count = 0
++
++
++## Team plus silhouette for one entity. The sim only publishes kind, so casters
++## are picked deterministically from the id: the same match always looks alike.
++static func variant_of(entity: Dictionary) -> String:
++	var team := int(entity.get("team", 0))
++	var kind := StringName(entity.get("kind", &"minion"))
++	var caster := kind == &"caster" or kind == &"minion_caster" \
++			or (kind == &"minion" and int(entity.get("id", 0)) % 3 == 2)
++	return "%d:%d" % [team, 1 if caster else 0]
++
++
++static func anim_of(entity: Dictionary) -> StringName:
++	var anim: Variant = entity.get("anim", &"idle")
++	if anim is StringName:
++		return anim
++	return StringName(String(anim))
++
++
++static func lane_of(entity: Dictionary) -> Vector2:
++	var pos: Variant = entity.get("pos", Vector2.ZERO)
++	if pos is Vector2:
++		return pos
++	return Vector2(float(pos.x), float(pos.y))
++
++
++func _acquire(team: int, variant: String) -> Variant:
++	var bucket: Array = _free.get(variant, [])
++	var view: Variant = null
++	while not bucket.is_empty() and view == null:
++		var candidate: Variant = bucket.pop_back()
++		if is_instance_valid(candidate):
++			view = candidate
++	if view == null:
++		var minion: Variant = MINION_VIEW.new()
++		minion.team = team
++		minion.caster = variant.ends_with(":1")
++		add_child(minion)
++		created_count += 1
++		return minion
++	view.visible = true
++	view.reset_visual()
++	return view
++
++
++func _recycle(view: Variant) -> void:
++	if not is_instance_valid(view):
++		return
++	view.visible = false
++	var variant := "%d:%d" % [int(view.team), 1 if bool(view.caster) else 0]
++	var bucket: Array = _free.get(variant, [])
++	bucket.append(view)
++	_free[variant] = bucket
+diff --git a/scripts/moba/present/moba_unit_pool.gd.uid b/scripts/moba/present/moba_unit_pool.gd.uid
+new file mode 100644
+index 00000000..35358bbe
+--- /dev/null
++++ b/scripts/moba/present/moba_unit_pool.gd.uid
+@@ -0,0 +1 @@
++uid://cvxrqv646kyuu
+diff --git a/scripts/moba/present/moba_view_map.gd b/scripts/moba/present/moba_view_map.gd
+new file mode 100644
+index 00000000..6ac1a94c
+--- /dev/null
++++ b/scripts/moba/present/moba_view_map.gd
+@@ -0,0 +1,107 @@
++extends RefCounted
++## Lane frame <-> world mapping shared by the sim-driven arena presentation.
++##
++## MobaSim plays out on a single lane: `x` runs along the lane in metres with
++## blue at -x and red at +x, `y` is the sideways offset across the lane. The
++## render spike authored its map in exactly that lane frame, turned 45 degrees
++## so blue sits bottom-left on screen, so every view converts through
++## SPIKE_MAP.lane_to_world()/to_lane() instead of inventing a second mapping.
++##
++## Constants for the structures and the hero come straight from the frozen sim
++## contract: towers at lane x = -16 / +16, crystals at lane x = -26 / +26.
++## The structures sit slightly beside the walkable lane so units walking down
++## the centre line pass them instead of clipping through the plinths; their
++## lane x is what has to agree with the simulation.
++
++const SPIKE_MAP := preload("res://scripts/moba/spike/spike_map.gd")
++
++const TOWER_LANE_X := 16.0
++const CRYSTAL_LANE_X := 26.0
++const BASE_LANE_X := 28.0
++## Sideways offsets, mirrored per team (blue sits on -y, red on +y). The
++## structures' lane x is what the simulation settles; the lateral offset is a
++## presentation choice so units walking the lane centre line and the hero's
++## 1.9 m swing both clear / reach the plinths instead of clipping through them.
++const TOWER_LATERAL := 3.0
++const CRYSTAL_LATERAL := 2.6
++
++const TOWER_HP := 1200.0
++const CRYSTAL_HP := 2400.0
++const HERO_HP := 600.0
++const HERO_SPEED := 4.5
++const HERO_RESPAWN_S := 6.0
++
++## PixelCamera keeps this fixed; the floating 3D health bars are built flat
++## against the camera plane so they read as 2D bars above the structures.
++const CAMERA_PITCH_DEG := -55.0
++
++const TEAM_BLUE := 0
++const TEAM_RED := 1
++const TEAM_NAMES: Array[String] = ["灰卫", "锈誓"]
++
++
++static func lane_to_world(lane: Vector2, y_metres: float = 0.0) -> Vector3:
++	return SPIKE_MAP.lane_to_world(lane.x, lane.y, y_metres)
++
++
++static func world_to_lane(world: Vector3) -> Vector2:
++	return SPIKE_MAP.to_lane(world)
++
++
++## Lane-frame direction -> world-space direction (never normalised: the caller
++## decides whether it wants a unit heading or just the sign).
++static func lane_dir_to_world(dir: Vector2) -> Vector3:
++	return SPIKE_MAP.lane_to_world(dir.x, dir.y) - SPIKE_MAP.lane_to_world(0.0, 0.0)
++
++
++## Yaw for a unit whose local forward is -Z, matching the procedural rigs
++## (LowPolyKnight.face_towards uses the same convention).
++static func yaw_for_world_dir(dir: Vector3) -> float:
++	if Vector2(dir.x, dir.z).length_squared() < 0.000001:
++		return 0.0
++	return atan2(-dir.x, -dir.z)
++
++
++static func yaw_for_lane_dir(dir: Vector2) -> float:
++	return yaw_for_world_dir(lane_dir_to_world(dir))
++
++
++## MobaSim stores `facing` as an int along the lane (-1 toward -x, +1 toward +x).
++static func yaw_for_facing(facing: int) -> float:
++	return yaw_for_lane_dir(Vector2(signf(float(facing)) if facing != 0 else 1.0, 0.0))
++
++
++static func structure_x(kind: StringName) -> float:
++	return CRYSTAL_LANE_X if kind == &"crystal" else TOWER_LANE_X
++
++
++static func structure_lane(kind: StringName, team: int) -> Vector2:
++	var side := -1.0 if team == TEAM_BLUE else 1.0
++	var lateral := CRYSTAL_LATERAL if kind == &"crystal" else TOWER_LATERAL
++	return Vector2(side * structure_x(kind), side * lateral)
++
++
++static func structure_world(kind: StringName, team: int, y_metres: float = 0.0) -> Vector3:
++	return lane_to_world(structure_lane(kind, team), y_metres)
++
++
++static func structure_hp(kind: StringName) -> float:
++	return CRYSTAL_HP if kind == &"crystal" else TOWER_HP
++
++
++static func team_name(team: int) -> String:
++	return TEAM_NAMES[clampi(team, 0, TEAM_NAMES.size() - 1)]
++
++
++static func enemy_team(team: int) -> int:
++	return TEAM_RED if team == TEAM_BLUE else TEAM_BLUE
++
++
++## Lane x the hero is pushing toward when it belongs to `team`.
++static func push_direction(team: int) -> float:
++	return 1.0 if team == TEAM_BLUE else -1.0
++
++
++## Height of the floating 3D health bar above each structure kind.
++static func structure_bar_height(kind: StringName) -> float:
++	return 4.9 if kind == &"crystal" else 6.1
+diff --git a/scripts/moba/present/moba_view_map.gd.uid b/scripts/moba/present/moba_view_map.gd.uid
+new file mode 100644
+index 00000000..8755396c
+--- /dev/null
++++ b/scripts/moba/present/moba_view_map.gd.uid
+@@ -0,0 +1 @@
++uid://bgrfjc4dqtemj
+diff --git a/scripts/moba/sim/moba_sim.gd b/scripts/moba/sim/moba_sim.gd
+new file mode 100644
+index 00000000..d5a2ce9c
+--- /dev/null
++++ b/scripts/moba/sim/moba_sim.gd
+@@ -0,0 +1,782 @@
++class_name MobaSim
++extends RefCounted
++## Deterministic single-lane MOBA simulation core (plan P1 + minimal P2 subset).
++##
++## Pure logic: no Node/SceneTree/rendering and no floating-point randomness.
++## Gameplay positions are integer millimetres internally ([Vector2i]); [method step]
++## advances one fixed 1/30 s tick. The same seed plus the same command sequence always
++## produces the same per-tick [method state_hash].
++##
++## Lane frame: X runs along the single lane (blue base at -28 m, red base at +28 m);
++## Y is the cross-lane offset (0 = lane centre). The public API reports positions in
++## metres; the rule constants below use millimetres and ticks.
++##
++## Teams: [constant TEAM_BLUE] = 0 owns the player hero, [constant TEAM_RED] = 1.
++## Commands issued through [method set_move] / [method command_attack] take effect on
++## the next [method step]; the newest command wins, and a move command cancels an
++## attack command (and vice versa), matching MOBA input conventions.
++##
++## Rules (minimal playable subset):
++## - Structures: one tower per side (x = -16 / +16, HP 1200, 6 m range, 40 damage per
++##   second, targets the nearest enemy minion first and only then the enemy hero) and
++##   one crystal per side (x = -26 / +26, HP 2400, does not attack).
++## - Minions: 3 per side every 20 s starting at 5 s (HP 300, 18 damage per second,
++##   1.2 m range, 3 m/s). They march down the lane, stop to fight the nearest enemy in
++##   range, and trade damage simultaneously with their opponent.
++## - Hero: HP 600, 55 damage every 0.6 s, 2.2 m range, 4.5 m/s; 6 s after dying it
++##   respawns at the blue base. Attack range is centre-to-centre distance.
++## - Enemy hero: a red (team 1) mirror hero with the same stats, driven by a small
++##   deterministic AI: it attacks the nearest blue minion in range, then the blue hero,
++##   then the blue tower, then the blue crystal; otherwise it marches down the lane
++##   towards the blue base (it waits at its base until the first minion wave has formed).
++##   It respawns at the red base 6 s after dying. Only the blue hero is player-controlled
++##   ([method set_move]/[method command_attack] ignore it).
++## - Destroying either crystal ends the match ([method outcome] returns the winning
++##   team) and freezes the simulation; later [method step] calls change nothing.
++##
++## Determinism notes: entity ids are assigned in creation order and every per-tick loop
++## walks the entity list in ascending id order; ties in target selection prefer the lower
++## id; damage is collected during the decision pass and applied simultaneously afterwards
++## (so mirrored duels kill each other on the same tick). The only use of the seed RNG is
++## a small per-column minion spawn offset shared by both teams, so different seeds shift
++## positions slightly but never change combat timing, damage or the outcome. The enemy
++## hero AI is a pure function of the world state (no RNG), so replays stay bit-exact.
++
++## Winning team ids, also used by [method structures].
++const TEAM_BLUE := 0
++const TEAM_RED := 1
++
++## Fixed simulation rate: one [method step] is one tick.
++const TICK_HZ := 30
++
++## Sentinels for the player hero's current attack command.
++const ATTACK_NONE := -2
++const ATTACK_AUTO := -1
++
++const KIND_HERO := &"hero"
++const KIND_MINION := &"minion"
++const KIND_TOWER := &"tower"
++const KIND_CRYSTAL := &"crystal"
++
++const ANIM_IDLE := &"idle"
++const ANIM_RUN := &"run"
++const ANIM_ATTACK := &"attack"
++const ANIM_DEAD := &"dead"
++
++## Lane geometry, millimetres.
++const LANE_HALF_X_MM := 32000
++const LANE_HALF_Y_MM := 2400
++const BASE_X_MM := 28000
++const TOWER_X_MM := 16000
++const CRYSTAL_X_MM := 26000
++
++## Hero rules.
++const HERO_HP := 600
++const HERO_DAMAGE := 55
++const HERO_ATTACK_TICKS := 18
++const HERO_RANGE_MM := 2200
++const HERO_SPEED_MM_TICK := 150
++const RESPAWN_TICKS := 6 * TICK_HZ
++
++## Minion rules.
++const MINION_HP := 300
++const MINION_DAMAGE := 18
++const MINION_ATTACK_TICKS := 30
++const MINION_RANGE_MM := 1200
++const MINION_SPEED_MM_TICK := 100
++const MINIONS_PER_WAVE := 3
++const MINION_LANE_OFFSETS_MM := [-600, 0, 600]
++
++## Tower rules.
++const TOWER_HP := 1200
++const TOWER_DAMAGE := 40
++const TOWER_ATTACK_TICKS := 30
++const TOWER_RANGE_MM := 6000
++
++## Crystal rules.
++const CRYSTAL_HP := 2400
++
++## Wave schedule, ticks.
++const FIRST_WAVE_TICK := 5 * TICK_HZ
++const WAVE_INTERVAL_TICK := 20 * TICK_HZ
++
++## How long the attack pose is shown after a hit lands.
++const ATTACK_ANIM_TICKS := 4
++## Largest per-column spawn offset in millimetres. Both teams' minions in one column
++## share the offset, so the seed shifts positions but never combat timing or outcomes.
++const SPAWN_JITTER_MM := 50
++
++## 32-bit FNV-1a constants used by [method state_hash].
++const FNV_OFFSET_BASIS := 2166136261
++const FNV_PRIME := 16777619
++const HASH_MASK := 0xFFFFFFFF
++
++var _seed: int = 0
++var _tick: int = 0
++var _wave_index: int = 0
++var _next_wave_tick: int = 0
++var _outcome: StringName = &""
++var _rng_state: int = 0
++var _entities: Array[Dictionary] = []
++var _next_id: int = 0
++var _hero: Dictionary = {}
++var _hero_id: int = -1
++var _enemy_hero: Dictionary = {}
++var _enemy_hero_id: int = -1
++var _blue_crystal: Dictionary = {}
++var _red_crystal: Dictionary = {}
++
++## Player intent. Commands are buffered and applied at the start of the next tick.
++var _hero_move_delta: Vector2i = Vector2i.ZERO
++var _hero_attack_cmd: int = ATTACK_NONE
++var _pending_move_delta: Vector2i = Vector2i.ZERO
++var _pending_move_set: bool = false
++var _pending_attack_cmd: int = ATTACK_NONE
++var _pending_attack_set: bool = false
++
++
++func _init(initial_seed: int = 0) -> void:
++	_seed = initial_seed
++	reset(initial_seed)
++
++
++## Restarts the match. A non-zero [param new_seed] reseeds the RNG; the default keeps
++## the current seed so [method reset] can restart a deterministic replay.
++func reset(new_seed: int = 0) -> void:
++	if new_seed != 0:
++		_seed = new_seed
++	_tick = 0
++	_wave_index = 0
++	_next_wave_tick = FIRST_WAVE_TICK
++	_outcome = &""
++	_rng_state = (_seed * 2654435761 + 1) & HASH_MASK
++	_entities.clear()
++	_next_id = 0
++	_hero = {}
++	_hero_id = -1
++	_enemy_hero = {}
++	_enemy_hero_id = -1
++	_blue_crystal = {}
++	_red_crystal = {}
++	_hero_move_delta = Vector2i.ZERO
++	_hero_attack_cmd = ATTACK_NONE
++	_pending_move_delta = Vector2i.ZERO
++	_pending_move_set = false
++	_pending_attack_cmd = ATTACK_NONE
++	_pending_attack_set = false
++	_spawn_structures()
++	_spawn_heroes()
++
++
++## Advances the simulation by exactly one 1/30 s tick. Does nothing once a crystal has
++## been destroyed (the match is frozen at that state).
++func step() -> void:
++	if _outcome != &"":
++		return
++	_tick += 1
++	_apply_commands()
++	_tick_events()
++	_tick_combat()
++
++
++func tick_count() -> int:
++	return _tick
++
++
++## Milliseconds elapsed. Integer ticks are converted with truncation (tick 1 -> 33 ms);
++## schedule queries such as [method next_wave_ms] are exact.
++func time_ms() -> int:
++	return _ticks_to_ms(_tick)
++
++
++## &"" while the match runs, otherwise the winning team: &"blue" or &"red".
++func outcome() -> StringName:
++	return _outcome
++
++
++## Player (team 0) hero id; [method hero_id] with team 1 returns the red AI hero id.
++func hero_id(team: int = 0) -> int:
++	if team == TEAM_RED:
++		return _enemy_hero_id
++	if team != TEAM_BLUE:
++		return -1
++	return _hero_id
++
++
++## Convenience alias for the red AI hero id (same as hero_id(TEAM_RED)).
++func enemy_hero_id() -> int:
++	return _enemy_hero_id
++
++
++## Requests a lane-space move direction for the next tick. Length is clamped to 1; a zero
++## vector stops the hero. Cancels a pending/current attack command. Ignored while the
++## hero is dead or the match is over.
++func set_move(dir_lane: Vector2) -> void:
++	if _outcome != &"" or not bool(_hero["alive"]):
++		return
++	var dir := dir_lane
++	var length := dir.length()
++	if length > 1.0:
++		dir /= length
++	_pending_move_delta = Vector2i(
++			roundi(dir.x * HERO_SPEED_MM_TICK), roundi(dir.y * HERO_SPEED_MM_TICK))
++	_pending_move_set = true
++	_pending_attack_cmd = ATTACK_NONE
++	_pending_attack_set = true
++
++
++## Requests an attack for the next tick. [param target_id] = -1 re-acquires the nearest
++## enemy in range every tick (towers and crystals included); a valid entity id locks that
++## target. Cancels a pending/current move command. Ignored while dead or match over.
++func command_attack(target_id: int = -1) -> void:
++	if _outcome != &"" or not bool(_hero["alive"]):
++		return
++	_pending_attack_cmd = target_id if target_id >= 0 else ATTACK_AUTO
++	_pending_attack_set = true
++	_pending_move_delta = Vector2i.ZERO
++	_pending_move_set = true
++
++
++## Deep-copied snapshots of every entity (hero, minions, towers, crystals) in ascending
++## id order. Dead minions are removed from the simulation, so they never appear here;
++## dead heroes/structures stay with "alive": false and anim &"dead".
++func entities() -> Array[Dictionary]:
++	var out: Array[Dictionary] = []
++	for entity in _entities:
++		out.append(_public_entity(entity))
++	return out
++
++
++## Deep-copied snapshots of the structures of one team (0 blue, 1 red; negative = both).
++## Each entry uses the same keys as [method entities].
++func structures(team: int = -1) -> Array[Dictionary]:
++	var out: Array[Dictionary] = []
++	for entity in _entities:
++		var kind: StringName = entity["kind"]
++		if kind != KIND_TOWER and kind != KIND_CRYSTAL:
++			continue
++		if team >= 0 and int(entity["team"]) != team:
++			continue
++		out.append(_public_entity(entity))
++	return out
++
++
++## Player-hero snapshot: hp/max_hp, alive, can_act, respawn timers and current target.
++func hero_state() -> Dictionary:
++	var respawn_ticks := 0
++	if not bool(_hero["alive"]):
++		respawn_ticks = maxi(0, int(_hero["respawn_tick"]) - _tick)
++	return {
++		"id": _hero_id,
++		"team": TEAM_BLUE,
++		"kind": KIND_HERO,
++		"pos": _to_meters(_hero["pos"]),
++		"hp": int(_hero["hp"]),
++		"max_hp": int(_hero["max_hp"]),
++		"alive": bool(_hero["alive"]),
++		"can_act": bool(_hero["alive"]) and _outcome == &"",
++		"respawn_remaining_ms": _ticks_to_ms(respawn_ticks),
++		"respawn_remaining_ticks": respawn_ticks,
++		"facing": int(_hero["facing"]),
++		"attack_target": int(_hero["target_id"]),
++	}
++
++
++## Number of waves spawned so far (0 before the first wave at 5 s).
++func wave_index() -> int:
++	return _wave_index
++
++
++## Absolute simulation time of the next wave in milliseconds.
++func next_wave_ms() -> int:
++	return _ticks_to_ms(_next_wave_tick)
++
++
++## 32-bit FNV-1a hash of every mutable simulation field, including entity ids, teams,
++## kinds, positions, hp, facing, anim, attack cooldowns, wave/time state and outcome.
++func state_hash() -> int:
++	var hash_value: int = FNV_OFFSET_BASIS
++	hash_value = _mix_i32(hash_value, _seed)
++	hash_value = _mix_i32(hash_value, _tick)
++	hash_value = _mix_i32(hash_value, time_ms())
++	hash_value = _mix_i32(hash_value, _wave_index)
++	hash_value = _mix_i32(hash_value, _next_wave_tick)
++	hash_value = _mix_i32(hash_value, _rng_state)
++	hash_value = _mix_i32(hash_value, _next_id)
++	hash_value = _mix_string(hash_value, String(_outcome))
++	hash_value = _mix_i32(hash_value, _hero_attack_cmd)
++	hash_value = _mix_i32(hash_value, _hero_move_delta.x)
++	hash_value = _mix_i32(hash_value, _hero_move_delta.y)
++	hash_value = _mix_i32(hash_value, 1 if _pending_move_set else 0)
++	hash_value = _mix_i32(hash_value, _pending_move_delta.x)
++	hash_value = _mix_i32(hash_value, _pending_move_delta.y)
++	hash_value = _mix_i32(hash_value, 1 if _pending_attack_set else 0)
++	hash_value = _mix_i32(hash_value, _pending_attack_cmd)
++	hash_value = _mix_i32(hash_value, _entities.size())
++	for entity in _entities:
++		var pos: Vector2i = entity["pos"]
++		hash_value = _mix_i32(hash_value, int(entity["id"]))
++		hash_value = _mix_i32(hash_value, int(entity["team"]))
++		hash_value = _mix_i32(hash_value, _kind_code(entity["kind"]))
++		hash_value = _mix_i32(hash_value, pos.x)
++		hash_value = _mix_i32(hash_value, pos.y)
++		hash_value = _mix_i32(hash_value, int(entity["hp"]))
++		hash_value = _mix_i32(hash_value, int(entity["max_hp"]))
++		hash_value = _mix_i32(hash_value, int(entity["facing"]))
++		hash_value = _mix_i32(hash_value, _anim_code(entity))
++		hash_value = _mix_i32(hash_value, int(entity["attack_cd"]))
++		hash_value = _mix_i32(hash_value, int(entity["attack_anim"]))
++		hash_value = _mix_i32(hash_value, 1 if bool(entity["alive"]) else 0)
++		hash_value = _mix_i32(hash_value, int(entity["target_id"]))
++		hash_value = _mix_i32(hash_value, int(entity["respawn_tick"]))
++	return hash_value
++
++
++# --- Setup ---------------------------------------------------------------
++
++func _spawn_structures() -> void:
++	_create_entity(TEAM_BLUE, KIND_TOWER, -TOWER_X_MM, 0)
++	_blue_crystal = _create_entity(TEAM_BLUE, KIND_CRYSTAL, -CRYSTAL_X_MM, 0)
++	_create_entity(TEAM_RED, KIND_TOWER, TOWER_X_MM, 0)
++	_red_crystal = _create_entity(TEAM_RED, KIND_CRYSTAL, CRYSTAL_X_MM, 0)
++
++
++func _spawn_heroes() -> void:
++	_hero = _create_entity(TEAM_BLUE, KIND_HERO, -BASE_X_MM, 0)
++	_hero_id = int(_hero["id"])
++	_enemy_hero = _create_entity(TEAM_RED, KIND_HERO, BASE_X_MM, 0)
++	_enemy_hero_id = int(_enemy_hero["id"])
++
++
++func _spawn_wave() -> void:
++	var index := 0
++	while index < MINIONS_PER_WAVE:
++		var offset: int = MINION_LANE_OFFSETS_MM[index]
++		# One draw per column, applied to both teams: mirrored minions stay exactly the
++		# same distance apart, so a different seed only jitters their positions.
++		var lane_shift := _rand_jitter(SPAWN_JITTER_MM)
++		_create_entity(TEAM_BLUE, KIND_MINION, -BASE_X_MM + lane_shift, offset)
++		_create_entity(TEAM_RED, KIND_MINION, BASE_X_MM + lane_shift, offset)
++		index += 1
++
++
++func _create_entity(team: int, kind: StringName, x_mm: int, y_mm: int) -> Dictionary:
++	var max_hp := _max_hp_for(kind)
++	var entity := {
++		"id": _next_id,
++		"team": team,
++		"kind": kind,
++		"pos": Vector2i(x_mm, y_mm),
++		"hp": max_hp,
++		"max_hp": max_hp,
++		"facing": 1 if team == TEAM_BLUE else -1,
++		"attack_cd": 0,
++		"attack_anim": 0,
++		"alive": true,
++		"target_id": -1,
++		"moved": false,
++		"respawn_tick": 0,
++	}
++	_next_id += 1
++	_entities.append(entity)
++	return entity
++
++
++# --- Per-tick pipeline ---------------------------------------------------
++
++func _apply_commands() -> void:
++	if _pending_move_set:
++		_hero_move_delta = _pending_move_delta
++		_pending_move_set = false
++	if _pending_attack_set:
++		_hero_attack_cmd = _pending_attack_cmd
++		_pending_attack_set = false
++
++
++func _tick_events() -> void:
++	if _tick >= _next_wave_tick:
++		_spawn_wave()
++		_wave_index += 1
++		_next_wave_tick += WAVE_INTERVAL_TICK
++	for hero in [_hero, _enemy_hero]:
++		if not bool(hero["alive"]) and _tick >= int(hero["respawn_tick"]):
++			_revive_hero(hero)
++
++
++func _revive_hero(hero: Dictionary) -> void:
++	var team := int(hero["team"])
++	hero["alive"] = true
++	hero["hp"] = int(hero["max_hp"])
++	hero["pos"] = Vector2i(-BASE_X_MM if team == TEAM_BLUE else BASE_X_MM, 0)
++	hero["facing"] = 1 if team == TEAM_BLUE else -1
++	hero["attack_cd"] = 0
++	hero["attack_anim"] = 0
++	hero["target_id"] = -1
++	hero["moved"] = false
++	hero["respawn_tick"] = 0
++	if team == TEAM_BLUE:
++		_hero_move_delta = Vector2i.ZERO
++		_hero_attack_cmd = ATTACK_NONE
++
++
++func _tick_combat() -> void:
++	var attacks: Array[Dictionary] = []
++	var moves: Array[Dictionary] = []
++	for entity in _entities:
++		entity["moved"] = false
++		if int(entity["attack_cd"]) > 0:
++			entity["attack_cd"] = int(entity["attack_cd"]) - 1
++		if int(entity["attack_anim"]) > 0:
++			entity["attack_anim"] = int(entity["attack_anim"]) - 1
++	for entity in _entities:
++		if not bool(entity["alive"]):
++			continue
++		var kind: StringName = entity["kind"]
++		if kind == KIND_HERO:
++			if int(entity["team"]) == TEAM_BLUE:
++				_decide_hero(attacks, moves)
++			else:
++				_decide_enemy_hero(entity, attacks, moves)
++		elif kind == KIND_MINION:
++			_decide_minion(entity, attacks, moves)
++		elif kind == KIND_TOWER:
++			_decide_tower(entity, attacks)
++	for request in moves:
++		_apply_move(request["entity"], request["delta"])
++	# Simultaneous damage: every attack is queued from the state at the start of the
++	# decision pass, so a mirrored duel kills both sides on the same tick.
++	for attack in attacks:
++		var target: Dictionary = attack["target"]
++		target["hp"] = int(target["hp"]) - int(attack["damage"])
++	_mark_deaths()
++	_check_outcome()
++	_remove_dead_minions()
++
++
++func _decide_hero(attacks: Array[Dictionary], moves: Array[Dictionary]) -> void:
++	var target := _resolve_hero_target()
++	if not target.is_empty():
++		_hero["target_id"] = int(target["id"])
++		_face_towards(_hero, target)
++		if _in_range(_hero, target, HERO_RANGE_MM) and int(_hero["attack_cd"]) == 0:
++			_queue_attack(_hero, target, HERO_DAMAGE, attacks)
++		return
++	_hero["target_id"] = -1
++	if _hero_attack_cmd != ATTACK_NONE:
++		# Attack order without a target in range: hold position instead of chasing.
++		return
++	if _hero_move_delta != Vector2i.ZERO:
++		moves.append({"entity": _hero, "delta": _hero_move_delta})
++
++
++## Deterministic red-hero AI: fight the highest-priority blue target inside the hero
++## range (minion > hero > tower > crystal); otherwise march towards the blue base. It
++## waits at its base for the first minion wave, so the push arrives with a wave.
++func _decide_enemy_hero(hero: Dictionary, attacks: Array[Dictionary],
++		moves: Array[Dictionary]) -> void:
++	if _wave_index == 0:
++		hero["target_id"] = -1
++		return
++	var target := _enemy_hero_target(hero)
++	if not target.is_empty():
++		hero["target_id"] = int(target["id"])
++		_face_towards(hero, target)
++		if _in_range(hero, target, HERO_RANGE_MM) and int(hero["attack_cd"]) == 0:
++			_queue_attack(hero, target, HERO_DAMAGE, attacks)
++		return
++	hero["target_id"] = -1
++	moves.append({"entity": hero, "delta": Vector2i(-HERO_SPEED_MM_TICK, 0)})
++
++
++func _enemy_hero_target(hero: Dictionary) -> Dictionary:
++	var target := _nearest_enemy_of_kind(hero, HERO_RANGE_MM, KIND_MINION)
++	if target.is_empty():
++		target = _nearest_enemy_of_kind(hero, HERO_RANGE_MM, KIND_HERO)
++	if target.is_empty():
++		target = _nearest_enemy_of_kind(hero, HERO_RANGE_MM, KIND_TOWER)
++	if target.is_empty():
++		target = _nearest_enemy_of_kind(hero, HERO_RANGE_MM, KIND_CRYSTAL)
++	return target
++
++
++func _decide_minion(entity: Dictionary, attacks: Array[Dictionary],
++		moves: Array[Dictionary]) -> void:
++	var target := _current_or_nearest_enemy(entity, MINION_RANGE_MM)
++	if not target.is_empty():
++		entity["target_id"] = int(target["id"])
++		_face_towards(entity, target)
++		if int(entity["attack_cd"]) == 0:
++			_queue_attack(entity, target, MINION_DAMAGE, attacks)
++		return
++	entity["target_id"] = -1
++	var lane_direction := 1 if int(entity["team"]) == TEAM_BLUE else -1
++	moves.append({
++		"entity": entity,
++		"delta": Vector2i(lane_direction * MINION_SPEED_MM_TICK, 0),
++	})
++
++
++func _decide_tower(tower: Dictionary, attacks: Array[Dictionary]) -> void:
++	var target := _nearest_enemy_of_kind(tower, TOWER_RANGE_MM, KIND_MINION)
++	if target.is_empty():
++		target = _nearest_enemy_of_kind(tower, TOWER_RANGE_MM, KIND_HERO)
++	if target.is_empty():
++		tower["target_id"] = -1
++		return
++	tower["target_id"] = int(target["id"])
++	_face_towards(tower, target)
++	if int(tower["attack_cd"]) == 0:
++		_queue_attack(tower, target, TOWER_DAMAGE, attacks)
++
++
++func _apply_move(entity: Dictionary, delta: Vector2i) -> void:
++	var pos: Vector2i = entity["pos"]
++	var next_x := clampi(pos.x + delta.x, -LANE_HALF_X_MM, LANE_HALF_X_MM)
++	var next_y := clampi(pos.y + delta.y, -LANE_HALF_Y_MM, LANE_HALF_Y_MM)
++	if next_x == pos.x and next_y == pos.y:
++		return
++	entity["pos"] = Vector2i(next_x, next_y)
++	entity["moved"] = true
++	if next_x != pos.x:
++		entity["facing"] = signi(next_x - pos.x)
++
++
++func _mark_deaths() -> void:
++	for entity in _entities:
++		if not bool(entity["alive"]):
++			continue
++		if int(entity["hp"]) > 0:
++			continue
++		entity["hp"] = 0
++		entity["alive"] = false
++		entity["attack_cd"] = 0
++		entity["attack_anim"] = 0
++		entity["target_id"] = -1
++		entity["moved"] = false
++		if entity["kind"] == KIND_HERO:
++			entity["respawn_tick"] = _tick + RESPAWN_TICKS
++			if int(entity["team"]) == TEAM_BLUE:
++				_hero_move_delta = Vector2i.ZERO
++				_hero_attack_cmd = ATTACK_NONE
++
++
++func _check_outcome() -> void:
++	# Blue wins the (impossible in normal play) double-crystal-destroy tie.
++	if not bool(_red_crystal["alive"]):
++		_outcome = &"blue"
++	elif not bool(_blue_crystal["alive"]):
++		_outcome = &"red"
++
++
++func _remove_dead_minions() -> void:
++	var kept: Array[Dictionary] = []
++	for entity in _entities:
++		if entity["kind"] == KIND_MINION and not bool(entity["alive"]):
++			continue
++		kept.append(entity)
++	_entities = kept
++
++
++# --- Targeting and combat helpers ---------------------------------------
++
++func _resolve_hero_target() -> Dictionary:
++	if _hero_attack_cmd == ATTACK_NONE:
++		return {}
++	if _hero_attack_cmd >= 0:
++		var explicit_target := _find_by_id(_hero_attack_cmd)
++		if explicit_target.is_empty() or not bool(explicit_target["alive"]) \
++				or int(explicit_target["team"]) == TEAM_BLUE:
++			_hero_attack_cmd = ATTACK_NONE
++			return {}
++		return explicit_target
++	return _nearest_enemy(_hero, HERO_RANGE_MM)
++
++
++func _current_or_nearest_enemy(entity: Dictionary, range_mm: int) -> Dictionary:
++	var target_id := int(entity["target_id"])
++	if target_id >= 0:
++		var current := _find_by_id(target_id)
++		if not current.is_empty() and bool(current["alive"]) \
++				and int(current["team"]) != int(entity["team"]) \
++				and _in_range(entity, current, range_mm):
++			return current
++	return _nearest_enemy(entity, range_mm)
++
++
++func _nearest_enemy(entity: Dictionary, range_mm: int) -> Dictionary:
++	var best: Dictionary = {}
++	var best_distance := 0
++	var range_sq := range_mm * range_mm
++	for other in _entities:
++		if not bool(other["alive"]) or int(other["team"]) == int(entity["team"]):
++			continue
++		var distance := _distance_sq(entity, other)
++		if distance > range_sq:
++			continue
++		if best.is_empty() or distance < best_distance:
++			best = other
++			best_distance = distance
++	return best
++
++
++func _nearest_enemy_of_kind(entity: Dictionary, range_mm: int, kind: StringName) -> Dictionary:
++	var best: Dictionary = {}
++	var best_distance := 0
++	var range_sq := range_mm * range_mm
++	for other in _entities:
++		if not bool(other["alive"]) or int(other["team"]) == int(entity["team"]):
++			continue
++		if other["kind"] != kind:
++			continue
++		var distance := _distance_sq(entity, other)
++		if distance > range_sq:
++			continue
++		if best.is_empty() or distance < best_distance:
++			best = other
++			best_distance = distance
++	return best
++
++
++func _find_by_id(entity_id: int) -> Dictionary:
++	for entity in _entities:
++		if int(entity["id"]) == entity_id:
++			return entity
++	return {}
++
++
++func _distance_sq(first: Dictionary, second: Dictionary) -> int:
++	var first_pos: Vector2i = first["pos"]
++	var second_pos: Vector2i = second["pos"]
++	var dx := first_pos.x - second_pos.x
++	var dy := first_pos.y - second_pos.y
++	return dx * dx + dy * dy
++
++
++func _in_range(attacker: Dictionary, target: Dictionary, range_mm: int) -> bool:
++	return _distance_sq(attacker, target) <= range_mm * range_mm
++
++
++func _queue_attack(attacker: Dictionary, target: Dictionary, damage: int,
++		attacks: Array[Dictionary]) -> void:
++	attacks.append({"attacker": attacker, "target": target, "damage": damage})
++	attacker["attack_cd"] = _attack_interval_ticks(attacker["kind"])
++	attacker["attack_anim"] = ATTACK_ANIM_TICKS
++
++
++func _face_towards(entity: Dictionary, target: Dictionary) -> void:
++	var entity_pos: Vector2i = entity["pos"]
++	var target_pos: Vector2i = target["pos"]
++	if entity_pos.x != target_pos.x:
++		entity["facing"] = signi(target_pos.x - entity_pos.x)
++
++
++# --- Stat tables ---------------------------------------------------------
++
++func _max_hp_for(kind: StringName) -> int:
++	if kind == KIND_HERO:
++		return HERO_HP
++	if kind == KIND_MINION:
++		return MINION_HP
++	if kind == KIND_TOWER:
++		return TOWER_HP
++	return CRYSTAL_HP
++
++
++func _attack_interval_ticks(kind: StringName) -> int:
++	if kind == KIND_HERO:
++		return HERO_ATTACK_TICKS
++	if kind == KIND_MINION:
++		return MINION_ATTACK_TICKS
++	if kind == KIND_TOWER:
++		return TOWER_ATTACK_TICKS
++	return HERO_ATTACK_TICKS
++
++
++# --- Snapshot helpers ----------------------------------------------------
++
++func _public_entity(entity: Dictionary) -> Dictionary:
++	return {
++		"id": int(entity["id"]),
++		"team": int(entity["team"]),
++		"kind": entity["kind"],
++		"pos": _to_meters(entity["pos"]),
++		"hp": int(entity["hp"]),
++		"max_hp": int(entity["max_hp"]),
++		"facing": int(entity["facing"]),
++		"anim": _anim_of(entity),
++		"attack_t": int(entity["attack_cd"]) / float(TICK_HZ),
++		"alive": bool(entity["alive"]),
++	}
++
++
++func _to_meters(pos: Vector2i) -> Vector2:
++	return Vector2(pos.x / 1000.0, pos.y / 1000.0)
++
++
++func _anim_of(entity: Dictionary) -> StringName:
++	if not bool(entity["alive"]):
++		return ANIM_DEAD
++	if int(entity["attack_anim"]) > 0:
++		return ANIM_ATTACK
++	if bool(entity["moved"]):
++		return ANIM_RUN
++	return ANIM_IDLE
++
++
++func _kind_code(kind: StringName) -> int:
++	if kind == KIND_HERO:
++		return 0
++	if kind == KIND_MINION:
++		return 1
++	if kind == KIND_TOWER:
++		return 2
++	return 3
++
++
++func _anim_code(entity: Dictionary) -> int:
++	var anim := _anim_of(entity)
++	if anim == ANIM_IDLE:
++		return 0
++	if anim == ANIM_RUN:
++		return 1
++	if anim == ANIM_ATTACK:
++		return 2
++	return 3
++
++
++# --- Deterministic integer RNG (LCG) ------------------------------------
++
++func _rand_next() -> int:
++	_rng_state = (_rng_state * 1664525 + 1013904223) & HASH_MASK
++	return _rng_state
++
++
++## Uniform integer in [-limit, limit].
++func _rand_jitter(limit: int) -> int:
++	return _rand_next() % (limit * 2 + 1) - limit
++
++
++# --- FNV-1a hash helpers ------------------------------------------------
++
++func _mix_i32(hash_value: int, value: int) -> int:
++	var bits := value & HASH_MASK
++	var index := 0
++	while index < 4:
++		hash_value = ((hash_value ^ (bits & 0xFF)) * FNV_PRIME) & HASH_MASK
++		bits = bits >> 8
++		index += 1
++	return hash_value
++
++
++func _mix_string(hash_value: int, text: String) -> int:
++	var bytes := text.to_utf8_buffer()
++	hash_value = _mix_i32(hash_value, bytes.size())
++	for byte in bytes:
++		hash_value = ((hash_value ^ (byte & 0xFF)) * FNV_PRIME) & HASH_MASK
++	return hash_value
++
++
++func _ticks_to_ms(ticks: int) -> int:
++	@warning_ignore("integer_division")
++	var milliseconds := ticks * 1000 / TICK_HZ
++	return milliseconds
+diff --git a/scripts/moba/sim/moba_sim.gd.uid b/scripts/moba/sim/moba_sim.gd.uid
+new file mode 100644
+index 00000000..4f865ea8
+--- /dev/null
++++ b/scripts/moba/sim/moba_sim.gd.uid
+@@ -0,0 +1 @@
++uid://da8kgkgaw3ljh
+diff --git a/scripts/moba/spike/render_spike.gd b/scripts/moba/spike/render_spike.gd
+index aaeeac88..22071e02 100644
+--- a/scripts/moba/spike/render_spike.gd
++++ b/scripts/moba/spike/render_spike.gd
+@@ -1,11 +1,20 @@
+ extends Node
+-## P0 render spike of the 3D pixel-art arena: a mid-lane slice, a controllable
+-## knight and looping lane minions. F3 opts into render stats and look controls.
++## Playable 3D arena: a mid-lane slice driven by the deterministic MobaSim.
++##
++## MobaSim (scripts/moba/sim/moba_sim.gd) runs at a fixed 30 Hz; this scene
++## accumulates frame time, steps it, and pulls every position/anim state from
++## `entities()`/`structures()` each frame. Nothing here decides damage: hits,
++## deaths, waves and the winner are settled by the simulation, the view only
++## plays slash / impact / hit-flash / death-fade and shows the HUD.
++##
++## F3 opts into render statistics and the original look controls; R restarts
++## the match, Esc / the native button returns to the title.
+ ##
+ ## User arguments after `--` start it in a given state for unattended captures:
+ ## --autopan --demo --stress --fit --palette --unsnapped --no-shadows --outline=N
+-## --dither=N --height=ROWS --zoom=METRES --at=LANE_X,LANE_Z --window=WxH
++## --dither=N --height=ROWS --zoom=METRES --at=LANE_X,LANE_Y --window=WxH
+ ## --debug --shot-after=SECONDS --quit-after-shot
++## --auto --speed=N --seed=N --auto-shots=open:1.5,mid:30,end --shot-dir=PATH
+ 
+ const PIXEL_STAGE := preload("res://scripts/moba/view/pixel_stage.gd")
+ const PIXEL_CAMERA := preload("res://scripts/moba/view/pixel_camera.gd")
+@@ -15,9 +24,16 @@ const SPIKE_MAP := preload("res://scripts/moba/spike/spike_map.gd")
+ const KNIGHT := preload("res://scripts/moba/view/low_poly_knight.gd")
+ const MINION := preload("res://scripts/moba/view/spike_minion.gd")
+ const RUN := preload("res://scripts/moba/moba_run.gd")
++const VIEW_MAP := preload("res://scripts/moba/present/moba_view_map.gd")
++const HUD := preload("res://scripts/moba/present/moba_hud.gd")
++const UNIT_POOL := preload("res://scripts/moba/present/moba_unit_pool.gd")
++const IMPACT_POOL := preload("res://scripts/moba/present/moba_impact_pool.gd")
++const STRUCTURE_VIEW := preload("res://scripts/moba/present/moba_structure_view.gd")
++const FX := preload("res://scripts/moba/present/moba_unit_fx.gd")
+ ## Loaded on first use so a renderer without depth-texture reads fails only
+ ## when the depth outline is switched on.
+ const DEPTH_EDGE_SHADER := "res://assets/shaders/moba/depth_edge.gdshader"
++const SIM_PATH := "res://scripts/moba/sim/moba_sim.gd"
+ 
+ const HERO_SPEED := 4.5
+ const SHOT_DIR := "user://moba_spike"
+@@ -28,16 +44,33 @@ const OUTLINE_MODES: Array[String] = ["外壳", "深度", "外壳+深度", "关"
+ const TEXT_COLOR := Color("#f2e8da")
+ const MODE_NAME := "余烬竞技场 · 3D试演"
+ const HELP_TEXT := "1 内部分辨率   2 铺满/16:9   3 纹素吸附   4 亚像素平移\n5 描边   6 抖动   7 调色板锁定   8 12帧动画   9 太阳阴影\n0 自动平移   M 压力测试   P 截图   H 隐藏调试帮助   F3 关闭调试"
++## MobaSim runs at a fixed 30 Hz; the view accumulates real frame time into
++## whole ticks and never feeds variable dt into the simulation.
++const STEP_SECONDS := 1.0 / 30.0
++const MAX_STEPS_PER_FRAME := 48
++const MATCH_SEED := 20261101
++const HERO_SMOOTHING := 24.0
++const HERO_DEATH_FADE := 0.7
++const HERO_ATTACK_RANGE := 2.2
+ 
+ var stage: PIXEL_STAGE
+ var camera: PIXEL_CAMERA
+ var map: SPIKE_MAP
+ var hero: KNIGHT
++## MobaSim instance (RefCounted); null until scripts/moba/sim lands, which the
++## HUD reports instead of silently running a fake match.
++var sim: RefCounted = null
+ 
+ var _sun: DirectionalLight3D
+-## Hero and minions; untyped because their script properties are read per unit.
++## Hero plus the optional debug stress batch; untyped because their script
++## properties are read per unit.
+ var _units: Array = []
+ var _stress: Array = []
++var _unit_pool: Node3D
++var _impact_pool: Node3D
++## "team:kind" -> MobaStructureView
++var _structures: Dictionary = {}
++var _hud: Node
+ var _pan_target: Node3D
+ var _depth_quad: MeshInstance3D
+ var _overlay: CanvasLayer
+@@ -71,8 +104,42 @@ var _debug := false
+ var _leaving := false
+ var _pad_actions := {&"move_left": {}, &"move_right": {}, &"ui_up": {}, &"ui_down": {}}
+ 
++## Simulation step accumulator and time scale for unattended captures.
++var _step_accum := 0.0
++var _speed_scale := 1.0
++var _match_seed := MATCH_SEED
++var _restart_count := 0
++var _args: Dictionary = {}
++
++## Presentation state pulled from the simulation.
++var _hero_entity: Dictionary = {}
++var _hero_dead := false
++var _hero_fade := 1.0
++var _hero_parts: Array[MeshInstance3D] = []
++var _hero_flash_timer := 0.0
++var _hero_anim: StringName = &""
++var _hero_controllable := true
++var _hero_respawn_ms := 0
++var _prev_hp: Dictionary = {}
++var _outcome: StringName = &""
++## Every non-player hero the sim publishes (currently the red AI knight); the
++## player hero keeps its dedicated `hero` view and camera/input ownership.
++var _enemy_heroes: Dictionary = {}
++var _enemy_display: Dictionary = {}
++
++## Autopilot + tagged captures for the acceptance screenshots.
++var _auto := false
++var _auto_last_target := -1
++var _auto_log_tick := 0
++var _quit_after_sim := -1.0
++var _auto_shots: Array[Dictionary] = []
++var _pending_shot: Dictionary = {}
++var _pending_shot_delay := 0
++var _shot_peek_dir := ""
++
+ 
+ func _ready() -> void:
++	_parse_args()
+ 	RUN.attach(self)
+ 	Input.joy_connection_changed.connect(_on_pad_connection_changed)
+ 	# Units move at priority 0; the hero and unit snapping follow here, and the
+@@ -93,14 +160,9 @@ func _ready() -> void:
+ 	map = SPIKE_MAP.new()
+ 	map.name = "Map"
+ 	stage.world.add_child(map)
+-	hero = KNIGHT.new()
+-	hero.name = "Hero"
+-	stage.world.add_child(hero)
+-	hero.global_position = SPIKE_MAP.lane_to_world(-11.0, 0.6)
+-	hero.facing = -PI * 0.25
+-	hero.impact.connect(_on_impact)
+-	_units.append(hero)
+-	_spawn_lane_minions()
++	_build_sim()
++	_build_actors()
++	_build_structures()
+ 	_pan_target = Node3D.new()
+ 	_pan_target.name = "PanTarget"
+ 	stage.world.add_child(_pan_target)
+@@ -108,11 +170,13 @@ func _ready() -> void:
+ 	camera.focus = Vector3(hero.global_position.x, 0.0, hero.global_position.z)
+ 	stage.layout_changed.connect(_refresh_outline_width)
+ 	_build_overlay()
+-	var stress_on_start := _read_user_args()
++	var stress_on_start := _apply_args()
+ 	_apply_all()
+ 	_set_debug(_debug)
+ 	if stress_on_start:
+ 		_toggle_stress()
++	_sync_world(0.0)
++	_snap_units()
+ 
+ 
+ func _exit_tree() -> void:
+@@ -136,6 +200,8 @@ func _return_to_title() -> void:
+ 	_clear_pad_input()
+ 	if hero != null:
+ 		hero.speed = 0.0
++	if sim != null and sim.has_method("set_move"):
++		sim.set_move(Vector2.ZERO)
+ 	if _return_button != null:
+ 		_return_button.disabled = true
+ 	if not RUN.exit_to_title():
+@@ -219,7 +285,7 @@ func _unhandled_input(event: InputEvent) -> void:
+ 	# Touches also arrive as emulated mouse clicks; those must not swing.
+ 	if event.device != InputEvent.DEVICE_ID_EMULATION \
+ 			and (bound_event.is_action_pressed("attack") or bound_event.is_action_pressed("jump")):
+-		hero.attack()
++		_attack_command()
+ 		get_viewport().set_input_as_handled()
+ 		return
+ 	if event is InputEventMouseButton:
+@@ -241,18 +307,20 @@ func _process(delta: float) -> void:
+ 	if _leaving or Director.is_fading():
+ 		return
+ 	_clock += delta
+-	if _demo:
++	if _demo and sim == null:
+ 		_demo_timer -= delta
+ 		if _demo_timer <= 0.0:
+ 			_demo_timer = 1.6
+-			hero.attack()
++			if hero != null:
++				hero.attack()
++	if _auto:
++		_auto_input(delta)
+ 	_move_hero(delta)
+ 	if _autopan:
+ 		var center := SPIKE_MAP.lane_to_world(-6.0, 0.0)
+ 		_pan_target.global_position = center + Vector3(sin(_clock * TAU / 20.0) * 6.0, 0.0, sin(_clock * TAU / 13.0) * 4.0)
+-	for gem in map.crystals:
+-		gem.rotation.y += delta * 0.8
+-		gem.position.y = float(gem.get_meta("base_y")) + sin(_clock * 2.0) * 0.12
++	_advance_sim(delta)
++	_sync_world(delta)
+ 	_snap_units()
+ 	_refresh_player_hint()
+ 	_update_info(delta)
+@@ -260,8 +328,8 @@ func _process(delta: float) -> void:
+ 		_shot_timer -= delta
+ 		if _shot_timer < 0.0:
+ 			_capture()
+-			if _quit_after_shot:
+-				get_tree().quit()
++			_quit_if_done()
++	_handle_auto_shots()
+ 
+ 
+ func _handle_key(code: Key) -> bool:
+@@ -274,6 +342,9 @@ func _handle_key(code: Key) -> bool:
+ 		KEY_F3:
+ 			_set_debug(not _debug)
+ 			return true
++		KEY_R:
++			restart_match()
++			return true
+ 		KEY_EQUAL, KEY_KP_ADD:
+ 			_zoom(-1.0)
+ 			return true
+@@ -330,6 +401,42 @@ func _handle_key(code: Key) -> bool:
+ 	return true
+ 
+ 
++func _toggle_stress() -> void:
++	if not _stress.is_empty():
++		for unit in _stress:
++			if is_instance_valid(unit):
++				unit.queue_free()
++		_stress.clear()
++		for i in range(_units.size() - 1, -1, -1):
++			if not is_instance_valid(_units[i]):
++				_units.remove_at(i)
++		_toast_message("压力测试: 关")
++		return
++	for i in STRESS_BATCH:
++		var unit := _spawn_minion(i % 2, _rng.randf() < 0.4, _rng.randf_range(0.0, 54.0), _rng.randf_range(-2.0, 2.0))
++		_stress.append(unit)
++		_units.append(unit)
++	_toast_message("压力测试: +%d 小兵" % STRESS_BATCH)
++
++
++## Render-only looping walker for the F3 stress tool. The playable lane minions
++## are pooled sim entities (MobaUnitPool); this batch exists only to push draw
++## call numbers around when validating the render pipeline.
++func _spawn_minion(team: int, caster: bool, progress: float, lateral: float) -> Node3D:
++	var minion := MINION.new()
++	var blue_end := SPIKE_MAP.lane_to_world(-27.0, 0.0)
++	var red_end := SPIKE_MAP.lane_to_world(27.0, 0.0)
++	minion.team = team
++	minion.caster = caster
++	minion.path_from = blue_end if team == 0 else red_end
++	minion.path_to = red_end if team == 0 else blue_end
++	minion.progress = progress
++	minion.lateral = lateral
++	minion.stepped = _stepped
++	stage.world.add_child(minion)
++	return minion
++
++
+ func _build_environment() -> void:
+ 	var env := Environment.new()
+ 	env.background_mode = Environment.BG_COLOR
+@@ -351,78 +458,384 @@ func _build_environment() -> void:
+ 	stage.world.add_child(_sun)
+ 
+ 
+-func _spawn_lane_minions() -> void:
+-	for team in 2:
+-		for i in 4:
+-			var caster := i >= 2
+-			var lateral := (0.9 if i % 2 == 0 else -0.9) * (0.65 if caster else 1.0)
+-			var progress := (14.0 if team == 0 else 22.0) + float(i) * 1.4
+-			_units.append(_spawn_minion(team, caster, progress, lateral))
++# ------------------------------------------------------------ simulation --
+ 
++func _build_sim() -> void:
++	if not ResourceLoader.exists(SIM_PATH):
++		sim = null
++		print("ArenaSpike: MobaSim missing at ", SIM_PATH, " - view-only preview")
++		return
++	var script := load(SIM_PATH) as GDScript
++	if script == null:
++		sim = null
++		print("ArenaSpike: MobaSim failed to load")
++		return
++	sim = script.new(_match_seed)
++	print("ArenaSpike: MobaSim seed=", _match_seed)
+ 
+-func _spawn_minion(team: int, caster: bool, progress: float, lateral: float) -> Node3D:
+-	var minion := MINION.new()
+-	var blue_end := SPIKE_MAP.lane_to_world(-27.0, 0.0)
+-	var red_end := SPIKE_MAP.lane_to_world(27.0, 0.0)
+-	minion.team = team
+-	minion.caster = caster
+-	minion.path_from = blue_end if team == 0 else red_end
+-	minion.path_to = red_end if team == 0 else blue_end
+-	minion.progress = progress
+-	minion.lateral = lateral
+-	minion.stepped = _stepped
+-	stage.world.add_child(minion)
+-	return minion
+ 
++func _advance_sim(delta: float) -> void:
++	if sim == null:
++		return
++	_step_accum += delta * _speed_scale
++	var steps := 0
++	while _step_accum >= STEP_SECONDS and steps < MAX_STEPS_PER_FRAME:
++		sim.step()
++		_step_accum -= STEP_SECONDS
++		steps += 1
++	if steps >= MAX_STEPS_PER_FRAME:
++		# Do not let a huge frame drop queue minutes of catch-up ticks.
++		_step_accum = 0.0
++	if _auto and steps > 0 and _sim_tick_count() - _auto_log_tick >= 300:
++		_auto_log_tick = _sim_tick_count()
++		_auto_log()
++
++
++## Progress line for unattended runs (stdout only; the player never sees it).
++func _auto_log() -> void:
++	var hero_lane := UNIT_POOL.lane_of(_hero_entity) if not _hero_entity.is_empty() else Vector2.ZERO
++	var blue_hp := float(VIEW_MAP.CRYSTAL_HP)
++	var red_hp := float(VIEW_MAP.CRYSTAL_HP)
++	var blue_tower := float(VIEW_MAP.TOWER_HP)
++	var red_tower := float(VIEW_MAP.TOWER_HP)
++	for team in [VIEW_MAP.TEAM_BLUE, VIEW_MAP.TEAM_RED]:
++		for raw in _sim_structures(team):
++			if not (raw is Dictionary):
++				continue
++			var row: Dictionary = raw
++			var kind := StringName(row.get("kind", &""))
++			if kind == &"crystal":
++				if team == VIEW_MAP.TEAM_BLUE:
++					blue_hp = float(row.get("hp", blue_hp))
++				else:
++					red_hp = float(row.get("hp", red_hp))
++			elif kind == &"tower":
++				if team == VIEW_MAP.TEAM_BLUE:
++					blue_tower = float(row.get("hp", blue_tower))
++				else:
++					red_tower = float(row.get("hp", red_tower))
++	print("ArenaSpike auto: t=%.1fs wave=%d hero=(%.1f,%.1f) hp=%d dead=%s target=%d blue_tower=%.0f red_tower=%.0f blue_crystal=%.0f red_crystal=%.0f enemy_hero=%s minions=%d outcome=%s" % [
++		float(_sim_time_ms()) / 1000.0, _sim_wave_index(), hero_lane.x, hero_lane.y,
++		int(_hero_entity.get("hp", 0)), _hero_dead, _auto_last_target, blue_tower, red_tower,
++		blue_hp, red_hp, str(_enemy_display.get("hp", "-")), _unit_pool.active_count(), String(_outcome),
++	])
+ 
+-func _toggle_stress() -> void:
+-	if not _stress.is_empty():
+-		for unit in _stress:
+-			if is_instance_valid(unit):
+-				unit.queue_free()
+-		_stress.clear()
+-		_toast_message("压力测试: 关")
++
++## Test/autopilot seam: run whole fixed ticks through the same sync path the
++## frame loop uses, so a match can be exercised without waiting real time.
++func step_sim(ticks: int) -> void:
++	if sim == null:
+ 		return
+-	for i in STRESS_BATCH:
+-		var unit := _spawn_minion(i % 2, _rng.randf() < 0.4, _rng.randf_range(0.0, 54.0), _rng.randf_range(-2.0, 2.0))
+-		_stress.append(unit)
+-		_units.append(unit)
+-	_toast_message("压力测试: +%d 小兵" % STRESS_BATCH)
++	for i in maxi(ticks, 0):
++		sim.step()
++		_sync_world(STEP_SECONDS)
++	_snap_units()
+ 
+ 
+-func _move_hero(delta: float) -> void:
+-	if _leaving or Director.is_fading():
++## Pull the simulation state into every view right now.
++func sync_now(delta: float = STEP_SECONDS) -> void:
++	_sync_world(delta)
++	_snap_units()
++
++
++func _sync_world(delta: float) -> void:
++	if sim == null:
++		_sync_hud()
++		return
++	var entities: Array = _sim_entities()
++	var hero_id := _sim_hero_id()
++	var hero_entity: Dictionary = {}
++	var minions: Array = []
++	var enemy_heroes: Array = []
++	for raw in entities:
++		if raw is not Dictionary:
++			continue
++		var entity: Dictionary = raw
++		var kind := StringName(entity.get("kind", &"minion"))
++		var id := int(entity.get("id", 0))
++		_note_entity_damage(entity)
++		if id == hero_id:
++			hero_entity = entity
++		elif kind == &"hero":
++			enemy_heroes.append(entity)
++		elif kind == &"minion":
++			minions.append(entity)
++	_hero_entity = hero_entity
++	_unit_pool.sync(minions, delta)
++	_sync_hero(hero_entity, delta)
++	_sync_enemy_heroes(enemy_heroes, delta)
++	_sync_structures(delta)
++	_impact_pool.advance(delta)
++	# Note the outcome before the HUD snapshot so the result banner appears on
++	# the frame the crystal falls, not one frame later.
++	_note_outcome(_sim_outcome())
++	_sync_hud()
++
++
++func _sync_hero(entity: Dictionary, delta: float) -> void:
++	if hero == null:
++		return
++	var state: Dictionary = _sim_hero_state()
++	var alive := bool(state.get("alive", not entity.is_empty() and bool(entity.get("alive", true))))
++	var can_act := bool(state.get("can_act", alive))
++	_hero_controllable = can_act
++	_hero_respawn_ms = _respawn_ms(state)
++	var anim := UNIT_POOL.anim_of(entity) if not entity.is_empty() else (&"dead" if not alive else &"idle")
++	var target := hero.global_position
++	if not entity.is_empty():
++		target = VIEW_MAP.lane_to_world(UNIT_POOL.lane_of(entity))
++	var smoothing := 1.0 if delta <= 0.0 else 1.0 - exp(-HERO_SMOOTHING * delta)
++	hero.global_position = hero.global_position.lerp(target, clampf(smoothing, 0.0, 1.0))
++	if anim == &"run":
++		if hero.speed < 0.5:
++			hero.speed = HERO_SPEED
++	elif anim != &"attack":
++		hero.speed = 0.0
++	if not entity.is_empty():
++		var facing := int(entity.get("facing", 1))
++		if facing != 0:
++			hero.face_towards(VIEW_MAP.lane_dir_to_world(Vector2(float(facing), 0.0)), delta)
++	if anim == &"attack" and _hero_anim != &"attack" and not _hero_dead:
++		hero.attack()
++	_hero_anim = anim
++	if _hero_flash_timer > 0.0:
++		_hero_flash_timer -= delta
++		if _hero_flash_timer <= 0.0:
++			FX.set_flash(_hero_parts, false)
++	if anim == &"dead" or not alive:
++		_enter_hero_death(delta)
++	elif _hero_dead:
++		_leave_hero_death(target)
++
++
++func _enter_hero_death(delta: float) -> void:
++	if not _hero_dead:
++		_hero_dead = true
++		_hero_fade = 1.0
+ 		hero.speed = 0.0
++		_toast_message("余烬骑士阵亡")
++	_hero_fade = maxf(0.0, _hero_fade - delta / HERO_DEATH_FADE)
++	FX.set_fade(_hero_parts, _hero_fade)
++	hero.rotation.z = deg_to_rad(74.0) * (1.0 - _hero_fade)
++	if _hero_fade <= 0.0:
++		hero.visible = false
++
++
++func _leave_hero_death(target: Vector3) -> void:
++	_hero_dead = false
++	_hero_fade = 1.0
++	_hero_flash_timer = 0.0
++	FX.set_fade(_hero_parts, 1.0)
++	FX.set_flash(_hero_parts, false)
++	hero.visible = true
++	hero.rotation = Vector3.ZERO
++	hero.global_position = target
++	_hero_anim = &""
++
++
++## Every non-player hero the sim publishes (the red AI knight once it lands)
++## gets its own knight view with a permanent red tint so the two teams read
++## apart at a glance. The player knight keeps the `hero` view.
++func _sync_enemy_heroes(entities: Array, delta: float) -> void:
++	var seen: Dictionary = {}
++	for raw in entities:
++		if raw is not Dictionary:
++			continue
++		var entity: Dictionary = raw
++		var id := int(entity.get("id", 0))
++		seen[id] = true
++		var state: Dictionary = _enemy_heroes.get(id, {})
++		if state.is_empty():
++			state = _create_enemy_hero(id)
++			_enemy_heroes[id] = state
++		var view: KNIGHT = state["view"]
++		var parts: Array = state["parts"]
++		var anim := UNIT_POOL.anim_of(entity)
++		var alive := bool(entity.get("alive", true))
++		state["hp"] = float(entity.get("hp", 0.0))
++		state["max_hp"] = float(entity.get("max_hp", VIEW_MAP.HERO_HP))
++		var target := VIEW_MAP.lane_to_world(UNIT_POOL.lane_of(entity))
++		var smoothing := 1.0 if delta <= 0.0 else 1.0 - exp(-HERO_SMOOTHING * delta)
++		view.global_position = view.global_position.lerp(target, clampf(smoothing, 0.0, 1.0))
++		if bool(state.get("dead", false)) and (alive and anim != &"dead"):
++			# Respawned: put the knight back on its feet at the base.
++			state["dead"] = false
++			state["fade"] = 1.0
++			state["anim"] = &""
++			state["flash"] = 0.0
++			FX.set_fade(parts, 1.0)
++			FX.set_overlay(parts, state["tint"])
++			view.visible = true
++			view.rotation = Vector3.ZERO
++			view.global_position = target
++		if not alive or anim == &"dead":
++			if not bool(state.get("dead", false)):
++				state["dead"] = true
++				state["fade"] = 1.0
++			state["fade"] = maxf(0.0, float(state["fade"]) - delta / HERO_DEATH_FADE)
++			FX.set_fade(parts, float(state["fade"]))
++			view.rotation.z = deg_to_rad(74.0) * (1.0 - float(state["fade"]))
++			if float(state["fade"]) <= 0.0:
++				view.visible = false
++			continue
++		view.speed = HERO_SPEED if anim == &"run" else 0.0
++		var facing := int(entity.get("facing", 1))
++		if facing != 0:
++			view.face_towards(VIEW_MAP.lane_dir_to_world(Vector2(float(facing), 0.0)), delta)
++		if anim == &"attack" and StringName(state.get("anim", &"")) != &"attack":
++			view.attack()
++		state["anim"] = anim
++		if float(state.get("flash", 0.0)) > 0.0:
++			state["flash"] = maxf(0.0, float(state["flash"]) - delta)
++			if float(state["flash"]) <= 0.0:
++				FX.set_overlay(parts, state["tint"])
++	for id_v in _enemy_heroes.keys():
++		var id := int(id_v)
++		if seen.has(id):
++			continue
++		var state: Dictionary = _enemy_heroes[id]
++		var view: KNIGHT = state["view"]
++		if is_instance_valid(view):
++			view.queue_free()
++		_enemy_heroes.erase(id)
++	_enemy_display = _enemy_hero_display()
++
++
++func _create_enemy_hero(id: int) -> Dictionary:
++	var view: KNIGHT = KNIGHT.new()
++	view.name = "EnemyHero%d" % id
++	view.team = VIEW_MAP.TEAM_RED
++	stage.world.add_child(view)
++	view.global_position = VIEW_MAP.lane_to_world(Vector2(VIEW_MAP.BASE_LANE_X, 0.0))
++	view.facing = VIEW_MAP.yaw_for_facing(-1)
++	var parts := FX.collect_parts(view)
++	var tint := FX.tint_material(KIT.team_color(VIEW_MAP.TEAM_RED), 0.28)
++	FX.set_overlay(parts, tint)
++	return {
++		"view": view, "parts": parts, "tint": tint, "anim": &"", "dead": false,
++		"fade": 1.0, "flash": 0.0, "hp": VIEW_MAP.HERO_HP, "max_hp": VIEW_MAP.HERO_HP,
++	}
++
++
++func _enemy_hero_display() -> Dictionary:
++	for state: Dictionary in _enemy_heroes.values():
++		return {
++			"visible": true,
++			"hp": float(state.get("hp", 0.0)),
++			"max_hp": float(state.get("max_hp", VIEW_MAP.HERO_HP)),
++			"alive": not bool(state.get("dead", false)),
++		}
++	return {}
++
++
++func _flash_enemy_hero(id: int) -> void:
++	var state: Dictionary = _enemy_heroes.get(id, {})
++	if state.is_empty():
+ 		return
+-	# Actions include rebound keys, D-pad and sticks from every connected pad.
+-	# W/S remain convenient vertical shortcuts alongside the standard UI axis.
+-	var input := Vector2(
+-		maxf(Input.get_action_strength("move_right"), _pad_strength(&"move_right"))
+-			- maxf(Input.get_action_strength("move_left"), _pad_strength(&"move_left")),
+-		maxf(Input.get_action_strength("ui_down"), _pad_strength(&"ui_down"))
+-			- maxf(Input.get_action_strength("ui_up"), _pad_strength(&"ui_up")))
+-	input.y = clampf(input.y + float(Input.is_physical_key_pressed(KEY_S))
+-			- float(Input.is_physical_key_pressed(KEY_W)), -1.0, 1.0)
+-	input = input.limit_length(1.0)
+-	if input == Vector2.ZERO and _touch_index >= 0:
+-		var to := _touch_goal - hero.global_position
+-		if Vector2(to.x, to.z).length() > 0.25:
+-			input = Vector2(to.x, to.z).normalized()
+-	if input == Vector2.ZERO and _demo:
+-		input = Vector2(cos(_clock * 0.6), sin(_clock * 0.6)) * 0.5
+-	var dir := Vector3(input.x, 0.0, input.y)
+-	var speed := HERO_SPEED * (0.3 if hero.is_attacking() else 1.0)
+-	var step := dir * speed * delta
+-	var from := hero.global_position
+-	var pos := from
+-	if step.x != 0.0 and map.is_walkable(pos + Vector3(step.x, 0.0, 0.0)):
+-		pos.x += step.x
+-	if step.z != 0.0 and map.is_walkable(pos + Vector3(0.0, 0.0, step.z)):
+-		pos.z += step.z
+-	hero.global_position = pos
+-	hero.speed = from.distance_to(pos) / delta if delta > 0.0 else 0.0
+-	if not hero.is_attacking():
+-		hero.face_towards(dir, delta)
++	state["flash"] = 0.1
++	FX.set_flash(state["parts"], true)
++
++
++func _sync_structures(delta: float) -> void:
++	if _structures.is_empty():
++		return
++	for team in [VIEW_MAP.TEAM_BLUE, VIEW_MAP.TEAM_RED]:
++		var rows: Array = _sim_structures(team)
++		var by_kind: Dictionary = {}
++		for raw in rows:
++			if raw is Dictionary:
++				var row: Dictionary = raw
++				by_kind[StringName(row.get("kind", &"tower"))] = row
++		for kind: StringName in [&"tower", &"crystal"]:
++			var view: Variant = _structures.get(_structure_key(team, kind))
++			if view == null:
++				continue
++			var row: Dictionary = by_kind.get(kind, {})
++			var full := VIEW_MAP.structure_hp(kind)
++			var hp := float(row.get("hp", full))
++			var max_hp := float(row.get("max_hp", full))
++			var alive := bool(row.get("alive", hp > 0.0))
++			var before: float = view.hp
++			view.apply(hp, max_hp, alive)
++			if hp < before - 0.01:
++				_impact_pool.spawn(view.global_position + Vector3(0.0, 1.2, 0.0), 0.9)
++			if view.destroyed and before > 0.0:
++				_impact_pool.spawn(view.global_position + Vector3(0.0, 1.6, 0.0), 1.3)
++				camera.add_shake(0.25)
++			# Drives the hit-flash decay, the crystal bob and the topple / shatter
++			# animation; without this call a damage flash would never end.
++			view.advance(delta)
++
++
++func _note_entity_damage(entity: Dictionary) -> void:
++	var id := int(entity.get("id", 0))
++	var hp := float(entity.get("hp", 0.0))
++	var prev: Variant = _prev_hp.get(id)
++	_prev_hp[id] = hp
++	if prev == null:
++		return
++	if hp >= float(prev) - 0.01:
++		return
++	# Structures have a pushed-out 3D plinth; MobaStructureView reports their
++	# damage at the visual position, so only lane units spark here.
++	var kind := StringName(entity.get("kind", &"minion"))
++	if kind == &"tower" or kind == &"crystal":
++		return
++	var pos := VIEW_MAP.lane_to_world(UNIT_POOL.lane_of(entity), 0.7)
++	_impact_pool.spawn(pos, 0.55)
++	if id == _sim_hero_id():
++		_hero_flash_timer = 0.1
++		FX.set_flash(_hero_parts, true)
++		camera.add_shake(0.1)
++	elif _enemy_heroes.has(id):
++		_flash_enemy_hero(id)
++	else:
++		_unit_pool.flash(id)
++
++
++func _note_outcome(outcome: StringName) -> void:
++	if String(outcome).is_empty() or _outcome == outcome:
++		return
++	_outcome = outcome
++	_toast_message("对局结束: %s" % HUD.result_text(outcome))
++	print("ArenaSpike: match over outcome=", outcome, " ticks=", _sim_tick_count(), " seed=", _match_seed)
++	if _args.has("--quit-on-outcome") and _auto_shots.is_empty():
++		_quit_after_shot = true
++		get_tree().quit()
++
++
++# ------------------------------------------------------------------ views --
++
++func _build_actors() -> void:
++	hero = KNIGHT.new()
++	hero.name = "Hero"
++	stage.world.add_child(hero)
++	hero.impact.connect(_on_impact)
++	hero.global_position = VIEW_MAP.lane_to_world(Vector2(-VIEW_MAP.BASE_LANE_X, 0.0))
++	hero.facing = VIEW_MAP.yaw_for_facing(1)
++	_hero_parts = FX.collect_parts(hero)
++	_units.append(hero)
++	_unit_pool = UNIT_POOL.new()
++	_unit_pool.name = "Minions"
++	stage.world.add_child(_unit_pool)
++	_impact_pool = IMPACT_POOL.new()
++	_impact_pool.name = "Impacts"
++	stage.world.add_child(_impact_pool)
++
++
++func _build_structures() -> void:
++	for team in [VIEW_MAP.TEAM_BLUE, VIEW_MAP.TEAM_RED]:
++		for kind: StringName in [&"tower", &"crystal"]:
++			var view: Node3D = STRUCTURE_VIEW.new()
++			view.name = "%s_%d" % [kind, team]
++			view.setup(kind, team)
++			stage.world.add_child(view)
++			view.global_position = VIEW_MAP.structure_world(kind, team)
++			_structures[_structure_key(team, kind)] = view
++
++
++static func _structure_key(team: int, kind: StringName) -> String:
++	return "%d:%s" % [team, kind]
+ 
+ 
+ ## Moves every unit's visual onto the camera's texel grid so a walking unit
+@@ -436,25 +849,95 @@ func _snap_units() -> void:
+ 		var visual: Node3D = unit.visual
+ 		var unit_pos: Vector3 = unit.global_position
+ 		visual.position = camera.snap_offset(unit_pos) if _snap else Vector3.ZERO
++	for view in _unit_pool.active_views():
++		if not is_instance_valid(view):
++			continue
++		var visual: Node3D = view.visual
++		visual.position = camera.snap_offset(view.global_position) if _snap else Vector3.ZERO
++	for state: Dictionary in _enemy_heroes.values():
++		var view: KNIGHT = state["view"]
++		if is_instance_valid(view):
++			view.visual.position = camera.snap_offset(view.global_position) if _snap else Vector3.ZERO
+ 
+ 
+ func _on_impact(at: Vector3) -> void:
+ 	if _leaving or Director.is_fading():
+ 		return
+ 	camera.add_shake(0.12)
+-	var ring := TOON_PART.new()
+-	ring.name = "ImpactRing"
+-	var fx := KIT.EMISSIVE | KIT.NO_OUTLINE
+-	for i in 8:
+-		var a := TAU * float(i) / 8.0
+-		ring.box(Vector3(0.16, 0.06, 0.42), Vector3(cos(a) * 0.5, 0.0, sin(a) * 0.5), Palette.EMBER, Vector3(0.0, -rad_to_deg(a), 0.0), fx)
+-	stage.world.add_child(ring)
+-	ring.global_position = at + Vector3(0.0, 0.05, 0.0)
+-	ring.build()
+-	ring.scale = Vector3.ONE * 0.6
+-	var tween := ring.create_tween()
+-	tween.tween_property(ring, "scale", Vector3.ONE * 1.8, 0.16)
+-	tween.tween_callback(ring.queue_free)
++	_impact_pool.spawn(at, 1.0)
++
++
++## Player attack input: the sim settles the hit, the knight plays the swing.
++func _attack_command() -> void:
++	if _leaving or Director.is_fading() or _hero_dead or not _hero_controllable:
++		return
++	if sim != null and sim.has_method("command_attack"):
++		sim.command_attack()
++	if hero != null and not hero.is_attacking():
++		hero.attack()
++
++
++# ------------------------------------------------------------------- input --
++
++func _read_move_input() -> Vector2:
++	# Actions include rebound keys, D-pad and sticks from every connected pad.
++	# W/S remain convenient vertical shortcuts alongside the standard UI axis.
++	var input := Vector2(
++		maxf(Input.get_action_strength("move_right"), _pad_strength(&"move_right"))
++			- maxf(Input.get_action_strength("move_left"), _pad_strength(&"move_left")),
++		maxf(Input.get_action_strength("ui_down"), _pad_strength(&"ui_down"))
++			- maxf(Input.get_action_strength("ui_up"), _pad_strength(&"ui_up")))
++	input.y = clampf(input.y + float(Input.is_physical_key_pressed(KEY_S))
++			- float(Input.is_physical_key_pressed(KEY_W)), -1.0, 1.0)
++	return input.limit_length(1.0)
++
++
++func _move_hero(delta: float) -> void:
++	if _leaving or Director.is_fading():
++		hero.speed = 0.0
++		return
++	if _auto:
++		# The autopilot issues its own sim commands from _auto_input(); issuing
++		# an empty move here would cancel them every frame.
++		return
++	if _outcome != &"" or _hero_dead:
++		if sim != null and sim.has_method("set_move"):
++			sim.set_move(Vector2.ZERO)
++		hero.speed = 0.0
++		return
++	var input := Vector2.ZERO
++	input = _read_move_input()
++	if input == Vector2.ZERO and _touch_index >= 0:
++		# Touch keeps its "walk to the touched ground point" behaviour; the
++		# goal is converted back into the lane frame the sim moves on.
++		var lane := VIEW_MAP.world_to_lane(hero.global_position)
++		var goal := VIEW_MAP.world_to_lane(_touch_goal)
++		var delta_lane := goal - lane
++		if delta_lane.length() > 0.25:
++			input = delta_lane.normalized()
++	if input == Vector2.ZERO and _demo:
++		input = Vector2(cos(_clock * 0.6), sin(_clock * 0.6)) * 0.5
++	if not _hero_controllable:
++		input = Vector2.ZERO
++	var lane_dir := input.limit_length(1.0)
++	if sim != null and sim.has_method("set_move"):
++		sim.set_move(lane_dir)
++	if lane_dir == Vector2.ZERO:
++		hero.speed = 0.0
++		return
++	var world_dir := VIEW_MAP.lane_dir_to_world(lane_dir)
++	world_dir.y = 0.0
++	if world_dir.length_squared() < 0.000001:
++		hero.speed = 0.0
++		return
++	world_dir = world_dir.normalized()
++	# Local prediction: the sim is authoritative and _sync_hero pulls the view
++	# back onto its position every frame, but moving on the input frame keeps
++	# the knight responsive between 30 Hz ticks.
++	hero.global_position += world_dir * HERO_SPEED * delta
++	hero.speed = HERO_SPEED
++	if not hero.is_attacking():
++		hero.face_towards(world_dir, delta)
+ 
+ 
+ func _on_touch(touch: InputEventScreenTouch) -> void:
+@@ -462,7 +945,7 @@ func _on_touch(touch: InputEventScreenTouch) -> void:
+ 		return
+ 	if touch.pressed:
+ 		if touch.double_tap:
+-			hero.attack()
++			_attack_command()
+ 		if _touch_index < 0:
+ 			_touch_index = touch.index
+ 			_touch_goal = _ground_point(touch.position)
+@@ -546,11 +1029,110 @@ func _refresh_outline_width() -> void:
+ 		TOON_PART.refresh_all(get_tree(), width)
+ 
+ 
+-func _capture() -> void:
+-	var paths := stage.capture(SHOT_DIR)
+-	_toast_message("截图: %s" % ", ".join(paths))
+-	print("RenderSpike capture: ", ", ".join(paths))
++# ---------------------------------------------------------------- restart --
+ 
++## Restarts the match with the next recorded seed and rebuilds every view from
++## the fresh simulation state (nothing from the previous match may linger).
++func restart_match() -> void:
++	if _leaving and not is_inside_tree():
++		return
++	_restart_count += 1
++	_match_seed += 1
++	_outcome = &""
++	_hero_entity = {}
++	_hero_anim = &""
++	_prev_hp.clear()
++	_step_accum = 0.0
++	_hero_dead = false
++	_hero_fade = 1.0
++	_hero_flash_timer = 0.0
++	_auto_log_tick = 0
++	_auto_last_target = -1
++	_unit_pool.clear()
++	_impact_pool.clear()
++	for state: Dictionary in _enemy_heroes.values():
++		var enemy_view: KNIGHT = state["view"]
++		if is_instance_valid(enemy_view):
++			enemy_view.queue_free()
++	_enemy_heroes.clear()
++	_enemy_display = {}
++	for view in _structures.values():
++		if is_instance_valid(view):
++			view.reset_state()
++	if hero != null:
++		hero.visible = true
++		hero.rotation = Vector3.ZERO
++		hero.speed = 0.0
++		FX.set_fade(_hero_parts, 1.0)
++		FX.set_flash(_hero_parts, false)
++		hero.global_position = VIEW_MAP.lane_to_world(Vector2(-VIEW_MAP.BASE_LANE_X, 0.0))
++		hero.facing = VIEW_MAP.yaw_for_facing(1)
++	if sim != null and sim.has_method("reset"):
++		sim.reset(_match_seed)
++	_sync_world(1.0)
++	_center_camera()
++	_toast_message("重开 · 种子 %d（第 %d 局）" % [_match_seed, _restart_count + 1])
++	print("ArenaSpike: rematch seed=", _match_seed)
++
++
++# -------------------------------------------------------------------- hud --
++
++func _sync_hud() -> void:
++	if _hud == null:
++		return
++	_hud.apply(_hud_snapshot())
++
++
++func _hud_snapshot() -> Dictionary:
++	var snapshot := {
++		"outcome": _outcome,
++		"wave_index": _sim_wave_index(),
++		"next_wave_ms": _sim_next_wave_remaining_ms(),
++		"wave_active": false,
++		"blue": _hud_side(VIEW_MAP.TEAM_BLUE),
++		"red": _hud_side(VIEW_MAP.TEAM_RED),
++		"hero": _hud_hero(),
++		"enemy_hero": _enemy_display,
++		"seed": _match_seed,
++		"ticks": _sim_tick_count(),
++	}
++	return snapshot
++
++
++func _hud_side(team: int) -> Dictionary:
++	var crystal_hp := VIEW_MAP.CRYSTAL_HP
++	var crystal_max := VIEW_MAP.CRYSTAL_HP
++	for raw in _sim_structures(team):
++		if raw is not Dictionary:
++			continue
++		var row: Dictionary = raw
++		if StringName(row.get("kind", &"")) != &"crystal":
++			continue
++		crystal_hp = float(row.get("hp", crystal_hp))
++		crystal_max = float(row.get("max_hp", crystal_max))
++	return {
++		"crystal_hp": crystal_hp,
++		"crystal_max": crystal_max,
++		"crystal_alive": crystal_hp > 0.0,
++	}
++
++
++func _hud_hero() -> Dictionary:
++	var state: Dictionary = _sim_hero_state()
++	var hp := float(state.get("hp", VIEW_MAP.HERO_HP))
++	var max_hp := float(state.get("max_hp", VIEW_MAP.HERO_HP))
++	if not _hero_entity.is_empty():
++		hp = float(_hero_entity.get("hp", hp))
++		max_hp = float(_hero_entity.get("max_hp", max_hp))
++	return {
++		"hp": hp,
++		"max_hp": max_hp,
++		"alive": not _hero_dead,
++		"respawn_ms": _hero_respawn_ms,
++	}
++
++
++# ---------------------------------------------------------------- overlay --
+ 
+ func _build_overlay() -> void:
+ 	_overlay = CanvasLayer.new()
+@@ -576,13 +1158,17 @@ func _build_overlay() -> void:
+ 	_return_button.pressed.connect(_return_to_title)
+ 	_return_button.resized.connect(_layout_overlay)
+ 	_overlay.add_child(_return_button)
+-	_info = _make_label(Vector2(18.0, 72.0))
++	_info = _make_label(Vector2(18.0, 214.0))
+ 	_info.name = "RenderStats"
+ 	_overlay.add_child(_info)
+-	_help = _make_label(Vector2(18.0, 568.0))
++	_help = _make_label(Vector2(18.0, 470.0))
+ 	_help.name = "DebugHelp"
+ 	_help.text = HELP_TEXT
+ 	_overlay.add_child(_help)
++	_hud = HUD.new()
++	_hud.name = "MobHud"
++	add_child(_hud)
++	_hud.build(_overlay)
+ 	stage.layout_changed.connect(_layout_overlay)
+ 	_layout_overlay()
+ 	_refresh_player_hint()
+@@ -594,10 +1180,12 @@ func _layout_overlay() -> void:
+ 	var width := float(maxi(win.size.x, 1)) * 720.0 / float(maxi(win.size.y, 1))
+ 	_return_button.position = Vector2(maxf(18.0, width - _return_button.size.x - 18.0), 14.0)
+ 	_player_hint.size = Vector2(maxf(width - 36.0, 1.0), 70.0)
++	if _hud != null:
++		_hud.layout(maxf(width, 320.0))
+ 
+ 
+ func _refresh_player_hint() -> void:
+-	var text := "移动：%s / %s、W/S、方向键或摇杆   挥剑：%s / %s\n触屏按住移动、双击挥剑   滚轮 / ± 缩放   Esc / 手柄返回" % [
++	var text := "移动：%s / %s（W/S 微调）   攻击：%s / %s    R 重开\n触屏按住移动、双击攻击   滚轮 / ± 缩放   Esc / 手柄返回" % [
+ 		KeyLabels.label(&"move_left"), KeyLabels.label(&"move_right"), KeyLabels.label(&"attack"),
+ 		KeyLabels.label(&"jump")]
+ 	if _player_hint.text != text:
+@@ -646,12 +1234,17 @@ func _update_info(delta: float) -> void:
+ 	])
+ 	lines.append("内部 %d×%d ×%d   %s   视野 %.0f m   每纹素 %.3f m   单位 %d" % [
+ 		stage.internal_size.x, stage.internal_size.y, stage.pixel_scale,
+-		"铺满" if stage.fill_screen else "16:9", camera.view_height, camera.texel_world(), _units.size(),
++		"铺满" if stage.fill_screen else "16:9", camera.view_height, camera.texel_world(),
++		1 + _unit_pool.active_count(),
+ 	])
+ 	lines.append("吸附 %s   亚像素 %s   描边 %s   抖动 %.2f   调色板 %s   12帧 %s   阴影 %s   自动平移 %s" % [
+ 		_on(_snap), _on(stage.subpixel_enabled), OUTLINE_MODES[_outline_mode], DITHER_STEPS[_dither_index],
+ 		_on(_palette), _on(_stepped), _on(_shadows), _on(_autopan),
+ 	])
++	lines.append("模拟 tick %d  时间 %.1fs  实体 %d  波次 %d  种子 %d  结果 %s" % [
++		_sim_tick_count(), float(_sim_time_ms()) / 1000.0, _sim_entities().size(),
++		_sim_wave_index(), _match_seed, String(_outcome) if not String(_outcome).is_empty() else "-",
++	])
+ 	if _toast_timer > 0.0:
+ 		lines.append(_toast)
+ 	_info.text = "\n".join(lines)
+@@ -663,13 +1256,164 @@ func _toast_message(text: String) -> void:
+ 	_info_timer = 0.0
+ 
+ 
+-## Applies user arguments; returns whether the stress batch should spawn.
+-func _read_user_args() -> bool:
+-	var stress := false
++# ---------------------------------------------------------------- capture --
++
++func _capture() -> void:
++	var paths := stage.capture(SHOT_DIR)
++	_toast_message("截图: %s" % ", ".join(paths))
++	print("RenderSpike capture: ", ", ".join(paths))
++
++
++func _quit_if_done() -> void:
++	if _quit_after_shot and _auto_shots.is_empty():
++		get_tree().quit()
++
++
++## Tagged capture used by --auto-shots: the low-res 3D frame and the final
++## window frame (HUD included) land in the peek folder with stable names.
++func _capture_tagged(tag: String) -> void:
++	var target_dir := _shot_peek_dir
++	if target_dir.is_empty():
++		target_dir = ProjectSettings.globalize_path("res://screenshots/peek/moba3d")
++	DirAccess.make_dir_recursive_absolute(target_dir)
++	var paths := stage.capture(SHOT_DIR.path_join("tagged"))
++	for path in paths:
++		var file := path.get_file()
++		var suffix := "lowres" if file.contains("_lowres") else "window"
++		var destination := target_dir.path_join("moba3d_%s_%s.png" % [tag, suffix])
++		var error := DirAccess.copy_absolute(path, destination)
++		if error == OK:
++			print("MOBA3D_SHOT ", destination)
++			DirAccess.remove_absolute(path)
++		else:
++			printerr("MOBA3D_SHOT_FAILED ", destination, " err=", error)
++	_toast_message("截图 %s" % tag)
++
++
++func _sim_seconds() -> float:
++	if sim != null and _sim_time_ms() >= 0:
++		return float(_sim_time_ms()) / 1000.0
++	return _clock
++
++
++func _handle_auto_shots() -> void:
++	# First tagged capture: let the window upload its shaders before reading the
++	# frame back, otherwise the opening screenshot can be an empty frame.
++	if _clock < 0.9:
++		return
++	if _quit_after_sim >= 0.0 and sim != null and _sim_seconds() >= _quit_after_sim:
++		_auto_log()
++		print("ArenaSpike: quit after ", _quit_after_sim, "s of simulation")
++		get_tree().quit()
++		return
++	if not _pending_shot.is_empty():
++		# Let two more frames render after the state change (HUD banner, toppled
++		# tower) before reading the frame back, or the shot captures the state
++		# from before the change.
++		_pending_shot_delay -= 1
++		if _pending_shot_delay > 0:
++			return
++		var pending_tag := String(_pending_shot.get("tag", "shot"))
++		_pending_shot = {}
++		_capture_tagged(pending_tag)
++		if _auto_shots.is_empty():
++			_quit_if_done()
++		return
++	if _auto_shots.is_empty():
++		return
++	var shot: Dictionary = _auto_shots[0]
++	var at := float(shot.get("t", -1.0))
++	var reached := (_outcome != &"" and at < 0.0) or (at >= 0.0 and _sim_seconds() >= at)
++	if not reached:
++		return
++	_auto_shots.pop_front()
++	_pending_shot = shot
++	var shot_at := float(shot.get("t", -1.0))
++	if shot_at < 0.0:
++		# Final shot: let the crystal shatter animation and its destroy flash
++		# finish (~1.2 s of simulation) before reading the frame back.
++		_pending_shot_delay = maxi(6, int(ceil(72.0 / maxf(_speed_scale, 1.0))))
++	else:
++		_pending_shot_delay = 6
++
++
++# ---------------------------------------------------------------- autopilot -
++
++## Very small autopilot for unattended acceptance runs. It follows the exact
++## line the sim's own rules test uses to win: push straight at the enemy crystal
++## and only send command_attack(id) once inside the 2.2 m attack range (locking
++## a target earlier would stop the knight out of reach), otherwise move.
++func _auto_input(_delta: float) -> void:
++	if sim == null or _outcome != &"" or _hero_dead or not _hero_controllable:
++		return
++	if _hero_entity.is_empty():
++		return
++	var team := int(_hero_entity.get("team", VIEW_MAP.TEAM_BLUE))
++	var hero_lane := UNIT_POOL.lane_of(_hero_entity)
++	var objective := _auto_objective(team)
++	if objective.is_empty():
++		return
++	var objective_id := int(objective.get("id", -1))
++	var objective_lane := UNIT_POOL.lane_of(objective)
++	_auto_last_target = objective_id
++	var gap := objective_lane.x - hero_lane.x
++	if absf(gap) <= HERO_ATTACK_RANGE - 0.1:
++		sim.command_attack(objective_id)
++	else:
++		sim.set_move(Vector2(signf(gap), clampf(-hero_lane.y, -1.0, 1.0)))
++
++
++## Enemy crystal first: standing at its 2.2 m range keeps the hero outside the
++## enemy tower's 6 m range (tower lane x is 16, crystal lane x is 26).
++func _auto_objective(team: int) -> Dictionary:
++	var enemy := VIEW_MAP.enemy_team(team)
++	var tower: Dictionary = {}
++	for raw in _sim_entities():
++		if raw is not Dictionary:
++			continue
++		var entity: Dictionary = raw
++		if int(entity.get("team", -1)) != enemy or not bool(entity.get("alive", false)):
++			continue
++		var kind := StringName(entity.get("kind", &""))
++		if kind == &"crystal":
++			return entity
++		if kind == &"tower" and tower.is_empty():
++			tower = entity
++	return tower
++
++
++# -------------------------------------------------------------------- args --
++
++func _parse_args() -> void:
++	_args.clear()
+ 	for arg in OS.get_cmdline_user_args():
+ 		var parts := arg.split("=", true, 1)
+-		var value := parts[1] if parts.size() > 1 else ""
+-		match parts[0]:
++		_args[parts[0]] = parts[1] if parts.size() > 1 else ""
++	_match_seed = int(_args.get("--seed", MATCH_SEED))
++	_speed_scale = clampf(float(_args.get("--speed", "1")), 0.25, 64.0)
++	_auto = _args.has("--auto")
++	_quit_after_sim = float(_args.get("--quit-after-sim", "-1"))
++	_shot_peek_dir = String(_args.get("--shot-dir", ""))
++	_auto_shots.clear()
++	if _args.has("--auto-shots"):
++		for token in String(_args["--auto-shots"]).split(",", false):
++			var parts := token.strip_edges().split(":", true, 1)
++			var tag := parts[0].strip_edges()
++			if tag.is_empty():
++				continue
++			var at := -1.0
++			if parts.size() > 1:
++				at = parts[1].to_float()
++			_auto_shots.append({"tag": tag, "t": at})
++
++
++## Applies the render/look arguments after the scene is built; returns whether
++## the debug stress batch should spawn.
++func _apply_args() -> bool:
++	var stress := false
++	for key: String in _args.keys():
++		var value := String(_args[key])
++		match key:
+ 			"--debug":
+ 				_debug = true
+ 			"--autopan":
+@@ -712,5 +1456,91 @@ func _read_user_args() -> bool:
+ 	return stress
+ 
+ 
++func _center_camera() -> void:
++	if hero == null:
++		return
++	camera.focus = Vector3(hero.global_position.x, 0.0, hero.global_position.z)
++	camera.apply_view()
++
++
++# ------------------------------------------------------- sim access guards --
++
++func _sim_call(method: StringName) -> Variant:
++	if sim == null or not sim.has_method(method):
++		return null
++	return sim.call(method)
++
++
++func _sim_entities() -> Array:
++	var value: Variant = _sim_call(&"entities")
++	return value if value is Array else []
++
++
++func _sim_structures(team: int) -> Array:
++	if sim == null or not sim.has_method("structures"):
++		return []
++	var value: Variant = sim.call("structures", team)
++	return value if value is Array else []
++
++
++func _sim_hero_id() -> int:
++	var value: Variant = _sim_call(&"hero_id")
++	return int(value) if value != null else -1
++
++
++func _sim_hero_state() -> Dictionary:
++	var value: Variant = _sim_call(&"hero_state")
++	return value if value is Dictionary else {}
++
++
++func _sim_outcome() -> StringName:
++	var value: Variant = _sim_call(&"outcome")
++	if value == null:
++		return &""
++	if value is StringName:
++		return value
++	return StringName(String(value))
++
++
++func _sim_wave_index() -> int:
++	var value: Variant = _sim_call(&"wave_index")
++	return int(value) if value != null else 0
++
++
++func _sim_next_wave_ms() -> int:
++	var value: Variant = _sim_call(&"next_wave_ms")
++	return int(value) if value != null else 0
++
++
++## MobaSim publishes the absolute match time of the next wave; the HUD shows a
++## countdown, so convert to time remaining here (one place only).
++func _sim_next_wave_remaining_ms() -> int:
++	if sim == null or not sim.has_method("next_wave_ms"):
++		return 0
++	return maxi(0, _sim_next_wave_ms() - _sim_time_ms())
++
++
++func _sim_tick_count() -> int:
++	var value: Variant = _sim_call(&"tick_count")
++	return int(value) if value != null else 0
++
++
++func _sim_time_ms() -> int:
++	var value: Variant = _sim_call(&"time_ms")
++	return int(value) if value != null else 0
++
++
++func _respawn_ms(state: Dictionary) -> int:
++	if state.has("respawn_remaining_ms"):
++		return int(state["respawn_remaining_ms"])
++	if state.has("respawn_ms"):
++		return int(state["respawn_ms"])
++	if state.has("respawn"):
++		var value := float(state["respawn"])
++		# Tolerate a seconds-based fallback: a respawn counter above 10 is ms.
++		return int(round(value * 1000.0)) if value <= 10.0 else int(value)
++	return 0
++
++
+ static func _on(value: bool) -> String:
+ 	return "开" if value else "关"
+diff --git a/scripts/moba/spike/spike_map.gd b/scripts/moba/spike/spike_map.gd
+index 3b7b2a2e..b1bed859 100644
+--- a/scripts/moba/spike/spike_map.gd
++++ b/scripts/moba/spike/spike_map.gd
+@@ -60,8 +60,6 @@ const ROCKS := [
+ 
+ ## Lane-frame rectangles (x, z) the hero cannot enter.
+ var blockers: Array[Rect2] = []
+-## Crystal gems; each carries meta "base_y" for the idle bob.
+-var crystals: Array[Node3D] = []
+ 
+ var _ground: TOON_PART
+ var _lava: TOON_PART
+@@ -90,10 +88,9 @@ func _ready() -> void:
+ 		part.build()
+ 	_build_bushes()
+ 	_build_rocks()
+-	_build_tower(0, -15.0, -4.2)
+-	_build_tower(1, 15.0, 4.2)
+-	_build_crystal(0, -29.0)
+-	_build_crystal(1, 29.0)
++	# Towers and crystals are not terrain: MobaStructureView builds them at the
++	# simulation's lane positions and animates their health/destruction, so the
++	# map stays a static, merged-geometry backdrop.
+ 
+ 
+ func is_walkable(world_pos: Vector3) -> bool:
+@@ -246,69 +243,6 @@ func _build_rocks() -> void:
+ 	part.build()
+ 
+ 
+-func _build_tower(team: int, lane_x: float, lane_z: float) -> void:
+-	var root := Node3D.new()
+-	root.name = "Tower%d" % team
+-	root.position = lane_to_world(lane_x, lane_z)
+-	add_child(root)
+-	var team_col := KIT.team_color(team)
+-	var stone := _part(root, "Stone", KIT.textured_material("brick", 16.0))
+-	stone.box(Vector3(2.8, 0.6, 2.8), Vector3(0.0, 0.3, 0.0), TOWER_DARK)
+-	stone.box(Vector3(2.2, 0.5, 2.2), Vector3(0.0, 0.85, 0.0), TOWER_STONE)
+-	stone.box(Vector3(1.3, 3.0, 1.3), Vector3(0.0, 2.6, 0.0), TOWER_STONE)
+-	stone.build()
+-	var trim := _part(root, "Trim", null)
+-	trim.box(Vector3(1.44, 0.22, 1.44), Vector3(0.0, 2.9, 0.0), team_col)
+-	trim.box(Vector3(2.0, 0.25, 2.0), Vector3(0.0, 4.0, 0.0), Palette.IRON)
+-	for sx: float in SIDES:
+-		for sz: float in SIDES:
+-			trim.box(Vector3(0.36, 0.36, 0.36), Vector3(sx * 0.82, 4.3, sz * 0.82), Palette.IRON)
+-	trim.cylinder(0.32, 0.46, 0.4, Vector3(0.0, 4.33, 0.0), Palette.RUST_DARK, 8)
+-	# The banner faces the camera (+Z); a side-on banner would vanish edge-on.
+-	trim.box(Vector3(0.08, 1.7, 0.08), Vector3(0.82, 5.0, 0.82), Palette.VOID)
+-	trim.box(Vector3(0.55, 0.6, 0.04), Vector3(0.52, 5.5, 0.82), team_col)
+-	trim.build()
+-	var flame := _part(root, "Flame", KIT.flame_material())
+-	flame.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+-	var fx := KIT.EMISSIVE | KIT.NO_OUTLINE
+-	flame.box(Vector3(0.5, 0.3, 0.5), Vector3(0.0, 4.66, 0.0), Palette.TOXIC, Vector3(0.0, 45.0, 0.0), fx)
+-	flame.box(Vector3(0.32, 0.42, 0.32), Vector3(0.0, 4.85, 0.0), Palette.EMBER, Vector3(0.0, 20.0, 0.0), fx)
+-	flame.box(Vector3(0.14, 0.28, 0.14), Vector3(0.04, 5.14, 0.0), Palette.EMBER_ASH, Vector3(0.0, 60.0, 0.0), fx)
+-	flame.build()
+-	root.add_child(KIT.light_pool(3.2, Palette.EMBER, 0.16, 0.3))
+-	var deck_glow := KIT.light_pool(0.95, Palette.EMBER, 0.3, 0.3)
+-	deck_glow.position.y = 4.14
+-	root.add_child(deck_glow)
+-	# The footprint is a world-aligned square, i.e. a diamond in the lane frame.
+-	_block(lane_x, lane_z, 1.7, 1.7)
+-
+-
+-func _build_crystal(team: int, lane_x: float) -> void:
+-	var root := Node3D.new()
+-	root.name = "Crystal%d" % team
+-	root.position = lane_to_world(lane_x, 0.0)
+-	add_child(root)
+-	var plinth := _part(root, "Plinth", KIT.textured_material("brick", 16.0))
+-	plinth.box(Vector3(3.6, 0.5, 3.6), Vector3(0.0, 0.25, 0.0), TOWER_DARK)
+-	plinth.box(Vector3(2.8, 0.5, 2.8), Vector3(0.0, 0.75, 0.0), TOWER_STONE)
+-	plinth.box(Vector3(1.8, 0.4, 1.8), Vector3(0.0, 1.2, 0.0), TOWER_DARK)
+-	plinth.build()
+-	var claws := _part(root, "Claws", null)
+-	claws.box(Vector3(1.9, 0.14, 1.9), Vector3(0.0, 1.45, 0.0), KIT.team_dark(team))
+-	for sx: float in SIDES:
+-		for sz: float in SIDES:
+-			claws.box(Vector3(0.22, 1.5, 0.22), Vector3(sx * 0.8, 1.95, sz * 0.8), Palette.IRON, Vector3(-8.0 * sz, 0.0, 8.0 * sx))
+-	claws.build()
+-	var gem := _part(root, "Gem", null)
+-	gem.position = Vector3(0.0, 2.85, 0.0)
+-	gem.set_meta("base_y", 2.85)
+-	gem.sphere(0.95, 2.6, Vector3.ZERO, KIT.team_light(team), 6, 3, Vector3.ZERO, KIT.HALF_EMISSIVE)
+-	gem.build()
+-	crystals.append(gem)
+-	root.add_child(KIT.light_pool(4.6, KIT.team_color(team), 0.35))
+-	_block(lane_x, 0.0, 2.2, 2.2)
+-
+-
+ func _part(parent: Node3D, part_name: String, material: Material) -> TOON_PART:
+ 	var part := TOON_PART.new()
+ 	part.name = part_name
+diff --git a/tests/moba_sim_ai_test.gd b/tests/moba_sim_ai_test.gd
+new file mode 100644
+index 00000000..a34b6000
+--- /dev/null
++++ b/tests/moba_sim_ai_test.gd
+@@ -0,0 +1,149 @@
++extends TestCase
++## Red AI hero: id queries, target priority, deterministic behaviour, respawn, and the
++## "an idle player loses" acceptance check (a match must be losable, not only winnable).
++## Headless and scene-free; only public commands are used to drive the player hero.
++
++const SIM_SCRIPT := preload("res://scripts/moba/sim/moba_sim.gd")
++const KIND_HERO := &"hero"
++const KIND_MINION := &"minion"
++const KIND_TOWER := &"tower"
++const KIND_CRYSTAL := &"crystal"
++const TEAM_BLUE := 0
++const TEAM_RED := 1
++
++
++func _new_sim(seed: int):
++	return SIM_SCRIPT.new(seed)
++
++
++func _step_many(sim, ticks: int) -> void:
++	for i in ticks:
++		sim.step()
++
++
++func _find_entity(sim, entity_id: int) -> Dictionary:
++	for entity in sim.entities():
++		if int(entity["id"]) == entity_id:
++			return entity
++	return {}
++
++
++func _entities_of_team(sim, kind: StringName, team: int) -> Array:
++	var matches := []
++	for entity in sim.entities():
++		if entity["kind"] == kind and int(entity["team"]) == team:
++			matches.append(entity)
++	return matches
++
++
++func _structure(sim, team: int, kind: StringName) -> Dictionary:
++	for structure in sim.structures(team):
++		if structure["kind"] == kind:
++			return structure
++	return {}
++
++
++func _internal_entity(sim, entity_id: int) -> Dictionary:
++	for entity in sim._entities:
++		if int(entity["id"]) == entity_id:
++			return entity
++	return {}
++
++
++func _teleport(sim, entity_id: int, x_mm: int, y_mm: int) -> void:
++	_internal_entity(sim, entity_id)["pos"] = Vector2i(x_mm, y_mm)
++
++
++func test_hero_id_queries_cover_both_teams() -> void:
++	var sim = _new_sim(1)
++	eq(sim.hero_id(), sim.hero_id(TEAM_BLUE), "the no-argument query is the blue hero")
++	eq(sim.enemy_hero_id(), sim.hero_id(TEAM_RED))
++	eq(sim.hero_id(9), -1, "unknown teams have no hero")
++	ok(sim.hero_id() != sim.enemy_hero_id())
++	var enemy_hero: Dictionary = _find_entity(sim, sim.enemy_hero_id())
++	eq(enemy_hero["kind"], KIND_HERO)
++	eq(enemy_hero["team"], TEAM_RED)
++	eq(enemy_hero["hp"], 600)
++	eq(enemy_hero["max_hp"], 600)
++	eq(enemy_hero["alive"], true)
++	almost(enemy_hero["pos"].x, 28.0, 0.001, "the AI hero starts at the red base")
++	almost(enemy_hero["pos"].y, 0.0, 0.001)
++
++
++func test_red_ai_attacks_minions_before_a_tower_in_range() -> void:
++	var sim = _new_sim(4)
++	_step_many(sim, 150)  # first wave exists; the AI hero is around the lane centre
++	var enemy_id: int = sim.enemy_hero_id()
++	var blue_minion: Dictionary = _entities_of_team(sim, KIND_MINION, TEAM_BLUE)[1]
++	_teleport(sim, enemy_id, -14000, 0)
++	_teleport(sim, blue_minion["id"], -13000, 0)
++	sim.step()
++	eq(_find_entity(sim, blue_minion["id"])["hp"], 245,
++			"the AI hero attacks the blue minion first")
++	eq(_structure(sim, TEAM_BLUE, KIND_TOWER)["hp"], 1200,
++			"the blue tower is not attacked while a minion is in range")
++	# 600 - 40 (tower shot) - 18 (the blue minion retaliates).
++	eq(_find_entity(sim, enemy_id)["hp"], 542, "the blue tower and minion shoot back")
++
++
++func test_red_ai_behaviour_is_deterministic() -> void:
++	var first = _new_sim(7)
++	var second = _new_sim(7)
++	var mismatched := 0
++	var tick := 0
++	while tick < 3000:
++		first.step()
++		second.step()
++		if first.state_hash() != second.state_hash():
++			mismatched += 1
++		tick += 1
++	eq(mismatched, 0, "the AI must be a pure function of the state: per-tick hashes match")
++	eq(first.state_hash(), second.state_hash())
++	eq(first.outcome(), second.outcome())
++	eq(first.outcome(), &"red", "an idle player loses, so both runs already finished")
++
++
++func test_red_ai_hero_respawns_at_the_red_base() -> void:
++	var sim = _new_sim(2)
++	var enemy_id: int = sim.enemy_hero_id()
++	_internal_entity(sim, enemy_id)["hp"] = 0
++	sim.step()
++	var enemy_hero: Dictionary = _find_entity(sim, enemy_id)
++	eq(enemy_hero["alive"], false)
++	eq(enemy_hero["hp"], 0)
++	eq(enemy_hero["anim"], &"dead")
++	_step_many(sim, 179)
++	eq(_find_entity(sim, enemy_id)["alive"], false, "the 6 s respawn timer has not elapsed")
++	sim.step()
++	enemy_hero = _find_entity(sim, enemy_id)
++	eq(enemy_hero["alive"], true)
++	eq(enemy_hero["hp"], 600)
++	eq(enemy_hero["max_hp"], 600)
++	# The AI walks down the lane again on the revival tick itself.
++	almost(enemy_hero["pos"].x, 27.85, 0.001, "the AI hero respawns at the red base")
++	almost(enemy_hero["pos"].y, 0.0, 0.001)
++	eq(enemy_hero["facing"], -1)
++
++
++func test_idle_player_loses_to_the_red_ai_and_the_match_freezes() -> void:
++	var sim = _new_sim(7)
++	var ticks := 0
++	while sim.outcome() == &"" and ticks < 20000:
++		sim.step()
++		ticks += 1
++	print("[moba_sim] idle player loss: outcome=", sim.outcome(), " ticks=", ticks,
++			" time_ms=", sim.time_ms())
++	eq(sim.outcome(), &"red", "an idle player must lose the match")
++	ok(ticks < 20000, "the loss happens inside the 20000 tick bound (%d ticks)" % ticks)
++	eq(sim.tick_count(), ticks)
++	var blue_crystal: Dictionary = _structure(sim, TEAM_BLUE, KIND_CRYSTAL)
++	eq(blue_crystal["alive"], false, "the red AI destroys the blue crystal")
++	eq(blue_crystal["hp"], 0)
++	eq(blue_crystal["anim"], &"dead")
++	eq(_structure(sim, TEAM_BLUE, KIND_TOWER)["alive"], false)
++	eq(sim.hero_state()["can_act"], false)
++	var frozen_hash: int = sim.state_hash()
++	var frozen_tick: int = sim.tick_count()
++	_step_many(sim, 10)
++	eq(sim.tick_count(), frozen_tick, "the defeated match is frozen")
++	eq(sim.state_hash(), frozen_hash)
+diff --git a/tests/moba_sim_ai_test.gd.uid b/tests/moba_sim_ai_test.gd.uid
+new file mode 100644
+index 00000000..f021707d
+--- /dev/null
++++ b/tests/moba_sim_ai_test.gd.uid
+@@ -0,0 +1 @@
++uid://c28rbod21y2b3
+diff --git a/tests/moba_sim_core_test.gd b/tests/moba_sim_core_test.gd
+new file mode 100644
+index 00000000..4e80185a
+--- /dev/null
++++ b/tests/moba_sim_core_test.gd
+@@ -0,0 +1,334 @@
++extends TestCase
++## Deterministic core of MobaSim: frozen API, per-tick hashes, command recording and
++## replay, wave scheduling, deep-copied snapshots, reset/seed handling. Headless and
++## scene-free (the simulation is a plain RefCounted script).
++
++const SIM_SCRIPT := preload("res://scripts/moba/sim/moba_sim.gd")
++const KIND_HERO := &"hero"
++const KIND_MINION := &"minion"
++const KIND_TOWER := &"tower"
++const KIND_CRYSTAL := &"crystal"
++const TEAM_BLUE := 0
++const TEAM_RED := 1
++
++
++func _new_sim(seed: int):
++	return SIM_SCRIPT.new(seed)
++
++
++func _find_entity(sim, entity_id: int) -> Dictionary:
++	for entity in sim.entities():
++		if int(entity["id"]) == entity_id:
++			return entity
++	return {}
++
++
++func _entities_of_kind(sim, kind: StringName) -> Array:
++	var matches := []
++	for entity in sim.entities():
++		if entity["kind"] == kind:
++			matches.append(entity)
++	return matches
++
++
++func _entities_of_team(sim, kind: StringName, team: int) -> Array:
++	var matches := []
++	for entity in sim.entities():
++		if entity["kind"] == kind and int(entity["team"]) == team:
++			matches.append(entity)
++	return matches
++
++
++## Test seam: park the red AI hero so a rule can be tested without its pressure.
++func _park_enemy_hero(sim) -> void:
++	for entity in sim._entities:
++		if entity["kind"] == KIND_HERO and int(entity["team"]) == TEAM_RED:
++			entity["alive"] = false
++			entity["hp"] = 0
++			entity["respawn_tick"] = 1 << 30
++			return
++
++
++func _scripted_commands(sim, tick: int) -> void:
++	match tick % 120:
++		0:
++			sim.set_move(Vector2(1, 0))
++		40:
++			sim.set_move(Vector2(-0.4, 0.8))
++		70:
++			sim.command_attack(-1)
++		100:
++			sim.set_move(Vector2(0, -1))
++
++
++func _recorded_commands(tick: int) -> Array:
++	var commands: Array = []
++	match tick % 120:
++		0:
++			commands.append({"kind": 0, "value": Vector2(1, 0)})
++		40:
++			commands.append({"kind": 0, "value": Vector2(-0.4, 0.8)})
++		70:
++			commands.append({"kind": 1, "value": -1})
++		100:
++			commands.append({"kind": 0, "value": Vector2(0, -1)})
++	return commands
++
++
++func test_initial_state_matches_the_frozen_contract() -> void:
++	var sim = _new_sim(7)
++	eq(sim.tick_count(), 0)
++	eq(sim.time_ms(), 0)
++	eq(sim.outcome(), &"")
++	ok(sim.hero_id() >= 0, "the player hero has an id")
++	eq(sim.wave_index(), 0)
++	eq(sim.next_wave_ms(), 5000)
++	var entities: Array = sim.entities()
++	eq(entities.size(), 6, "two towers, two crystals and two heroes")
++	var hero: Dictionary = _find_entity(sim, sim.hero_id())
++	eq(hero["kind"], KIND_HERO)
++	eq(hero["team"], TEAM_BLUE)
++	eq(hero["hp"], 600)
++	eq(hero["max_hp"], 600)
++	eq(hero["alive"], true)
++	eq(hero["anim"], &"idle")
++	eq(hero["facing"], 1)
++	almost(hero["pos"].x, -28.0, 0.001, "blue base at lane x = -28 m")
++	almost(hero["pos"].y, 0.0)
++	eq(sim.hero_id(), sim.hero_id(TEAM_BLUE))
++	eq(sim.enemy_hero_id(), sim.hero_id(TEAM_RED))
++	eq(sim.hero_id(9), -1, "unknown teams have no hero")
++	ok(sim.hero_id() != sim.hero_id(TEAM_RED), "the two heroes have distinct ids")
++	var enemy_hero: Dictionary = _find_entity(sim, sim.hero_id(TEAM_RED))
++	eq(enemy_hero["kind"], KIND_HERO)
++	eq(enemy_hero["team"], TEAM_RED)
++	eq(enemy_hero["hp"], 600)
++	eq(enemy_hero["alive"], true)
++	eq(enemy_hero["facing"], -1)
++	almost(enemy_hero["pos"].x, 28.0, 0.001, "red AI hero starts at the red base")
++	almost(enemy_hero["pos"].y, 0.0)
++	var blue_structures: Array = sim.structures(TEAM_BLUE)
++	eq(blue_structures.size(), 2)
++	var blue_tower := _structure_of(blue_structures, KIND_TOWER)
++	eq(blue_tower["team"], TEAM_BLUE)
++	eq(blue_tower["hp"], 1200)
++	almost(blue_tower["pos"].x, -16.0, 0.001)
++	var blue_crystal := _structure_of(blue_structures, KIND_CRYSTAL)
++	eq(blue_crystal["hp"], 2400)
++	almost(blue_crystal["pos"].x, -26.0, 0.001)
++	var red_structures: Array = sim.structures(TEAM_RED)
++	eq(red_structures.size(), 2)
++	almost(_structure_of(red_structures, KIND_TOWER)["pos"].x, 16.0, 0.001)
++	almost(_structure_of(red_structures, KIND_CRYSTAL)["pos"].x, 26.0, 0.001)
++	var hero_state: Dictionary = sim.hero_state()
++	eq(hero_state["hp"], 600)
++	eq(hero_state["max_hp"], 600)
++	eq(hero_state["alive"], true)
++	eq(hero_state["can_act"], true)
++	eq(hero_state["respawn_remaining_ms"], 0)
++	eq(hero_state["attack_target"], -1)
++
++
++func _structure_of(structures: Array, kind: StringName) -> Dictionary:
++	for structure in structures:
++		if structure["kind"] == kind:
++			return structure
++	return {}
++
++
++func test_commands_take_effect_on_the_next_step() -> void:
++	var sim = _new_sim(3)
++	var hero_id: int = sim.hero_id()
++	sim.set_move(Vector2(1, 0))
++	almost(_find_entity(sim, hero_id)["pos"].x, -28.0, 0.001,
++			"a buffered move does not move the hero before the next step")
++	sim.step()
++	almost(_find_entity(sim, hero_id)["pos"].x, -27.85, 0.001,
++			"hero speed 4.5 m/s = 150 mm per 1/30 s tick")
++	eq(sim.tick_count(), 1)
++	eq(sim.time_ms(), 33)
++	sim.set_move(Vector2.ZERO)
++	var stopped_x: float = _find_entity(sim, hero_id)["pos"].x
++	sim.step()
++	almost(_find_entity(sim, hero_id)["pos"].x, stopped_x, 0.001, "a zero vector stops")
++	sim.command_attack(-1)
++	sim.step()
++	eq(sim.hero_state()["attack_target"], -1, "no enemy is in range at the base")
++
++
++func test_same_seed_and_commands_keep_identical_hash_every_tick() -> void:
++	var first = _new_sim(20261031)
++	var second = _new_sim(20261031)
++	var initial_hash: int = first.state_hash()
++	var mismatched := 0
++	var tick := 0
++	while tick < 600:
++		_scripted_commands(first, tick)
++		_scripted_commands(second, tick)
++		first.step()
++		second.step()
++		if first.state_hash() != second.state_hash():
++			mismatched += 1
++		tick += 1
++	eq(mismatched, 0, "600 ticks of identical commands must hash identically")
++	eq(first.tick_count(), 600)
++	eq(second.tick_count(), 600)
++	eq(first.state_hash(), second.state_hash())
++	eq(first.outcome(), second.outcome())
++	ok(first.state_hash() != initial_hash, "the hash covers advancing state")
++
++
++func test_recorded_commands_replay_to_the_same_state() -> void:
++	var live = _new_sim(424242)
++	var recording: Array = []
++	var tick := 1
++	while tick <= 900:
++		for command in _recorded_commands(tick):
++			recording.append({
++				"tick": tick,
++				"kind": int(command["kind"]),
++				"value": command["value"],
++			})
++			if int(command["kind"]) == 0:
++				live.set_move(command["value"])
++			else:
++				live.command_attack(int(command["value"]))
++		live.step()
++		tick += 1
++	ok(recording.size() > 10, "the recording captured the scripted commands")
++	var replay = _new_sim(424242)
++	var index := 0
++	tick = 1
++	while tick <= 900:
++		while index < recording.size() and int(recording[index]["tick"]) == tick:
++			var entry: Dictionary = recording[index]
++			if int(entry["kind"]) == 0:
++				replay.set_move(entry["value"])
++			else:
++				replay.command_attack(int(entry["value"]))
++			index += 1
++		replay.step()
++		tick += 1
++	eq(index, recording.size())
++	eq(replay.tick_count(), live.tick_count())
++	eq(replay.state_hash(), live.state_hash(), "replay reproduces the exact state")
++	eq(replay.outcome(), live.outcome())
++	eq(replay.entities().size(), live.entities().size())
++
++
++func test_waves_spawn_at_five_seconds_then_every_twenty() -> void:
++	var sim = _new_sim(11)
++	_park_enemy_hero(sim)
++	eq(sim.wave_index(), 0)
++	eq(sim.next_wave_ms(), 5000)
++	for i in 149:
++		sim.step()
++	eq(sim.tick_count(), 149)
++	eq(sim.wave_index(), 0)
++	eq(_entities_of_kind(sim, KIND_MINION).size(), 0)
++	sim.step()
++	eq(sim.tick_count(), 150)
++	eq(sim.time_ms(), 5000)
++	eq(sim.wave_index(), 1)
++	eq(sim.next_wave_ms(), 25000)
++	var first_wave: Array = _entities_of_kind(sim, KIND_MINION)
++	eq(first_wave.size(), 6, "three minions per side")
++	var blue_minions := _entities_of_team(sim, KIND_MINION, TEAM_BLUE)
++	var red_minions := _entities_of_team(sim, KIND_MINION, TEAM_RED)
++	eq(blue_minions.size(), 3)
++	eq(red_minions.size(), 3)
++	for minion in first_wave:
++		eq(minion["hp"], 300)
++		eq(minion["max_hp"], 300)
++		eq(minion["alive"], true)
++		# Spawn at the base, then the same tick already advances one 100 mm minion step.
++		if int(minion["team"]) == TEAM_BLUE:
++			ok(minion["pos"].x >= -27.96 and minion["pos"].x <= -27.84,
++					"blue minions spawn at their base")
++		else:
++			ok(minion["pos"].x >= 27.84 and minion["pos"].x <= 27.96,
++					"red minions spawn at their base")
++	for i in 600:
++		sim.step()
++	eq(sim.tick_count(), 750)
++	eq(sim.wave_index(), 2)
++	eq(sim.next_wave_ms(), 45000)
++	eq(_entities_of_kind(sim, KIND_MINION).size(), 12, "wave 1 is still fighting")
++	for i in 600:
++		sim.step()
++	eq(sim.tick_count(), 1350)
++	eq(sim.wave_index(), 3)
++	eq(sim.next_wave_ms(), 65000)
++	eq(_entities_of_kind(sim, KIND_MINION).size(), 12,
++			"wave 1 died, wave 2 fights, wave 3 just spawned")
++
++
++func test_entities_and_structures_are_deep_copies() -> void:
++	var sim = _new_sim(5)
++	var before: int = sim.state_hash()
++	var snapshot: Array = sim.entities()
++	eq(snapshot.size(), 6)
++	snapshot[0]["hp"] = 12345
++	snapshot[0]["pos"] = Vector2(99.0, 99.0)
++	snapshot[0]["anim"] = &"dead"
++	snapshot.append({"id": -1})
++	var structures: Array = sim.structures(TEAM_BLUE)
++	eq(structures.size(), 2)
++	structures[0]["hp"] = 1
++	eq(sim.state_hash(), before, "mutating returned dictionaries cannot change the simulation")
++	var fresh: Array = sim.entities()
++	eq(fresh.size(), 6)
++	eq(fresh[0]["hp"], 1200)
++	ok(fresh[0]["pos"].x != 99.0)
++	ok(fresh[0]["anim"] != &"dead")
++	eq(sim.structures(TEAM_BLUE)[0]["hp"], 1200)
++	eq(sim.structures(TEAM_RED).size(), 2)
++
++
++func test_reset_restarts_the_current_seed_and_accepts_a_new_one() -> void:
++	var sim = _new_sim(98765)
++	var initial_hash: int = sim.state_hash()
++	for i in 120:
++		sim.step()
++	ok(sim.state_hash() != initial_hash)
++	sim.reset()
++	eq(sim.tick_count(), 0)
++	eq(sim.time_ms(), 0)
++	eq(sim.outcome(), &"")
++	eq(sim.wave_index(), 0)
++	eq(sim.entities().size(), 6)
++	eq(sim.state_hash(), initial_hash, "reset() keeps the current seed for replays")
++	var other = _new_sim(111)
++	sim.reset(111)
++	eq(sim.state_hash(), other.state_hash(), "reset(seed) reseeds deterministically")
++
++
++func test_different_seeds_only_jitter_spawn_positions() -> void:
++	var first = _new_sim(1)
++	var second = _new_sim(2)
++	_park_enemy_hero(first)
++	_park_enemy_hero(second)
++	for i in 600:
++		first.step()
++		second.step()
++	eq(first.tick_count(), second.tick_count())
++	eq(first.wave_index(), second.wave_index())
++	eq(first.outcome(), second.outcome(), "seeds must not change the rules")
++	var first_entities: Array = first.entities()
++	var second_entities: Array = second.entities()
++	eq(first_entities.size(), 12, "six structures/heroes plus the first wave")
++	eq(second_entities.size(), first_entities.size())
++	for entity_index in first_entities.size():
++		var first_entity: Dictionary = first_entities[entity_index]
++		var second_entity: Dictionary = second_entities[entity_index]
++		eq(first_entity["id"], second_entity["id"], "entity ids stay in sync")
++		eq(first_entity["kind"], second_entity["kind"])
++		eq(first_entity["hp"], second_entity["hp"],
++				"seeded jitter must not change damage or combat timing")
++		almost(first_entity["pos"].x, second_entity["pos"].x, 0.15,
++				"spawn jitter stays tiny")
++		almost(first_entity["pos"].y, second_entity["pos"].y, 0.001)
++	eq(first.structures(TEAM_BLUE)[0]["hp"], 1200)
++	eq(second.structures(TEAM_RED)[1]["hp"], 2400)
++	ok(first.state_hash() != second.state_hash(),
++			"the seed still shifts positions, so the hashes differ")
+diff --git a/tests/moba_sim_core_test.gd.uid b/tests/moba_sim_core_test.gd.uid
+new file mode 100644
+index 00000000..7c4c5151
+--- /dev/null
++++ b/tests/moba_sim_core_test.gd.uid
+@@ -0,0 +1 @@
++uid://dfinawky5iwqc
+diff --git a/tests/moba_sim_rules_test.gd b/tests/moba_sim_rules_test.gd
+new file mode 100644
+index 00000000..60476b7e
+--- /dev/null
++++ b/tests/moba_sim_rules_test.gd
+@@ -0,0 +1,313 @@
++extends TestCase
++## MobaSim gameplay rules: tower targeting/range/damage cadence, minion duels and
++## simultaneous deaths, hero damage/death/respawn, crystal victory and match freeze.
++## Headless and scene-free.
++
++const SIM_SCRIPT := preload("res://scripts/moba/sim/moba_sim.gd")
++const KIND_HERO := &"hero"
++const KIND_MINION := &"minion"
++const KIND_TOWER := &"tower"
++const KIND_CRYSTAL := &"crystal"
++const TEAM_BLUE := 0
++const TEAM_RED := 1
++
++
++func _new_sim(seed: int):
++	return SIM_SCRIPT.new(seed)
++
++
++func _step_many(sim, ticks: int) -> void:
++	for i in ticks:
++		sim.step()
++
++
++func _find_entity(sim, entity_id: int) -> Dictionary:
++	for entity in sim.entities():
++		if int(entity["id"]) == entity_id:
++			return entity
++	return {}
++
++
++func _entities_of_team(sim, kind: StringName, team: int) -> Array:
++	var matches := []
++	for entity in sim.entities():
++		if entity["kind"] == kind and int(entity["team"]) == team:
++			matches.append(entity)
++	return matches
++
++
++func _structure(sim, team: int, kind: StringName) -> Dictionary:
++	for structure in sim.structures(team):
++		if structure["kind"] == kind:
++			return structure
++	return {}
++
++
++## Test seam: mutate the live entity dictionary (identity is what the simulation reads).
++func _internal_entity(sim, entity_id: int) -> Dictionary:
++	for entity in sim._entities:
++		if int(entity["id"]) == entity_id:
++			return entity
++	return {}
++
++
++func _teleport(sim, entity_id: int, x_mm: int, y_mm: int) -> void:
++	_internal_entity(sim, entity_id)["pos"] = Vector2i(x_mm, y_mm)
++
++
++## Test seam: park the red AI hero so a single rule can be tested without its pressure.
++func _park_enemy_hero(sim) -> void:
++	for entity in sim._entities:
++		if entity["kind"] == KIND_HERO and int(entity["team"]) == TEAM_RED:
++			entity["alive"] = false
++			entity["hp"] = 0
++			entity["respawn_tick"] = 1 << 30
++			return
++
++
++func test_tower_prefers_minions_then_hero_and_respects_its_range() -> void:
++	var sim = _new_sim(11)
++	_park_enemy_hero(sim)
++	_step_many(sim, 150)  # first wave has spawned, nobody is in range yet
++	var blue_minion: Dictionary = _entities_of_team(sim, KIND_MINION, TEAM_BLUE)[0]
++	var minion_id: int = blue_minion["id"]
++	var red_tower: Dictionary = _structure(sim, TEAM_RED, KIND_TOWER)
++	var tower_id: int = red_tower["id"]
++	_teleport(sim, sim.hero_id(), 15000, 0)
++	_teleport(sim, minion_id, 14000, 0)
++	sim.step()
++	eq(sim.hero_state()["hp"], 600, "the tower shoots the minion, not the hero")
++	eq(_find_entity(sim, minion_id)["hp"], 260, "tower damage is 40")
++	eq(_find_entity(sim, tower_id)["anim"], &"attack")
++	# One shot per second: nothing more lands for the next 29 ticks.
++	_step_many(sim, 29)
++	eq(_find_entity(sim, minion_id)["hp"], 260)
++	sim.step()
++	eq(_find_entity(sim, minion_id)["hp"], 220, "a second shot lands 30 ticks later")
++	# Minion out of range, hero inside: the tower switches to the hero.
++	_teleport(sim, minion_id, -20000, 0)
++	_teleport(sim, sim.hero_id(), 15000, 0)
++	_step_many(sim, 30)
++	eq(sim.hero_state()["hp"], 560, "the hero takes the 40 damage shot")
++	eq(_find_entity(sim, minion_id)["hp"], 220,
++			"a target out of the 6 m tower range is never shot")
++
++
++func test_minions_meet_in_the_middle_fight_in_sync_and_die_together() -> void:
++	var sim = _new_sim(21)
++	_park_enemy_hero(sim)
++	_step_many(sim, 600)
++	var minions: Array = _entities_of_team(sim, KIND_MINION, TEAM_BLUE)
++	minions.append_array(_entities_of_team(sim, KIND_MINION, TEAM_RED))
++	eq(minions.size(), 6, "the first wave is still alive at 20 s")
++	var duelist_ids: Array = []
++	for minion in minions:
++		duelist_ids.append(int(minion["id"]))
++		eq(minion["hp"], 192, "six 18-damage hits have landed on every duelist")
++		eq(minion["alive"], true)
++	# Opposing minions walk no further once inside the 1.2 m attack range.
++	var positions: Array = []
++	for minion in minions:
++		positions.append(minion["pos"])
++	_step_many(sim, 10)
++	minions = _entities_of_team(sim, KIND_MINION, TEAM_BLUE)
++	minions.append_array(_entities_of_team(sim, KIND_MINION, TEAM_RED))
++	eq(minions.size(), 6)
++	for index in duelist_ids.size():
++		eq(_find_entity(sim, duelist_ids[index])["pos"], positions[index],
++				"fighting minions are stationary")
++	# 17th hit kills mirrored duellists on the same tick; the wave is then cleaned up.
++	_step_many(sim, 290)  # tick 900
++	for entity_id in duelist_ids:
++		eq(_find_entity(sim, entity_id)["hp"], 12, "16 hits leave 12 hp on both sides")
++		eq(_find_entity(sim, entity_id)["alive"], true)
++	_step_many(sim, 5)  # tick 905: both sides land the lethal hit
++	for entity_id in duelist_ids:
++		ok(_find_entity(sim, entity_id).is_empty(),
++				"a dead minion is removed from the simulation")
++	var leftover: Array = []
++	leftover.append_array(_entities_of_team(sim, KIND_MINION, TEAM_BLUE))
++	leftover.append_array(_entities_of_team(sim, KIND_MINION, TEAM_RED))
++	eq(leftover.size(), 6, "the second wave is still alive")
++	for minion in leftover:
++		eq(minion["hp"], 300, "second wave minions are untouched")
++
++
++func test_hero_hits_for_55_and_minions_hit_for_18() -> void:
++	var sim = _new_sim(31)
++	_park_enemy_hero(sim)
++	_step_many(sim, 150)
++	var red_minion: Dictionary = _entities_of_team(sim, KIND_MINION, TEAM_RED)[1]
++	var minion_id: int = red_minion["id"]
++	_teleport(sim, sim.hero_id(), 0, 0)
++	_teleport(sim, minion_id, 1100, 0)
++	sim.command_attack(-1)
++	sim.step()
++	eq(_find_entity(sim, minion_id)["hp"], 245, "hero damage is 55")
++	eq(sim.hero_state()["hp"], 582, "the minion retaliates for 18")
++	_step_many(sim, 17)
++	eq(_find_entity(sim, minion_id)["hp"], 245, "hero attack interval is 0.6 s (18 ticks)")
++	sim.step()
++	eq(_find_entity(sim, minion_id)["hp"], 190)
++	_step_many(sim, 12)  # 30 ticks after the minion's first hit
++	eq(sim.hero_state()["hp"], 564, "minion attack interval is 1 s (30 ticks)")
++
++
++func test_explicit_attack_target_wins_over_auto_acquisition() -> void:
++	var sim = _new_sim(41)
++	_park_enemy_hero(sim)
++	_step_many(sim, 150)
++	var red_minions: Array = _entities_of_team(sim, KIND_MINION, TEAM_RED)
++	var first_id: int = red_minions[0]["id"]
++	var second_id: int = red_minions[1]["id"]
++	_teleport(sim, sim.hero_id(), 0, 0)
++	_teleport(sim, first_id, 1000, 500)
++	_teleport(sim, second_id, -1000, -500)
++	sim.command_attack(second_id)
++	sim.step()
++	eq(_find_entity(sim, first_id)["hp"], 300,
++			"an explicit target id overrides the nearer/lower-id auto target")
++	eq(_find_entity(sim, second_id)["hp"], 245)
++
++
++func test_hero_dies_and_respawns_at_the_base_after_six_seconds() -> void:
++	var sim = _new_sim(51)
++	_park_enemy_hero(sim)
++	for i in 300:
++		sim.set_move(Vector2(1, 0))
++		sim.step()
++	sim.set_move(Vector2.ZERO)
++	sim.step()  # tick 301: stands at lane x = 17 m, inside the red tower range
++	almost(sim.hero_state()["pos"].x, 17.0, 0.001)
++	var guard := 0
++	while bool(sim.hero_state()["alive"]) and guard < 1200:
++		sim.step()
++		guard += 1
++	eq(sim.hero_state()["alive"], false, "the red tower eventually kills the idle hero")
++	var hero: Dictionary = _find_entity(sim, sim.hero_id())
++	eq(hero["alive"], false)
++	eq(hero["anim"], &"dead")
++	eq(hero["hp"], 0)
++	eq(sim.hero_state()["can_act"], false)
++	eq(sim.hero_state()["respawn_remaining_ms"], 6000)
++	var death_x: float = sim.hero_state()["pos"].x
++	sim.set_move(Vector2(1, 0))
++	sim.command_attack(-1)
++	sim.step()
++	almost(sim.hero_state()["pos"].x, death_x, 0.001, "dead heroes cannot move")
++	eq(sim.hero_state()["respawn_remaining_ms"], 5966)
++	_step_many(sim, 178)
++	eq(sim.hero_state()["alive"], false, "the respawn timer has not elapsed")
++	eq(sim.hero_state()["respawn_remaining_ms"], 33)
++	sim.step()
++	eq(sim.hero_state()["alive"], true)
++	eq(sim.hero_state()["hp"], 600)
++	eq(sim.hero_state()["max_hp"], 600)
++	eq(sim.hero_state()["can_act"], true)
++	eq(sim.hero_state()["respawn_remaining_ms"], 0)
++	almost(sim.hero_state()["pos"].x, -28.0, 0.001, "the hero respawns at the blue base")
++	almost(sim.hero_state()["pos"].y, 0.0, 0.001)
++	eq(_find_entity(sim, sim.hero_id())["anim"], &"idle")
++
++
++func test_destroying_the_red_crystal_wins_and_freezes_the_match() -> void:
++	var sim = _new_sim(61)
++	_park_enemy_hero(sim)  # isolate the crystal/outcome rule from the AI pressure
++	_step_many(sim, 150)
++	var red_crystal: Dictionary = _structure(sim, TEAM_RED, KIND_CRYSTAL)
++	var crystal_id: int = red_crystal["id"]
++	_internal_entity(sim, crystal_id)["hp"] = 60  # a late-game last hit
++	_teleport(sim, sim.hero_id(), 23800, 0)
++	sim.command_attack(-1)
++	sim.step()
++	eq(_find_entity(sim, crystal_id)["hp"], 5, "the hero hits the crystal for 55")
++	eq(sim.outcome(), &"")
++	_step_many(sim, 17)
++	eq(sim.outcome(), &"", "the crystal is still standing with 5 hp")
++	sim.step()  # second hit at tick 169
++	eq(sim.outcome(), &"blue", "destroying the red crystal wins for blue")
++	eq(sim.tick_count(), 169)
++	var destroyed: Dictionary = _find_entity(sim, crystal_id)
++	eq(destroyed["alive"], false)
++	eq(destroyed["anim"], &"dead")
++	eq(destroyed["hp"], 0)
++	eq(sim.hero_state()["can_act"], false, "the match is over, the hero cannot act")
++	var frozen_hash: int = sim.state_hash()
++	var frozen_tick: int = sim.tick_count()
++	var frozen_ms: int = sim.time_ms()
++	_step_many(sim, 10)
++	eq(sim.tick_count(), frozen_tick, "the simulation freezes after the victory")
++	eq(sim.time_ms(), frozen_ms)
++	eq(sim.state_hash(), frozen_hash)
++	sim.set_move(Vector2(1, 0))
++	sim.command_attack(-1)
++	sim.step()
++	eq(sim.state_hash(), frozen_hash, "commands are ignored once the match is frozen")
++
++
++func test_destroying_the_blue_crystal_loses_and_freezes_the_match() -> void:
++	var sim = _new_sim(62)
++	var blue_crystal: Dictionary = _structure(sim, TEAM_BLUE, KIND_CRYSTAL)
++	_internal_entity(sim, blue_crystal["id"])["hp"] = 0
++	sim.step()
++	eq(sim.outcome(), &"red", "destroying the blue crystal wins for red")
++	eq(sim.hero_state()["can_act"], false)
++	var frozen_hash: int = sim.state_hash()
++	_step_many(sim, 10)
++	eq(sim.state_hash(), frozen_hash)
++	eq(sim.tick_count(), 1)
++
++
++func _red_structure_id(sim, kind: StringName) -> int:
++	for structure in sim.structures(TEAM_RED):
++		if structure["kind"] == kind:
++			return structure["id"]
++	return -1
++
++
++func _alive_entity(sim, entity_id: int) -> bool:
++	var entity := _find_entity(sim, entity_id)
++	return not entity.is_empty() and bool(entity["alive"])
++
++
++## Bot using only the frozen public command API (no test seam): rush the red crystal
++## (the red tower cannot reach the crystal's attack spot) and destroy it. The view
++## layer sends exactly these commands from the stick and the attack button.
++func _drive_hero_at_objective(sim, crystal_id: int) -> void:
++	if not bool(sim.hero_state()["alive"]):
++		return
++	if not _alive_entity(sim, crystal_id):
++		return
++	var hero_pos: Vector2 = sim.hero_state()["pos"]
++	if absf(hero_pos.x - 26.0) <= 2.1:
++		sim.command_attack(crystal_id)
++	else:
++		sim.set_move(Vector2(1.0, 0.0))
++
++
++func test_a_full_match_can_be_won_with_plain_commands() -> void:
++	var sim = _new_sim(99)
++	var crystal_id: int = _red_structure_id(sim, KIND_CRYSTAL)
++	var ticks := 0
++	while sim.outcome() == &"" and ticks < 6000:
++		_drive_hero_at_objective(sim, crystal_id)
++		sim.step()
++		ticks += 1
++	print("[moba_sim] player-bot win: outcome=", sim.outcome(), " ticks=", ticks,
++			" time_ms=", sim.time_ms(), " blue_crystal_hp=",
++			_structure(sim, TEAM_BLUE, KIND_CRYSTAL)["hp"])
++	eq(sim.outcome(), &"blue", "a player who pushes the lane can win the match")
++	eq(sim.tick_count(), ticks)
++	ok(ticks < 6000, "the match finishes in under 200 s of match time (%d ticks)" % ticks)
++	var red_crystal: Dictionary = _structure(sim, TEAM_RED, KIND_CRYSTAL)
++	eq(red_crystal["alive"], false)
++	eq(red_crystal["hp"], 0)
++	eq(red_crystal["anim"], &"dead")
++	var blue_crystal: Dictionary = _structure(sim, TEAM_BLUE, KIND_CRYSTAL)
++	eq(blue_crystal["alive"], true, "the player wins before the AI takes the blue crystal")
++	ok(int(blue_crystal["hp"]) > 0)
++	eq(sim.hero_state()["can_act"], false)
++	var frozen_hash: int = sim.state_hash()
++	_step_many(sim, 10)
++	eq(sim.state_hash(), frozen_hash, "the finished match stays frozen")
++
+diff --git a/tests/moba_sim_rules_test.gd.uid b/tests/moba_sim_rules_test.gd.uid
+new file mode 100644
+index 00000000..f5873009
+--- /dev/null
++++ b/tests/moba_sim_rules_test.gd.uid
+@@ -0,0 +1 @@
++uid://vkii42iv5off
+diff --git a/tests/moba_view_hud_test.gd b/tests/moba_view_hud_test.gd
+new file mode 100644
+index 00000000..419653f7
+--- /dev/null
++++ b/tests/moba_view_hud_test.gd
+@@ -0,0 +1,145 @@
++extends TestCase
++## HUD numbers, original result wording and node-stability of the arena HUD.
++## The HUD is fed plain snapshot dictionaries, so these cases need no match.
++
++const HUD := preload("res://scripts/moba/present/moba_hud.gd")
++const VIEW_MAP := preload("res://scripts/moba/present/moba_view_map.gd")
++const LAYOUT_WIDTH := 1280.0
++
++var _layer: CanvasLayer
++
++
++func _hud() -> Node:
++	var hud: Node = HUD.new()
++	add_child(hud)
++	_layer = CanvasLayer.new()
++	add_child(_layer)
++	hud.build(_layer)
++	hud.layout(LAYOUT_WIDTH)
++	return hud
++
++
++func _snapshot(cyan_hp: float = VIEW_MAP.CRYSTAL_HP, red_hp: float = VIEW_MAP.CRYSTAL_HP) -> Dictionary:
++	return {
++		"outcome": &"",
++		"wave_index": 2,
++		"next_wave_ms": 12500,
++		"blue": {"crystal_hp": cyan_hp, "crystal_max": VIEW_MAP.CRYSTAL_HP},
++		"red": {"crystal_hp": red_hp, "crystal_max": VIEW_MAP.CRYSTAL_HP},
++		"hero": {"hp": 420.0, "max_hp": VIEW_MAP.HERO_HP, "alive": true, "respawn_ms": 0},
++	}
++
++
++func test_crystal_and_hero_bars_follow_the_snapshot() -> void:
++	var hud := _hud()
++	hud.apply(_snapshot(1200.0, 600.0))
++	almost(float(hud.blue_crystal_bar["ratio"]), 0.5, 0.0001, "blue crystal half health")
++	almost(float(hud.red_crystal_bar["ratio"]), 0.25, 0.0001, "red crystal quarter health")
++	eq(hud.blue_crystal_bar["label"].text, "灰卫水晶 1200 / 2400")
++	eq(hud.red_crystal_bar["label"].text, "锈誓水晶 600 / 2400")
++	almost(hud.hero_ratio(), 0.7, 0.0001)
++	eq(hud.hero_bar["label"].text, "余烬骑士 420 / 600")
++	# The bar rectangle width is what the player reads; it must match the ratio.
++	var inner: float = float(hud.blue_crystal_bar["width"]) - 4.0
++	almost(float(hud.blue_crystal_bar["fill"].size.x), inner * 0.5, 0.001)
++	hud.queue_free()
++
++
++func test_wave_clock_text_uses_sim_milliseconds() -> void:
++	eq(HUD.wave_text(0, 5000), "首波 5.0s")
++	eq(HUD.wave_text(2, 12500), "第 2 波 · 下一波 12.5s")
++	eq(HUD.wave_text(7, 0), "第 7 波 · 下一波 0.0s")
++	eq(HUD.clock_text(59999), "60.0s")
++	var hud := _hud()
++	hud.apply(_snapshot())
++	eq(hud.wave_label.text, "第 2 波 · 下一波 12.5s")
++	hud.queue_free()
++
++
++func test_death_shows_the_respawn_countdown() -> void:
++	var hud := _hud()
++	var snapshot := _snapshot()
++	eq(hud.respawn_label.visible, false, "no death banner while alive")
++	snapshot["hero"] = {"hp": 0.0, "max_hp": VIEW_MAP.HERO_HP, "alive": false, "respawn_ms": 5400}
++	hud.apply(snapshot)
++	ok(hud.respawn_label.visible)
++	eq(hud.respawn_label.text, "余烬骑士阵亡 · 5.4s 后复活")
++	hud.apply(_snapshot())
++	eq(hud.respawn_label.visible, false, "the banner clears on respawn")
++	hud.queue_free()
++
++
++func test_result_banner_uses_original_team_wording() -> void:
++	eq(HUD.result_text(&"blue"), "灰卫攻破锈誓水晶")
++	eq(HUD.result_text(&"red"), "锈誓攻破灰卫水晶")
++	eq(HUD.result_text(&""), "")
++	var hud := _hud()
++	eq(hud.result_panel.visible, false, "no banner before the outcome")
++	var snapshot := _snapshot()
++	snapshot["outcome"] = &"blue"
++	hud.apply(snapshot)
++	ok(hud.result_panel.visible)
++	eq(hud.result_label.text, "灰卫攻破锈誓水晶")
++	eq(hud.result_hint.text, "R 重开 · Esc 返回")
++	snapshot["outcome"] = &"red"
++	hud.apply(snapshot)
++	eq(hud.result_label.text, "锈誓攻破灰卫水晶")
++	snapshot["outcome"] = &""
++	hud.apply(snapshot)
++	eq(hud.result_panel.visible, false, "a restart snapshot hides the banner")
++	hud.queue_free()
++
++
++func test_layout_keeps_crystals_left_and_right_of_the_centre() -> void:
++	var hud := _hud()
++	var centre := LAYOUT_WIDTH * 0.5
++	ok(hud.blue_crystal_bar["holder"].position.x < centre)
++	ok(hud.red_crystal_bar["holder"].position.x > centre)
++	ok(hud.blue_crystal_bar["holder"].position.y < 120.0, "crystal bars sit at the top")
++	ok(hud.hero_bar["holder"].position.y > 500.0, "hero bar sits at the bottom")
++	hud.layout(960.0)
++	ok(hud.red_crystal_bar["holder"].position.x + float(hud.red_crystal_bar["width"]) <= 960.0,
++			"narrow windows keep the red bar on screen")
++	hud.queue_free()
++
++
++func test_repeated_updates_do_not_create_nodes() -> void:
++	var hud := _hud()
++	var before := _node_count(_layer)
++	for i in 40:
++		hud.apply(_snapshot(VIEW_MAP.CRYSTAL_HP - float(i) * 10.0, VIEW_MAP.CRYSTAL_HP))
++		hud.layout(LAYOUT_WIDTH)
++	eq(_node_count(_layer), before, "apply()/layout() only move existing nodes")
++	hud.reset()
++	var snapshot := _snapshot()
++	snapshot["outcome"] = &"blue"
++	hud.apply(snapshot)
++	hud.reset()
++	eq(hud.result_panel.visible, false)
++	eq(hud.result_label.text, "")
++	eq(_node_count(_layer), before, "reset() never rebuilds the HUD tree")
++	hud.queue_free()
++
++
++func test_enemy_hero_bar_is_optional_and_follows_the_snapshot() -> void:
++	var hud := _hud()
++	eq(hud.enemy_bar["holder"].visible, false, "no enemy bar while the sim has one hero")
++	var snapshot := _snapshot()
++	snapshot["enemy_hero"] = {"visible": true, "hp": 300.0, "max_hp": VIEW_MAP.HERO_HP, "alive": true}
++	hud.apply(snapshot)
++	eq(hud.enemy_bar["holder"].visible, true)
++	almost(float(hud.enemy_bar["ratio"]), 0.5, 0.0001)
++	eq(hud.enemy_bar["label"].text, "锈誓骑士 300 / 600")
++	snapshot["enemy_hero"] = {"visible": true, "hp": 0.0, "max_hp": VIEW_MAP.HERO_HP, "alive": false}
++	hud.apply(snapshot)
++	almost(float(hud.enemy_bar["ratio"]), 0.0, 0.0001)
++	hud.reset()
++	eq(hud.enemy_bar["holder"].visible, false, "a restart hides the enemy bar again")
++	hud.queue_free()
++
++
++func _node_count(node: Node) -> int:
++	var total := 1
++	for child in node.get_children():
++		total += _node_count(child)
++	return total
+diff --git a/tests/moba_view_hud_test.gd.uid b/tests/moba_view_hud_test.gd.uid
+new file mode 100644
+index 00000000..d51fd262
+--- /dev/null
++++ b/tests/moba_view_hud_test.gd.uid
+@@ -0,0 +1 @@
++uid://diehgd1nrdebl
+diff --git a/tests/moba_view_map_test.gd b/tests/moba_view_map_test.gd
+new file mode 100644
+index 00000000..b8567a5f
+--- /dev/null
++++ b/tests/moba_view_map_test.gd
+@@ -0,0 +1,76 @@
++extends TestCase
++## Lane <-> world mapping of the sim-driven arena presentation. The render
++## scene must place every sim entity where SPIKE_MAP already puts lane
++## coordinates, and the structures must sit at the sim's tower / crystal lane x.
++
++const VIEW_MAP := preload("res://scripts/moba/present/moba_view_map.gd")
++const SPIKE_MAP := preload("res://scripts/moba/spike/spike_map.gd")
++
++
++func test_lane_and_world_convert_through_the_map_convention() -> void:
++	var points := [
++		Vector2(-28.0, 0.0), Vector2(0.0, 0.0), Vector2(16.0, 0.0),
++		Vector2(26.0, 0.0), Vector2(-11.5, 1.7), Vector2(3.25, -2.0),
++	]
++	for lane: Vector2 in points:
++		var world := VIEW_MAP.lane_to_world(lane)
++		eq(world, SPIKE_MAP.lane_to_world(lane.x, lane.y), "same mapping as the printed map")
++		var back := VIEW_MAP.world_to_lane(world)
++		almost(back.x, lane.x, 0.0001)
++		almost(back.y, lane.y, 0.0001)
++
++
++func test_lane_directions_become_world_headings() -> void:
++	var forward := VIEW_MAP.lane_dir_to_world(Vector2(1.0, 0.0))
++	almost(forward.length(), 1.0, 0.0001)
++	almost(forward.y, 0.0, 0.0001)
++	eq(VIEW_MAP.yaw_for_facing(1), VIEW_MAP.yaw_for_lane_dir(Vector2(1.0, 0.0)))
++	eq(VIEW_MAP.yaw_for_facing(-1), VIEW_MAP.yaw_for_lane_dir(Vector2(-1.0, 0.0)))
++	almost(VIEW_MAP.yaw_for_facing(1), -PI * 0.25, 0.0001, "+x lane points up-right on screen")
++	almost(VIEW_MAP.yaw_for_facing(-1), PI * 0.75, 0.0001)
++	# The knight rig faces -Z at yaw 0, so the forward yaw must match that model
++	# convention: facing -Z is yaw 0.
++	var straight := VIEW_MAP.yaw_for_world_dir(Vector3(0.0, 0.0, -1.0))
++	almost(straight, 0.0, 0.0001)
++	almost(VIEW_MAP.yaw_for_world_dir(Vector3(-1.0, 0.0, 0.0)), PI * 0.5, 0.0001)
++
++
++func test_structures_sit_at_the_simulated_lane_coordinates() -> void:
++	eq(VIEW_MAP.structure_x(&"tower"), 16.0)
++	eq(VIEW_MAP.structure_x(&"crystal"), 26.0)
++	eq(VIEW_MAP.structure_hp(&"tower"), 1200.0)
++	eq(VIEW_MAP.structure_hp(&"crystal"), 2400.0)
++	for team in [VIEW_MAP.TEAM_BLUE, VIEW_MAP.TEAM_RED]:
++		for kind: StringName in [&"tower", &"crystal"]:
++			var lane := VIEW_MAP.structure_lane(kind, team)
++			var world := VIEW_MAP.structure_world(kind, team)
++			# Lane x must equal the simulation's structure x; the sideways offset
++			# is presentation only (keeps the walkable centre line clear).
++			eq(absf(lane.x), VIEW_MAP.structure_x(kind))
++			almost(absf(VIEW_MAP.world_to_lane(world).x), VIEW_MAP.structure_x(kind), 0.0001)
++			eq(signf(VIEW_MAP.world_to_lane(world).x), -1.0 if team == VIEW_MAP.TEAM_BLUE else 1.0)
++	# Blue and red structures mirror across the lane centre line.
++	eq(VIEW_MAP.structure_lane(&"tower", 0), -VIEW_MAP.structure_lane(&"tower", 1))
++	eq(VIEW_MAP.structure_lane(&"crystal", 0), -VIEW_MAP.structure_lane(&"crystal", 1))
++	# Both kinds are pushed beside the lane so a unit on the centre line does
++	# not clip through the plinth.
++	ok(absf(VIEW_MAP.structure_lane(&"tower", 0).y) > 2.0)
++	ok(absf(VIEW_MAP.structure_lane(&"crystal", 0).y) > 2.0)
++
++
++func test_team_helpers_are_original_rustgrave_names() -> void:
++	eq(VIEW_MAP.team_name(VIEW_MAP.TEAM_BLUE), "灰卫")
++	eq(VIEW_MAP.team_name(VIEW_MAP.TEAM_RED), "锈誓")
++	eq(VIEW_MAP.enemy_team(VIEW_MAP.TEAM_BLUE), VIEW_MAP.TEAM_RED)
++	eq(VIEW_MAP.enemy_team(VIEW_MAP.TEAM_RED), VIEW_MAP.TEAM_BLUE)
++	eq(VIEW_MAP.push_direction(VIEW_MAP.TEAM_BLUE), 1.0)
++	eq(VIEW_MAP.push_direction(VIEW_MAP.TEAM_RED), -1.0)
++
++
++func test_contract_constants_match_the_frozen_sim_rules() -> void:
++	eq(VIEW_MAP.HERO_HP, 600.0)
++	eq(VIEW_MAP.HERO_SPEED, 4.5)
++	eq(VIEW_MAP.HERO_RESPAWN_S, 6.0)
++	eq(VIEW_MAP.TOWER_HP, 1200.0)
++	eq(VIEW_MAP.CRYSTAL_HP, 2400.0)
++	eq(VIEW_MAP.BASE_LANE_X, 28.0)
+diff --git a/tests/moba_view_map_test.gd.uid b/tests/moba_view_map_test.gd.uid
+new file mode 100644
+index 00000000..5ec112b8
+--- /dev/null
++++ b/tests/moba_view_map_test.gd.uid
+@@ -0,0 +1 @@
++uid://b4r3mrkvhpv2u
+diff --git a/tests/moba_view_match_test.gd b/tests/moba_view_match_test.gd
+new file mode 100644
+index 00000000..4387b198
+--- /dev/null
++++ b/tests/moba_view_match_test.gd
+@@ -0,0 +1,244 @@
++extends TestCase
++## Binding of the real RenderSpike scene to MobaSim: the view pulls entity
++## positions and HUD numbers from the simulation, waves arrive through
++## entities(), and a restart clears every view of the previous match.
++##
++## The whole case is skipped (with one green assertion) until
++## scripts/moba/sim/moba_sim.gd exists, so the view layer can be checked while
++## the simulation is still being written in parallel.
++
++const Spike := preload("res://scripts/moba/spike/render_spike.gd")
++const VIEW_MAP := preload("res://scripts/moba/present/moba_view_map.gd")
++const RUN := preload("res://scripts/moba/moba_run.gd")
++const SIM_PATH := "res://scripts/moba/sim/moba_sim.gd"
++
++var _old_hold := false
++var _old_shake := 1.0
++
++
++func setup() -> void:
++	_old_hold = WorldClock.menu_hold
++	_old_shake = Settings.shake_scale
++	RUN.abandon()
++	Director._fading = false
++	Director._queued_fade_path = ""
++	Director.last_fade_target = ""
++	Settings.set_shake_scale(1.0, false)
++
++
++func teardown() -> void:
++	RUN.abandon()
++	Settings.set_shake_scale(_old_shake, false)
++	WorldClock.menu_hold = _old_hold
++	Director._fading = false
++	Director._queued_fade_path = ""
++
++
++func _spike():
++	var spike = Spike.new()
++	add_child(spike)
++	await flush(2)
++	spike.set_process(false)
++	return spike
++
++
++func _hero_entity(sim) -> Dictionary:
++	var hero_id: int = sim.hero_id()
++	for raw in sim.entities():
++		if raw is Dictionary and int(raw.get("id", -1)) == hero_id:
++			return raw
++	return {}
++
++
++func test_render_spike_wires_the_simulation_into_the_views() -> void:
++	if not ResourceLoader.exists(SIM_PATH):
++		ok(true, "MobaSim not installed yet; binding check deferred")
++		return
++	var spike = await _spike()
++	ok(spike.sim != null, "the scene builds a MobaSim instance")
++	eq(spike._structures.size(), 4, "two towers and two crystals are built from the contract")
++	eq(spike._hud.blue_crystal_bar["ratio"], 1.0)
++	eq(spike._hud.red_crystal_bar["ratio"], 1.0)
++	almost(spike._hud.hero_bar["ratio"], 1.0, 0.001)
++	var hero := _hero_entity(spike.sim)
++	ok(not hero.is_empty(), "the player hero is an entity of the simulation")
++	eq(StringName(hero.get("kind", &"")), &"hero")
++	spike.queue_free()
++	await flush(2)
++	ok(not RUN.active(), "freeing the arena detaches its session")
++
++
++func test_hero_view_follows_the_simulated_lane_position() -> void:
++	if not ResourceLoader.exists(SIM_PATH):
++		ok(true, "MobaSim not installed yet; binding check deferred")
++		return
++	var spike = await _spike()
++	spike.step_sim(6)
++	spike.sync_now(1.0)
++	var hero := _hero_entity(spike.sim)
++	ok(not hero.is_empty())
++	var expected := VIEW_MAP.lane_to_world(Vector2(hero["pos"]))
++	almost(spike.hero.global_position.x, expected.x, 0.05, "the knight stands where the sim says")
++	almost(spike.hero.global_position.z, expected.z, 0.05)
++	var hp := float(hero.get("hp", 0.0))
++	almost(float(spike._hud.hero_bar["ratio"]), hp / VIEW_MAP.HERO_HP, 0.01)
++	# The HUD hero text is the same number the sim publishes.
++	ok(spike._hud.hero_bar["label"].text.begins_with("余烬骑士"))
++	spike.queue_free()
++	await flush(2)
++
++
++func test_waves_arrive_through_sim_entities() -> void:
++	if not ResourceLoader.exists(SIM_PATH):
++		ok(true, "MobaSim not installed yet; binding check deferred")
++		return
++	var spike = await _spike()
++	eq(spike._unit_pool.active_count(), 0, "no lane minions before the first wave")
++	spike.step_sim(170)
++	ok(int(spike.sim.wave_index()) >= 1, "the first wave has been queued by the sim")
++	var live_minions := 0
++	for raw in spike.sim.entities():
++		if raw is Dictionary and StringName(raw.get("kind", &"")) == &"minion":
++			live_minions += 1
++	ok(live_minions > 0, "the sim spawned lane minions")
++	eq(spike._unit_pool.active_count(), live_minions, "every sim minion has exactly one view")
++	# Spot-check that a wave minion's view sits on the mapped lane position.
++	for raw in spike.sim.entities():
++		if not (raw is Dictionary) or StringName(raw.get("kind", &"")) != &"minion":
++			continue
++		var entity: Dictionary = raw
++		var view = spike._unit_pool.view_for(int(entity["id"]))
++		ok(view != null)
++		if view != null:
++			var expected := VIEW_MAP.lane_to_world(Vector2(entity["pos"]))
++			almost(view.global_position.x, expected.x, 0.01)
++			almost(view.global_position.z, expected.z, 0.01)
++		break
++	ok(spike._hud.wave_label.text.contains("第") or spike._hud.wave_label.text.contains("首波"),
++			"the wave clock is driven by wave_index()/next_wave_ms()")
++	spike.queue_free()
++	await flush(2)
++
++
++func test_result_banner_and_restart_clear_the_previous_match() -> void:
++	if not ResourceLoader.exists(SIM_PATH):
++		ok(true, "MobaSim not installed yet; binding check deferred")
++		return
++	var spike = await _spike()
++	spike.step_sim(170)
++	ok(spike._unit_pool.active_count() > 0, "a match in progress has lane minions")
++	# Test seam: the outcome banner itself is exercised without playing out a
++	# whole match (the frozen sim has no "force win" command).
++	spike._note_outcome(&"blue")
++	spike.sync_now(0.0)
++	ok(spike._hud.result_panel.visible, "the result banner appears on an outcome")
++	eq(spike._hud.result_label.text, "灰卫攻破锈誓水晶")
++	eq(spike._hud.result_hint.text, "R 重开 · Esc 返回")
++	var seed_before: int = spike._match_seed
++	spike.restart_match()
++	eq(spike._match_seed, seed_before + 1, "a rematch records the next seed")
++	eq(spike._unit_pool.active_count(), 0, "restart clears every unit view")
++	await flush(2)
++	eq(spike._unit_pool.pool_children(), 0, "restart frees the pooled minion nodes too")
++	eq(spike._hud.result_panel.visible, false, "restart hides the result banner")
++	eq(spike._hud.red_crystal_bar["ratio"], 1.0, "both crystals are restored")
++	eq(spike._hud.blue_crystal_bar["ratio"], 1.0)
++	eq(spike._hud.result_label.text, "")
++	# Hero is back on the blue spawn of the fresh simulation.
++	spike.sync_now(1.0)
++	var spawn := VIEW_MAP.lane_to_world(Vector2(-VIEW_MAP.BASE_LANE_X, 0.0))
++	almost(spike.hero.global_position.x, spawn.x, 0.01)
++	almost(spike.hero.global_position.z, spawn.z, 0.01)
++	spike.queue_free()
++	await flush(2)
++
++
++func test_stepping_the_match_creates_no_nodes_in_steady_state() -> void:
++	if not ResourceLoader.exists(SIM_PATH):
++		ok(true, "MobaSim not installed yet; binding check deferred")
++		return
++	var spike = await _spike()
++	spike.step_sim(30)
++	var world_children: int = spike.stage.world.get_child_count()
++	var hud_before := _node_count(spike._hud.root)
++	spike.step_sim(60)
++	eq(spike.stage.world.get_child_count(), world_children,
++			"stepping before the first wave adds no world nodes")
++	eq(_node_count(spike._hud.root), hud_before, "the HUD only updates existing nodes")
++	spike.queue_free()
++	await flush(2)
++
++
++func test_player_input_becomes_sim_commands() -> void:
++	if not ResourceLoader.exists(SIM_PATH):
++		ok(true, "MobaSim not installed yet; binding check deferred")
++		return
++	var spike = await _spike()
++	var before := _hero_entity(spike.sim)
++	Input.action_press("move_right")
++	spike._move_hero(0.1)
++	Input.action_release("move_right")
++	spike.step_sim(6)
++	var after := _hero_entity(spike.sim)
++	ok(float(after["pos"].x) > float(before["pos"].x), "A/D drive set_move on the simulation")
++	# Attack input locks a sim attack command and plays the knight swing.
++	var attack := InputEventAction.new()
++	attack.action = &"attack"
++	attack.pressed = true
++	spike._unhandled_input(attack)
++	ok(spike.hero.is_attacking(), "the attack action starts the visual swing")
++	spike.step_sim(3)
++	spike.queue_free()
++	await flush(2)
++
++
++func test_death_blocks_movement_and_hud_shows_the_countdown() -> void:
++	if not ResourceLoader.exists(SIM_PATH):
++		ok(true, "MobaSim not installed yet; binding check deferred")
++		return
++	var spike = await _spike()
++	# Push into the enemy tower's range and stand still until the tower and the
++	# red wave kill the hero (real simulation, no test seam).
++	var died := false
++	for i in 1200:
++		spike.sim.set_move(Vector2(1.0, 0.0) if i < 320 else Vector2.ZERO)
++		spike.sim.step()
++		if i % 15 == 0 and not bool(spike.sim.hero_state()["alive"]):
++			died = true
++			break
++	ok(died, "standing under the enemy tower eventually kills the hero")
++	spike.sync_now(0.1)
++	ok(spike._hero_dead, "the view knows the hero is down")
++	ok(spike._hud.respawn_label.visible, "the respawn countdown is on screen")
++	ok(spike._hud.respawn_label.text.contains("后复活"))
++	var before: Vector3 = spike.hero.global_position
++	Input.action_press("move_right")
++	spike._move_hero(0.5)
++	eq(spike.hero.global_position, before, "a dead hero cannot be moved")
++	Input.action_release("move_right")
++	spike.queue_free()
++	await flush(2)
++
++
++func test_r_key_restarts_after_the_outcome_banner_shows() -> void:
++	if not ResourceLoader.exists(SIM_PATH):
++		ok(true, "MobaSim not installed yet; binding check deferred")
++		return
++	var spike = await _spike()
++	spike.step_sim(30)
++	spike._note_outcome(&"blue")
++	spike.sync_now(0.0)
++	ok(spike._hud.result_panel.visible)
++	ok(spike._handle_key(KEY_R), "R is routed to the restart")
++	eq(spike._hud.result_panel.visible, false, "the rematch clears the result banner")
++	eq(int(spike._restart_count), 1)
++	eq(spike.sim.tick_count(), 0, "the simulation restarted")
++	spike.queue_free()
++	await flush(2)
++
++
++func _node_count(node: Node) -> int:
++	var total := 1
++	for child in node.get_children():
++		total += _node_count(child)
++	return total
+diff --git a/tests/moba_view_match_test.gd.uid b/tests/moba_view_match_test.gd.uid
+new file mode 100644
+index 00000000..ee45fa65
+--- /dev/null
++++ b/tests/moba_view_match_test.gd.uid
+@@ -0,0 +1 @@
++uid://dulxtu0cwxdtt
+diff --git a/tests/moba_view_pool_test.gd b/tests/moba_view_pool_test.gd
+new file mode 100644
+index 00000000..52aee02e
+--- /dev/null
++++ b/tests/moba_view_pool_test.gd
+@@ -0,0 +1,124 @@
++extends TestCase
++## Sim entity -> pooled minion view: world mapping, anim state, death fade and
++## the guarantee that the lane never allocates a node per frame.
++
++const UNIT_POOL := preload("res://scripts/moba/present/moba_unit_pool.gd")
++const IMPACT_POOL := preload("res://scripts/moba/present/moba_impact_pool.gd")
++const VIEW_MAP := preload("res://scripts/moba/present/moba_view_map.gd")
++
++const STEP := 1.0 / 30.0
++
++
++func _minion(id: int, team: int, lane_x: float, anim: StringName = &"run", alive: bool = true) -> Dictionary:
++	return {
++		"id": id, "team": team, "kind": &"minion", "pos": Vector2(lane_x, 0.0),
++		"hp": 300.0 if alive else 0.0, "max_hp": 300.0, "facing": 1,
++		"anim": anim, "attack_t": 0.0, "alive": alive,
++	}
++
++
++func _pool():
++	var pool = UNIT_POOL.new()
++	add_child(pool)
++	return pool
++
++
++func test_entities_appear_at_the_mapped_world_position() -> void:
++	var pool = _pool()
++	pool.sync([_minion(3, 0, -3.0), _minion(9, 1, 4.0, &"idle")], STEP)
++	eq(pool.active_count(), 2)
++	var blue: Variant = pool.view_for(3)
++	var red: Variant = pool.view_for(9)
++	ok(blue != null and red != null)
++	var blue_world := VIEW_MAP.lane_to_world(Vector2(-3.0, 0.0))
++	almost(blue.global_position.x, blue_world.x, 0.0001, "view x follows the lane mapping")
++	almost(blue.global_position.z, blue_world.z, 0.0001)
++	almost(blue.global_position.y, 0.0, 0.0001)
++	eq(blue.team, 0)
++	eq(red.team, 1)
++	eq(StringName(blue._anim), &"run")
++	eq(StringName(red._anim), &"idle")
++	almost(blue.visual.rotation.y, VIEW_MAP.yaw_for_facing(1), 0.0001)
++	pool.queue_free()
++
++
++func test_pool_reuses_views_and_never_grows_while_ids_are_stable() -> void:
++	var pool = _pool()
++	var entities := [_minion(3, 0, -2.0), _minion(4, 0, -1.0), _minion(9, 1, 2.0)]
++	pool.sync(entities, STEP)
++	var created: int = pool.created_count
++	var children: int = pool.pool_children()
++	eq(created, 3)
++	for i in 60:
++		entities[0]["pos"] = Vector2(-2.0 + float(i) * 0.05, 0.0)
++		pool.sync(entities, STEP)
++	eq(pool.created_count, created, "no minion node is created after the first sync")
++	eq(pool.pool_children(), children, "the pool scene subtree does not grow")
++	eq(pool.active_count(), 3)
++	pool.queue_free()
++
++
++func test_despawned_entities_fade_out_and_are_recycled() -> void:
++	var pool = _pool()
++	pool.sync([_minion(3, 0, -2.0), _minion(4, 0, -1.0)], STEP)
++	eq(pool.pool_children(), 2)
++	# Entity 4 dies: the view plays the death fade while still tracked.
++	var dead := _minion(4, 0, -1.0, &"dead", false)
++	for i in 20:
++		pool.sync([_minion(3, 0, -2.0), dead], STEP * 2.0)
++	eq(pool.active_count(), 2, "a dead entity still has its view until it is removed")
++	# The sim then removes the minion from entities(): return the view to the pool.
++	pool.sync([_minion(3, 0, -2.0)], STEP)
++	eq(pool.active_count(), 1)
++	eq(pool.retiring_count(), 0, "the finished death fade is recycled at once")
++	eq(pool.free_count(), 1)
++	eq(pool.pool_children(), 2, "recycling keeps the node, it is just hidden")
++	# A later minion reuses the retired view instead of creating one.
++	pool.sync([_minion(3, 0, -2.0), _minion(6, 0, -0.5)], STEP)
++	eq(pool.created_count, 2, "the pooled view served the new entity")
++	eq(pool.active_count(), 2)
++	eq(pool.free_count(), 0)
++	pool.queue_free()
++
++
++func test_hit_flash_is_transient_and_cleared_on_reset() -> void:
++	var pool = _pool()
++	pool.sync([_minion(3, 0, 0.0)], STEP)
++	var view: Variant = pool.view_for(3)
++	pool.flash(3)
++	ok(view._parts[0].material_overlay != null, "the hit flash paints the unit white")
++	pool.sync([_minion(3, 0, 0.0)], 0.2)
++	ok(view._parts[0].material_overlay == null, "the flash ends on its own")
++	pool.flash(3)
++	view.retire()
++	pool.sync([], STEP)
++	eq(pool.active_count(), 0)
++	eq(pool.retiring_count(), 1, "a retired view fades before it is recycled")
++	pool.queue_free()
++
++
++func test_silhouette_variant_is_deterministic_per_id() -> void:
++	eq(UNIT_POOL.variant_of(_minion(3, 0, 0.0)), "0:0")
++	eq(UNIT_POOL.variant_of(_minion(5, 0, 0.0)), "0:1")
++	eq(UNIT_POOL.variant_of(_minion(9, 1, 0.0)), "1:0")
++	eq(UNIT_POOL.anim_of({"anim": "run"}), &"run")
++	eq(UNIT_POOL.anim_of({"anim": &"attack"}), &"attack")
++	eq(UNIT_POOL.lane_of({"pos": Vector2(3.5, -1.25)}), Vector2(3.5, -1.25))
++
++
++func test_impact_pool_recycles_a_fixed_ring_set() -> void:
++	var pool = IMPACT_POOL.new()
++	add_child(pool)
++	var children: int = pool.get_child_count()
++	eq(children, IMPACT_POOL.POOL_SIZE)
++	for i in 20:
++		pool.spawn(Vector3(float(i), 0.0, 0.0), 1.0)
++	eq(pool.active_count(), IMPACT_POOL.POOL_SIZE, "spawning never exceeds the pool")
++	pool.advance(0.3)
++	eq(pool.active_count(), 0)
++	eq(pool.idle_count(), IMPACT_POOL.POOL_SIZE)
++	for i in 5:
++		pool.spawn(Vector3.ZERO, 0.5)
++	eq(pool.active_count(), 5)
++	eq(pool.get_child_count(), children, "impact sparks never allocate nodes after warm-up")
++	pool.queue_free()
+diff --git a/tests/moba_view_pool_test.gd.uid b/tests/moba_view_pool_test.gd.uid
+new file mode 100644
+index 00000000..3aef8ee9
+--- /dev/null
++++ b/tests/moba_view_pool_test.gd.uid
+@@ -0,0 +1 @@
++uid://ie8rqtryujmc
+diff --git a/tests/moba_view_structure_test.gd b/tests/moba_view_structure_test.gd
+new file mode 100644
+index 00000000..8353f8ce
+--- /dev/null
++++ b/tests/moba_view_structure_test.gd
+@@ -0,0 +1,98 @@
++extends TestCase
++## Tower / crystal view: health bar, hit flash, destruction animation, restart
++## reset, and no node churn while animating.
++
++const STRUCTURE := preload("res://scripts/moba/present/moba_structure_view.gd")
++const VIEW_MAP := preload("res://scripts/moba/present/moba_view_map.gd")
++
++
++func _structure(kind: StringName, team: int):
++	var view = STRUCTURE.new()
++	view.setup(kind, team)
++	add_child(view)
++	return view
++
++
++func test_towers_and_crystals_start_full_and_show_their_health() -> void:
++	for kind: StringName in [&"tower", &"crystal"]:
++		var view = _structure(kind, 0)
++		eq(view.max_hp, VIEW_MAP.structure_hp(kind))
++		eq(view.bar_ratio(), 1.0)
++		almost(view.bar_fill_width(), 1.0, 0.0001, "full health fills the floating bar")
++		ok(view._bar_root.visible)
++		view.apply(VIEW_MAP.structure_hp(kind) * 0.5, VIEW_MAP.structure_hp(kind), true)
++		almost(view.bar_ratio(), 0.5, 0.0001)
++		almost(view.bar_fill_width(), 0.5, 0.0001)
++		view.queue_free()
++
++
++func test_structure_positions_match_the_simulated_lane_x() -> void:
++	for team in [VIEW_MAP.TEAM_BLUE, VIEW_MAP.TEAM_RED]:
++		for kind: StringName in [&"tower", &"crystal"]:
++			var view = _structure(kind, team)
++			view.global_position = VIEW_MAP.structure_world(kind, team)
++			var lane := VIEW_MAP.world_to_lane(view.global_position)
++			almost(absf(lane.x), VIEW_MAP.structure_x(kind), 0.0001)
++			view.queue_free()
++
++
++func test_destruction_collapses_the_tower_and_darkens_it() -> void:
++	var view = _structure(&"tower", 1)
++	view.apply(300.0, VIEW_MAP.TOWER_HP, true)
++	eq(view.destroyed, false)
++	view.apply(0.0, VIEW_MAP.TOWER_HP, false)
++	ok(view.destroyed, "zero health destroys the structure")
++	eq(view._bar_root.visible, false, "the health bar disappears")
++	eq(view._flame.visible, false, "the tower fire goes out")
++	eq(view._pool.visible, false, "the ground glow goes out")
++	view.advance(VIEW_MAP.HERO_RESPAWN_S * 0.5)
++	ok(absf(view._root.rotation.z) > 0.01, "the tower topples over")
++	view.queue_free()
++
++
++func test_crystal_destruction_sinks_the_glowing_gem() -> void:
++	var view = _structure(&"crystal", 0)
++	var gem_y: float = view._gem.position.y
++	view.apply(0.0, VIEW_MAP.CRYSTAL_HP, false)
++	ok(view.destroyed)
++	eq(view._gem.scale.x < 1.0, false, "the shrink happens over the collapse animation")
++	view.advance(1.0)
++	ok(view._gem.scale.x < 0.5, "the crystal gem shatters down into the plinth")
++	ok(view._gem.position.y < gem_y)
++	view.queue_free()
++
++
++func test_reset_state_restores_a_fresh_structure() -> void:
++	var view = _structure(&"tower", 0)
++	view.apply(0.0, VIEW_MAP.TOWER_HP, false)
++	view.advance(1.0)
++	view.reset_state()
++	eq(view.destroyed, false)
++	eq(view.bar_ratio(), 1.0)
++	eq(view._bar_root.visible, true)
++	eq(view._flame.visible, true)
++	eq(view._pool.visible, true)
++	almost(view._root.rotation.z, 0.0, 0.0001)
++	view.apply(600.0, VIEW_MAP.TOWER_HP, true)
++	almost(view.bar_ratio(), 0.5, 0.0001)
++	view.queue_free()
++
++
++func test_animating_never_adds_nodes() -> void:
++	var view = _structure(&"crystal", 1)
++	var before: int = _node_count(view)
++	for i in 120:
++		view.advance(1.0 / 30.0)
++	eq(_node_count(view), before, "advance() only animates the existing meshes")
++	view.apply(0.0, VIEW_MAP.CRYSTAL_HP, false)
++	for i in 60:
++		view.advance(1.0 / 30.0)
++	eq(_node_count(view), before, "the destruction animation adds no nodes either")
++	view.queue_free()
++
++
++func _node_count(node: Node) -> int:
++	var total := 1
++	for child in node.get_children():
++		total += _node_count(child)
++	return total
+diff --git a/tests/moba_view_structure_test.gd.uid b/tests/moba_view_structure_test.gd.uid
+new file mode 100644
+index 00000000..d21f477e
+--- /dev/null
++++ b/tests/moba_view_structure_test.gd.uid
+@@ -0,0 +1 @@
++uid://64p1sy2h7pkc
+-- 
+2.55.0.windows.3
+

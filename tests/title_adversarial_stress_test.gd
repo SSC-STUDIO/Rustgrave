@@ -206,7 +206,7 @@ func test_menu_shade_bounds_across_all_resolutions() -> void:
 
 
 ## 场景 3：FooterShade 与完整致谢文案及鼠标穿透验证
-func test_footer_shade_and_credits_adversarial() -> void:
+func test_footer_shade_without_credits_adversarial() -> void:
 	var title: TitleScreen = await _open_title()
 	var shade := title.find_child("FooterShade", true, false) as Control
 	ok(shade != null, "FooterShade 必须存在")
@@ -216,33 +216,16 @@ func test_footer_shade_and_credits_adversarial() -> void:
 
 	eq(shade.mouse_filter, Control.MOUSE_FILTER_IGNORE, "FooterShade mouse_filter 必须是 MOUSE_FILTER_IGNORE")
 
-	var credits := title.find_child("Credits", true, false) as Label
-	if credits == null:
-		var band := title.find_child("CreditBand", true, false)
-		if band != null and band.get_child_count() > 1:
-			credits = band.get_child(1) as Label
-	ok(credits != null, "Credits 标签必须存在")
-
-	if credits != null:
-		var hint := title.find_child("FooterHint", true, false) as Label
-		ok(hint != null, "FooterHint 标签必须存在")
-		var hint_rect := title.design_rect(hint) if hint != null else Rect2()
-		var credits_rect := title.design_rect(credits)
-		if hint != null:
-			ok(credits_rect.end.x < hint_rect.position.x,
-					"Credits 矩形右端停在页脚提示之前 (%.1f < %.1f)" % [credits_rect.end.x, hint_rect.position.x])
-
-		# 完整署名必须真的画出来，不能被 label 宽度或省略号截断。
-		var font := credits.get_theme_default_font()
-		if font != null:
-			var font_size := credits.get_theme_font_size("font_size")
-			var actual_text_w: float = font.get_string_size(credits.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
-			var text_end_x := credits_rect.position.x + actual_text_w
-			ok(actual_text_w <= credits.size.x - 2.0,
-					"完整致谢宽度落在 label 内，不会被省略号截断 (%.1f <= %.1f)" % [actual_text_w, credits.size.x - 2.0])
-			if hint != null:
-				ok(text_end_x < hint_rect.position.x,
-						"致谢实际字形终点停在页脚提示之前 (%.1f < %.1f)" % [text_end_x, hint_rect.position.x])
+	# 用户明确要求删除底部署名行：它不应再出现，页脚只保留提示。
+	var credits := title.find_child("Credits", true, false)
+	ok(credits == null, "底部署名行已删除（不再出现）")
+	var band := title.find_child("CreditBand", true, false)
+	ok(band != null, "页脚带仍然存在")
+	var hint := title.find_child("FooterHint", true, false) as Label
+	ok(hint != null, "FooterHint 标签必须存在")
+	if hint != null:
+		var hint_rect := title.design_rect(hint)
+		ok(TitleScreen.FOOTER_RECT.encloses(hint_rect), "页脚提示完整落在页脚带内")
 
 	# 对抗性测试：在 FooterShade 覆盖区域放置测试按钮，验证点击穿透不被阻拦
 	var test_btn := Button.new()

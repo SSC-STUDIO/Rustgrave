@@ -162,7 +162,7 @@ func test_every_variant_stays_inside_the_budget_with_the_new_elements() -> void:
 	for variant_id in _all_variants():
 		var world := _make_world(_state(variant_id))
 		await flush(4)
-		ok(world.light_count() <= TitleWorld.MAX_LIGHTS, "%s: 灯 %d <= 8" % [variant_id, world.light_count()])
+		ok(world.light_count() <= TitleWorld.MAX_LIGHTS, "%s: 灯 %d <= %d" % [variant_id, world.light_count(), TitleWorld.MAX_LIGHTS])
 		ok(world.node_count() <= 250, "%s: 节点 %d <= 250" % [variant_id, world.node_count()])
 		ok(world.node_count() <= 150, "%s: 新元素之后仍留有余量 (%d)" % [variant_id, world.node_count()])
 		eq(world.lantern_count(), 14, "%s: 十四盏可见吊灯（其中五盏带光池）" % variant_id)
@@ -622,7 +622,7 @@ func test_every_menu_row_has_a_short_footer_hint() -> void:
 		ok(hint != "", "%s 有说明" % String(id))
 		ok(hint.length() <= 24, "%s 的说明 <= 24 字 (%d)" % [String(id), hint.length()])
 		ok(TitleWorld.REACTIONS.has(id), "%s 在炉厅里有反应" % String(id))
-	eq(TitleScreen.hint_for(&"arena"), "3D 竞技场 · 炉城试演，移动与挥剑", "竞技场行的说明")
+	eq(TitleScreen.hint_for(&"arena"), "余烬竞技场 · 炉城演武，推塔与挥剑", "竞技场行的说明")
 	ok(TitleScreen.RECAP_HINT.length() <= 24, "回看余烬的说明 <= 24 字")
 	eq(TitleScreen.hint_for(&"no_such_row"), "", "不认识的 id 没有说明")
 	title.queue_free()
@@ -648,7 +648,7 @@ func test_the_footer_and_the_hall_follow_the_menu_focus() -> void:
 		eq(title.footer_hint_text(), expected, "页脚写的是 %s 这一行的说明" % String(ids[i]))
 		eq(world.last_reaction(), ids[i], "炉厅对 %s 有反应" % String(ids[i]))
 	menu.select(3, false)
-	ok(title.footer_hint_text().contains("3D"), "竞技场行：页脚说明3D场景试演")
+	ok(title.footer_hint_text().contains("炉城演武"), "竞技场行：页脚说明炉城演武")
 	title.queue_free()
 	await get_tree().process_frame
 

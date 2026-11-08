@@ -21,12 +21,12 @@ const PIXEL_CAMERA := preload("res://scripts/moba/view/pixel_camera.gd")
 const TOON_PART := preload("res://scripts/moba/view/toon_part.gd")
 const KIT := preload("res://scripts/moba/view/toon_kit.gd")
 const SPIKE_MAP := preload("res://scripts/moba/spike/spike_map.gd")
-const KNIGHT := preload("res://scripts/moba/view/low_poly_knight.gd")
 const MINION := preload("res://scripts/moba/view/spike_minion.gd")
 const RUN := preload("res://scripts/moba/moba_run.gd")
 const VIEW_MAP := preload("res://scripts/moba/present/moba_view_map.gd")
 const HUD := preload("res://scripts/moba/present/moba_hud.gd")
 const UNIT_POOL := preload("res://scripts/moba/present/moba_unit_pool.gd")
+const HERO_POOL := preload("res://scripts/moba/present/moba_hero_pool.gd")
 const IMPACT_POOL := preload("res://scripts/moba/present/moba_impact_pool.gd")
 const STRUCTURE_VIEW := preload("res://scripts/moba/present/moba_structure_view.gd")
 const FX := preload("res://scripts/moba/present/moba_unit_fx.gd")
@@ -42,31 +42,31 @@ const OUTLINE_TEXELS := 1.15
 const DITHER_STEPS: Array[float] = [0.0, 0.35, 0.7]
 const OUTLINE_MODES: Array[String] = ["外壳", "深度", "外壳+深度", "关"]
 const TEXT_COLOR := Color("#f2e8da")
-const MODE_NAME := "余烬竞技场 · 3D试演"
+const MODE_NAME := "余烬竞技场 · 炉城演武"
 const HELP_TEXT := "1 内部分辨率   2 铺满/16:9   3 纹素吸附   4 亚像素平移\n5 描边   6 抖动   7 调色板锁定   8 12帧动画   9 太阳阴影\n0 自动平移   M 压力测试   P 截图   H 隐藏调试帮助   F3 关闭调试"
 ## MobaSim runs at a fixed 30 Hz; the view accumulates real frame time into
 ## whole ticks and never feeds variable dt into the simulation.
 const STEP_SECONDS := 1.0 / 30.0
 const MAX_STEPS_PER_FRAME := 48
 const MATCH_SEED := 20261101
-const HERO_SMOOTHING := 24.0
-const HERO_DEATH_FADE := 0.7
 const HERO_ATTACK_RANGE := 2.2
 
 var stage: PIXEL_STAGE
 var camera: PIXEL_CAMERA
 var map: SPIKE_MAP
-var hero: KNIGHT
+## The player hero view (created by MobaHeroPool, kept for camera/input).
+var hero
 ## MobaSim instance (RefCounted); null until scripts/moba/sim lands, which the
 ## HUD reports instead of silently running a fake match.
 var sim: RefCounted = null
 
 var _sun: DirectionalLight3D
-## Hero plus the optional debug stress batch; untyped because their script
-## properties are read per unit.
+## Player hero plus the optional debug stress batch; untyped because their
+## script properties are read per unit.
 var _units: Array = []
 var _stress: Array = []
 var _unit_pool: Node3D
+var _hero_pool
 var _impact_pool: Node3D
 ## "team:kind" -> MobaStructureView
 var _structures: Dictionary = {}
@@ -114,17 +114,12 @@ var _args: Dictionary = {}
 ## Presentation state pulled from the simulation.
 var _hero_entity: Dictionary = {}
 var _hero_dead := false
-var _hero_fade := 1.0
-var _hero_parts: Array[MeshInstance3D] = []
-var _hero_flash_timer := 0.0
-var _hero_anim: StringName = &""
 var _hero_controllable := true
 var _hero_respawn_ms := 0
 var _prev_hp: Dictionary = {}
 var _outcome: StringName = &""
-## Every non-player hero the sim publishes (currently the red AI knight); the
-## player hero keeps its dedicated `hero` view and camera/input ownership.
-var _enemy_heroes: Dictionary = {}
+## HUD row for the enemy hero (the red AI knight; display data only, the view
+## itself lives in MobaHeroPool keyed by entity id like the player hero).
 var _enemy_display: Dictionary = {}
 
 ## Autopilot + tagged captures for the acceptance screenshots.
@@ -544,26 +539,23 @@ func _sync_world(delta: float) -> void:
 		return
 	var entities: Array = _sim_entities()
 	var hero_id := _sim_hero_id()
-	var hero_entity: Dictionary = {}
+	var hero_entities: Array = []
 	var minions: Array = []
-	var enemy_heroes: Array = []
 	for raw in entities:
 		if raw is not Dictionary:
 			continue
 		var entity: Dictionary = raw
 		var kind := StringName(entity.get("kind", &"minion"))
-		var id := int(entity.get("id", 0))
 		_note_entity_damage(entity)
-		if id == hero_id:
-			hero_entity = entity
-		elif kind == &"hero":
-			enemy_heroes.append(entity)
+		if kind == &"hero":
+			hero_entities.append(entity)
 		elif kind == &"minion":
 			minions.append(entity)
-	_hero_entity = hero_entity
 	_unit_pool.sync(minions, delta)
-	_sync_hero(hero_entity, delta)
-	_sync_enemy_heroes(enemy_heroes, delta)
+	# Every hero entity is rendered by the same id-keyed pool; the player's
+	# hero view is the one the camera and input already hold on to.
+	_hero_pool.sync_heroes(hero_entities, hero_id, _sim_hero_state(), delta)
+	_sync_hero_state(hero_entities, hero_id)
 	_sync_structures(delta)
 	_impact_pool.advance(delta)
 	# Note the outcome before the HUD snapshot so the result banner appears on
@@ -572,168 +564,38 @@ func _sync_world(delta: float) -> void:
 	_sync_hud()
 
 
-func _sync_hero(entity: Dictionary, delta: float) -> void:
-	if hero == null:
-		return
+## HUD/respawn bookkeeping for the player and the "enemy pushing" hint. The
+## knight views themselves are fed by MobaHeroPool above.
+func _sync_hero_state(hero_entities: Array, hero_id: int) -> void:
+	_hero_entity = {}
+	_enemy_display = {}
 	var state: Dictionary = _sim_hero_state()
-	var alive := bool(state.get("alive", not entity.is_empty() and bool(entity.get("alive", true))))
-	var can_act := bool(state.get("can_act", alive))
-	_hero_controllable = can_act
+	_hero_controllable = bool(state.get("can_act", true))
 	_hero_respawn_ms = _respawn_ms(state)
-	var anim := UNIT_POOL.anim_of(entity) if not entity.is_empty() else (&"dead" if not alive else &"idle")
-	var target := hero.global_position
-	if not entity.is_empty():
-		target = VIEW_MAP.lane_to_world(UNIT_POOL.lane_of(entity))
-	var smoothing := 1.0 if delta <= 0.0 else 1.0 - exp(-HERO_SMOOTHING * delta)
-	hero.global_position = hero.global_position.lerp(target, clampf(smoothing, 0.0, 1.0))
-	if anim == &"run":
-		if hero.speed < 0.5:
-			hero.speed = HERO_SPEED
-	elif anim != &"attack":
-		hero.speed = 0.0
-	if not entity.is_empty():
-		var facing := int(entity.get("facing", 1))
-		if facing != 0:
-			hero.face_towards(VIEW_MAP.lane_dir_to_world(Vector2(float(facing), 0.0)), delta)
-	if anim == &"attack" and _hero_anim != &"attack" and not _hero_dead:
-		hero.attack()
-	_hero_anim = anim
-	if _hero_flash_timer > 0.0:
-		_hero_flash_timer -= delta
-		if _hero_flash_timer <= 0.0:
-			FX.set_flash(_hero_parts, false)
-	if anim == &"dead" or not alive:
-		_enter_hero_death(delta)
-	elif _hero_dead:
-		_leave_hero_death(target)
-
-
-func _enter_hero_death(delta: float) -> void:
-	if not _hero_dead:
-		_hero_dead = true
-		_hero_fade = 1.0
-		hero.speed = 0.0
-		_toast_message("余烬骑士阵亡")
-	_hero_fade = maxf(0.0, _hero_fade - delta / HERO_DEATH_FADE)
-	FX.set_fade(_hero_parts, _hero_fade)
-	hero.rotation.z = deg_to_rad(74.0) * (1.0 - _hero_fade)
-	if _hero_fade <= 0.0:
-		hero.visible = false
-
-
-func _leave_hero_death(target: Vector3) -> void:
-	_hero_dead = false
-	_hero_fade = 1.0
-	_hero_flash_timer = 0.0
-	FX.set_fade(_hero_parts, 1.0)
-	FX.set_flash(_hero_parts, false)
-	hero.visible = true
-	hero.rotation = Vector3.ZERO
-	hero.global_position = target
-	_hero_anim = &""
-
-
-## Every non-player hero the sim publishes (the red AI knight once it lands)
-## gets its own knight view with a permanent red tint so the two teams read
-## apart at a glance. The player knight keeps the `hero` view.
-func _sync_enemy_heroes(entities: Array, delta: float) -> void:
-	var seen: Dictionary = {}
-	for raw in entities:
+	var player_view: Variant = _hero_pool.player_view(hero_id)
+	_hero_dead = player_view != null and player_view.is_down()
+	for raw in hero_entities:
 		if raw is not Dictionary:
 			continue
 		var entity: Dictionary = raw
 		var id := int(entity.get("id", 0))
-		seen[id] = true
-		var state: Dictionary = _enemy_heroes.get(id, {})
-		if state.is_empty():
-			state = _create_enemy_hero(id)
-			_enemy_heroes[id] = state
-		var view: KNIGHT = state["view"]
-		var parts: Array = state["parts"]
-		var anim := UNIT_POOL.anim_of(entity)
-		var alive := bool(entity.get("alive", true))
-		state["hp"] = float(entity.get("hp", 0.0))
-		state["max_hp"] = float(entity.get("max_hp", VIEW_MAP.HERO_HP))
-		var target := VIEW_MAP.lane_to_world(UNIT_POOL.lane_of(entity))
-		var smoothing := 1.0 if delta <= 0.0 else 1.0 - exp(-HERO_SMOOTHING * delta)
-		view.global_position = view.global_position.lerp(target, clampf(smoothing, 0.0, 1.0))
-		if bool(state.get("dead", false)) and (alive and anim != &"dead"):
-			# Respawned: put the knight back on its feet at the base.
-			state["dead"] = false
-			state["fade"] = 1.0
-			state["anim"] = &""
-			state["flash"] = 0.0
-			FX.set_fade(parts, 1.0)
-			FX.set_overlay(parts, state["tint"])
-			view.visible = true
-			view.rotation = Vector3.ZERO
-			view.global_position = target
-		if not alive or anim == &"dead":
-			if not bool(state.get("dead", false)):
-				state["dead"] = true
-				state["fade"] = 1.0
-			state["fade"] = maxf(0.0, float(state["fade"]) - delta / HERO_DEATH_FADE)
-			FX.set_fade(parts, float(state["fade"]))
-			view.rotation.z = deg_to_rad(74.0) * (1.0 - float(state["fade"]))
-			if float(state["fade"]) <= 0.0:
-				view.visible = false
+		if id == hero_id:
+			_hero_entity = entity
 			continue
-		view.speed = HERO_SPEED if anim == &"run" else 0.0
-		var facing := int(entity.get("facing", 1))
-		if facing != 0:
-			view.face_towards(VIEW_MAP.lane_dir_to_world(Vector2(float(facing), 0.0)), delta)
-		if anim == &"attack" and StringName(state.get("anim", &"")) != &"attack":
-			view.attack()
-		state["anim"] = anim
-		if float(state.get("flash", 0.0)) > 0.0:
-			state["flash"] = maxf(0.0, float(state["flash"]) - delta)
-			if float(state["flash"]) <= 0.0:
-				FX.set_overlay(parts, state["tint"])
-	for id_v in _enemy_heroes.keys():
-		var id := int(id_v)
-		if seen.has(id):
-			continue
-		var state: Dictionary = _enemy_heroes[id]
-		var view: KNIGHT = state["view"]
-		if is_instance_valid(view):
-			view.queue_free()
-		_enemy_heroes.erase(id)
-	_enemy_display = _enemy_hero_display()
+		if _enemy_display.is_empty():
+			var lane := UNIT_POOL.lane_of(entity)
+			var alive := bool(entity.get("alive", true))
+			var facing := int(entity.get("facing", -1))
+			_enemy_display = {
+				"visible": true,
+				"hp": float(entity.get("hp", 0.0)),
+				"max_hp": float(entity.get("max_hp", VIEW_MAP.HERO_HP)),
+				"alive": alive,
+				# The red AI pushes toward -x once it leaves its base.
+				"pushing": alive and facing < 0 and lane.x < VIEW_MAP.BASE_LANE_X - 2.0,
+				"lane_x": lane.x,
+			}
 
-
-func _create_enemy_hero(id: int) -> Dictionary:
-	var view: KNIGHT = KNIGHT.new()
-	view.name = "EnemyHero%d" % id
-	view.team = VIEW_MAP.TEAM_RED
-	stage.world.add_child(view)
-	view.global_position = VIEW_MAP.lane_to_world(Vector2(VIEW_MAP.BASE_LANE_X, 0.0))
-	view.facing = VIEW_MAP.yaw_for_facing(-1)
-	var parts := FX.collect_parts(view)
-	var tint := FX.tint_material(KIT.team_color(VIEW_MAP.TEAM_RED), 0.28)
-	FX.set_overlay(parts, tint)
-	return {
-		"view": view, "parts": parts, "tint": tint, "anim": &"", "dead": false,
-		"fade": 1.0, "flash": 0.0, "hp": VIEW_MAP.HERO_HP, "max_hp": VIEW_MAP.HERO_HP,
-	}
-
-
-func _enemy_hero_display() -> Dictionary:
-	for state: Dictionary in _enemy_heroes.values():
-		return {
-			"visible": true,
-			"hp": float(state.get("hp", 0.0)),
-			"max_hp": float(state.get("max_hp", VIEW_MAP.HERO_HP)),
-			"alive": not bool(state.get("dead", false)),
-		}
-	return {}
-
-
-func _flash_enemy_hero(id: int) -> void:
-	var state: Dictionary = _enemy_heroes.get(id, {})
-	if state.is_empty():
-		return
-	state["flash"] = 0.1
-	FX.set_flash(state["parts"], true)
 
 
 func _sync_structures(delta: float) -> void:
@@ -783,12 +645,10 @@ func _note_entity_damage(entity: Dictionary) -> void:
 		return
 	var pos := VIEW_MAP.lane_to_world(UNIT_POOL.lane_of(entity), 0.7)
 	_impact_pool.spawn(pos, 0.55)
-	if id == _sim_hero_id():
-		_hero_flash_timer = 0.1
-		FX.set_flash(_hero_parts, true)
-		camera.add_shake(0.1)
-	elif _enemy_heroes.has(id):
-		_flash_enemy_hero(id)
+	if kind == &"hero":
+		_hero_pool.flash(id)
+		if id == _sim_hero_id():
+			camera.add_shake(0.1)
 	else:
 		_unit_pool.flash(id)
 
@@ -807,13 +667,16 @@ func _note_outcome(outcome: StringName) -> void:
 # ------------------------------------------------------------------ views --
 
 func _build_actors() -> void:
-	hero = KNIGHT.new()
-	hero.name = "Hero"
-	stage.world.add_child(hero)
-	hero.impact.connect(_on_impact)
+	_hero_pool = HERO_POOL.new()
+	_hero_pool.name = "Heroes"
+	stage.world.add_child(_hero_pool)
+	var player_id := _sim_hero_id()
+	if player_id < 0:
+		# No sim yet: keep a single static player knight so the scene renders.
+		player_id = -1
+	hero = _hero_pool.ensure_player(player_id)
+	hero.connect("impact", _on_impact)
 	hero.global_position = VIEW_MAP.lane_to_world(Vector2(-VIEW_MAP.BASE_LANE_X, 0.0))
-	hero.facing = VIEW_MAP.yaw_for_facing(1)
-	_hero_parts = FX.collect_parts(hero)
 	_units.append(hero)
 	_unit_pool = UNIT_POOL.new()
 	_unit_pool.name = "Minions"
@@ -854,10 +717,10 @@ func _snap_units() -> void:
 			continue
 		var visual: Node3D = view.visual
 		visual.position = camera.snap_offset(view.global_position) if _snap else Vector3.ZERO
-	for state: Dictionary in _enemy_heroes.values():
-		var view: KNIGHT = state["view"]
-		if is_instance_valid(view):
-			view.visual.position = camera.snap_offset(view.global_position) if _snap else Vector3.ZERO
+	for view in _hero_pool.active_views():
+		if not is_instance_valid(view):
+			continue
+		view.visual.position = camera.snap_offset(view.global_position) if _snap else Vector3.ZERO
 
 
 func _on_impact(at: Vector3) -> void:
@@ -1040,33 +903,27 @@ func restart_match() -> void:
 	_match_seed += 1
 	_outcome = &""
 	_hero_entity = {}
-	_hero_anim = &""
 	_prev_hp.clear()
 	_step_accum = 0.0
 	_hero_dead = false
-	_hero_fade = 1.0
-	_hero_flash_timer = 0.0
 	_auto_log_tick = 0
 	_auto_last_target = -1
 	_unit_pool.clear()
 	_impact_pool.clear()
-	for state: Dictionary in _enemy_heroes.values():
-		var enemy_view: KNIGHT = state["view"]
-		if is_instance_valid(enemy_view):
-			enemy_view.queue_free()
-	_enemy_heroes.clear()
+	# Rebuild every hero view from scratch (the old player view dies with the
+	# pool), then re-acquire the player's view for camera/input.
+	_hero_pool.clear()
+	var player_id := _sim_hero_id()
+	if player_id < 0:
+		player_id = -1
+	hero = _hero_pool.ensure_player(player_id)
+	hero.connect("impact", _on_impact)
+	_units.clear()
+	_units.append(hero)
 	_enemy_display = {}
 	for view in _structures.values():
 		if is_instance_valid(view):
 			view.reset_state()
-	if hero != null:
-		hero.visible = true
-		hero.rotation = Vector3.ZERO
-		hero.speed = 0.0
-		FX.set_fade(_hero_parts, 1.0)
-		FX.set_flash(_hero_parts, false)
-		hero.global_position = VIEW_MAP.lane_to_world(Vector2(-VIEW_MAP.BASE_LANE_X, 0.0))
-		hero.facing = VIEW_MAP.yaw_for_facing(1)
 	if sim != null and sim.has_method("reset"):
 		sim.reset(_match_seed)
 	_sync_world(1.0)
@@ -1102,18 +959,28 @@ func _hud_snapshot() -> Dictionary:
 func _hud_side(team: int) -> Dictionary:
 	var crystal_hp := VIEW_MAP.CRYSTAL_HP
 	var crystal_max := VIEW_MAP.CRYSTAL_HP
+	var tower_hp := VIEW_MAP.TOWER_HP
+	var tower_max := VIEW_MAP.TOWER_HP
+	var tower_alive := true
 	for raw in _sim_structures(team):
 		if raw is not Dictionary:
 			continue
 		var row: Dictionary = raw
-		if StringName(row.get("kind", &"")) != &"crystal":
-			continue
-		crystal_hp = float(row.get("hp", crystal_hp))
-		crystal_max = float(row.get("max_hp", crystal_max))
+		var kind := StringName(row.get("kind", &""))
+		if kind == &"crystal":
+			crystal_hp = float(row.get("hp", crystal_hp))
+			crystal_max = float(row.get("max_hp", crystal_max))
+		elif kind == &"tower":
+			tower_hp = float(row.get("hp", tower_hp))
+			tower_max = float(row.get("max_hp", tower_max))
+			tower_alive = bool(row.get("alive", tower_hp > 0.0))
 	return {
 		"crystal_hp": crystal_hp,
 		"crystal_max": crystal_max,
 		"crystal_alive": crystal_hp > 0.0,
+		"tower_hp": tower_hp,
+		"tower_max": tower_max,
+		"tower_alive": tower_alive,
 	}
 
 
@@ -1259,9 +1126,16 @@ func _toast_message(text: String) -> void:
 # ---------------------------------------------------------------- capture --
 
 func _capture() -> void:
-	var paths := stage.capture(SHOT_DIR)
+	# The P key keeps the default user:// folder; automated acceptance runs pass
+	# --shot-dir so the timestamped frame lands in the requested folder.
+	var dir := SHOT_DIR
+	if not _shot_peek_dir.is_empty():
+		dir = _shot_peek_dir
+		if dir.begins_with("res://") or dir.begins_with("user://"):
+			dir = ProjectSettings.globalize_path(dir)
+	var paths := stage.capture(dir)
 	_toast_message("截图: %s" % ", ".join(paths))
-	print("RenderSpike capture: ", ", ".join(paths))
+	print("MOBA3D_CAPTURE ", ", ".join(paths))
 
 
 func _quit_if_done() -> void:

@@ -6,6 +6,9 @@ extends RefCounted
 ##   · 仅保留紧凑序章（prologue，6 镜约 22 秒）、四大结局分镜（give / keep / snuff / true_break）与滚动字幕（credits）。
 
 const PROLOGUE := "prologue"
+## 世界序章（新游戏第一个过场）：五张 AI 过场原画 + 火之心文明兴衰的旁白。
+## 和 prologue 分开：prologue 讲炉约/火种/伊尔，primer 先用大景把世界立起来。
+const PRIMER := "primer"
 const CREDITS := "credits"
 const ART_DIR := "res://assets/story/"
 const CHARS_PER_SEC := 22.0
@@ -56,6 +59,8 @@ const CREDITS_SECONDS := 15.0
 
 
 static func shots(id: String) -> Array:
+	if id == PRIMER:
+		return _primer()
 	if id == PROLOGUE:
 		return _prologue()
 	if id == CREDITS:
@@ -99,26 +104,35 @@ static func seconds_of(id: String) -> float:
 	return total
 
 
+static func _tr(raw: String) -> String:
+	if raw.is_empty():
+		return ""
+	if not TranslationServer.get_locale().to_lower().begins_with("en"):
+		return raw
+	return String(TranslationServer.translate(StringName(raw)))
+
+
 static func title_of(id: String) -> String:
 	if id == PROLOGUE:
-		return "序章 · 炉约与牧火"
+		return _tr("序章 · 炉约与牧火")
 	if id == CREDITS:
-		return "滚动字幕"
+		return _tr("滚动字幕")
 	if id.begins_with("ending_"):
-		return "结局 · %s" % ending_name(id.trim_prefix("ending_"))
+		var prefix := "Ending · %s" if TranslationServer.get_locale().to_lower().begins_with("en") else "结局 · %s"
+		return prefix % ending_name(id.trim_prefix("ending_"))
 	return id
 
 
 static func ending_name(kind: String) -> String:
 	match kind:
 		"give":
-			return "假结局·还火"
+			return _tr("假结局·还火")
 		"keep":
-			return "假结局·守炉"
+			return _tr("假结局·守炉")
 		"snuff":
-			return "拒燃·灭芯"
+			return _tr("拒燃·灭芯")
 		"true_break":
-			return "真结局·破约"
+			return _tr("真结局·破约")
 	return kind
 
 
@@ -142,29 +156,53 @@ static func replay_list(flags: Variant) -> Array[String]:
 
 
 static func _shot(set_id: String, actors: Array, cam: String, fx: String, lines: Array,
-		art: String = "") -> Dictionary:
-	return {"set": set_id, "actors": actors, "cam": cam, "fx": fx, "lines": lines, "art": art}
+		art: String = "", video: String = "") -> Dictionary:
+	return {"set": set_id, "actors": actors, "cam": cam, "fx": fx, "lines": lines,
+			"art": art, "video": video}
 
 
 static func _from_visual(visual: Array, lines: Array, art: String = "") -> Dictionary:
 	return _shot(String(visual[0]), visual[1] as Array, String(visual[2]), String(visual[3]), lines, art)
 
 
+## 世界序章：5 个镜头、约 45 秒，用火之心文明的兴衰把玩家放进锈墓。
+## 图来自 assets/story/primer_01..05.jpg（AI 过场原画）。
+static func _primer() -> Array:
+	return [
+		_shot("title_hall", [], "push", "embers",
+				["很久以前，这里有一座以火为心脏的文明。",
+				"齿轮不停转动，熔炉昼夜不熄。"], "primer_01"),
+		_shot("forge", [["flame", 0.5, 0.6]], "pan_left", "ash",
+				["直到炉心熄灭。",
+				"毒液从管道里渗出，铁骑一个接一个倒下，被埋进地底。"], "primer_02"),
+		_shot("graveyard", [], "push", "ash",
+				["废料堆成了陵墓，锈蚀就是墓志铭。",
+				"可是……在最深处，还有一点余烬没有熄。"], "primer_03"),
+		_shot("undercroft", [["knight", 0.5, 2.0]], "rise", "embers",
+				["你在铁屑里醒来，不记得自己的名字。",
+				"手中的锯齿巨剑沉得几乎抬不起——剑里，有人在低语。",
+				"「带我下去。把火，还回去。」"], "primer_04"),
+		_shot("graveyard", [["knight", 0.5, 2.0]], "pan_right", "embers",
+				["余烬骑士，扛起你的重量。",
+				"腐液回廊在下方等你。"], "primer_05"),
+	]
+
+
 ## 精简序章：6 个镜头，约 22 秒，迅速立住表面委托并埋下「别回头」的悬念钩子。
 static func _prologue() -> Array:
 	return [
 		_shot("title_hall", [], "push", "embers",
-				["锈墓。一座靠烧死人名字亮了两百年的铁城。"], "prologue_city"),
+				["锈墓。一座靠烧死人名字亮了两百年的铁城。"], "opening_01"),
 		_shot("forge", [["swords", 0.5, 1.0], ["flame", 0.5, 1.2]], "pan_right", "embers",
-				["炉约规定：人死后名字刻上重剑，投进炉心化作长明灯火。"], "prologue_names"),
+				["炉约规定：人死后名字刻上重剑，投进炉心化作长明灯火。"], "opening_02"),
 		_shot("forge_core", [["flame", 0.5, 0.35]], "still", "ash",
-				["百年前炉心渐冷，守炉人熔掉钟舌铸成火种，勉强续命至今。"]),
+				["百年前炉心渐冷，守炉人熔掉钟舌铸成火种，勉强续命至今。"], "opening_03"),
 		_shot("undercroft", [["yir", 0.42, 1.8], ["seed", 0.64, 1.0]], "push", "embers",
-				["伊尔：我是最后一个守炉人。我把自己封进火种，嵌上你的重剑。"], "prologue_yir"),
+				["伊尔：我是最后一个守炉人。我把自己封进火种，嵌上你的重剑。"], "opening_04"),
 		_shot("graveyard", [["knight", 0.5, 2.0], ["seed", 0.5, 0.8]], "rise", "embers",
-				["伊尔：醒来吧，余烬骑士。顺着我点亮的箭头，送火种回炉心。"], "prologue_knight"),
+				["伊尔：醒来吧，余烬骑士。顺着我点亮的箭头，送火种回炉心。"], "opening_05"),
 		_shot("graveyard", [["knight", 0.5, 2.0], ["flame", 0.78, 0.5]], "push", "embers",
-				["伊尔：只要听我的话往前走，被困的名字就能解脱……千万别往岔路看。"]),
+				["伊尔：只要听我的话往前走，被困的名字就能解脱……千万别往岔路看。"], "opening_06"),
 	]
 
 

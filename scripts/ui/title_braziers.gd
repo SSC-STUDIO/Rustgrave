@@ -202,11 +202,11 @@ func _draw_overlay() -> void:
 			var w := 1.0
 			_overlay.draw_rect(
 					Rect2(roundf(_px[p] - w * 0.5), roundf(_py[p]), w, w),
-					Color(c.r * lift.r, c.g * lift.g, c.b * lift.b, 0.32 * t * alpha_scale))
+					Color(c.r * lift.r, c.g * lift.g, c.b * lift.b, 0.44 * t * alpha_scale))
 		var x := XS[i]
 		var flick := 0.88 + 0.12 * sin(floorf(_t * 9.0) * 2.1 + float(i))
-		_glow_at(Vector2(x, flame_base_y() - 8.0), 34.0 + 26.0 * clampf(level, 0.0, 1.3),
-				Color(1.0, 0.55, 0.2, 0.30 * clampf(level, 0.0, 1.3) * flick))
+		_glow_at(Vector2(x, flame_base_y() - 8.0), 42.0 + 32.0 * clampf(level, 0.0, 1.3),
+				Color(1.0, 0.58, 0.22, 0.42 * clampf(level, 0.0, 1.3) * flick))
 
 
 # --- 测试 / 工具用 ------------------------------------------------------------

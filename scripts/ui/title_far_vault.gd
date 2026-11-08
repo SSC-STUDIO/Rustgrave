@@ -283,8 +283,9 @@ func _draw_light_shafts() -> void:
 		_draw_beam_quad(p_top, p_bot, norm, w_top, w_bot, Color(COL_SHAFT_BODY.r, COL_SHAFT_BODY.g, COL_SHAFT_BODY.b, COL_SHAFT_BODY.a * breathe))
 		# 3. 核心亮轴 (Core Quad)
 		_draw_beam_quad(p_top, p_bot, norm, w_top * 0.45, w_bot * 0.40, Color(COL_SHAFT_CORE.r, COL_SHAFT_CORE.g, COL_SHAFT_CORE.b, COL_SHAFT_CORE.a * breathe))
-		# 4. 中心天光脊线 (Center Ray Line)
-		draw_line(snap2(p_top), snap2(p_bot), Color(COL_SHAFT_RAY.r, COL_SHAFT_RAY.g, COL_SHAFT_RAY.b, COL_SHAFT_RAY.a * breathe), 2.0)
+		# 4. 中心天光脊线：上一版是 2px 的实线，叠在炉光上会读成一条斜着掉下来的亮链
+		#    （用户反馈「太斜了，难道有风吗」）。改成很淡的 1px，只留一点方向感。
+		draw_line(snap2(p_top), snap2(p_bot), Color(COL_SHAFT_RAY.r, COL_SHAFT_RAY.g, COL_SHAFT_RAY.b, COL_SHAFT_RAY.a * breathe * 0.35), 1.0)
 
 
 func _draw_beam_quad(p_top: Vector2, p_bot: Vector2, norm: Vector2, wt: float, wb: float, col: Color) -> void:

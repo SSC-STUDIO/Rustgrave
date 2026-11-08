@@ -2,9 +2,10 @@
 
 2D 像素风 Metroidvania。你是废料堆里复燃的 **余烬骑士**，扛着过重的锯齿巨剑，在死去的机械文明地下陵墓里探索。
 
-> **v3.1 印记系统**：标题字标外多了一圈「余烬印记」——每次真正踏入旅程是一枚刻度，
-> 每次倒下是一粒锈痕；刻度随真实时间冷却，删档也擦不掉（存档是这一世，印记是每一世）。
-> 详见 [docs/title-sigils.md](docs/title-sigils.md)。
+> **v3.1 印记系统**：每次真正踏入旅程是一枚刻度，每次倒下是一粒锈痕；刻度随真实时间
+> 冷却，删档也擦不掉（存档是这一世，印记是每一世）。印记记在「行程档案」的「印记」行里
+> （字标外那圈刻度线在吊牌上读起来像游离的线，已从标题屏撤下）。详见
+> [docs/title-sigils.md](docs/title-sigils.md)。
 
 本仓库是 **Godot 4 + GDScript** 的十章像素动作冒险，附完整设计文档（视觉 / GDD / 美术规格 / 程序 / 音频）。角色为像素帧动画（Fantasy Knight / Gothicvania 系敌人），环境为 ansimuz Gothicvania 素材，音效为 Kenney CC0 音频。
 
@@ -80,7 +81,8 @@ godot --path "C:\Users\Administrator\OneDrive\Documents\My-Program\Rustgrave"
 - 存档与余烬巢重生
 - 平滑镜头 + 按移动方向的水平 look-ahead；打击停顿/震屏等打击感反馈
 - 像素 UI：`assets/ui/theme_rust.tres` 统一字体/配色/9-slice 面板，字体为 Fusion Pixel（中英全覆盖）
-- 标题屏菜单（开始/继续/操作说明/退出，键鼠导航 + 余烬粒子）、暂停菜单、操作说明面板、死亡覆盖层
+- 标题屏菜单（开始/继续/操作说明/退出，键鼠导航 + 余烬粒子）；系统组（设置/操作说明/离开）是 TitleWorld 里桥头机务台上的三件实体机件——调校齿轮、挂在钩上的检修手册、熄火阀轮，字投影在铭牌上、随视差移动（见 `docs/title-station.md`）
+- 暂停菜单、操作说明面板、死亡覆盖层
 - 移动端触控板（自动检测手机/触摸屏；与键鼠共用 InputMap；Android 导出预设）
 - HUD：心槽血量、分段毒素槽、剑核/袋中、交互提示、播报横幅、低血量血雾
 - Kenney CC0 音效集（挥砍/受击/弹反/拾取/UI，见 `scripts/autoload/sfx.gd`）

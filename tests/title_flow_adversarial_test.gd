@@ -123,16 +123,13 @@ func test_new_game_flow_without_save() -> void:
 	await get_tree().process_frame
 
 	ok(not title.confirm_open(), "Without save: confirm dialog is NOT opened")
-	ok(char_select.is_open(), "Without save: CharacterSelectScreen opened directly")
-	ok(not menu.active, "Title menu disabled while CharacterSelectScreen is open")
+	ok(not char_select.is_open(), "Without save: no character select (single character)")
+	ok(not menu.active, "Title menu disabled once the run starts")
+	ok(bool(title.get("_started")), "the single-character run starts directly")
+	ok(SaveData.has_save(), "the new game save is written")
 
-	# Cancel character selection
-	char_select.cancel()
-	await get_tree().process_frame
-
-	ok(not char_select.is_open(), "CharacterSelectScreen closed after cancellation")
-	ok(menu.active, "Title menu reactivated after CharacterSelectScreen cancelled")
-
+	Director.abort()
+	SaveData.delete_save()
 	title.queue_free()
 	await get_tree().process_frame
 
@@ -207,9 +204,12 @@ func test_new_game_flow_with_save_confirm_overwrite() -> void:
 	await get_tree().process_frame
 
 	ok(not title.confirm_open(), "Confirm dialog closed after choosing overwrite")
-	ok(char_select.is_open(), "CharacterSelectScreen opened upon overwrite confirmation")
-	ok(not menu.active, "Title menu inactive while CharacterSelectScreen is open")
+	ok(not char_select.is_open(), "No character select after overwrite (single character)")
+	ok(bool(title.get("_started")), "the overwritten single-character run starts")
+	ok(not menu.active, "Title menu inactive once the run starts")
 
+	Director.abort()
+	SaveData.delete_save()
 	title.queue_free()
 	await get_tree().process_frame
 
@@ -275,30 +275,25 @@ func test_adversarial_reentrancy_and_embarkation() -> void:
 	var title: TitleScreen = await _open_title()
 	var char_select := title.character_select_screen()
 
-	# Rapidly call ID_NEW 5 times without save
+	# Rapidly call ID_NEW 5 times without save: the first one starts the fixed
+	# single character; the rest are ignored (no selection screen to re-enter).
 	for _i in 5:
 		title._on_chosen(TitleScreen.ID_NEW)
 	await get_tree().process_frame
 
-	ok(char_select.is_open(), "CharacterSelectScreen is open after repeated ID_NEW")
+	ok(not char_select.is_open(), "no character select after repeated ID_NEW (single character)")
 	ok(not title.confirm_open(), "Confirm dialog never opened")
-
-	# In CharacterSelectScreen: select origin and trinket, then embark
-	char_select.select_origin(OriginCatalog.ORIGIN_SCRAP_SCAVENGER)
-	char_select.select_trinket(OriginCatalog.ALLOWED_TRINKETS[1])
-
-	# Embark
-	char_select.embark()
-	await get_tree().process_frame
-
-	ok(not char_select.is_open(), "CharacterSelectScreen closed after embark")
-	eq(SaveData.pending_spawn, Vector2.INF, "SaveData.pending_spawn reset to Vector2.INF")
+	ok(bool(title.get("_started")), "the first ID_NEW starts the run")
+	eq(SaveData.pending_spawn, Vector2.INF, "pending_spawn reset to Vector2.INF")
 	ok(not SaveData.entering_from_checkpoint, "entering_from_checkpoint is false")
 
-	# Calling ID_NEW after game started should be completely ignored
+	# Calling ID_NEW after the game started is ignored.
 	title._on_chosen(TitleScreen.ID_NEW)
 	await get_tree().process_frame
-	ok(not char_select.is_open(), "ID_NEW ignored after game has started")
+	ok(not char_select.is_open(), "ID_NEW ignored after the run started")
+	eq(SaveData.get_current_origin(), &"ember_vanguard", "fixed hero remains the ember vanguard")
 
+	Director.abort()
+	SaveData.delete_save()
 	title.queue_free()
 	await get_tree().process_frame

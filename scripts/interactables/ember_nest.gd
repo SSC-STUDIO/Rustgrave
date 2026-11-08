@@ -30,7 +30,6 @@ var _flame: Sprite2D
 var _coals: Sprite2D
 var _sparks: Node2D
 var _light: WorldLight
-var _beam: Sprite2D
 var _halo: Sprite2D
 var _frame_t := 0.0
 var _spark_t := 0.35
@@ -49,7 +48,6 @@ func _ready() -> void:
 	_ensure_flame()
 	_ensure_light()
 	_ensure_halo()
-	_ensure_beam()
 	_apply_flame_state()
 	if not WorldClock.phase_changed.is_connected(_on_atmosphere):
 		WorldClock.phase_changed.connect(_on_atmosphere)
@@ -209,47 +207,12 @@ func _sync_light(delta: float) -> void:
 	_light.apply(delta > 10.0)
 
 
-func _ensure_beam() -> void:
-	if _beam != null:
-		return
-	var beam := Sprite2D.new()
-	beam.name = "WarmShaft"
-	beam.centered = true
-	beam.position = FLAME_BASE + Vector2(0, -46)
-	beam.texture = _shaft_tex()
-	beam.modulate = Color(1.0, 0.72, 0.38, 0.0)
-	beam.visible = false
-	beam.z_index = 0
-	add_child(beam)
-	_beam = beam
-
-
-func _shaft_tex() -> Texture2D:
-	var img := Image.create(10, 72, false, Image.FORMAT_RGBA8)
-	for y in 72:
-		for x in 10:
-			var cx := absf(float(x) - 4.5) / 5.0
-			var along := 1.0 - float(y) / 72.0
-			var a := clampf((1.0 - cx) * (1.0 - cx) * along * 0.7, 0.0, 0.7)
-			img.set_pixel(x, y, Color(1.0, 0.72, 0.36, a))
-	return ImageTexture.create_from_image(img)
-
-
 func _lean_flame() -> void:
 	var lean := WorldClock.sway_radians() * 0.55 if _lit else 0.0
 	if _flame != null:
 		_flame.rotation = lean
 	if _halo != null:
 		_halo.rotation = lean * 0.2
-	if _beam != null:
-		_beam.rotation = lean * 0.35
-		_beam.visible = _lit
-		if _lit:
-			var e := WorldClock.nest_light_energy()
-			var soak := WorldClock.rain_opacity()
-			_beam.modulate.a = (0.16 + 0.28 * clampf(e / 2.60, 0.0, 1.0)) * lerpf(1.0, 0.22, soak)
-		else:
-			_beam.modulate.a = 0.0
 
 
 func _apply_rain_look() -> void:

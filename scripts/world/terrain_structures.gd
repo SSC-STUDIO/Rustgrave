@@ -168,7 +168,13 @@ static func _embedded(rect: Rect2, bearings: Array[Rect2]) -> bool:
 
 
 static func _family(skin: String) -> String:
-	if skin in ["auto", "floating", "ground", "stone", ""]:
+	# 悬空垫脚石在锈墓里是钢架托着的，不是教堂石廊：支撑改走 steel_frame，
+	# 不再继承 nave_fill 的紫灰石色（用户反馈那块紫色方块）。
+	if skin in ["floating", "ground"]:
+		# 锈墓里的悬空踏台和垫高台阶都是钢架托着的，不是教堂石廊；
+		# 落到 "stone" 会继承 nave_fill 的紫灰石色（就是那块"紫色方块"）。
+		return "iron"
+	if skin in ["auto", "stone", ""]:
 		return "stone"
 	return skin.trim_suffix("_float")
 

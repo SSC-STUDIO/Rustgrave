@@ -11,7 +11,8 @@ extends StaticBody2D
 @export var family: String = ""
 
 const BLOCK_PATH := "res://assets/env/float_small.png"
-const FLOAT_TONE := Color(0.82, 0.8, 0.95)
+## 悬空垫脚石是锈铁/石，不是薰衣草紫（用户反馈那些方块和场景不搭）。
+const FLOAT_TONE := Color(0.93, 0.82, 0.70)
 const WORLD := 16.0
 
 
