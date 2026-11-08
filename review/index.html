@@ -87,6 +87,7 @@
   <button id="btnImport" class="ghost">导入标记</button>
   <input id="fileImport" type="file" accept=".json" hidden>
   <button id="btnSync" class="ghost">同步到项目</button>
+  <button id="btnResolve" class="ghost danger" hidden>处理同步冲突</button>
   <span class="help" id="syncState"></span>
   <button id="btnExport">导出 JSON</button>
   <button id="btnExportCsv" class="ghost">导出 CSV</button>
@@ -135,7 +136,7 @@
     </div>
     <div id="foot">
       <button id="btnPrev">‹ 上一张</button><button id="btnNext" class="primary">下一张 ›</button>
-      <span class="spacer"></span><span class="help">标记保存在本机浏览器；标完点<b>导出 JSON</b> 交回</span>
+      <span class="spacer"></span><span class="help">标记同步到项目；可点<b>导出 JSON</b> 留存</span>
     </div>
   </aside>
 </main>
@@ -143,6 +144,112 @@
 <script src="preset-marks.js"></script>
 <script src="manifest.js"></script>
 <script>
+// This state machine is also exercised without a browser by review_client_test.cjs.
+class ReviewMarksSync {
+  constructor({request, storage, key, preset={}, changed=()=>{}}) {
+    this.request=request; this.storage=storage; this.key=key; this.preset=preset; this.changed=changed;
+    this.remote={}; this.pending={}; this.baseValues={}; this.revision=null;
+    this.loaded=false; this.busy=false; this.conflicts=[]; this.message="正在读取项目标记…";
+    try {
+      const cached=JSON.parse(storage.getItem(key+":pending")||"null");
+      if(cached && cached.changes && cached.baseValues && (cached.baseRevision===null || typeof cached.baseRevision==="string")){
+        this.pending=cached.changes; this.baseValues=cached.baseValues; this.revision=cached.baseRevision;
+      }
+    } catch(e) {}
+  }
+  static equal(a,b) {
+    const canonical=value=>value && typeof value==="object" && !Array.isArray(value)?
+      Object.fromEntries(Object.keys(value).sort().map(key=>[key,canonical(value[key])])):value??null;
+    return JSON.stringify(canonical(a))===JSON.stringify(canonical(b));
+  }
+  view() {
+    const out={...this.preset,...this.remote};
+    for(const [p,m] of Object.entries(this.pending)){ if(m===null) delete out[p]; else out[p]=m; }
+    return out;
+  }
+  persist() {
+    try {
+      if(Object.keys(this.pending).length){
+        this.storage.setItem(this.key+":pending",JSON.stringify({baseRevision:this.revision,changes:this.pending,baseValues:this.baseValues}));
+      } else this.storage.removeItem(this.key+":pending");
+    } catch(e) {}
+  }
+  notify() { this.persist(); this.changed(this); }
+  acceptRemote(data) {
+    if(!data.ok || typeof data.revision!=="string" || !data.marks || typeof data.marks!=="object" || Array.isArray(data.marks)) throw new Error("请重启新版评审服务");
+    this.remote=data.marks; this.revision=data.revision; this.loaded=true; this.conflicts=[];
+    for(const p of Object.keys(this.pending)){
+      if(ReviewMarksSync.equal(this.pending[p],this.remote[p])){
+        delete this.pending[p]; delete this.baseValues[p];
+      } else if(!Object.hasOwn(this.baseValues,p) || !ReviewMarksSync.equal(this.baseValues[p],this.remote[p])) this.conflicts.push(p);
+    }
+    if(!this.conflicts.length) for(const p of Object.keys(this.pending)) this.baseValues[p]=this.remote[p]??null;
+  }
+  async load() {
+    if(this.loading) return this.loading;
+    this.loading=this.loadRemote();
+    try { await this.loading; } finally { this.loading=null; }
+  }
+  async loadRemote() {
+    try {
+      const response=await this.request("/load-marks",{cache:"no-store"});
+      if(!response.ok) throw new Error("请重启新版评审服务");
+      this.acceptRemote(await response.json());
+      this.message=this.conflicts.length?`有 ${this.conflicts.length} 条同步冲突；本机修改已保留`:
+        (Object.keys(this.pending).length?`已恢复 ${Object.keys(this.pending).length} 条未同步修改；点同步保存`:`已读取项目 ${Object.keys(this.remote).length} 条`);
+    } catch(e) { this.message="读取失败；编辑暂存本机，请重启新版服务后同步"; }
+    this.notify();
+  }
+  edit(path,mark) {
+    if(!Object.hasOwn(this.pending,path)) this.baseValues[path]=this.loaded?(this.remote[path]??null):null;
+    this.pending[path]=JSON.parse(JSON.stringify(mark));
+    this.message=`待同步 ${Object.keys(this.pending).length} 条`;
+    this.persist();
+  }
+  resolve() {
+    for(const p of Object.keys(this.pending)) this.baseValues[p]=this.remote[p]??null;
+    this.conflicts=[]; this.message="已保留本机修改，等待同步"; this.notify();
+  }
+  discardPending() {
+    if(this.busy) return false;
+    this.pending={}; this.baseValues={}; this.conflicts=[];
+    try { this.storage.removeItem(this.key); } catch(e) {}
+    this.message=`已恢复项目 ${Object.keys(this.remote).length} 条标记`; this.notify(); return true;
+  }
+  async sync(mode) {
+    if(this.loading) await this.loading;
+    if(this.busy) return;
+    if(!this.loaded){ await this.load(); if(!this.loaded) return; }
+    if(this.busy) return;
+    if(this.conflicts.length){ this.message="同步冲突：请先处理；本机修改已保留"; this.notify(); return; }
+    if(!Object.keys(this.pending).length){ await this.load(); return; }
+    const sent=JSON.parse(JSON.stringify(this.pending));
+    this.busy=true; this.message="正在同步…"; this.changed(this);
+    let again=false;
+    try {
+      const response=await this.request("/save-marks",{method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({app:"rustgrave-asset-review",version:3,baseRevision:this.revision,
+          syncedAt:new Date().toISOString(),mode,changes:sent})});
+      const data=await response.json();
+      if(response.status===409){
+        this.acceptRemote(data.error==="revision_conflict"?{...data,ok:true}:data);
+        this.message=this.conflicts.length?`有 ${this.conflicts.length} 条同步冲突；本机修改已保留`:"项目已更新，本机修改已保留；点同步重试";
+      } else {
+        if(!response.ok || !data.ok || typeof data.revision!=="string") throw new Error("同步失败");
+        for(const [p,m] of Object.entries(sent)){
+          if(m===null) delete this.remote[p]; else this.remote[p]=m;
+          if(ReviewMarksSync.equal(this.pending[p],m)){ delete this.pending[p]; delete this.baseValues[p]; }
+        }
+        this.revision=data.revision;
+        for(const p of Object.keys(this.pending)) this.baseValues[p]=this.remote[p]??null;
+        this.message=`已同步 ${data.marks} 条`;
+        again=Object.keys(this.pending).length>0;
+      }
+    } catch(e) { this.message="同步失败，未同步修改已保留；点同步重试"; }
+    finally { this.busy=false; this.notify(); }
+    if(again) await this.sync(mode);
+  }
+}
 (function(){
   const DATA = window.REVIEW_DATA;
   const ENTRIES = DATA.entries;
@@ -163,12 +270,17 @@
   const GROUP_LABEL = {game:"已入库素材", external:"外部素材包", redrawn:"重绘版"};
   const PAGE = 90;
 
-  let marks = load();
+  const storage={
+    getItem(key){ try{return localStorage.getItem(key);}catch(e){return null;} },
+    setItem(key,value){ try{localStorage.setItem(key,value);}catch(e){} },
+    removeItem(key){ try{localStorage.removeItem(key);}catch(e){} },
+  };
+  let marks = {};
   let units = [];               // current view units
   let filtered = [];
   let cur = -1;                 // index into units
   let page = 0;
-  let mode = localStorage.getItem(KEY+":mode") || "series";
+  let mode = storage.getItem(KEY+":mode") || "series";
   let batchMode = false;
   const selected = new Set();       // keys "series:ID" / "each:ID"
   let lastPickPos = -1;             // shift-click anchor inside `filtered`
@@ -180,30 +292,25 @@
   const esc = s => String(s??"").replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const fmtBytes = n => n<1024?n+" B":(n<1048576?(n/1024).toFixed(1)+" KB":(n/1048576).toFixed(2)+" MB");
 
-  // 预设标记（外部素材包默认弃用）→ 本机标记优先级更高（连"取消标记"的空记录也算）
+  // 项目标记是来源；预设只供显示，只有用户修改过的路径才会上传。
   let presetCount = 0;
   try{ presetCount = Object.keys(window.REVIEW_PRESET||{}).length; }catch(e){ presetCount = 0; }
-  function load(){
-    const base = {};
-    try{ const preset = window.REVIEW_PRESET||{}; for(const p in preset) base[p] = {...preset[p]}; }catch(e){}
-    try{ const raw = localStorage.getItem(KEY); if(raw){ const local = JSON.parse(raw); for(const p in local) base[p] = local[p]; } }catch(e){}
-    return base;
-  }
+  const sync=new ReviewMarksSync({request:(...args)=>fetch(...args),storage,key:KEY,preset:window.REVIEW_PRESET||{},changed(state){
+    marks=state.view(); el("syncState").textContent=state.message;
+    el("btnResolve").hidden=!state.conflicts.length;
+    renderAll();
+    if(cur>=0 && cur<units.length && document.activeElement!==el("note")) select(cur);
+  }});
+  marks=sync.view();
   function save(){
-    try{ localStorage.setItem(KEY, JSON.stringify(marks)); }catch(e){ toast("保存失败：localStorage 不可用"); }
     clearTimeout(syncTimer);
     syncTimer=setTimeout(()=>syncToProject(true), 600);
   }
   let toastTimer=0;
   let syncTimer=0;
-  function syncToProject(silent){
-    try{
-      const payload={app:"rustgrave-asset-review", version:2, syncedAt:new Date().toISOString(), mode, marks};
-      fetch("/save-marks",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)})
-        .then(r=>r.json())
-        .then(j=>{ if(j && j.ok){ el("syncState").textContent=`已同步 ${j.marks} 条`; if(!silent) toast(`已同步到项目（${j.marks} 条）`); } else throw new Error("bad"); })
-        .catch(()=>{ el("syncState").textContent="同步失败"; if(!silent) toast("同步失败：请用 tools/open_asset_review.sh 重启服务"); });
-    }catch(e){}
+  async function syncToProject(silent){
+    await sync.sync(mode);
+    if(!silent) toast(sync.message);
   }
   function toast(msg){ const t=el("toast"); t.textContent=msg; t.classList.add("on"); clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.classList.remove("on"),1600); }
 
@@ -230,9 +337,8 @@
   }
   function applyMark(u, patch){
     for(const e of u.members){
-      const m = marks[e.p] || {cat:"",stars:0,note:""};
-      Object.assign(m, patch);
-      marks[e.p] = m;
+      const m = {...(marks[e.p] || {cat:"",stars:0,note:""}),...patch};
+      marks[e.p] = m; sync.edit(e.p,m);
     }
     save();
   }
@@ -302,7 +408,7 @@
       const d=document.createElement("div");
       d.className="cell"+(u===units[cur]&&!batchMode?" sel":"")+(picked?" picked":"");
       const m=unitMark(u);
-      if(m){ const b=document.createElement("span"); b.className="badge"; b.style.background=CATMAP[m.m.cat].color; b.textContent=CATMAP[m.m.cat].label.slice(0,3); d.appendChild(b); }
+      if(m && CATMAP[m.m.cat]){ const b=document.createElement("span"); b.className="badge"; b.style.background=CATMAP[m.m.cat].color; b.textContent=CATMAP[m.m.cat].label.slice(0,3); d.appendChild(b); }
       if(u.count>1){ const c=document.createElement("span"); c.className="count"; c.textContent="×"+u.count; d.appendChild(c); }
       if(batchMode){ const chk=document.createElement("span"); chk.className="chk"; chk.textContent=picked?"✓":" "; d.appendChild(chk); }
       const img=document.createElement("img"); img.loading="lazy"; img.src=u.rep.thumb; img.alt=""; d.appendChild(img);
@@ -449,7 +555,7 @@
 
   // ---------- export / import ----------
   function exportJson(){
-    const marksOut={}; const famOut=[];
+    const marksOut={...marks}; const famOut=[];
     for(const u of units){
       const m=unitMark(u); if(!m || (!m.m.cat&&!m.m.stars&&!m.m.note)) continue;
       const entry={label:u.label, group:u.group, count:u.count, cat:m.m.cat||"", stars:m.m.stars||0, note:m.m.note||"",
@@ -484,10 +590,10 @@
         const data=JSON.parse(reader.result);
         let n=0;
         if(data.marks && typeof data.marks==="object"){
-          for(const p in data.marks){ marks[p]=data.marks[p]; n++; }
+          for(const p in data.marks){ marks[p]=data.marks[p]; sync.edit(p,data.marks[p]); n++; }
         } else if(data.families && Array.isArray(data.families)){
           const byPath={}; for(const e of ENTRIES) byPath[e.p]=e;
-          for(const f of data.families){ for(const p of (f.members||[])){ if(byPath[p]){ marks[p]={cat:f.cat||"",stars:f.stars||0,note:f.note||""}; n++; } } }
+          for(const f of data.families){ for(const p of (f.members||[])){ if(byPath[p]){ marks[p]={cat:f.cat||"",stars:f.stars||0,note:f.note||""}; sync.edit(p,marks[p]); n++; } } }
         }
         save(); renderAll(); toast(`已导入 ${n} 条记录`);
       }catch(err){ toast("导入失败："+err.message); }
@@ -503,12 +609,17 @@
   el("pgNext").onclick=()=>{const pages=Math.max(1,Math.ceil(filtered.length/PAGE)); if(page<pages-1){page++;renderGrid();renderPager();}};
   el("btnExport").onclick=exportJson; el("btnExportCsv").onclick=exportCsv;
   el("btnSync").onclick=()=>syncToProject(false);
+  el("btnResolve").onclick=()=>{
+    if(confirm(`项目里有 ${sync.conflicts.length} 条记录也被修改。用本机未同步修改覆盖这些同路径记录？取消会继续保留双方内容；要采用项目版本可点“清空本机标记”。`)){
+      sync.resolve(); syncToProject(false);
+    }
+  };
   el("btnImport").onclick=()=>el("fileImport").click();
   el("fileImport").onchange=ev=>{if(ev.target.files[0]) importJson(ev.target.files[0]);};
-  el("btnReset").onclick=()=>{if(confirm("清空本机所有标记？（不可恢复；已导出的文件不受影响）")){marks={}; save(); renderAll(); toast("已清空");}};
+  el("btnReset").onclick=()=>{if(confirm("清空本机未同步修改？项目内已同步标记会保留。")){clearTimeout(syncTimer); toast(sync.discardPending()?"已清空本机修改，项目标记已保留":"正在同步，请稍后重试");}};
   el("note").onchange=()=>{if(cur<0)return; applyMark(units[cur],{note:el("note").value}); toast("备注已保存");};
   function setMode(m){
-    mode=m; localStorage.setItem(KEY+":mode", m);
+    mode=m; storage.setItem(KEY+":mode", m);
     selected.clear();
     el("btnModeSeries").className="modebtn"+(m==="series"?" on":" ghost");
     el("btnModeEach").className="modebtn"+(m==="each"?" on":" ghost");
@@ -560,7 +671,8 @@
     for(let i=start;i<Math.min(start+n,filtered.length);i++){ const u=filtered[i]; selected.add(u.kind+":"+u.id); }
     updateBatchBar(); renderGrid();
   }
-  setTimeout(()=>syncToProject(true), 1200);
+  // Opening a page never writes marks, including recovered local edits.
+  sync.load();
   const firstUnmarked=filtered.findIndex(u=>!unitMark(u));
   const start = firstUnmarked>=0 ? firstUnmarked : 0;
   if(filtered.length){ page=Math.floor(start/PAGE); renderGrid(); renderPager(); select(units.indexOf(filtered[start])); }
