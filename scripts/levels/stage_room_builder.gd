@@ -71,6 +71,19 @@ func default_room() -> String:
 	return ids[0] if not ids.is_empty() else "S1"
 
 
+## Resolve saved/pending room identities before validating them against the active topology.
+## A migrated arrival discards coordinates from the retired room's geometry.
+func resolve_arrival(p_room_id: String, spawn_tag: String) -> Dictionary:
+	if not room_ids().has(p_room_id):
+		return {}
+	return {"room_id": p_room_id, "spawn_tag": spawn_tag if spawn_tag != "" else "west"}
+
+
+## Optional idempotent migration of persistent object paths after loading a stage save.
+func migrate_save_state() -> void:
+	pass
+
+
 func entry_spawn() -> Vector2:
 	return spawn_for_room(default_room(), "west")
 

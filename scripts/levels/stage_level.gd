@@ -30,6 +30,7 @@ var _hud: CanvasLayer
 var _wipe_layer: CanvasLayer
 var _wipe_rect: ColorRect
 var _transitioning: bool = false
+var _initial_arrival_migrated: bool = false
 
 
 func _enter_tree() -> void:
@@ -58,8 +59,10 @@ func _ready() -> void:
 	add_child(layout)
 	stage_id = layout.level_id()
 	SaveData.unlock_node(stage_id)
+	layout.migrate_save_state()
 
 	var init_pair := _resolve_initial_room(restored)
+	_initial_arrival_migrated = bool(init_pair.get("migrated", false))
 	current_room_id = String(init_pair["room_id"])
 	current_spawn_tag = String(init_pair["spawn_tag"])
 
@@ -87,37 +90,34 @@ func _instantiate_layout() -> StageRoomBuilder:
 
 
 func _resolve_initial_room(restored: bool) -> Dictionary:
-	var rooms := layout.room_ids()
 	var fallback := layout.default_room()
 
 	if TrialRun.active():
 		var st := TrialRun.stage()
 		var tr_room := String(st.get("room", ""))
-		if tr_room != "" and rooms.has(tr_room):
-			return {"room_id": tr_room, "spawn_tag": String(st.get("spawn_tag", "west"))}
+		var trial_arrival := layout.resolve_arrival(tr_room, String(st.get("spawn_tag", "west")))
+		if not trial_arrival.is_empty():
+			return trial_arrival
 		if TrialRun.track() == TrialCatalog.Track.BOSS_RUSH and layout.boss_room() != "":
 			return {"room_id": layout.boss_room(), "spawn_tag": "west"}
 
 	if StageRoomMemory.has_pending_for(stage_id):
 		var pend := StageRoomMemory.consume_pending_for(stage_id)
 		var pr := String(pend.get("room_id", fallback))
-		if rooms.has(pr):
-			return {"room_id": pr, "spawn_tag": String(pend.get("spawn_tag", "west"))}
+		var pending_arrival := layout.resolve_arrival(pr, String(pend.get("spawn_tag", "west")))
+		if not pending_arrival.is_empty():
+			return pending_arrival
 
-	if SaveData.entering_from_checkpoint and StageRoomMemory.current_stage == stage_id \
-			and rooms.has(StageRoomMemory.current_room):
-		return {
-			"room_id": StageRoomMemory.current_room,
-			"spawn_tag": StageRoomMemory.current_spawn_tag,
-		}
+	if SaveData.entering_from_checkpoint and StageRoomMemory.current_stage == stage_id:
+		var checkpoint_arrival := layout.resolve_arrival(StageRoomMemory.current_room, StageRoomMemory.current_spawn_tag)
+		if not checkpoint_arrival.is_empty():
+			return checkpoint_arrival
 
 	if restored and String(SaveData.get_extra("saved_stage", "")) == stage_id:
 		var sr := String(SaveData.get_extra("saved_room", ""))
-		if sr != "" and rooms.has(sr):
-			return {
-				"room_id": sr,
-				"spawn_tag": String(SaveData.get_extra("saved_spawn_tag", "west")),
-			}
+		var saved_arrival := layout.resolve_arrival(sr, String(SaveData.get_extra("saved_spawn_tag", "west")))
+		if not saved_arrival.is_empty():
+			return saved_arrival
 
 	return {"room_id": fallback, "spawn_tag": "west"}
 
@@ -158,8 +158,10 @@ func _spawn_actors(restored: bool, room_id: String, spawn_tag: String) -> void:
 	var same_room_save := (saved_stage == stage_id and String(SaveData.get_extra("saved_room", "")) == room_id) \
 			or (saved_stage == "" and SaveData.saved_scene() == scene_file_path and room_id == layout.default_room())
 	if SaveData.has_pending_spawn():
-		_player.position = SaveData.consume_pending_spawn()
-	elif restored and same_room_save \
+		var pending_position := SaveData.consume_pending_spawn()
+		if not _initial_arrival_migrated:
+			_player.position = pending_position
+	elif restored and same_room_save and not _initial_arrival_migrated \
 			and SaveData.data.has("player") and (SaveData.data["player"] as Dictionary).has("pos"):
 		_player.position = SaveData.data["player"]["pos"]
 
@@ -268,10 +270,11 @@ func request_room_transition(target_room: String, target_spawn: String = "west",
 		Director.fade_to(next_path, 0.24)
 		return
 
-	if target_room == "" or not layout.room_ids().has(target_room):
+	var arrival := layout.resolve_arrival(target_room, target_spawn)
+	if arrival.is_empty():
 		return
 	_transitioning = true
-	call_deferred("_run_room_swap", target_room, target_spawn)
+	call_deferred("_run_room_swap", String(arrival["room_id"]), String(arrival["spawn_tag"]))
 
 
 func _run_room_swap(target_room: String, target_spawn: String) -> void:
@@ -298,8 +301,13 @@ func _run_room_swap(target_room: String, target_spawn: String) -> void:
 
 ## 立即切换至本节点指定房间（供 `_run_room_swap` 与拓扑自检测试直接调用）。
 func load_room_immediate(room_id: String, spawn_tag: String = "west") -> void:
-	if layout == null or not layout.room_ids().has(room_id):
+	if layout == null:
 		return
+	var arrival := layout.resolve_arrival(room_id, spawn_tag)
+	if arrival.is_empty():
+		return
+	room_id = String(arrival["room_id"])
+	spawn_tag = String(arrival["spawn_tag"])
 	_clear_room_children()
 	current_spawn_tag = spawn_tag if spawn_tag != "" else "west"
 	_build_room_contents(room_id)

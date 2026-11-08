@@ -1,6 +1,6 @@
 extends TestCase
 ## 14 节点 × 全房间多房拓扑与 LevelSanity 几何体检测试：
-##   按三组并发友好的独立用例遍历全部 14 个 StageLevel 场景及 54 间紧凑房间，验证：
+##   按三组并发友好的独立用例遍历全部 14 个 StageLevel 场景及 56 间紧凑房间，验证：
 ##   1. 房间列表与 NarrativeCatalog.STAGE_NODES 严丝合缝；
 ##   2. 每间房切入零报错、出生点在合法走廊内、所有 RoomGate 目标房间/目标节点均真实存在；
 ##   3. 每间房通过 LevelSanity 几何体检（无悬空道具/敌人、无埋没台面、无越界实体）。
@@ -21,7 +21,7 @@ func teardown() -> void:
 
 func test_main_spine_first_half_topology_and_sanity() -> void:
 	var rooms := await _audit_nodes(["stage01", "stage02", "stage03", "stage04"])
-	eq(rooms, 20, "stage01..stage04 total 20 rooms audited cleanly")
+	eq(rooms, 24, "stage01..stage04 total 24 rooms audited cleanly")
 
 
 func test_main_spine_second_half_topology_and_sanity() -> void:

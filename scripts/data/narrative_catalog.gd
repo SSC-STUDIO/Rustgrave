@@ -55,7 +55,7 @@ const STAGE_NODES := {
 		"name": "腐液墓园",
 		"kind": &"main",
 		"act": &"awake",
-		"theme": &"graveyard",
+		"theme": &"industrial",
 		"pos": Vector2(48.0, 190.0),
 		"parents": [],
 		"children": ["stage02", "branch01"],
@@ -67,7 +67,7 @@ const STAGE_NODES := {
 		"guide_note": "伊尔：火种快灭了。顺着箭头斩开刽子手，去炉座续火。",
 		"truth_note": "西侧封坟裂墙与炉座灭芯背后，埋着前四十八具同款残骸。",
 		"fork_hint": "?? 封坟西墙传来空响",
-		"rooms": ["S1", "S2", "S3", "S4", "S5", "S6"],
+		"rooms": ["S1", "S1_PATH", "S2", "S2_FORK", "S2_BRIDGE", "S4", "S3", "S3_KEEPER", "S4_GATE", "S5"],
 		"boss_room": "S5",
 	},
 	"branch01": {

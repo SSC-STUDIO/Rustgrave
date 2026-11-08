@@ -1,19 +1,25 @@
 extends StageRoomBuilder
-## 节点壹 · 腐液墓园（6 房：S1 拔剑醒坟+西裂墙 -> S2 弹反池+熔热核 -> S3 双波墓道 -> S4 余烬巢岔口 -> S5 刽子手Boss -> S6 炉座抉择）
+## 第一章室内工厂：沿用逐房玩法清单；S1..S5保留旧档语义，旧S6炉座映射到战后S5。
+
+const ROOM_ORDER: Array[String] = [
+	"S1", "S1_PATH", "S2", "S2_FORK", "S2_BRIDGE", "S4",
+	"S3", "S3_KEEPER", "S4_GATE", "S5",
+]
+const ROOM_WIDTHS := {
+	"S1": 880, "S1_PATH": 768, "S2": 960, "S2_FORK": 880, "S2_BRIDGE": 1024,
+	"S4": 768, "S3": 1024, "S3_KEEPER": 768, "S4_GATE": 880, "S5": 1152,
+}
+const OpeningDoorScript := preload("res://scripts/levels/stage01_opening_door.gd")
+const StartForegroundScript := preload("res://scripts/levels/stage01_foreground.gd")
+const FILTER_SCENE := preload("res://scenes/interactables/FilterGear.tscn")
 
 
 func _init() -> void:
-	configure_stage(
-		"stage01",
-		"graveyard",
-		"ash",
-		{"time": 0.74, "weather": "fog", "hold": 240.0},
-		{"allowed": [2, 1], "intensity": Vector2(0.45, 0.8), "hold": 180.0}
-	)
+	configure_stage("stage01", "industrial", "sparks")
 
 
 func room_ids() -> Array[String]:
-	return ["S1", "S2", "S3", "S4", "S5", "S6"]
+	return ROOM_ORDER.duplicate()
 
 
 func default_room() -> String:
@@ -24,23 +30,40 @@ func boss_room() -> String:
 	return "S5"
 
 
+func resolve_arrival(p_room_id: String, spawn_tag: String) -> Dictionary:
+	if p_room_id == "S6":
+		# 旧炉座房只在Boss战后可达。缺失击杀旗标的异常存档仍从竞技场西侧进入。
+		return {"room_id": "S5", "spawn_tag": "shrine" if SaveData.has_flag("boss_dead") else "west", "migrated": true}
+	return super.resolve_arrival(p_room_id, spawn_tag)
+
+
+func migrate_save_state() -> void:
+	if TrialRun.active():
+		return
+	# 物件的逻辑身份不变：已拾取窑核/已融锈门不会因换房重复生成。
+	var paths := {
+		"stage01_S2:Pickups/KilnCorePickup": "stage01_S2_BRIDGE:Pickups/KilnCorePickup",
+		"stage01_S2:Props/KilnGate": "stage01_S4_GATE:Props/KilnGate",
+	}
+	for i in SaveData.consumed.size():
+		var old := String(SaveData.consumed[i])
+		SaveData.consumed[i] = String(paths.get(old, old.replace("stage01_S6:", "stage01_S5:")))
+	var world: Dictionary = SaveData.data.get("world", {})
+	for old in world.keys():
+		var migrated := String(paths.get(String(old), String(old).replace("stage01_S6:", "stage01_S5:")))
+		if migrated != String(old):
+			if not world.has(migrated):
+				world[migrated] = world[old]
+			world.erase(old)
+
+
 func spawn_for_room(p_room_id: String, spawn_tag: String) -> Vector2:
-	match p_room_id:
-		"S1":
-			if spawn_tag == "east":
-				return Vector2(792.0, FLOOR_Y)
-			return Vector2(96.0, FLOOR_Y)
-		"S2":
-			return Vector2(792.0, FLOOR_Y) if spawn_tag == "east" else Vector2(84.0, FLOOR_Y)
-		"S3":
-			return Vector2(812.0, FLOOR_Y) if spawn_tag == "east" else Vector2(84.0, FLOOR_Y)
-		"S4":
-			return Vector2(616.0, FLOOR_Y) if spawn_tag == "east" else Vector2(84.0, FLOOR_Y)
-		"S5":
-			return Vector2(876.0, FLOOR_Y) if spawn_tag == "east" else Vector2(92.0, FLOOR_Y)
-		"S6":
-			return Vector2(88.0, FLOOR_Y)
-	return Vector2(96.0, FLOOR_Y)
+	if p_room_id == "S5" and spawn_tag == "shrine":
+		return Vector2(1032.0, FLOOR_Y)
+	if p_room_id == "S2_FORK" and spawn_tag == "branch":
+		return Vector2(240.0, FLOOR_Y)
+	var width := float(ROOM_WIDTHS.get(p_room_id, 880))
+	return Vector2(width - 88.0, FLOOR_Y) if spawn_tag == "east" else Vector2(88.0, FLOOR_Y)
 
 
 func on_room_entered(_host: Node2D, p_room_id: String) -> void:
@@ -50,162 +73,225 @@ func on_room_entered(_host: Node2D, p_room_id: String) -> void:
 				GameEvents.voice_triggered.emit("s1_r1_wake", false)
 		"S2":
 			GameEvents.voice_triggered.emit("s1_r2_parry_hint", false)
-		"S4":
+		"S2_FORK":
 			GameEvents.voice_triggered.emit("s1_r4_fork", false)
 		"S5":
-			if not StageRoomMemory.is_cleared(stage_id_val, "S5"):
+			if SaveData.has_flag("boss_dead"):
+				GameEvents.voice_triggered.emit("s1_r6_heart", false)
+			elif not StageRoomMemory.is_cleared(stage_id_val, "S5"):
 				GameEvents.voice_triggered.emit("s1_r5_boss_intro", false)
-		"S6":
-			GameEvents.voice_triggered.emit("s1_r6_heart", false)
-
-
-const OpeningDoorScript := preload("res://scripts/levels/stage01_opening_door.gd")
-const StartForegroundScript := preload("res://scripts/levels/stage01_foreground.gd")
 
 
 func build_room(host: Node2D, p_room_id: String) -> void:
 	match p_room_id:
-		"S1":
-			_build_s1(host)
-		"S2":
-			_build_s2(host)
-		"S3":
-			_build_s3(host)
-		"S4":
-			_build_s4(host)
-		"S5":
-			_build_s5(host)
-		"S6":
-			_build_s6(host)
+		"S1": _build_s1(host)
+		"S1_PATH": _build_path(host)
+		"S2": _build_s2(host)
+		"S2_FORK": _build_fork(host)
+		"S2_BRIDGE": _build_bridge(host)
+		"S4": _build_s4(host)
+		"S3": _build_s3(host)
+		"S3_KEEPER": _build_keeper(host)
+		"S4_GATE": _build_gate(host)
+		"S5": _build_s5(host)
+
+
+func _links(host: Node2D, west: String, east: String) -> void:
+	if west != "":
+		touch_gate_west(host, west, "east")
+	if east != "":
+		touch_gate_east(host, east, "west")
+
+
+func _machine(host: Node2D, key: String, feet: Vector2, tint: Color = Color.WHITE) -> void:
+	prop(host, key, feet, 1.0, tint, -3)
+
+
+func _lore(host: Node2D, name_key: String, feet: Vector2) -> void:
+	var text := ChapterText.stele_of("level01", name_key)
+	var board := stele(host, name_key, feet, String(text.get("title", "")), String(text.get("text", "")))
+	var fill := board.get_node_or_null("Fill") as Sprite2D
+	if fill != null:
+		var tex := DensityTextures.load_texture("res://assets/env/authored/control_stand.png")
+		fill.texture = tex
+		fill.region_enabled = false
+		fill.scale = Vector2.ONE
+		fill.position = Vector2(-float(tex.get_width()) * 0.5, -float(tex.get_height()))
+		fill.modulate = Color.WHITE
 
 
 func _build_s1(host: Node2D) -> void:
-	room_box(host, 880, false)
-	# 西侧叛逆裂纹墙 + 背后的废冢尸堆隐藏门（3 刀劈碎解锁 branch01）
-	var secret_gate := arch_gate(host, "Branch01Gate", Vector2(32.0, FLOOR_Y), "废冢裂隙",
-			"B1", "west", "branch01", "branch01", "", "", "裂纹封坟墙挡着")
-	disobedience_seal(host, "WestSealWall", Vector2(64.0, FLOOR_Y), Vector2(20.0, 68.0),
-			"branch01", PackedStringArray(["s1_r1_seal_hit_1", "s1_r1_seal_hit_2", "s1_r1_seal_break"]),
-			secret_gate, 3)
+	room_box(host, 880, true)
+	nest(host, "WakeNest", 240.0, FLOOR_Y)
 	disobedience_linger(host, "WakeLinger", "", PackedStringArray(["s1_r1_linger"]), 7.0)
-
-	nest(host, "WakeNest", 228.0, FLOOR_Y)
-	step(host, "StepRuin", Vector2(460.0, FLOOR_Y - 28.0), 96.0, "ground")
-	prop(host, "grave_cross", Vector2(336.0, FLOOR_Y))
-	prop(host, "stone_1", Vector2(412.0, FLOOR_Y))
-	prop(host, "statue", Vector2(616.0, FLOOR_Y))
-	# 起点房不是光板：西侧补一棵矮树与一丛灌木，尺度/色温与东侧那棵错开，避免重复感。
-	foliage(host, "tree_2_px", Vector2(120.0, FLOOR_Y), 1.05, true, Color(0.78, 0.82, 0.76))
-	foliage(host, "bush_l_px", Vector2(178.0, FLOOR_Y), 0.92, false, Color(0.70, 0.78, 0.68))
-	foliage(host, "tree_1_px", Vector2(688.0, FLOOR_Y), 1.0, true, Color(0.75, 0.78, 0.72))
-
-	# ICEY 式开场：西墙一整块巨大的铁门，玩家从门里出来（门半开、里面透出炉火）。
+	_machine(host, "res://assets/env/authored/warning_plate.png", Vector2(400.0, FLOOR_Y))
+	_machine(host, "res://assets/env/authored/ore_cart.png", Vector2(520.0, FLOOR_Y))
+	_machine(host, "res://assets/env/authored/control_stand.png", Vector2(648.0, FLOOR_Y))
 	var door := OpeningDoorScript.new()
 	door.name = "OpeningDoor"
 	door.z_index = -6
 	host.add_child(door)
-	# 前景层：脚下粗铁管 + 右上断链，给起点房一点纵深压叠。
 	var fg := StartForegroundScript.new()
 	fg.name = "StartForeground"
 	fg.z_index = 40
 	host.add_child(fg)
-	guide_arrow(host, "ArrowEast", Vector2(760.0, FLOOR_Y - 56.0), GuideArrow.Dir.RIGHT, "前进", true)
-	# 起点房也有活物：一只在余烬巢与东侧闸门之间巡走的疾行碎铁犬。
-	enemy(host, "WakeHound", "scrapper", Vector2(646.0, FLOOR_Y),
-			{"variant": &"swift_scrapper", "patrol_range": 36.0, "aggro_range": 130.0})
-	touch_gate_east(host, "S2", "west")
+	waymark(host, Vector2(320.0, FLOOR_Y), "前行")
+	guide_arrow(host, "ArrowEast", Vector2(768.0, FLOOR_Y - 56.0), GuideArrow.Dir.RIGHT, "收料通廊", true)
+	_links(host, "", "S1_PATH")
+
+
+func _build_path(host: Node2D) -> void:
+	room_box(host, 768, true)
+	_links(host, "S1", "S2")
+	step(host, "PathLoadingBay", Vector2(352.0, FLOOR_Y - 24.0), 128.0, "iron")
+	_machine(host, "res://assets/env/authored/warning_plate.png", Vector2(408.0, FLOOR_Y - 24.0))
+	_machine(host, "res://assets/env/authored/rubble.png", Vector2(632.0, FLOOR_Y))
+	enemy(host, "WakeHound", "scrapper", Vector2(560.0, FLOOR_Y),
+			{"patrol_range": 32.0, "aggro_range": 160.0, "lose_range": 260.0})
+	waymark(host, Vector2(224.0, FLOOR_Y), "重斩")
+	guide_arrow(host, "ArrowPool", Vector2(656.0, FLOOR_Y - 56.0), GuideArrow.Dir.RIGHT, "排液槽", true)
 
 
 func _build_s2(host: Node2D) -> void:
-	room_box(host, 880, false, "ground", -32.0, Vector2(280.0, 424.0), Vector2.ZERO, false)
-	touch_gate_west(host, "S1", "east")
-	toxin_pit(host, "RotPit", 280.0, 424.0, 32.0, "ground")
-	step(host, "PitBridge", Vector2(312.0, FLOOR_Y - 28.0), 80.0, "ground")
-	step(host, "CorePedestal", Vector2(544.0, FLOOR_Y - 24.0), 96.0, "ground")
-
-	# 弹反教学残魂 + 熔热核（kiln_core）+ 热锻锈门
-	enemy(host, "ParrySpitter", "spitter", Vector2(488.0, FLOOR_Y))
-	# 墓园不是只有一只喷吐者：东侧补一只疾行碎铁犬、一只重盾卫和一只尖啸魔，
-	# 三种读招节奏（扑咬 / 齐射+盾 / 俯冲），让同一段路不再只面对一种敌人。
-	enemy(host, "AshHound", "scrapper", Vector2(720.0, FLOOR_Y),
-			{"variant": &"swift_scrapper", "patrol_range": 40.0})
-	enemy(host, "RustGuard", "gear_shield", Vector2(980.0, FLOOR_Y),
-			{"variant": &"heavy_guard", "patrol_range": 24.0, "alert_radius": 150.0})
-	enemy(host, "Screech", "flying_demon", Vector2(600.0, FLOOR_Y - 130.0),
-			{"variant": &"screeching_demon"})
-	pickup(host, "KilnCorePickup", Vector2(592.0, FLOOR_Y - 52.0), &"kiln_core")
-	rusty_gate(host, "KilnGate", Vector2(716.0, FLOOR_Y - 64.0))
-
-	prop(host, "grave_cross", Vector2(180.0, FLOOR_Y))
-	prop(host, "bones", Vector2(664.0, FLOOR_Y))
-	foliage(host, "tree_2_px", Vector2(844.0, FLOOR_Y), 1.2, true, Color(0.72, 0.78, 0.70))
-	guide_arrow(host, "ArrowEast", Vector2(796.0, FLOOR_Y - 56.0), GuideArrow.Dir.RIGHT, "热锻破门", true)
-	touch_gate_east(host, "S3", "west")
+	# 两个独立毒池，中央完整落脚区，最低台阶28px，横跨间隔均不超过72px。
+	room_box(host, 960, true, "iron", -32.0, Vector2(288.0, 704.0), Vector2.ZERO, false)
+	floor_strip(host, "PoolIsland", 416.0, 576.0, "iron")
+	toxin_pit(host, "RotPitWest", 288.0, 416.0, 32.0, "iron")
+	toxin_pit(host, "RotPitEast", 576.0, 704.0, 32.0, "iron")
+	step(host, "PitBridgeWest", Vector2(320.0, FLOOR_Y - 28.0), 64.0, "iron_float")
+	step(host, "PitBridgeEast", Vector2(608.0, FLOOR_Y - 28.0), 64.0, "iron_float")
+	_links(host, "S1_PATH", "S2_FORK")
+	enemy(host, "ParrySpitter", "spitter", Vector2(512.0, FLOOR_Y))
+	var filter := FILTER_SCENE.instantiate() as FilterGear
+	filter.name = "PoolFilter"
+	filter.position = Vector2(800.0, FLOOR_Y - 12.0)
+	group(host, "Props").add_child(filter)
+	waymark(host, Vector2(192.0, FLOOR_Y), "弹反")
+	_machine(host, "res://assets/env/authored/bone_slag.png", Vector2(752.0, FLOOR_Y))
+	guide_arrow(host, "ArrowEast", Vector2(848.0, FLOOR_Y - 56.0), GuideArrow.Dir.RIGHT, "检修岔口", true)
 
 
-func _build_s3(host: Node2D) -> void:
-	room_box(host, 896, false)
-	var gw := touch_gate_west(host, "S2", "east")
-	var ge := touch_gate_east(host, "S4", "west")
-	step(host, "CryptWestLedge", Vector2(224.0, FLOOR_Y - 28.0), 96.0, "ground")
-	step(host, "CryptEastLedge", Vector2(576.0, FLOOR_Y - 28.0), 96.0, "ground")
-	prop(host, "skull_arch", Vector2(448.0, FLOOR_Y))
-	prop(host, "rubble_dry", Vector2(156.0, FLOOR_Y))
-	prop(host, "rock_pile", Vector2(740.0, FLOOR_Y))
+func _build_fork(host: Node2D) -> void:
+	room_box(host, 880, true)
+	_links(host, "S2", "S2_BRIDGE")
+	# 裂墙只封住高台上的支路；主通路在下方有48px净空，不必为赶路强制劈墙。
+	step(host, "ForkClimb", Vector2(512.0, FLOOR_Y - 32.0), 96.0, "iron")
+	step(host, "ForkSecretLedge", Vector2(352.0, FLOOR_Y - 64.0), 128.0, "iron")
+	var secret_gate := arch_gate(host, "Branch01Gate", Vector2(384.0, FLOOR_Y - 64.0), "封存检修口",
+			"B1", "west", "branch01", "branch01", "", "", "裂纹隔墙封死")
+	disobedience_seal(host, "WestSealWall", Vector2(440.0, FLOOR_Y - 64.0), Vector2(20.0, 68.0),
+			"branch01", PackedStringArray(["s1_r1_seal_hit_1", "s1_r1_seal_hit_2", "s1_r1_seal_break"]), secret_gate, 3)
+	_lore(host, "SteleCoolant", Vector2(224.0, FLOOR_Y))
+	_machine(host, "res://assets/env/authored/iron_arch.png", Vector2(688.0, FLOOR_Y))
+	waymark(host, Vector2(240.0, FLOOR_Y), "检修")
+	guide_arrow(host, "ArrowBridge", Vector2(768.0, FLOOR_Y - 56.0), GuideArrow.Dir.RIGHT, "吊装断桥", true)
 
-	var arr := guide_arrow(host, "ArrowEast", Vector2(812.0, FLOOR_Y - 56.0), GuideArrow.Dir.RIGHT, "肃清", false)
-	var waves := [
-		[
-			{"kind": "skeleton", "pos": Vector2(360.0, FLOOR_Y)},
-			{"kind": "scrapper", "pos": Vector2(610.0, FLOOR_Y)},
-		],
-		[
-			{"kind": "skeleton", "pos": Vector2(260.0, FLOOR_Y - 28.0)},
-			{"kind": "spitter", "pos": Vector2(624.0, FLOOR_Y - 28.0)},
-			{"kind": "scrapper", "pos": Vector2(468.0, FLOOR_Y)},
-		],
-	]
-	wave_arena(host, "CryptWaveArena", "S3", 64.0, 832.0, waves,
-			"s1_r3_wave_start", "s1_r3_clear", {2: "s1_r3_wave_2"}, [gw, ge], [arr])
+
+func _build_bridge(host: Node2D) -> void:
+	room_box(host, 1024, true, "iron", -32.0, Vector2(288.0, 736.0), Vector2.ZERO, false)
+	toxin_pit(host, "BridgeRot", 288.0, 736.0, 32.0, "iron")
+	# 三段浮台接续：24px上升、32px间隔，最后下落回完整东岸。
+	step(host, "BridgeWest", Vector2(320.0, FLOOR_Y - 24.0), 128.0, "iron_float")
+	step(host, "BridgeMiddle", Vector2(480.0, FLOOR_Y - 48.0), 128.0, "iron_float")
+	step(host, "BridgeEast", Vector2(640.0, FLOOR_Y - 24.0), 96.0, "iron_float")
+	_links(host, "S2_FORK", "S4")
+	pickup(host, "KilnCorePickup", Vector2(528.0, FLOOR_Y - 72.0), &"kiln_core")
+	_machine(host, "res://assets/env/authored/warning_plate.png", Vector2(224.0, FLOOR_Y))
+	_machine(host, "res://assets/env/authored/rubble.png", Vector2(824.0, FLOOR_Y))
+	waymark(host, Vector2(784.0, FLOOR_Y), "嵌核")
+	guide_arrow(host, "ArrowNest", Vector2(912.0, FLOOR_Y - 56.0), GuideArrow.Dir.RIGHT, "余烬巢", true)
 
 
 func _build_s4(host: Node2D) -> void:
-	room_box(host, 704, false)
-	touch_gate_west(host, "S3", "east")
+	room_box(host, 768, true)
+	_links(host, "S2_BRIDGE", "S3")
 	nest(host, "BossPrepNest", 240.0, FLOOR_Y)
-	step(host, "RelicStep", Vector2(384.0, FLOOR_Y - 28.0), 96.0, "ground")
-	reward(host, "GraveCharm", Vector2(432.0, FLOOR_Y - 28.0) - Vector2(0.0, 7.0),
-			"equipment", "bone_charm", EquipmentCatalog.bone_charm().display_name)
-	destructible(host, "AshUrnA", &"urn", Vector2(520.0, FLOOR_Y))
-	prop(host, "door_arch", Vector2(588.0, FLOOR_Y))
-	guide_arrow(host, "ArrowBoss", Vector2(612.0, FLOOR_Y - 56.0), GuideArrow.Dir.RIGHT, "刽子手", true)
-	touch_gate_east(host, "S5", "west")
+	step(host, "RelicStep", Vector2(384.0, FLOOR_Y - 24.0), 96.0, "iron")
+	reward(host, "GraveCharm", Vector2(432.0, FLOOR_Y - 31.0), "equipment", "bone_charm", EquipmentCatalog.bone_charm().display_name)
+	_machine(host, "res://assets/env/authored/ore_cart.png", Vector2(560.0, FLOOR_Y))
+	var shortcut := arch_gate(host, "ReturnGate", Vector2(624.0, FLOOR_Y), "回程检修道", "S1", "east")
+	shortcut.gate_label = "回程检修道"
+	waymark(host, Vector2(320.0, FLOOR_Y), "续火")
+	guide_arrow(host, "ArrowTower", Vector2(672.0, FLOOR_Y - 56.0), GuideArrow.Dir.RIGHT, "喷渣哨塔", true)
+
+
+func _build_s3(host: Node2D) -> void:
+	room_box(host, 1024, true)
+	var gw := touch_gate_west(host, "S4", "east")
+	var ge := touch_gate_east(host, "S3_KEEPER", "west")
+	# 两座高低哨台不是均匀撒怪；先读弹道，再处理地面犬。
+	step(host, "CryptWestLedge", Vector2(256.0, FLOOR_Y - 24.0), 112.0, "iron")
+	step(host, "CryptEastStep", Vector2(512.0, FLOOR_Y - 24.0), 80.0, "iron")
+	step(host, "CryptEastLedge", Vector2(624.0, FLOOR_Y - 48.0), 128.0, "iron")
+	_machine(host, "res://assets/env/authored/iron_arch.png", Vector2(448.0, FLOOR_Y))
+	_machine(host, "res://assets/env/authored/rubble.png", Vector2(832.0, FLOOR_Y))
+	var arr := guide_arrow(host, "ArrowEast", Vector2(912.0, FLOOR_Y - 56.0), GuideArrow.Dir.RIGHT, "旧班组控制室", false)
+	var waves := [[
+		{"kind": "spitter", "pos": Vector2(312.0, FLOOR_Y - 24.0)},
+		{"kind": "spitter", "pos": Vector2(688.0, FLOOR_Y - 48.0)},
+		{"kind": "scrapper", "pos": Vector2(448.0, FLOOR_Y)},
+	]]
+	wave_arena(host, "CryptWaveArena", "S3", 96.0, 944.0, waves,
+			"s1_r3_wave_start", "s1_r3_clear", {}, [gw, ge], [arr])
+
+
+func _build_keeper(host: Node2D) -> void:
+	room_box(host, 768, true)
+	_links(host, "S3", "S4_GATE")
+	_lore(host, "SteleForge", Vector2(384.0, FLOOR_Y))
+	_machine(host, "res://assets/env/authored/control_stand.png", Vector2(544.0, FLOOR_Y))
+	_machine(host, "res://assets/env/authored/warning_plate.png", Vector2(224.0, FLOOR_Y))
+	waymark(host, Vector2(144.0, FLOOR_Y), "守炉")
+	guide_arrow(host, "ArrowGate", Vector2(656.0, FLOOR_Y - 56.0), GuideArrow.Dir.RIGHT, "熔铁闸门", true)
+
+
+func _build_gate(host: Node2D) -> void:
+	room_box(host, 880, true)
+	_links(host, "S3_KEEPER", "S5")
+	nest(host, "GateNest", 192.0, FLOOR_Y)
+	rusty_gate(host, "KilnGate", Vector2(688.0, FLOOR_Y - 64.0))
+	# 锈门两侧高墙阻止直接跳越，门洞仍有64px站立净空。
+	platform(host, "GateLintel", Vector2(672.0, 96.0), Vector2(48.0, 160.0), "iron", false, false)
+	_machine(host, "res://assets/env/authored/iron_arch.png", Vector2(696.0, FLOOR_Y), Color(0.45, 0.50, 0.50))
+	waymark(host, Vector2(544.0, FLOOR_Y), "热锻")
+	guide_arrow(host, "ArrowBoss", Vector2(768.0, FLOOR_Y - 56.0), GuideArrow.Dir.RIGHT, "处刑车间", true)
 
 
 func _build_s5(host: Node2D) -> void:
-	room_box(host, 960, false)
-	var gw := touch_gate_west(host, "S4", "east")
-	var ge := touch_gate_east(host, "S6", "west")
-	prop(host, "balustrade", Vector2(220.0, FLOOR_Y))
-	prop(host, "balustrade", Vector2(740.0, FLOOR_Y))
-	prop(host, "bones", Vector2(480.0, FLOOR_Y))
-	var arr := guide_arrow(host, "ArrowHeart", Vector2(872.0, FLOOR_Y - 56.0), GuideArrow.Dir.RIGHT, "炉座", false)
-	var foe := stage_boss(host, "S5", "Executioner", "executioner", Vector2(680.0, FLOOR_Y),
-			64.0, 896.0, [gw, ge], [arr], "boss_dead", "s1_r5_boss_down")
-	if foe != null:
-		var hp := foe.get_node_or_null("Health") as Health
-		if hp != null:
-			hp.changed.connect(func(cur: int, mx: int) -> void:
-				if cur > 0 and cur <= mx / 2:
-					GameEvents.voice_triggered.emit("s1_r5_boss_phase", false)
-			)
-
-
-func _build_s6(host: Node2D) -> void:
-	room_box(host, 672, false)
-	touch_gate_west(host, "S5", "east")
-	prop(host, "statue", Vector2(236.0, FLOOR_Y))
-	prop(host, "skull_arch", Vector2(420.0, FLOOR_Y))
-	guide_arrow(host, "ArrowShrine", Vector2(340.0, FLOOR_Y - 64.0), GuideArrow.Dir.RIGHT, "续火", true)
-	var heart := forge_heart(host, 480.0, FLOOR_Y)
-	heart.unlock()
+	room_box(host, 1152, true)
+	var gw := touch_gate_west(host, "S4_GATE", "east")
+	# 最后一个巢在竞技场实体边界之外，死后不用重打已经清过的哨塔。
+	nest(host, "CourtyardNest", 160.0, FLOOR_Y)
+	step(host, "CourtyardWestStep", Vector2(288.0, FLOOR_Y - 24.0), 96.0, "iron")
+	step(host, "CourtyardEastStep", Vector2(832.0, FLOOR_Y - 24.0), 96.0, "iron")
+	_machine(host, "res://assets/env/authored/fence.png", Vector2(480.0, FLOOR_Y))
+	_machine(host, "res://assets/env/authored/bone_slag.png", Vector2(624.0, FLOOR_Y))
+	var arr := guide_arrow(host, "ArrowHeart", Vector2(1000.0, FLOOR_Y - 64.0), GuideArrow.Dir.RIGHT, "炉座", false)
+	var heart := forge_heart(host, 1040.0, FLOOR_Y)
+	var heart_fill := heart.get_node_or_null("Fill") as Sprite2D
+	if heart_fill != null:
+		var tex := DensityTextures.load_texture("res://assets/env/authored/control_stand.png")
+		heart_fill.texture = tex
+		heart_fill.scale = Vector2.ONE
+		heart_fill.position = Vector2(8.0 - float(tex.get_width()) * 0.5, 32.0 - float(tex.get_height()))
+	if SaveData.has_flag("boss_dead") and not TrialRun.active():
+		StageRoomMemory.mark_cleared(stage_id_val, "S5")
+	var foe := stage_boss(host, "S5", "Executioner", "executioner", Vector2(704.0, FLOOR_Y),
+			224.0, 960.0, [gw, heart], [arr], "boss_dead", "s1_r5_boss_down")
+	if foe == null:
+		heart.unlock()
+		return
+	heart.lock()
+	for i in 2:
+		enemy(host, "CourtyardHound%d" % (i + 1), "scrapper", Vector2(432.0 + 384.0 * i, FLOOR_Y),
+				{"patrol_range": 24.0, "aggro_range": 140.0, "lose_range": 240.0})
+	foe.slain.connect(func() -> void:
+		heart.unlock()
+		GameEvents.voice_triggered.emit("s1_r6_heart", false)
+	)
+	var hp := foe.get_node_or_null("Health") as Health
+	if hp != null:
+		hp.changed.connect(func(cur: int, mx: int) -> void:
+			if cur > 0 and cur <= mx / 2:
+				GameEvents.voice_triggered.emit("s1_r5_boss_phase", false)
+		)

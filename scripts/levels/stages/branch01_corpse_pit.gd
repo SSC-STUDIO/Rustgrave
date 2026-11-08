@@ -45,7 +45,7 @@ func build_room(host: Node2D, p_room_id: String) -> void:
 func _build_b1(host: Node2D) -> void:
 	room_box(host, 832, true, "ground", -32.0)
 	var back_gate := arch_gate(host, "ReturnStage01", Vector2(56.0, FLOOR_Y), "返回腐液墓园",
-			"S1", "branch", "stage01")
+			"S2_FORK", "branch", "stage01")
 	var ge := touch_gate_east(host, "B2", "west")
 
 	step(host, "ShellHeapWest", Vector2(248.0, FLOOR_Y - 28.0), 96.0, "ground")
@@ -76,5 +76,5 @@ func _build_b2(host: Node2D) -> void:
 		prop(host, "bones", Vector2(bx, FLOOR_Y))
 	prop(host, "skull_arch", Vector2(456.0, FLOOR_Y))
 	truth_terminal(host, "TruthFragment1", Vector2(456.0, FLOOR_Y), "truth_1", "branch01")
-	arch_gate(host, "ExitToStage01", Vector2(576.0, FLOOR_Y), "返回墓园起点",
-			"S1", "branch", "stage01")
+	arch_gate(host, "ExitToStage01", Vector2(576.0, FLOOR_Y), "返回检修岔口",
+			"S2_FORK", "branch", "stage01")
