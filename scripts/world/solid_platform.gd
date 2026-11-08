@@ -28,6 +28,8 @@ extends StaticBody2D
 @export var cap_right: bool = true
 ## Multiplied onto every tile; pits/interiors can sit darker than open ground.
 @export var tone: Color = Color.WHITE
+## Optional authored site family; tile geometry and collider sizes stay native.
+var texture_source_prefix: String = ""
 ## "auto": thin, wide platforms count as floating; everything else is ground.
 @export_enum("auto", "ground", "floating", "stone", "moss", "moss_float",
 		"brick", "brick_float", "castle", "castle_float", "iron", "iron_float",
@@ -417,6 +419,10 @@ func _row_tint(r: int, rows: int, use_surface: bool) -> Color:
 
 
 func _load_tex(path: String) -> Texture2D:
+	if texture_source_prefix != "":
+		var authored := texture_source_prefix + path.get_file()
+		if ResourceLoader.exists(authored):
+			path = authored
 	if ResourceLoader.exists(path):
 		return DensityTextures.load_texture(path)
 	return null

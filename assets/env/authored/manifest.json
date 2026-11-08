@@ -1,0 +1,520 @@
+{
+  "grave_marker": {
+    "source": "assets/env/authored/grave_marker.png",
+    "size": [
+      32,
+      48
+    ],
+    "sha256": "5a21fa1086dbb8d0a82cd5e800fcbd78794c34cbefa71182d2c0da82bddd49d2",
+    "author": "Rustgrave local pixel authoring",
+    "generator": "tools/art/gen_theme_sample.py",
+    "companions": [
+      4,
+      6
+    ]
+  },
+  "coffin_rack": {
+    "source": "assets/env/authored/coffin_rack.png",
+    "size": [
+      88,
+      64
+    ],
+    "sha256": "ed19f2b31027c21ae392a689783604e531ed5a2f67a1dca7f0cf6d0ad5b7315a",
+    "author": "Rustgrave local pixel authoring",
+    "generator": "tools/art/gen_theme_sample.py",
+    "companions": [
+      4,
+      6
+    ]
+  },
+  "keeper_reliquary": {
+    "source": "assets/env/authored/keeper_reliquary.png",
+    "size": [
+      64,
+      96
+    ],
+    "sha256": "57a3e34ffc94a241ab47553ab0a6b306c6669b75bf0e97a6680ee47da76205fd",
+    "author": "Rustgrave local pixel authoring",
+    "generator": "tools/art/gen_theme_sample.py",
+    "companions": [
+      4,
+      6
+    ]
+  },
+  "drain_pump": {
+    "source": "assets/env/authored/drain_pump.png",
+    "size": [
+      64,
+      56
+    ],
+    "sha256": "fdaf1a5e191c19c8c92b0b335d26d7dc1f30e50769859f78830dea1a5db512f2",
+    "author": "Rustgrave local pixel authoring",
+    "generator": "tools/art/gen_theme_sample.py",
+    "companions": [
+      4,
+      6
+    ]
+  },
+  "press_machine": {
+    "source": "assets/env/authored/press_machine.png",
+    "size": [
+      128,
+      160
+    ],
+    "sha256": "2a784fb33d109ad2e6e26985ce135ca64efdcbd8006cb56eec961e8844122991",
+    "author": "Rustgrave local pixel authoring",
+    "generator": "tools/art/gen_theme_sample.py",
+    "companions": [
+      4,
+      6
+    ]
+  },
+  "smelter": {
+    "source": "assets/env/authored/smelter.png",
+    "size": [
+      128,
+      128
+    ],
+    "sha256": "fb459348dfda2128ee08338e2e39c80c214524dac551c6c870dff0d182aee1cf",
+    "author": "Rustgrave local pixel authoring",
+    "generator": "tools/art/gen_theme_sample.py",
+    "companions": [
+      4,
+      6
+    ]
+  },
+  "ore_cart": {
+    "source": "assets/env/authored/ore_cart.png",
+    "size": [
+      64,
+      48
+    ],
+    "sha256": "4284b0783437001b8ca8fb2d398366966308118713350929b44bc4417c74ded5",
+    "author": "Rustgrave local pixel authoring",
+    "generator": "tools/art/gen_theme_sample.py",
+    "companions": [
+      4,
+      6
+    ]
+  },
+  "tree_dead_a": {
+    "source": "assets/env/authored/tree_dead_a.png",
+    "size": [
+      96,
+      128
+    ],
+    "sha256": "d53de7e946001d8b845912d29b84ef0b451a63bfbdf62f17493a520d435abd65",
+    "author": "Rustgrave local pixel authoring",
+    "generator": "tools/art/gen_theme_sample.py",
+    "companions": [
+      4,
+      6
+    ]
+  },
+  "tree_dead_b": {
+    "source": "assets/env/authored/tree_dead_b.png",
+    "size": [
+      96,
+      128
+    ],
+    "sha256": "ea88be9f33dfc106ef64d3f272af9a2410c6d13d37467d0dee4d7a55008e3905",
+    "author": "Rustgrave local pixel authoring",
+    "generator": "tools/art/gen_theme_sample.py",
+    "companions": [
+      4,
+      6
+    ]
+  },
+  "iron_arch": {
+    "source": "assets/env/authored/iron_arch.png",
+    "size": [
+      80,
+      96
+    ],
+    "sha256": "50fe71ee623116d3a2881666eff82cea7182cf78d047dde2a7fa90ee1109a5dd",
+    "author": "Rustgrave local pixel authoring",
+    "generator": "tools/art/gen_theme_sample.py",
+    "companions": [
+      4,
+      6
+    ]
+  },
+  "bone_slag": {
+    "source": "assets/env/authored/bone_slag.png",
+    "size": [
+      64,
+      48
+    ],
+    "sha256": "18d82be7aaa7f3319cc283af0633f4fbe5c7ee65aadc0db0aadaecafee998d39",
+    "author": "Rustgrave local pixel authoring",
+    "generator": "tools/art/gen_theme_sample.py",
+    "companions": [
+      4,
+      6
+    ]
+  },
+  "rubble": {
+    "source": "assets/env/authored/rubble.png",
+    "size": [
+      64,
+      48
+    ],
+    "sha256": "eb0001df185fc2177b922a8b6c9e572fa62934269ff6c6063031dd99376a2c0d",
+    "author": "Rustgrave local pixel authoring",
+    "generator": "tools/art/gen_theme_sample.py",
+    "companions": [
+      4,
+      6
+    ]
+  },
+  "fence": {
+    "source": "assets/env/authored/fence.png",
+    "size": [
+      64,
+      48
+    ],
+    "sha256": "692e2978a7390344922aaeb5a26eade59cd75f9713eb6f76dcab84b1f960fb85",
+    "author": "Rustgrave local pixel authoring",
+    "generator": "tools/art/gen_theme_sample.py",
+    "companions": [
+      4,
+      6
+    ]
+  },
+  "pipe_run": {
+    "source": "assets/env/authored/pipe_run.png",
+    "size": [
+      64,
+      48
+    ],
+    "sha256": "a49f809831551aee7be106f9b030a9ce64fbe2336bf80c8b199124f34708f48b",
+    "author": "Rustgrave local pixel authoring",
+    "generator": "tools/art/gen_theme_sample.py",
+    "companions": [
+      4,
+      6
+    ]
+  },
+  "warning_plate": {
+    "source": "assets/env/authored/warning_plate.png",
+    "size": [
+      64,
+      48
+    ],
+    "sha256": "815908dab24ed66b7f12b69edb71c3409f129643b05a5db8f9dba50913aeecb6",
+    "author": "Rustgrave local pixel authoring",
+    "generator": "tools/art/gen_theme_sample.py",
+    "companions": [
+      4,
+      6
+    ]
+  },
+  "control_stand": {
+    "source": "assets/env/authored/control_stand.png",
+    "size": [
+      64,
+      48
+    ],
+    "sha256": "fb09ada49f0dd281aa9a8582df8347103bcb12c0d7d29f26f3db9339cd15e332",
+    "author": "Rustgrave local pixel authoring",
+    "generator": "tools/art/gen_theme_sample.py",
+    "companions": [
+      4,
+      6
+    ]
+  },
+  "beam": {
+    "source": "assets/env/authored/beam.png",
+    "size": [
+      64,
+      48
+    ],
+    "sha256": "127db80ffee708194476e60b33a5e1bffa2062996b650908ad08e2b8c1fe1332",
+    "author": "Rustgrave local pixel authoring",
+    "generator": "tools/art/gen_theme_sample.py",
+    "companions": [
+      4,
+      6
+    ]
+  },
+  "metal_panel": {
+    "source": "assets/env/authored/metal_panel.png",
+    "size": [
+      64,
+      48
+    ],
+    "sha256": "6878fe1ead519976603ab672a714f60a60393857c175b0930898425fd434c24f",
+    "author": "Rustgrave local pixel authoring",
+    "generator": "tools/art/gen_theme_sample.py",
+    "companions": [
+      4,
+      6
+    ]
+  },
+  "chain": {
+    "source": "assets/env/authored/chain.png",
+    "size": [
+      64,
+      48
+    ],
+    "sha256": "5e931b772fca2c761d1df433639d1aa74d05f6bfdf7982d91a7388b42391d550",
+    "author": "Rustgrave local pixel authoring",
+    "generator": "tools/art/gen_theme_sample.py",
+    "companions": [
+      4,
+      6
+    ]
+  },
+  "bush_ash": {
+    "source": "assets/env/authored/bush_ash.png",
+    "size": [
+      64,
+      48
+    ],
+    "sha256": "017c9886057c36c7517d1db0f0f1eda02397fa1d1933f2296d556ebc06e73994",
+    "author": "Rustgrave local pixel authoring",
+    "generator": "tools/art/gen_theme_sample.py",
+    "companions": [
+      4,
+      6
+    ]
+  },
+  "iron_slab_a": {
+    "source": "assets/env/authored/iron_slab_a.png",
+    "size": [
+      48,
+      48
+    ],
+    "sha256": "693160c4aa7b2d688a990d99e1a10b7e8492a9d076792ecde8b98cfc2234f73d",
+    "author": "Rustgrave local pixel authoring",
+    "generator": "tools/art/gen_theme_sample.py",
+    "companions": [
+      4,
+      6
+    ]
+  },
+  "iron_slab_b": {
+    "source": "assets/env/authored/iron_slab_b.png",
+    "size": [
+      48,
+      48
+    ],
+    "sha256": "ee4ea2a494f7fe39ba8474f70997175c73201626465493bbefc0ecbbbbb45acd",
+    "author": "Rustgrave local pixel authoring",
+    "generator": "tools/art/gen_theme_sample.py",
+    "companions": [
+      4,
+      6
+    ]
+  },
+  "iron_slab_c": {
+    "source": "assets/env/authored/iron_slab_c.png",
+    "size": [
+      48,
+      48
+    ],
+    "sha256": "bc734fbbf37675cb2686889dc53edb4d2a73135562c52ccab6afeed4f80909bc",
+    "author": "Rustgrave local pixel authoring",
+    "generator": "tools/art/gen_theme_sample.py",
+    "companions": [
+      4,
+      6
+    ]
+  },
+  "iron_fill": {
+    "source": "assets/env/authored/iron_fill.png",
+    "size": [
+      16,
+      16
+    ],
+    "sha256": "998658761806c15ea28857e6c95316d7b8b5d7f77bd0ad1435c9152f0c4f9dec",
+    "author": "Rustgrave local pixel authoring",
+    "generator": "tools/art/gen_theme_sample.py",
+    "companions": [
+      4,
+      6
+    ]
+  },
+  "iron_fill_b": {
+    "source": "assets/env/authored/iron_fill_b.png",
+    "size": [
+      16,
+      16
+    ],
+    "sha256": "a6924f1def394b6c7a5cc494fe1706b388b95652abab180ecc7452ab68a05a66",
+    "author": "Rustgrave local pixel authoring",
+    "generator": "tools/art/gen_theme_sample.py",
+    "companions": [
+      4,
+      6
+    ]
+  },
+  "iron_float_left": {
+    "source": "assets/env/authored/iron_float_left.png",
+    "size": [
+      16,
+      14
+    ],
+    "sha256": "d7c559b077262cf1ce9ed8cc3094cb633df93ee97a43b126f5af60dab3ac143d",
+    "author": "Rustgrave local pixel authoring",
+    "generator": "tools/art/gen_theme_sample.py",
+    "companions": [
+      4,
+      6
+    ]
+  },
+  "iron_float_right": {
+    "source": "assets/env/authored/iron_float_right.png",
+    "size": [
+      16,
+      14
+    ],
+    "sha256": "d7c559b077262cf1ce9ed8cc3094cb633df93ee97a43b126f5af60dab3ac143d",
+    "author": "Rustgrave local pixel authoring",
+    "generator": "tools/art/gen_theme_sample.py",
+    "companions": [
+      4,
+      6
+    ]
+  },
+  "iron_float_mid_a": {
+    "source": "assets/env/authored/iron_float_mid_a.png",
+    "size": [
+      16,
+      14
+    ],
+    "sha256": "d7c559b077262cf1ce9ed8cc3094cb633df93ee97a43b126f5af60dab3ac143d",
+    "author": "Rustgrave local pixel authoring",
+    "generator": "tools/art/gen_theme_sample.py",
+    "companions": [
+      4,
+      6
+    ]
+  },
+  "iron_float_mid_b": {
+    "source": "assets/env/authored/iron_float_mid_b.png",
+    "size": [
+      16,
+      14
+    ],
+    "sha256": "d7c559b077262cf1ce9ed8cc3094cb633df93ee97a43b126f5af60dab3ac143d",
+    "author": "Rustgrave local pixel authoring",
+    "generator": "tools/art/gen_theme_sample.py",
+    "companions": [
+      4,
+      6
+    ]
+  },
+  "iron_float_mid_c": {
+    "source": "assets/env/authored/iron_float_mid_c.png",
+    "size": [
+      16,
+      14
+    ],
+    "sha256": "d7c559b077262cf1ce9ed8cc3094cb633df93ee97a43b126f5af60dab3ac143d",
+    "author": "Rustgrave local pixel authoring",
+    "generator": "tools/art/gen_theme_sample.py",
+    "companions": [
+      4,
+      6
+    ]
+  },
+  "iron_float_mid_d": {
+    "source": "assets/env/authored/iron_float_mid_d.png",
+    "size": [
+      16,
+      14
+    ],
+    "sha256": "d7c559b077262cf1ce9ed8cc3094cb633df93ee97a43b126f5af60dab3ac143d",
+    "author": "Rustgrave local pixel authoring",
+    "generator": "tools/art/gen_theme_sample.py",
+    "companions": [
+      4,
+      6
+    ]
+  },
+  "graveyard_sky": {
+    "source": "assets/env/authored/graveyard_sky.png",
+    "size": [
+      640,
+      360
+    ],
+    "sha256": "9f1fe30bb3858c49778cb8a3933919dbddfa42417312d92844fa01c4d1c37f6f",
+    "author": "Rustgrave local pixel authoring",
+    "generator": "tools/art/gen_theme_sample.py",
+    "companions": [
+      4,
+      6
+    ]
+  },
+  "graveyard_far": {
+    "source": "assets/env/authored/graveyard_far.png",
+    "size": [
+      640,
+      360
+    ],
+    "sha256": "47d04d8e55bedabe741797d5f417e26da5d0d68a94928c11ef9740711e3d9143",
+    "author": "Rustgrave local pixel authoring",
+    "generator": "tools/art/gen_theme_sample.py",
+    "companions": [
+      4,
+      6
+    ]
+  },
+  "graveyard_mid": {
+    "source": "assets/env/authored/graveyard_mid.png",
+    "size": [
+      640,
+      360
+    ],
+    "sha256": "a0d9631ca067ceee3f6a5432cde9970bf265ebd3a8a8af4aa492f3cdb466f66b",
+    "author": "Rustgrave local pixel authoring",
+    "generator": "tools/art/gen_theme_sample.py",
+    "companions": [
+      4,
+      6
+    ]
+  },
+  "factory_sky": {
+    "source": "assets/env/authored/factory_sky.png",
+    "size": [
+      640,
+      360
+    ],
+    "sha256": "5691174aacf83a163dab3584a9c2603be2e4e5d1275206ddc36ed9b1ef4ca8dd",
+    "author": "Rustgrave local pixel authoring",
+    "generator": "tools/art/gen_theme_sample.py",
+    "companions": [
+      4,
+      6
+    ]
+  },
+  "factory_far": {
+    "source": "assets/env/authored/factory_far.png",
+    "size": [
+      640,
+      360
+    ],
+    "sha256": "9b78dc3f5454b4b905b5799ae9d478cddedc5ba12da2bcf4cf82b7c08b0d6dcf",
+    "author": "Rustgrave local pixel authoring",
+    "generator": "tools/art/gen_theme_sample.py",
+    "companions": [
+      4,
+      6
+    ]
+  },
+  "factory_mid": {
+    "source": "assets/env/authored/factory_mid.png",
+    "size": [
+      640,
+      360
+    ],
+    "sha256": "cde5dbc07f7735cb7a1c66f2af6b51413c55c9592bd982b122f911307a89020b",
+    "author": "Rustgrave local pixel authoring",
+    "generator": "tools/art/gen_theme_sample.py",
+    "companions": [
+      4,
+      6
+    ]
+  }
+}
