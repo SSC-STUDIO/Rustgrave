@@ -247,12 +247,13 @@ func _setup_knight_anim() -> bool:
 		return false
 	_anim = FrameAnimSprite.new()
 	_anim.name = "KnightSprite"
-	# 动作表：帧目录 / fps / 是否循环；帧与偏移由 SkinCatalog 统一（缺动作回退默认骑士）。
+	# 手绘版本将非战斗动作帧数加倍；fps同步加倍，保留原步频、受伤和死亡时长。
+	# 攻击仍由 phase pin_frame 驱动，不改判定时序。
 	var table := [
-		["idle", 10.0, true], ["run", 12.0, true],
-		["jump", 10.0, false], ["fall", 10.0, true],
-		["dash", 14.0, true], ["hurt", 10.0, false],
-		["death", 10.0, false], ["turn", 14.0, false],
+		["idle", 20.0, true], ["run", 24.0, true],
+		["jump", 20.0, false], ["fall", 20.0, true],
+		["dash", 28.0, true], ["hurt", 20.0, false],
+		["death", 20.0, false], ["turn", 28.0, false],
 		["attack1", 14.0, false], ["attack2", 14.0, false],
 		["attack_combo", 14.0, false],
 	]
