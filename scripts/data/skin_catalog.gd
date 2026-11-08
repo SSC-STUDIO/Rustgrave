@@ -1,6 +1,6 @@
 class_name SkinCatalog
 extends RefCounted
-## 玩家外观（皮肤）：复用仓库里三套玩家帧素材，按"逻辑动作 → 素材动作/帧段"映射，
+## 唯一余烬骑士使用本地手绘 canonical 动画；旧外观 ID 保留存档兼容，
 ## 缺动作时回退到默认骑士素材，保证任何关卡动作都不缺帧。
 ##
 ## 画布几何：帧是 centered Sprite，pos = (canvas_w/2 - 身体中心x, canvas_h/2 - 不透明底边y)，
@@ -9,7 +9,7 @@ extends RefCounted
 const DEFAULT_SKIN := &"skin_fantasy_knight"
 
 ## 逻辑动作 → [素材动作, 起始帧, 结束帧(-1 = 到末尾)]。
-## 三套素材动作集不同，这里把它们统一到骑士的 11 个动作。
+## 所有兼容 ID 共用骑士的 11 个动作。
 const LOGICAL_ACTIONS: Array[StringName] = [
 	&"idle", &"run", &"jump", &"fall", &"dash", &"hurt",
 	&"death", &"turn", &"attack1", &"attack2", &"attack_combo",
@@ -21,7 +21,7 @@ const SKINS := {
 		"desc": "锈墓里醒来的骑士，残甲与巨剑一起烧着。",
 		"folder": "player_ember_knight",
 		"tint": Color.WHITE,
-		"offset": Vector2(6.0, -40.0),
+		"offset": Vector2(0.0, -40.0),
 		"origin": &"ember_vanguard",
 		"unlock": "start",
 		"actions": {
@@ -38,7 +38,7 @@ const SKINS := {
 		"desc": "在灰烬里跑得比火还快，一身冷灰的拾荒者装束。",
 		"folder": "player_ember_knight",
 		"tint": Color(0.78, 0.90, 1.05, 1.0),
-		"offset": Vector2(6.0, -40.0),
+		"offset": Vector2(0.0, -40.0),
 		"origin": &"scrap_scavenger",
 		"unlock": "skin_ash_runner",
 		"actions": {
@@ -53,9 +53,9 @@ const SKINS := {
 	&"skin_cemetery_hero": {
 		"name": "墓园行客",
 		"desc": "从墓园另一头走来的旧日英雄，动作更轻、更短。",
-		"folder": "player_cemetery_hero",
+		"folder": "player_ember_knight",
 		"tint": Color.WHITE,
-		"offset": Vector2(6.0, -40.0),
+		"offset": Vector2(0.0, -40.0),
 		"origin": &"rust_automaton",
 		"unlock": "skin_cemetery_hero",
 		"actions": {
@@ -70,9 +70,9 @@ const SKINS := {
 	&"skin_gothic_hero": {
 		"name": "哥特猎手",
 		"desc": "窄肩长刃、动作利落，像从教堂彩窗里走下来的猎人。",
-		"folder": "player_gothic_hero",
+		"folder": "player_ember_knight",
 		"tint": Color.WHITE,
-		"offset": Vector2(6.0, -40.0),
+		"offset": Vector2(0.0, -40.0),
 		"origin": &"",
 		"unlock": "skin_gothic_hero",
 		"actions": {
