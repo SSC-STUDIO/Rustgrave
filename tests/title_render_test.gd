@@ -63,12 +63,25 @@ func test_title_lettering_fades_and_flashes_within_its_own_silhouette() -> void:
 	var subtitle := body.get_node("SubtitlePlate") as Node2D
 	eq(title._logo.self_modulate.a, 0.0, "活景只绘制铁架内的字标")
 	ok(body.get_node_or_null("LogoShadow") == null, "镂空处不投影出第二套字形")
+	var iron_sprite := frame as Sprite2D
+	ok(iron_sprite != null, "标题使用手绘 X 撑铁架而不是细梁")
+	if iron_sprite != null:
+		eq(iron_sprite.texture.resource_path, "res://assets/hd/title/title_signboard_x_braced.png")
+		eq(iron_sprite.get_rect().size * iron_sprite.scale, Vector2(394.0, 85.0), "铁架保持原版逻辑尺寸")
+		eq((iron_sprite.material as CanvasItemMaterial).light_mode, CanvasItemMaterial.LIGHT_MODE_UNSHADED,
+				"构件的金属高光不受场景点光闪动影响")
+	var logo_size := logo.get_rect().size * logo.scale
+	var logo_bay := Rect2(94.0, 4.0, 206.0, 54.25)
+	ok(logo_bay.encloses(Rect2(logo.position, logo_size)), "字标不伸入 X 撑或铭牌横梁")
+	ok(Rect2(94.0, 63.6, 206.0, 13.0).has_point(subtitle.position), "副题在铜边铭牌内")
 	var offset := logo.global_position - frame.global_position
 	var subtitle_offset := subtitle.global_position - frame.global_position
 	sign.drop = -12.0
 	eq(body.position.y, -12.0)
 	eq(logo.global_position - frame.global_position, offset)
 	eq(subtitle.global_position - frame.global_position, subtitle_offset)
+	var spark_bounds := Rect2(logo.global_position, logo_size)
+	ok(sign.logo_world_rect().is_equal_approx(spark_bounds), "锻入火星落在字标实际范围内")
 	title.queue_free()
 	await get_tree().process_frame
 	if DisplayServer.get_name() == "headless":
