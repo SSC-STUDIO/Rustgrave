@@ -34,6 +34,8 @@ const KEYART_PATH := "res://assets/kenney_clean/backgrounds/title_keyart.png"
 ## Flip to false to fall back to the old keyart in the same `Keyart` TextureRect.
 const USE_LIVE_SCENE := true
 const WORLD_SCENE := "res://scenes/ui/TitleWorld.tscn"
+## 标题用同一套手绘 HD 素材；视口仍可按 4K 原生像素渲染。
+const TITLE_ART_DENSITY_CAP := 4
 ## 印记环：字标外一圈「炉厅记得你来过」的铁与余烬（EmberSigils 记录驱动）。
 const SigilRingScript := preload("res://scripts/ui/title_sigil_ring.gd")
 const SMOOTH_SHADER := preload("res://assets/shaders/pixel_smooth.gdshader")
@@ -555,8 +557,7 @@ func _build_backdrop() -> void:
 func _build_live_world() -> void:
 	_world_viewport = SubViewport.new()
 	_world_viewport.name = "WorldViewport"
-	PresentationMetrics.configure_world(_world_viewport, PresentationMetrics.for_window(get_tree().root))
-	DensityTextures.set_world_density(mini(PresentationMetrics.MAX_WORLD_DENSITY, int(PresentationMetrics.for_window(get_tree().root)["scale"])))
+	_configure_world_raster(PresentationMetrics.for_window(get_tree().root))
 	_world_viewport.world_2d = World2D.new()
 	_world_viewport.disable_3d = true
 	_world_viewport.use_hdr_2d = DisplayServer.get_name() != "headless" \
@@ -611,12 +612,15 @@ func _configure_live_composite(filtered_blit: bool) -> void:
 	_keyart.material = _smooth_material if encode_srgb or not filtered_blit else null
 
 
+func _configure_world_raster(metrics: Dictionary) -> void:
+	PresentationMetrics.configure_world(_world_viewport, metrics)
+	DensityTextures.set_world_density(mini(TITLE_ART_DENSITY_CAP, int(metrics["scale"])))
+
+
 func _update_smooth_scale() -> void:
 	if _smooth_material == null:
 		return
-	var metrics := PresentationMetrics.for_window(get_tree().root)
-	PresentationMetrics.configure_world(_world_viewport, metrics)
-	DensityTextures.set_world_density(mini(PresentationMetrics.MAX_WORLD_DENSITY, int(metrics["scale"])))
+	_configure_world_raster(PresentationMetrics.for_window(get_tree().root))
 	_configure_live_composite(false)
 
 

@@ -38,6 +38,20 @@ func _make_viewport(hdr: bool) -> SubViewport:
 	return viewport
 
 
+func test_title_preserves_4k_raster_without_loading_legacy_upscales() -> void:
+	var previous_density := DensityTextures.world_density
+	var title := TITLE.instantiate() as TitleScreen
+	add_child(title)
+	var resolution := Vector2i(3840, 2160)
+	title._configure_world_raster(PresentationMetrics.calculate(resolution))
+	eq(title._world_viewport.size, resolution, "实际渲染分辨率仍为 4K")
+	eq(title._world_viewport.size_2d_override, PresentationMetrics.WORLD_SIZE, "4K 保留逻辑场景比例")
+	eq(DensityTextures.world_density, 4, "4K 标题保持手绘 HD 素材档，不启用旧超分图")
+	title.queue_free()
+	await get_tree().process_frame
+	DensityTextures.set_world_density(previous_density)
+
+
 func test_title_lettering_fades_and_flashes_within_its_own_silhouette() -> void:
 	var title := TITLE.instantiate() as TitleScreen
 	add_child(title)

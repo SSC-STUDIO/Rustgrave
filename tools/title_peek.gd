@@ -36,6 +36,10 @@ var _sigils_demo := false
 ## CI / 低速软件渲染模式（RUSTGRAVE_PEEK_FAST=1）：每尺寸只 settle 一次且不因
 ## settle 失败退场，并关掉点光阴影（llvmpipe 上阴影是大头）。截图内容不变。
 var _fast := false
+## SubViewport 离屏抓帧模式（RUSTGRAVE_PEEK_SUBVIEWPORT=1 或 --subviewport）：
+## 绕过 Wayland/XWayland 后台窗口休眠导致的 frame_post_draw 阻塞，按目标像素尺寸离屏真渲染。
+var _subviewport := false
+var _capture_svp: SubViewport
 var _current: TitleScreen
 
 
@@ -67,20 +71,25 @@ func _ready() -> void:
 			_keyart = true
 		elif arg == "--shadow-pair":
 			_shadow_pair = true
+		elif arg == "--subviewport":
+			_subviewport = true
 		elif arg.begins_with("--sigils="):
 			_sigils_demo = arg.trim_prefix("--sigils=") == "demo"
 	if OS.get_environment("RUSTGRAVE_PEEK_FAST") == "1":
 		_fast = true
+	if OS.get_environment("RUSTGRAVE_PEEK_SUBVIEWPORT") == "1":
+		_subviewport = true
 	if _shots.has("all"):
 		_shots = ["boot", "idle", "focus"]
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(_out))
-	var win := get_tree().root
-	win.mode = Window.MODE_WINDOWED
-	# Windows 上把窗口停在屏幕外截图；Linux（Xvfb）没有 WM，窗口必须留在屏内，
-	# 设 RUSTGRAVE_PEEK_ONSCREEN=1 时贴着左上角摆。
-	var onscreen := OS.get_environment("RUSTGRAVE_PEEK_ONSCREEN") == "1"
-	var park := Vector2i(8, 8) if onscreen else Vector2i(-12000, -12000)
-	win.position = park
+	if not _subviewport:
+		var win := get_tree().root
+		win.mode = Window.MODE_WINDOWED
+		# Windows 上把窗口停在屏幕外截图；Linux（Xvfb）没有 WM，窗口必须留在屏内，
+		# 设 RUSTGRAVE_PEEK_ONSCREEN=1 时贴着左上角摆。
+		var onscreen := OS.get_environment("RUSTGRAVE_PEEK_ONSCREEN") == "1"
+		var park := Vector2i(8, 8) if onscreen else Vector2i(-12000, -12000)
+		win.position = park
 	SaveData.save_path = _out + "/peek_save.cfg"
 	Settings.save_path = _out + "/peek_settings.cfg"
 	if _sigils_demo:
@@ -102,11 +111,17 @@ func _frames(n: int) -> void:
 
 
 func _shot(variant: String, tag: String, size: Vector2i) -> void:
-	if not _fast:
-		if not await _settle_window(size):
-			return
-	await RenderingServer.frame_post_draw
-	var image := get_tree().root.get_texture().get_image()
+	var image: Image
+	if _subviewport:
+		await _frames(2)
+		RenderingServer.force_draw(false)
+		image = _capture_svp.get_texture().get_image()
+	else:
+		if not _fast:
+			if not await _settle_window(size):
+				return
+		await RenderingServer.frame_post_draw
+		image = get_tree().root.get_texture().get_image()
 	var mode := "keyart" if _keyart else "live"
 	var path := "%s/%s_%s_%s_%dx%d.png" % [_out, mode, variant, tag, size.x, size.y]
 	var err := image.save_png(path)
@@ -131,6 +146,17 @@ func _shot(variant: String, tag: String, size: Vector2i) -> void:
 
 
 func _settle_window(wanted: Vector2i) -> bool:
+	if _subviewport:
+		if _capture_svp == null:
+			_capture_svp = SubViewport.new()
+			_capture_svp.name = "PeekCaptureViewport"
+			_capture_svp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+			_capture_svp.size_2d_override = PresentationMetrics.UI_SIZE
+			_capture_svp.size_2d_override_stretch = true
+			add_child(_capture_svp)
+		_capture_svp.size = wanted
+		await _frames(3)
+		return true
 	var win := get_tree().root
 	var park := Vector2i(-12000, -12000)
 	if OS.get_environment("RUSTGRAVE_PEEK_ONSCREEN") == "1":
@@ -192,7 +218,13 @@ func _variant(variant: String, size: Vector2i) -> void:
 	var title := TITLE.instantiate() as TitleScreen
 	_current = title
 	title.live_scene_enabled = not _keyart
-	add_child(title)
+	if _subviewport:
+		_capture_svp.add_child(title)
+		var metrics := PresentationMetrics.calculate(size, DisplayFit.get_fit_mode())
+		if title._world_viewport != null:
+			title._configure_world_raster(metrics)
+	else:
+		add_child(title)
 	if _fast:
 		_llvmpipe_relief(title)
 	if _bare:
