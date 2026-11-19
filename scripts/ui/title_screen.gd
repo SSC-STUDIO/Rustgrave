@@ -560,10 +560,14 @@ func _build_live_world() -> void:
 	DensityTextures.set_world_density(mini(PresentationMetrics.MAX_WORLD_DENSITY, int(PresentationMetrics.for_window(get_tree().root)["scale"])))
 	_world_viewport.world_2d = World2D.new()
 	_world_viewport.disable_3d = true
+	_world_viewport.use_hdr_2d = DisplayServer.get_name() != "headless" \
+			and RenderingServer.get_current_rendering_method() == "forward_plus"
 	_world_viewport.snap_2d_transforms_to_pixel = true
 	_world_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	_world_viewport.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST
 	add_child(_world_viewport)
+	if _world_viewport.use_hdr_2d:
+		_add_world_bloom()
 	var packed := load(WORLD_SCENE) as PackedScene
 	_world = packed.instantiate() as TitleWorld
 	_world.state = _look
@@ -573,9 +577,39 @@ func _build_live_world() -> void:
 	_smooth_material.shader = SMOOTH_SHADER
 	_smooth_material.set_shader_parameter("smoothing",
 			bool(Settings.value(&"pixel_smoothing", GamePresentation.pixel_smoothing)))
-	_keyart.material = _smooth_material
 	get_tree().root.size_changed.connect(_update_smooth_scale)
 	_update_smooth_scale()
+
+
+func _add_world_bloom() -> void:
+	_world_viewport.world_3d = World3D.new()
+	var env := Environment.new()
+	env.background_mode = Environment.BG_CANVAS
+	env.glow_enabled = true
+	env.glow_normalized = false
+	env.glow_intensity = 0.48
+	env.glow_strength = 0.88
+	env.glow_bloom = 0.14
+	env.glow_hdr_threshold = 1.06
+	env.glow_hdr_scale = 1.6
+	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
+	env.set_glow_level(0, 0.25)
+	env.set_glow_level(1, 0.65)
+	env.set_glow_level(2, 0.85)
+	env.set_glow_level(3, 0.55)
+	env.set_glow_level(4, 0.28)
+	var env_node := WorldEnvironment.new()
+	env_node.name = "TitleEnv"
+	env_node.environment = env
+	_world_viewport.add_child(env_node)
+
+
+func _configure_live_composite(filtered_blit: bool) -> void:
+	var encode_srgb := _world_viewport.use_hdr_2d and not get_viewport().use_hdr_2d
+	_smooth_material.set_shader_parameter("encode_srgb", encode_srgb)
+	_smooth_material.set_shader_parameter("filtered_blit", filtered_blit)
+	_smooth_material.set_shader_parameter("scale_hint", 1)
+	_keyart.material = _smooth_material if encode_srgb or not filtered_blit else null
 
 
 func _update_smooth_scale() -> void:
@@ -584,7 +618,7 @@ func _update_smooth_scale() -> void:
 	var metrics := PresentationMetrics.for_window(get_tree().root)
 	PresentationMetrics.configure_world(_world_viewport, metrics)
 	DensityTextures.set_world_density(mini(PresentationMetrics.MAX_WORLD_DENSITY, int(metrics["scale"])))
-	_smooth_material.set_shader_parameter("scale_hint", 1)
+	_configure_live_composite(false)
 
 
 ## ---------------------------------------------------------------- 印记环 -----
@@ -1754,7 +1788,7 @@ func _play_intro() -> void:
 	_intro_playing = true
 	# 菜单在开屏期间保持 active：悬停/上下键照常工作，确认键由 _on_chosen
 	# 跳过开屏后照常执行——进场动画不是输入门禁，只是"还没演完"。
-	# 黑幕：盖住整个窗口（内容矩形外也有边），与场景交叉淡出。
+	# 黑幕盖住整个内容矩形，单独淡出以露出场景。
 	_curtain = ColorRect.new()
 	_curtain.name = "BootCurtain"
 	_curtain.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -1763,7 +1797,6 @@ func _play_intro() -> void:
 	add_child(_curtain)
 
 	# 初始态：全透明 / 未锻入 / 菜单条偏在左边，等帷幕退去后依次出现。
-	_keyart.modulate.a = 0.0
 	_masthead.modulate.a = 0.0
 	_subtitle.modulate.a = 0.0
 	_logo_material.set_shader_parameter("progress", 0.0)
@@ -1803,8 +1836,6 @@ func _play_intro() -> void:
 	_intro_tween = tw
 	tw.set_parallel(true)
 	tw.tween_property(_curtain, "modulate:a", 0.0, BOOT_FADE) \
-			.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tw.tween_property(_keyart, "modulate:a", 1.0, BOOT_FADE) \
 			.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	if _knight_light != null:
 		tw.tween_property(_knight_light, "modulate:a", 1.0, 0.4).set_delay(BOOT_FADE)
