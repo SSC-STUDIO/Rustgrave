@@ -3,7 +3,7 @@ extends "res://scripts/ui/title_prop.gd"
 ##
 ## 画在远景（和光柱同一深度），导轨右端藏在右侧烟囱塔后面——坩埚是「从塔里取了铁水出来」的。
 ## 一轮约 22 秒（炉温 1.0 时）：装料 → 走向熔河 → 倾转 → 倒铁水 → 回正 → 走回去。
-## 炉温低整体放慢，炉温 ≈ 0（熄火结局）停在右端不动、不发光。
+## 炉温低整体放慢；冷炉和熄火时停在装料端，不倒铁水、不发光。
 ##
 ## 铁水落到河面那一刻发 poured（TitleWorld 在那里溅火星、让炉光闪一下），倒的过程中
 ## 每 0.55 秒发一次 splashed（小簇火星）。铁水从倾倒后的口沿沿弧落下，不是从吊点
@@ -52,6 +52,7 @@ var _stream_bot := 0.0
 var _landed := false
 var _splash_t := 0.0
 var _pours := 0
+var _pouring_enabled := true
 ## 铁水刚落到河面时的一闪，自己熄掉。
 var _impact_flash := 0.0
 var _splash_pulse := 0.0
@@ -72,9 +73,25 @@ func _setup() -> void:
 	_landed = false
 
 
-## 1.0 = 标称速度；炉温 < 0.06 时 0（冻住）。
+func set_pouring_enabled(enabled: bool) -> void:
+	if enabled == _pouring_enabled:
+		return
+	_pouring_enabled = enabled
+	_go(Phase.POUR if enabled else Phase.LOAD)
+	_x = POUR_X if enabled else LOAD_X
+	_tilt = 1.0 if enabled else 0.0
+	_stream_top = 0.0
+	_stream_bot = 0.0
+	_landed = false
+	_splash_t = 0.0
+	_impact_flash = 0.0
+	_splash_pulse = 0.0
+	_redraw()
+
+
+## 1.0 = 标称速度；停炉或炉温 < 0.06 时为 0。
 func speed() -> float:
-	if heat < 0.06:
+	if not _pouring_enabled or heat < 0.06:
 		return 0.0
 	return clampf(heat, 0.25, 1.3)
 
@@ -255,7 +272,7 @@ func _draw() -> void:
 		var origin := Vector2(roundf(_x) + _swing(), PIVOT_Y) - CUP_PIVOT
 		draw_texture_rect_region(_cup_tex, Rect2(origin, Vector2(CUP_FRAME, CUP_FRAME)),
 				Rect2(float(frame * CUP_FRAME), 0.0, CUP_FRAME, CUP_FRAME))
-	var hot := heat01() > 0.1
+	var hot := _pouring_enabled and heat01() > 0.1
 	draw_colored_polygon(_cup_points(0.0, SURFACE), em(HOT) if hot else Color(0.30, 0.11, 0.09))
 	_draw_stream()
 
@@ -355,7 +372,7 @@ func _draw_splash(at: Vector2) -> void:
 
 func _draw_overlay() -> void:
 	var h := heat01()
-	if h < 0.06:
+	if not _pouring_enabled or h < 0.06:
 		return
 	var cup_center := Vector2(roundf(_x) + _swing(), PIVOT_Y + 6.0)
 	_glow_at(cup_center, 44.0 + 18.0 * _tilt, Color(1.0, 0.55, 0.2, (0.28 + 0.22 * _tilt) * h))
@@ -412,6 +429,8 @@ func stream_length() -> float:
 
 ## 立刻开始倾倒（跳到倒铁水的位置）；已经在倒就不动。
 func force_pour() -> void:
+	if not _pouring_enabled:
+		return
 	if _phase == Phase.LOAD or _phase == Phase.TO_POUR or _phase == Phase.TO_LOAD:
 		_x = POUR_X
 		_go(Phase.TILT)

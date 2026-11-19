@@ -1,0 +1,71 @@
+extends TestCase
+
+const WORLD := preload("res://scenes/ui/TitleWorld.tscn")
+const Crucible := preload("res://scripts/ui/title_crucible.gd")
+
+
+func _open_world() -> TitleWorld:
+	var viewport := SubViewport.new()
+	viewport.world_2d = World2D.new()
+	viewport.size = PresentationMetrics.WORLD_SIZE
+	viewport.disable_3d = true
+	add_child(viewport)
+	var world := WORLD.instantiate() as TitleWorld
+	world.state = TitleWorld.build_state({"has_save": false})
+	viewport.add_child(world)
+	return world
+
+
+func test_cold_and_snuffed_forges_do_not_pour() -> void:
+	var world := _open_world()
+	var crucible := world.crucible() as Crucible
+	var walkway := crucible.get_parent().get_node("FarWalkway") as Sprite2D
+	ok(crucible.get_index() < walkway.get_index(), "对岸栈桥在铁水前面，挡住实心桥面处的铁水")
+	crucible.force_pour()
+	crucible.advance(30.0)
+	eq(crucible.phase(), Crucible.Phase.LOAD)
+	almost(crucible.trolley_x(), Crucible.LOAD_X)
+	almost(crucible.tilt(), 0.0)
+	eq(crucible.pour_count(), 0)
+	ok(crucible.stream_polyline().is_empty(), "无存档冷炉不产生铁水")
+
+	world.configure(TitleWorld.build_state({"has_save": true}))
+	crucible.advance(1.0)
+	ok(crucible.is_pouring(), "运转中的炉厅仍有开场倾倒")
+	ok(crucible.has_landed(), "热炉保留熔池落点")
+
+	world.configure(TitleWorld.build_state({"has_save": true, "ending": "snuff"}))
+	eq(crucible.phase(), Crucible.Phase.LOAD)
+	ok(crucible.stream_polyline().is_empty() and not crucible.has_landed(), "停炉清空上一个状态的铁水及落点")
+
+
+func test_knight_light_tracks_the_silhouette_without_lifting_the_contact_shadow() -> void:
+	var world := _open_world()
+	var knight := world.knight()
+	var visual := knight.get_node("Visual") as Node2D
+	var shadow := visual.get_node("FootShadow") as Sprite2D
+	ok(world.find_child("KnightRim", true, false) == null, "不再用浮空椭圆模拟骑士边缘光")
+	ok(world.knight_sprite().material is ShaderMaterial, "边缘光直接由骑士剪影绘制")
+	var floor_y := knight.global_position.y + 0.5
+	for step in [0.2, 0.85, 2.1]:
+		world._update_knight_breath(step)
+		almost(shadow.global_position.y, floor_y, 0.001, "呼吸不把接触影带离桥面")
+	visual.position.x += 12.0
+	almost(shadow.global_position.x, visual.global_position.x, 0.001, "接触影跟随横向脚步")
+
+
+func test_idle_forge_lights_stay_steady_between_events() -> void:
+	var world := _open_world()
+	world.configure(TitleWorld.build_state({"has_save": true}))
+	world._t = 0.0
+	world._update_lights(0.0)
+	var pit_base := world._pit_light.energy
+	var forge_base := world._forge_light.energy
+	ok(pit_base > 0.0 and forge_base > 0.0, "热炉仍照亮桥面")
+	for frame in 36:
+		world._t = float(frame) * 0.15
+		world._update_lights(0.0)
+		almost(world._pit_light.energy, pit_base, pit_base * 0.03, "熔池不做脉冲闪烁")
+		almost(world._forge_light.energy, forge_base, forge_base * 0.03, "炉墙反光不跳变")
+	eq(world._shaft_light.shadow_filter, PointLight2D.SHADOW_FILTER_PCF13)
+	eq(world._forge_light.shadow_filter, PointLight2D.SHADOW_FILTER_PCF13)

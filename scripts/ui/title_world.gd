@@ -239,9 +239,10 @@ var _chains: Array[TitleChain] = []
 var _pit_light: PointLight2D
 var _shaft_light: PointLight2D
 var _forge_light: PointLight2D
-## Additive spill onto the bridge deck and the knight. Not lights — the budget is full.
+## Additive spill onto the bridge deck.
 var _wash: Sprite2D
-var _rim: Sprite2D
+var _knight_rim_mat: ShaderMaterial
+var _knight_foot_shadow: Sprite2D
 var _grade: Dictionary = {}
 
 # parallel arrays for the parallax registry (no per-frame allocation)
@@ -705,7 +706,7 @@ func _build() -> void:
 	_mouth.material = mouth_mat
 	mass_right.add_child(_mouth)
 	_front_gear(mass_right)
-	_occluder(mass_right, "FurnacePierShadow", Rect2(32, 144, 14, 114))
+	_occluder(mass_right, "FurnacePierShadow", Rect2(34, 198, 12, 62))
 
 	_build_lights()
 	_build_glow_layer()
@@ -818,8 +819,13 @@ func _build_far_props() -> void:
 	var far_bg := FarBackdropScript.new()
 	far_bg.name = "FarBackdrop"
 	_far.add_child(far_bg)
+	_crucible = CrucibleScript.new()
+	_crucible.name = "Crucible"
+	_far.add_child(_crucible)
+	_crucible.poured.connect(_on_crucible_poured)
+	_crucible.splashed.connect(_on_crucible_splash)
 	# 对岸细栈桥（tools/gen_far_walkway.py）：锻锤的垫墩顶面与亡魂的脚线都站在 FAR_DECK_Y 上，
-	# 没有这条桥它们全是悬空的。先加，垫在坩埚 / 锻锤 / 亡魂后面。
+	# 栈桥盖住桥面背后的铁水柱。
 	var walkway := Sprite2D.new()
 	walkway.name = "FarWalkway"
 	walkway.texture = _tex("far_walkway.png")
@@ -831,11 +837,6 @@ func _build_far_props() -> void:
 	_ghosts = GhostScript.new()
 	_ghosts.name = "Ghosts"
 	_far.add_child(_ghosts)
-	_crucible = CrucibleScript.new()
-	_crucible.name = "Crucible"
-	_far.add_child(_crucible)
-	_crucible.poured.connect(_on_crucible_poured)
-	_crucible.splashed.connect(_on_crucible_splash)
 	_hammer = HammerScript.new()
 	_hammer.name = "Hammer"
 	_hammer.position = HAMMER_POS
@@ -849,7 +850,7 @@ func _build_far_props() -> void:
 	_heat_props.append(_ghosts)
 
 
-## Furnace light spilled onto the planks and a warm edge on whoever stands on the bridge.
+## Furnace light spilled onto the planks.
 ## Additive sprites only — the eight PointLight2D slots are already taken.
 func _build_spill() -> void:
 	var glow := _tex("glow.png")
@@ -863,16 +864,6 @@ func _build_spill() -> void:
 	_wash.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	_wash.material = Fx.additive_mat()
 	_stage.add_child(_wash)
-	_rim = Sprite2D.new()
-	_rim.name = "KnightRim"
-	_rim.texture = glow
-	_rim.centered = true
-	_rim.position = FEET + Vector2(12.0, -20.0)
-	_rim.scale = Vector2(0.62, 0.78)
-	_rim.z_index = 2
-	_rim.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	_rim.material = Fx.additive_mat()
-	_stage.add_child(_rim)
 
 
 ## Two braziers at the bridge head, on the stage just above the bridge sprite and below the actors.
@@ -928,7 +919,11 @@ func _build_lights() -> void:
 	_shaft_light = _make_light("ShaftLight", Vector2(292.0, 150.0), 210.0)
 	_forge_light = _make_light("ForgeLight", Vector2(486.0, 246.0), 150.0)
 	_shaft_light.shadow_enabled = true
+	_shaft_light.shadow_filter = PointLight2D.SHADOW_FILTER_PCF13
+	_shaft_light.shadow_filter_smooth = 6.5
 	_forge_light.shadow_enabled = true
+	_forge_light.shadow_filter = PointLight2D.SHADOW_FILTER_PCF13
+	_forge_light.shadow_filter_smooth = 6.5
 
 
 func _occluder(parent: Node, node_name: String, rect: Rect2) -> void:
@@ -984,6 +979,7 @@ func _apply_state() -> void:
 	var gid := grade_id(state)
 	_grade = GRADES[gid]
 	var var_id := variant()
+	_crucible.set_pouring_enabled(var_id != VARIANT_COLD and var_id != VARIANT_SNUFF)
 	# who stands on the bridge
 	_clear_actors()
 	var skin := StringName(String(state.get("skin", SkinCatalog.DEFAULT_SKIN)))
@@ -1034,6 +1030,8 @@ func _clear_actors() -> void:
 		if n != null and is_instance_valid(n):
 			n.queue_free()
 	_knight = null
+	_knight_rim_mat = null
+	_knight_foot_shadow = null
 	_planted = null
 	_nest = null
 	_nest_flame = null
@@ -1072,12 +1070,31 @@ func _place_knight(skin: StringName, x: float, seated: bool = false) -> void:
 			anim.register("walk", _knight_walk_frames, 13.0, true, _knight_run_offset)
 		_occluder(_knight, "KnightShadow", Rect2(-5, -34, 10, 34))
 	anim.modulate = SkinCatalog.tint_of(skin)
+	_attach_knight_lighting(anim, visual)
 	visual.add_child(anim)
 	var sword := Greatsword.new()
 	visual.add_child(sword)
 	sword.show_carried()
 	if seated:
 		sword.hide()
+
+
+func _attach_knight_lighting(anim: FrameAnimSprite, visual: Node2D) -> void:
+	_knight_rim_mat = ShaderMaterial.new()
+	_knight_rim_mat.shader = preload("res://assets/shaders/title_knight_rim.gdshader")
+	anim.material = _knight_rim_mat
+	var shadow_texture := _tex("glow.png")
+	if shadow_texture == null:
+		return
+	_knight_foot_shadow = Sprite2D.new()
+	_knight_foot_shadow.name = "FootShadow"
+	_knight_foot_shadow.texture = shadow_texture
+	_knight_foot_shadow.position.y = 0.5
+	_knight_foot_shadow.scale = Vector2(36.0, 8.5) / shadow_texture.get_size()
+	_knight_foot_shadow.modulate = Color(0.01, 0.008, 0.014, 0.72)
+	_knight_foot_shadow.z_index = -1
+	_knight_foot_shadow.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	visual.add_child(_knight_foot_shadow)
 
 
 func _place_planted() -> void:
@@ -1155,7 +1172,6 @@ func _refresh_grade() -> void:
 		_forge_light.position = Vector2(486.0, 246.0)
 		_forge_light.texture_scale = 150.0 * 2.0 / 128.0
 	_update_lights(0.0)
-	_place_rim()
 	_apply_spill()
 	_vignette.modulate.a = 1.0
 	_sparks.modulate.a = clampf(level * 1.2, 0.0, 1.0)
@@ -1163,52 +1179,35 @@ func _refresh_grade() -> void:
 	_push_prop_look()
 
 
-## Park the warm edge on whoever is standing on the bridge (knight, planted sword, or the empty spot).
-func _place_rim() -> void:
-	if _rim == null:
-		return
-	var at := FEET
-	var which := variant()
-	if which == VARIANT_KEEP:
-		at = Vector2(KEEP_X, DECK_Y)
-	elif which == VARIANT_GIVE:
-		at = Vector2(KNIGHT_X - 6.0, DECK_Y - 8.0)
-	_rim.position = Vector2(roundf(at.x + 14.0), roundf(at.y - 22.0))
-
-
 ## Lift the additive spill by 1/ambient so CanvasModulate doesn't swallow it.
 func _apply_spill() -> void:
-	if _wash == null or _rim == null or _grade.is_empty() or _ambient == null:
+	if _wash == null or _grade.is_empty() or _ambient == null:
 		return
 	var level := _intro_level * _quit_level
-	var hot := float(_grade["furnace"]) * level
+	var hot := float(_grade["furnace"])
 	var snuff := variant() == VARIANT_SNUFF
-	var wash_a := 0.05 * level if snuff else clampf(0.20 + hot * 0.24 + _flare * 0.28 + _surge * 0.18, 0.0, 0.58)
-	var rim_a := 0.07 * level if snuff else clampf(0.30 + hot * 0.32 + _flare * 0.30, 0.0, 0.70)
+	var wash_a := (0.05 if snuff else clampf(0.16 + hot * 0.22 + _flare * 0.17 + _surge * 0.13, 0.0, 0.50)) * level
 	var amb := _ambient.color
 	var lr := 1.0 / maxf(amb.r, 0.2)
 	var lg := 1.0 / maxf(amb.g, 0.2)
 	var lb := 1.0 / maxf(amb.b, 0.2)
 	var wash_col := Color(1.0, 0.42, 0.14) if not snuff else Color(0.7, 0.16, 0.08)
-	var rim_col := Color(1.0, 0.58, 0.24) if not snuff else Color(0.85, 0.22, 0.1)
 	_wash.modulate = Color(wash_col.r * lr, wash_col.g * lg, wash_col.b * lb, wash_a)
-	_rim.modulate = Color(rim_col.r * lr, rim_col.g * lg, rim_col.b * lb, rim_a)
 
 
 func _update_lights(_delta: float) -> void:
 	if _grade.is_empty():
 		return
 	var level := _intro_level * _quit_level
-	var step := floorf(_t * 10.0)
-	var breathe := 1.0 + 0.07 * sin(_t * TAU / 5.4) + 0.03 * sin(step * 2.3)
+	var pulse := 0.028 * sin(_t * TAU / 5.4)
 	var snuff := variant() == VARIANT_SNUFF
-	_pit_light.energy = float(_grade["furnace"]) * level * breathe * (1.0 + _flare * 0.5 + _surge * 0.6)
+	_pit_light.energy = float(_grade["furnace"]) * level * (1.0 + pulse + _flare * 0.25 + _surge * 0.31)
 	_shaft_light.energy = 0.32 * float(_grade["shaft"]) * level * _cloud
 	if snuff:
-		_forge_light.energy = 0.55 * (0.5 + 0.5 * sin(_t * TAU / 3.8)) * level
+		_forge_light.energy = 0.28 * (0.85 + 0.15 * sin(_t * TAU / 3.8)) * level
 	else:
 		_forge_light.energy = float(_grade["forge"]) * level \
-				* (1.0 + 0.10 * sin(step * 1.9) + _flare * 0.4 + _surge * 0.5)
+				* (1.0 + pulse * 0.75 + _flare * 0.22 + _surge * 0.28)
 	_apply_spill()
 
 
@@ -1272,6 +1271,25 @@ func _animate_actors(delta: float) -> void:
 			var s := sin(_t * 1.7) * Greatsword.IDLE_SWAY
 			sword.rotation = lerpf(sword.rotation, s, 1.0 - exp(-8.0 * delta))
 			sword.position.y = Greatsword.BACK_HILT.y + roundf(sin(_t * 0.9) * 0.6)
+	_update_knight_rim()
+
+
+func _update_knight_rim() -> void:
+	if _knight_rim_mat == null or _grade.is_empty():
+		return
+	var sprite := knight_sprite()
+	if sprite != null and sprite.texture != null:
+		_knight_rim_mat.set_shader_parameter("logical_texel", Vector2.ONE / sprite.texture.get_size())
+	var level := _intro_level * _quit_level
+	var furnace_color: Color = _grade["furnace_color"]
+	var shaft_color: Color = _grade["shaft_color"]
+	var forge_heat := float(_grade["forge"]) * level * (1.0 + _flare * 0.22 + _surge * 0.28)
+	var shaft_light := float(_grade["shaft"]) * level * _cloud
+	_knight_rim_mat.set_shader_parameter("furnace_heat", forge_heat)
+	_knight_rim_mat.set_shader_parameter("shaft_level", shaft_light)
+	_knight_rim_mat.set_shader_parameter("facing_sign", float(knight_facing()))
+	_knight_rim_mat.set_shader_parameter("ember_tint", furnace_color)
+	_knight_rim_mat.set_shader_parameter("shaft_tint", shaft_color)
 
 
 # ----------------------------------------------------------- living details ----
@@ -1367,6 +1385,8 @@ func _update_knight_breath(delta: float) -> void:
 	_knight_breath_t = fposmod(_knight_breath_t + delta, 4.2)
 	var bob := 1 if sin(_knight_breath_t / 4.2 * TAU) > 0.35 else 0
 	_knight_visual.position.y = -bob
+	if _knight_foot_shadow != null:
+		_knight_foot_shadow.position.y = 0.5 + bob
 
 
 ## The knight turns to look at the furnace for `hold` seconds (the forge flares a little as he
