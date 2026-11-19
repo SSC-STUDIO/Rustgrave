@@ -236,7 +236,6 @@ class SealHoldGauge:
 ## 墓志取「没用上的人偶自己先锈透」（你就是那个人偶）。一句，不是台词。
 const EPITAPH := "没用上的人偶，自己先锈透了。"
 const FADE_OUT := 0.7
-const LOGO_BREATH_PERIOD := 3.2
 # fallback (static keyart) atmosphere
 const EMBERS_RISING := 30
 const EMBERS_FALLING := 14
@@ -377,7 +376,7 @@ var _masthead: Control
 var _masthead_column: VBoxContainer
 var _logo: TextureRect
 var _logo_material: ShaderMaterial
-var _logo_flash: ColorRect
+var _logo_flash_tween: Tween
 var _subtitle: Label
 var _menu: MenuList
 var _menu_shade: Control
@@ -720,16 +719,13 @@ func _build_masthead() -> void:
 	flanks.name = "SubtitleFlanks"
 	_subtitle.add_child(flanks)
 
-	# 锻入完成时的落锤闪光：一层加法混合的白热，亮一下就熄。
-	_logo_flash = ColorRect.new()
-	_logo_flash.name = "LogoFlash"
-	_logo_flash.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_logo_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_logo_flash.color = Color(1.0, 0.92, 0.72, 0.0)
-	var blend := CanvasItemMaterial.new()
-	blend.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
-	_logo_flash.material = blend
-	_logo.add_child(_logo_flash)
+	# 活景模式：主字标与副题已由 TitleSignboard 同一刚体渲染，
+	# UI 层的 _masthead / _subtitle 仅保留精确版式占位（不重复绘制，杜绝与铁架相对漂移）。
+	if _world != null and _world.signboard() != null:
+		_logo.self_modulate.a = 0.0
+		_subtitle.self_modulate.a = 0.0
+		flanks.visible = false
+		_sync_signboard_state()
 
 
 ## 左下菜单：四组刻在厅里的字。光标是一盏吊灯，不画铁条。
@@ -855,12 +851,31 @@ func _build_station_labels() -> void:
 		_station_labels.append(label)
 
 
-## 字标不是 UI 悬浮：它挂在会垂降的吊牌上。每帧把 MastheadColumn / 印记环
-## 跟着世界吊牌的屏幕偏移走，保证字标和铁架/网格始终严格对齐（不会相对滑动）。
+## 将 UI 开屏/退场/语言/字号状态同步到世界内的统一刚体招牌 TitleSignboard。
+func _sync_signboard_state() -> void:
+	if _world == null:
+		return
+	var sb := _world.signboard()
+	if sb == null or not is_instance_valid(sb):
+		return
+	var prog := 1.0
+	if _logo_material != null:
+		prog = float(_logo_material.get_shader_parameter("progress"))
+	sb.set_forge_progress(prog)
+	sb.set_logo_alpha(_masthead.modulate.a if _masthead != null else 1.0)
+	if _subtitle != null:
+		sb.set_subtitle(_subtitle.text, _subtitle.modulate.a, Settings.assist(&"text_scale"))
+	if _masthead_column != null:
+		sb.board_alpha = _masthead_column.modulate.a
+
+
+## 字标不是 UI 悬浮：它与铁架统一在 TitleSignboard 刚体内渲染；这里仅保持 UI 占位框
+## 与世界招牌同步（回退静态 keyart 模式与布局测试共用）。
 func _sync_masthead_to_sign() -> void:
 	var shift := 0.0
 	if _world != null:
 		shift = _world.sign_screen_offset() * 2.0
+		_sync_signboard_state()
 	if _masthead_column != null:
 		_masthead_column.offset_top = TOP_INSET + shift
 		var sub_h := SUBTITLE_H
@@ -1896,18 +1911,28 @@ func _hold_first_epitaph() -> void:
 	_ep_t = 0.0
 
 
-## 锻入收尾：白热在字标上亮一下再熄，像锻锤最后落了一记。
+## 锻入收尾的闪光只落在字形上，不照亮透明的边框。
 func _logo_settle_flash() -> void:
-	if _logo_flash == null or not is_instance_valid(_logo_flash):
-		return
-	var tw := create_tween()
-	tw.tween_property(_logo_flash, "color:a", 0.42 * Settings.flash_scale, 0.05)
-	tw.tween_property(_logo_flash, "color:a", 0.0, 0.32) \
+	var peak := 0.42 * Settings.flash_scale
+	_logo_flash_tween = create_tween()
+	_logo_flash_tween.tween_method(_set_logo_flash, 0.0, peak, 0.05)
+	_logo_flash_tween.tween_method(_set_logo_flash, peak, 0.0, 0.32) \
 			.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 
 
-## 字标锻入时沿着扫过的前沿迸几粒火星。
+func _set_logo_flash(amount: float) -> void:
+	if _world != null and _world.signboard() != null:
+		_world.signboard().set_flash(amount)
+	elif _logo_material != null:
+		_logo_material.set_shader_parameter("flash_amount", amount)
+
+
+## 字标锻入时沿着扫过的前沿在招牌实体的字母表面迸发火星。
 func _logo_spark(k: float) -> void:
+	if _world != null and _world.signboard() != null:
+		var wr := _world.signboard().logo_world_rect()
+		_world.burst_at(Vector2(wr.position.x + wr.size.x * k, wr.position.y + wr.size.y * 0.52), 14)
+		return
 	if _ui_sparks == null or _logo == null:
 		return
 	var r := _local_rect(_logo)
@@ -1923,6 +1948,9 @@ func _skip_intro() -> void:
 	# 不然它的后续步骤会把这里写下的终态又改回去。
 	if _intro_tween != null and _intro_tween.is_valid():
 		_intro_tween.kill()
+	if _logo_flash_tween != null and _logo_flash_tween.is_valid():
+		_logo_flash_tween.kill()
+	_set_logo_flash(0.0)
 	_logo_material.set_shader_parameter("progress", 1.0)
 	Transitions.snap_visible([
 			_keyart, _masthead, _subtitle, _journey, _lamp, _menu_shade, _station_label_host,
@@ -2008,16 +2036,10 @@ func _process(delta: float) -> void:
 	if not _quitting:
 		_pulse_journey()
 	if _quitting or _intro_playing:
-		# 退场/开屏动画期间字标 / keyart 的呼吸会让位给 tween，
-		# 否则 _process 会和 tween 抢同一个 modulate 属性。
 		return
 	if _world == null:
-		# 旧版静态 keyart：火光在暖色间轻微起伏。
 		var warm := 0.5 + 0.5 * sin(TAU * _time / KEYART_BREATH_PERIOD)
 		_keyart.modulate = Color(1.0, 1.0, 1.0).lerp(Color(1.06, 0.94, 0.86), warm)
-	# 字标辉光呼吸。
-	var glow := 0.5 + 0.5 * sin(TAU * _time / LOGO_BREATH_PERIOD)
-	_masthead.modulate = Color(0.94, 0.94, 0.94).lerp(Color(1.10, 1.04, 0.98), glow)
 
 
 ## 鼠标在标题屏上的位置 → 场景的整数像素视差（没动过鼠标就居中，截图/测试因此可重复）。

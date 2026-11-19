@@ -1,30 +1,32 @@
 shader_type canvas_item;
+render_mode unshaded;
 
 // "Forged in" reveal for the title logo: a slanted front sweeps left to right; behind it
-// the letters are white-hot, then ember, then settle into the logo's own amber/rust.
-// Heat is posterised into `steps` bands so it stays pixel-art (no smooth glow).
+// the letters glow white-hot, cool through molten ember, and settle into metallic amber/rust.
 // progress 0 = nothing visible, 1 = the plain logo.
 
 uniform float progress : hint_range(0.0, 1.0) = 1.0;
 uniform float trail : hint_range(0.02, 0.8) = 0.28;
 uniform float slant : hint_range(0.0, 1.0) = 0.35;
-uniform float steps : hint_range(2.0, 8.0) = 4.0;
+uniform float flash_amount : hint_range(0.0, 1.0) = 0.0;
 uniform vec4 hot : source_color = vec4(1.0, 0.98, 0.9, 1.0);
 uniform vec4 ember : source_color = vec4(1.0, 0.76, 0.29, 1.0);
 
+varying vec3 canvas_tint;
+
+void vertex() {
+	canvas_tint = COLOR.rgb;
+}
+
 void fragment() {
-	vec4 tex = texture(TEXTURE, UV);
-	float pos = UV.x + UV.y * slant;
-	float front = progress * (1.0 + trail + slant);
-	float behind = front - pos;
-	if (behind <= 0.0 || tex.a < 0.01) {
-		COLOR = vec4(tex.rgb, 0.0);
-	} else {
+	if (progress < 1.0) {
+		float behind = progress * (1.0 + trail + slant) - (UV.x + UV.y * slant);
 		float heat = clamp(1.0 - behind / trail, 0.0, 1.0);
-		heat = floor(heat * steps) / steps;
-		vec3 c = tex.rgb;
-		c = mix(c, ember.rgb, step(0.25, heat) * 0.9);
-		c = mix(c, hot.rgb, step(0.74, heat));
-		COLOR = vec4(c, tex.a);
+		float ember_w = smoothstep(0.08, 0.55, heat) * 0.92;
+		float hot_w = smoothstep(0.58, 0.96, heat);
+		COLOR.rgb = mix(COLOR.rgb, ember.rgb * canvas_tint, ember_w);
+		COLOR.rgb = mix(COLOR.rgb, hot.rgb * canvas_tint, hot_w);
+		COLOR.a *= smoothstep(0.0, 0.015, behind);
 	}
+	COLOR.rgb += hot.rgb * canvas_tint * flash_amount * 0.52;
 }

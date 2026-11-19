@@ -276,9 +276,9 @@ var _banner_host: Node2D
 var _banners: Array = []
 var _braziers
 var _station
-var _sign
+var _sign: TitleSignboard
 var _sign_base := Vector2(123.0, 23.0)
-## 吊牌开屏垂降：负值 = 还在上面。UI 字标每帧读 sign_screen_offset() 跟着走。
+## 吊牌开屏垂降：负值 = 还在上面。字标和铁架一起移动。
 var _sign_drop := 0.0:
 	set(value):
 		_sign_drop = value
@@ -1247,7 +1247,7 @@ func _apply_parallax(force: bool) -> void:
 			node.position = pos
 
 
-## 字标牌在屏幕上的纵向偏移（世界像素）：垂降 + 相机呼吸。UI 每帧乘 2 跟过去。
+## 吊牌的屏幕纵向偏移（世界像素），供 UI 占位框和印记环使用。
 func sign_screen_offset() -> float:
 	return _sign_drop + (CENTER.y - _camera.position.y)
 
@@ -1722,6 +1722,10 @@ func lanterns() -> Array[TitleLantern]:
 
 func station():
 	return _station
+
+
+func signboard() -> TitleSignboard:
+	return _sign
 
 
 func gears() -> Array[TitleGear]:

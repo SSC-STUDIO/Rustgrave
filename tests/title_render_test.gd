@@ -38,6 +38,67 @@ func _make_viewport(hdr: bool) -> SubViewport:
 	return viewport
 
 
+func test_title_lettering_fades_and_flashes_within_its_own_silhouette() -> void:
+	var title := TITLE.instantiate() as TitleScreen
+	add_child(title)
+	await get_tree().process_frame
+	var sign := title.world().signboard()
+	var body := sign.get_node("BoardBody") as Node2D
+	var frame := body.get_node("IronFrame") as Node2D
+	var logo := body.get_node("LogoSprite") as Sprite2D
+	var subtitle := body.get_node("SubtitlePlate") as Node2D
+	eq(title._logo.self_modulate.a, 0.0, "活景只绘制铁架内的字标")
+	ok(body.get_node_or_null("LogoShadow") == null, "镂空处不投影出第二套字形")
+	var offset := logo.global_position - frame.global_position
+	var subtitle_offset := subtitle.global_position - frame.global_position
+	sign.drop = -12.0
+	eq(body.position.y, -12.0)
+	eq(logo.global_position - frame.global_position, offset)
+	eq(subtitle.global_position - frame.global_position, subtitle_offset)
+	title.queue_free()
+	await get_tree().process_frame
+	if DisplayServer.get_name() == "headless":
+		return
+
+	var viewport := _make_viewport(false)
+	var black := ColorRect.new()
+	black.color = Color.BLACK
+	black.size = SWATCH_SIZE
+	viewport.add_child(black)
+	var image := Image.create(2, 1, false, Image.FORMAT_RGBA8)
+	image.set_pixel(0, 0, MIDTONE)
+	var lettering := TextureRect.new()
+	lettering.texture = ImageTexture.create_from_image(image)
+	lettering.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	lettering.size = SWATCH_SIZE
+	var material := ShaderMaterial.new()
+	material.shader = preload("res://assets/shaders/title_forge.gdshader")
+	lettering.material = material
+	viewport.add_child(lettering)
+	var ink_pixel := Vector2i(4, 8)
+	var gap_pixel := Vector2i(12, 8)
+	var settled := await _draw_viewport(viewport)
+	almost(settled.get_pixelv(ink_pixel).g, MIDTONE.g, 0.015, "落位后保留原贴图的中间调")
+	material.set_shader_parameter("flash_amount", 1.0)
+	var flash := await _draw_viewport(viewport)
+	ok(flash.get_pixelv(ink_pixel).g > MIDTONE.g + 0.1, "锻入闪光可见")
+	almost(flash.get_pixelv(gap_pixel).g, 0.0, 0.01, "闪光不填充透明区")
+	lettering.self_modulate.a = 0.5
+	material.set_shader_parameter("flash_amount", 0.0)
+	var faded := await _draw_viewport(viewport)
+	almost(faded.get_pixelv(ink_pixel).g, MIDTONE.g * 0.5, 0.015, "字标跟随画布透明度")
+	material.set_shader_parameter("progress", 0.0)
+	var hidden := await _draw_viewport(viewport)
+	almost(hidden.get_pixelv(ink_pixel).g, 0.0, 0.01, "锻入前不露字标")
+	viewport.queue_free()
+
+
+func _draw_viewport(viewport: SubViewport) -> Image:
+	await get_tree().process_frame
+	RenderingServer.force_draw(false)
+	return viewport.get_texture().get_image()
+
+
 func _check_displayed_midtone(material: ShaderMaterial) -> void:
 	var source := _make_viewport(true)
 	var swatch := ColorRect.new()
