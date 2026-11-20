@@ -1,6 +1,7 @@
 extends TestCase
 
 const TITLE := preload("res://scenes/ui/TitleScreen.tscn")
+const SwordChain := preload("res://scripts/ui/title_sword_chain.gd")
 const SWATCH_SIZE := Vector2i(16, 16)
 const MIDTONE := Color(0.35, 0.53, 0.72)
 
@@ -161,6 +162,41 @@ func test_title_lettering_fades_and_flashes_within_its_own_silhouette() -> void:
 	material.set_shader_parameter("progress", 0.0)
 	var hidden := await _draw_viewport(viewport)
 	almost(hidden.get_pixelv(ink_pixel).g, 0.0, 0.01, "锻入前不露字标")
+	viewport.queue_free()
+
+
+func test_suspended_swords_reflect_ambient_light_without_a_halo() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var viewport := _make_viewport(false)
+	viewport.size = Vector2i(32, 24)
+	var backdrop := ColorRect.new()
+	backdrop.color = Color.BLACK
+	backdrop.size = viewport.size
+	viewport.add_child(backdrop)
+	var diffuse_white := ColorRect.new()
+	diffuse_white.size = Vector2(2.0, 2.0)
+	viewport.add_child(diffuse_white)
+	var ambient := CanvasModulate.new()
+	ambient.color = Color(0.4, 0.4, 0.4)
+	viewport.add_child(ambient)
+	var chain := SwordChain.new()
+	chain.position = Vector2(16.0, -16.0) - chain.point_at(chain.sword_s(1))
+	chain.set_look(1.0, Color(2.5, 2.5, 2.5))
+	viewport.add_child(chain)
+	chain.set_process(false)
+	for mode in [SwordChain.MODE_RUN, SwordChain.MODE_STILL]:
+		chain.set_mode(mode)
+		chain.advance(0.0)
+		var image := await _draw_viewport(viewport)
+		var diffuse_limit := image.get_pixel(1, 1).r
+		var blade_peak := 0.0
+		for pixel_y in viewport.size.y:
+			for pixel_x in range(10, 22):
+				blade_peak = maxf(blade_peak, image.get_pixel(pixel_x, pixel_y).r)
+		ok(blade_peak > 0.06, "吊剑仍可见")
+		ok(blade_peak <= diffuse_limit + 0.015, "刻纹是受场景光照的金属，不是自发光")
+		almost(image.get_pixel(8, 14).r, 0.0, 0.01, "剑身外没有光晕")
 	viewport.queue_free()
 
 

@@ -520,8 +520,6 @@ func _build_backdrop() -> void:
 	add_child(_keyart)
 	if live_scene_enabled:
 		_build_live_world()
-		# 一层软暗角：顶和底轻轻收住，中间留给骑士。不再用左右硬遮罩和四角框。
-		add_child(_soft_vignette())
 		return
 	_keyart.texture = UiKit.tex(KEYART_PATH)
 	add_child(_soft_vignette())

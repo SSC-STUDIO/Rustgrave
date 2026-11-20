@@ -10,7 +10,7 @@ extends "res://scripts/ui/title_prop.gd"
 ##   RUN    正常运转：三把剑等距挂在链上，速度随炉温（冷炉几乎不动）
 ##   EMPTY  还火结局：链还挂在那儿，剑一把不剩，也不再动（魂光升起来了，不需要再送）
 ##   STILL  熄火结局：剑还挂着，链停了，刻字是冷的
-## 节点：本体（导轨 / 链 / 剑）+ Glow（刻字的微光、进炉处的光团）= 2 个。
+## 节点：本体（导轨 / 链 / 剑）+ Glow（进炉时的短促火光）= 2 个。
 
 signal delivered(at: Vector2)
 
@@ -33,7 +33,7 @@ const HANG := 52.0
 const STEEL := Color("#8A8F9A")
 const STEEL_LIGHT := Color("#B9BEC8")
 const STEEL_DARK := Color("#555B68")
-const NAME_MARK := Color(1.0, 0.72, 0.30)
+const WARM_ENGRAVING := Color("#92796B")
 
 var _mode := MODE_RUN
 ## 链的滚动量（像素）：所有剑与链节一起前进。
@@ -146,17 +146,17 @@ func _draw() -> void:
 func _draw_sword(hook: Vector2, alpha: float) -> void:
 	var x := hook.x
 	var y := hook.y
-	var warm := _mode == MODE_RUN and heat > 0.06
+	var engraving := STEEL_DARK.lerp(WARM_ENGRAVING, heat01()) if _mode == MODE_RUN else STEEL_DARK
 	# 静态几何（吊环 / 柄 / 护手 / 剑身 / 剑尖）是烘焙贴图（tools/gen_title_props.py），
 	# 挂点在贴图的 (8, 0)；刻痕随炉温变色，仍在运行时画。淡入靠 modulate 的 alpha。
 	if _blade_tex != null:
 		draw_texture(_blade_tex, Vector2(x - 8.0, y), Color(1.0, 1.0, 1.0, alpha))
 	else:
 		_draw_sword_flat(x, y, alpha)
-	# 刻着的名字：剑身中线上的几处短刻痕，炉子烧着时发暖橙
-	for m in 4:
-		var mark := Rect2(x - 1.0, y + 24.0 + 7.0 * float(m), 2.0, 3.0)
-		draw_rect(mark, _fade(em(NAME_MARK) if warm else STEEL_DARK, alpha))
+	var mark_color := _fade(engraving, alpha * 0.8)
+	for mark_index in 4:
+		var mark_y := y + 23.0 + 7.2 * float(mark_index)
+		draw_line(Vector2(x, mark_y), Vector2(x, mark_y + 3.2), mark_color, 0.9, true)
 
 
 ## 贴图缺失时的兜底：原来的平涂几何，保证素材丢失时剑仍然可见。
@@ -178,19 +178,8 @@ static func _fade(color: Color, alpha: float) -> Color:
 
 
 func _draw_overlay() -> void:
-	var h := heat01()
-	if _mode == MODE_RUN and h > 0.06:
-		for i in SWORD_COUNT:
-			var hook := point_at(sword_s(i))
-			var blade := Vector2(roundf(hook.x), roundf(hook.y) + 40.0)
-			_glow_at(blade, 46.0, Color(1.0, 0.55, 0.22, 0.38 * h))
-			_glow_rect(Rect2(blade.x - 5.0, blade.y - 16.0, 10.0, 40.0), Color(1.0, 0.62, 0.28, 0.16 * h))
-	elif _mode == MODE_STILL:
-		for i in SWORD_COUNT:
-			var hook := point_at(sword_s(i))
-			_glow_at(Vector2(roundf(hook.x), roundf(hook.y) + 40.0), 28.0, Color(0.55, 0.62, 0.8, 0.16))
 	if _flash > 0.0:
-		_glow_at(Vector2(X_END, DROP_END - 6.0), 64.0, Color(1.0, 0.55, 0.2, 0.7 * _flash))
+		_glow_at(Vector2(X_END, DROP_END - 6.0), 42.0, Color(1.0, 0.55, 0.2, 0.38 * _flash))
 
 
 # --- 测试 / 工具用 ------------------------------------------------------------

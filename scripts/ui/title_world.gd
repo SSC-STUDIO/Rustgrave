@@ -147,47 +147,47 @@ static var _far_wall_shader: Shader
 ## furnace, the shaft, the particles and the machines.
 const GRADES := {
 	&"cold": {
-		"ambient": Color(0.50, 0.46, 0.54), "furnace": 0.16, "furnace_color": Color(1.0, 0.30, 0.12),
+		"ambient": Color(0.70, 0.67, 0.75), "furnace": 0.16, "furnace_color": Color(1.0, 0.30, 0.12),
 		"forge": 0.16, "shaft": 0.55, "shaft_color": Color(0.40, 0.56, 0.66), "embers": 0.18, "ash": 0.45,
 		"steam": 0.0, "gears": 0.12, "lantern": Color(1.0, 0.62, 0.30), "flicker": 1.0,
 	},
 	&"act1": {
-		"ambient": Color(0.54, 0.50, 0.58), "furnace": 0.40, "furnace_color": Color(1.0, 0.36, 0.14),
+		"ambient": Color(0.69, 0.66, 0.73), "furnace": 0.40, "furnace_color": Color(1.0, 0.36, 0.14),
 		"forge": 0.50, "shaft": 0.95, "shaft_color": Color(0.42, 0.60, 0.70), "embers": 0.45, "ash": 0.5,
 		"steam": 0.3, "gears": 0.45, "lantern": Color(1.0, 0.66, 0.34), "flicker": 1.0,
 	},
 	&"act2": {
-		"ambient": Color(0.58, 0.50, 0.50), "furnace": 0.62, "furnace_color": Color(1.0, 0.40, 0.14),
+		"ambient": Color(0.72, 0.66, 0.65), "furnace": 0.62, "furnace_color": Color(1.0, 0.40, 0.14),
 		"forge": 0.75, "shaft": 0.85, "shaft_color": Color(0.50, 0.60, 0.66), "embers": 0.7, "ash": 0.5,
 		"steam": 0.55, "gears": 0.75, "lantern": Color(1.0, 0.64, 0.30), "flicker": 1.0,
 	},
 	&"act3": {
-		"ambient": Color(0.60, 0.48, 0.42), "furnace": 0.86, "furnace_color": Color(1.0, 0.44, 0.14),
+		"ambient": Color(0.74, 0.64, 0.57), "furnace": 0.86, "furnace_color": Color(1.0, 0.44, 0.14),
 		"forge": 1.0, "shaft": 0.7, "shaft_color": Color(0.64, 0.60, 0.56), "embers": 1.0, "ash": 0.4,
 		"steam": 0.8, "gears": 1.0, "lantern": Color(1.0, 0.60, 0.26), "flicker": 1.0,
 	},
 	&"act4": {
-		"ambient": Color(0.62, 0.42, 0.38), "furnace": 1.1, "furnace_color": Color(1.0, 0.34, 0.12),
+		"ambient": Color(0.76, 0.58, 0.53), "furnace": 1.1, "furnace_color": Color(1.0, 0.34, 0.12),
 		"forge": 1.25, "shaft": 0.5, "shaft_color": Color(0.74, 0.50, 0.44), "embers": 1.35, "ash": 0.3,
 		"steam": 1.0, "gears": 1.3, "lantern": Color(1.0, 0.52, 0.22), "flicker": 1.2,
 	},
 	&"give": {
-		"ambient": Color(0.64, 0.52, 0.44), "furnace": 0.95, "furnace_color": Color(1.0, 0.48, 0.18),
+		"ambient": Color(0.77, 0.67, 0.59), "furnace": 0.95, "furnace_color": Color(1.0, 0.48, 0.18),
 		"forge": 1.0, "shaft": 0.8, "shaft_color": Color(0.74, 0.68, 0.58), "embers": 0.55, "ash": 0.25,
 		"steam": 0.5, "gears": 0.8, "lantern": Color(1.0, 0.70, 0.38), "flicker": 0.15,
 	},
 	&"keep": {
-		"ambient": Color(0.64, 0.46, 0.38), "furnace": 1.2, "furnace_color": Color(1.0, 0.40, 0.14),
+		"ambient": Color(0.77, 0.62, 0.54), "furnace": 1.2, "furnace_color": Color(1.0, 0.40, 0.14),
 		"forge": 1.3, "shaft": 0.45, "shaft_color": Color(0.72, 0.52, 0.42), "embers": 1.1, "ash": 0.3,
 		"steam": 0.7, "gears": 1.0, "lantern": Color(1.0, 0.58, 0.26), "flicker": 1.0,
 	},
 	&"snuff": {
-		"ambient": Color(0.36, 0.32, 0.40), "furnace": 0.05, "furnace_color": Color(0.9, 0.2, 0.1),
+		"ambient": Color(0.48, 0.45, 0.54), "furnace": 0.05, "furnace_color": Color(0.9, 0.2, 0.1),
 		"forge": 0.0, "shaft": 0.28, "shaft_color": Color(0.36, 0.46, 0.54), "embers": 0.0, "ash": 0.6,
 		"steam": 0.0, "gears": 0.0, "lantern": Color(1.0, 0.5, 0.25), "flicker": 1.0,
 	},
 	&"true_break": {
-		"ambient": Color(0.58, 0.62, 0.68), "furnace": 0.22, "furnace_color": Color(0.45, 0.82, 0.96),
+		"ambient": Color(0.71, 0.75, 0.81), "furnace": 0.22, "furnace_color": Color(0.45, 0.82, 0.96),
 		"forge": 0.25, "shaft": 1.15, "shaft_color": Color(0.62, 0.86, 0.96), "embers": 0.35, "ash": 0.20,
 		"steam": 0.25, "gears": 0.0, "lantern": Color(0.75, 0.92, 1.0), "flicker": 0.12,
 	},
@@ -944,6 +944,7 @@ func _build_glow_layer() -> void:
 	_vignette.name = "Vignette"
 	_vignette.texture = _tex("vignette.png")
 	_vignette.centered = false
+	_vignette.self_modulate.a = 0.45
 	_vignette.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_glow_layer.add_child(_vignette)
 	_flash = Polygon2D.new()
@@ -1159,7 +1160,6 @@ func _refresh_grade() -> void:
 		_forge_light.texture_scale = 150.0 * 2.0 / 128.0
 	_update_lights(0.0)
 	_apply_spill()
-	_vignette.modulate.a = 1.0
 	_sparks.modulate.a = clampf(level * 1.2, 0.0, 1.0)
 	_motes.modulate.a = clampf(level * 1.2, 0.0, 1.0)
 	_push_prop_look()
