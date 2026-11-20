@@ -93,6 +93,30 @@ func test_lit_lanterns_follow_cleared_chapters() -> void:
 		previous = n
 
 
+func test_progress_lanterns_keep_local_light_pools_when_all_lit() -> void:
+	var world := _make_world(TitleWorld.build_state(_peek("stage08_true", _done_flags(14), "keep")))
+	await flush(2)
+	var lamps := world.lanterns()
+	var pitch := lamps[1].position.x - lamps[0].position.x
+	var light_count := 0
+	for lamp in lamps:
+		var halo := lamp.get_node("Halo") as Sprite2D
+		ok(lamp.is_lit() and halo.visible, "满进度仍逐盏可见")
+		ok(halo.get_rect().size.x * halo.scale.x < pitch * 1.6, "小光晕不会连成整条橙带")
+		var light := lamp.light_node()
+		if light != null:
+			light_count += 1
+			ok(light.texture.get_width() * light.texture_scale * 0.5 < pitch * 2.0,
+					"实体点光只照亮附近的铁件")
+	eq(light_count, TitleWorld.LIGHT_POOL_FIXTURES.size(), "不增加实体点光")
+	var halo := lamps[0].get_node("Halo") as Sprite2D
+	var idle_alpha := halo.modulate.a
+	lamps[0].flare(1.0)
+	lamps[0]._process(0.016)
+	ok(halo.modulate.a > idle_alpha and halo.modulate.a <= 0.30, "灯芯保留短促反馈且不过曝")
+	await _free_world(world)
+
+
 func test_state_for_no_save_is_a_cold_forge() -> void:
 	var s := TitleWorld.build_state(_peek("", [], "", false))
 	eq(s["variant"], TitleWorld.VARIANT_COLD, "无存档 = 冷炉")
@@ -302,6 +326,8 @@ func test_each_variant_puts_the_right_actors_on_the_bridge() -> void:
 	await flush(3)
 	ok(keep.knight() != null, "守火：骑士在")
 	ok(keep.knight().position.x > TitleWorld.KNIGHT_X + 40.0, "守火：骑士位于炉口那一端")
+	ok(keep.knight().position.x < TitleWorld.MASS_RIGHT_POS.x - TitleWorld.PARALLAX.x,
+			"守火：视差移动到边缘也不把坐姿藏到右炉墙后")
 	eq(keep.knight_sprite().current(), "seated", "守火：专用坐姿，不再复用站立idle")
 	ok(keep.knight_sprite().texture.resource_path.contains("seated_"))
 	ok(keep.nest() != null, "守火：余烬巢点着")

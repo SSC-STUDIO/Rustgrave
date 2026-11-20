@@ -207,12 +207,12 @@ func _place() -> void:
 	var energy := _lit * (_flick + _flare * 0.85)
 	var lit_frame := energy > 0.08
 	_atlas.region = Rect2(FRAME.x if lit_frame else 0.0, 0.0, FRAME.x, FRAME.y)
-	var pool := 252.0 + 48.0 * _flare
+	var pool := 232.0 + 38.0 * _flare
 	_halo.visible = energy > 0.02
-	_halo.size = Vector2(pool, pool)
-	_halo.position = (core - _halo.size * 0.5).round()
-	var a := clampf(0.34 * energy, 0.0, 0.72) * halo_scale
-	_halo.modulate = Color(1.0, 0.62, 0.28, a)
+	_halo.size = Vector2(pool, pool * 0.72)
+	_halo.position = core + Vector2(0.0, 6.0) - _halo.size * 0.5
+	var a := clampf(0.26 * energy, 0.0, 0.48) * halo_scale
+	_halo.modulate = Color(1.0, 0.69, 0.39, a)
 
 
 func _light_rows() -> void:

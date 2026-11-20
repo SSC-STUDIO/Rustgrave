@@ -174,36 +174,17 @@ class MachineBank:
 			draw_rect(Rect2(2.0, y, 2.0, 2.0), Color(0.30, 0.22, 0.20, 0.8))
 
 
-## 菜单可读性暗斑（T1）：位于刻字菜单后方的烟雾状径向暗斑，羽化边缘，
-## 压暗 ~35% 的场景，不使用硬面板。
-class MenuShade:
-	extends Control
+## 左右文字共用的中性羽化衬底，不用额外的冷暖光斑。
+class FeatheredScrim:
+	extends ColorRect
 
-	func _init() -> void:
-		name = "MenuShade"
+	func _init(feather: Vector2, opacity: float) -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
-
-	func _draw() -> void:
-		var center := size * 0.5
-		var rx := size.x * 0.5
-		var ry := size.y * 0.5
-		var steps := 18
-		# 外侧 30% 羽化、内侧稳定压暗；首尾菜单行也得到烟斑保护。
-		var step_alpha := 0.034
-		var fill := Color(0.02, 0.015, 0.03, step_alpha)
-		for i in steps:
-			var t := 1.0 - float(i) / float(steps) * 0.30
-			draw_set_transform(center, 0.0, Vector2(1.0, ry / rx))
-			draw_circle(Vector2.ZERO, rx * t, fill)
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-		# 菜单自己的空气透视：上方更冷更远，下方靠近炉面更暖。不另加硬板。
-		var bands := 8
-		var band_h := size.y / float(bands)
-		for i in bands:
-			var u := float(i) / float(bands - 1)
-			var col := Color(0.45, 0.55, 0.68, 0.07 * (1.0 - u))
-			col = col.lerp(Color(0.55, 0.22, 0.08, 0.05 * u), u)
-			draw_rect(Rect2(0.0, floorf(band_h * float(i)), size.x, ceilf(band_h)), col)
+		color = Color(0.018, 0.016, 0.021, opacity)
+		var scrim := ShaderMaterial.new()
+		scrim.shader = preload("res://assets/shaders/title_feathered_scrim.gdshader")
+		scrim.set_shader_parameter("feather", feather)
+		material = scrim
 
 ## 覆盖存档的"按住火漆"进度圈：12 段余烬沿蜡封外圈逐段点亮。
 ## 按下开始填、松手提前取消就清空；填满才真的压蜡。
@@ -267,21 +248,19 @@ const JOURNEY_H := 396.0
 ## 藏在字标后面），左右两肩露在字标边翼之外，底弧从副题和菜单之间穿过。
 ## 环画在字标后面（先加环，后加字标）。
 const SIGIL_RECT := Rect2(220.0, 34.0, 840.0, 190.0)
-## 没停在「继续旅程」上时，这条注就这么淡。停上去才亮满。
-const JOURNEY_DIM := 0.62
+## 待机仍可读，只有「继续旅程」焦点会把字提高到全亮。
+const JOURNEY_DIM := 0.86
 const JOURNEY_LIT := 1.0
-## 短注后面一块径向暗斑（比注大一圈，向下偏），让 12/13px 小字从炉影里读出来。
-const JOURNEY_SHADE_RECT := Rect2(JOURNEY_X - 14.0, JOURNEY_Y - 12.0, JOURNEY_W + 28.0, JOURNEY_H + 24.0)
-## 展开的档案卡（收起时停在右侧 CARD_SLIDE 处不可见，展开时滑回）。
-## 424→440：卡里多了「印记」一行；面板底（=顶+22+高-44=602）仍停在墓志字顶上方。
-const CARD_RECT := Rect2(820.0, 184.0, 388.0, 440.0)
+const JOURNEY_SHADE_RECT := Rect2(JOURNEY_X - 30.0, JOURNEY_Y - 36.0, JOURNEY_W + 60.0, JOURNEY_H + 66.0)
+## 展开时文字跟右列对齐，和铁架、墓志留出空隙。
+const CARD_RECT := Rect2(JOURNEY_X - 22.0, JOURNEY_Y - 22.0, JOURNEY_W + 44.0, 430.0)
+const DOSSIER_SECONDARY_INK := Color("#B7AA9A")
 ## 不再从右边滑进来：原地淡入，位置就是右列自己。
 const CARD_SLIDE := 0.0
 ## 墓志行（与"离开"行同一条中心线）。左移到菜单列与右列之间的空档居中（446..850），
 ## 不再和右侧旅程列的下半段叠在一起。
-## 墓志挪到右下角（用户反馈：中间那行字应该靠右下）。右侧档案列到 650、
-## 版本按钮占 996..1208，所以墓志落在 660..980 / 656..684 这条带里，右对齐。
-const EPITAPH_RECT := Rect2(660.0, 660.0, 320.0, 28.0)
+## 墓志在右下角，右对齐并停在版本更新按钮（UpdateNotice，x≈1040）左侧，避免任何分辨率下重叠。
+const EPITAPH_RECT := Rect2(644.0, 660.0, 342.0, 28.0)
 const FOOTER_RECT := Rect2(72.0, 688.0, 1136.0, 28.0)
 
 # ---- motion ------------------------------------------------------------------------
@@ -295,7 +274,7 @@ const EPITAPH_CHAR := 0.085
 const EPITAPH_HOLD := 5.5
 const EPITAPH_FADE := 0.7
 ## 墓志最亮也只到这里，字停在炉影里，不跟菜单抢。
-const EPITAPH_PEAK := 0.58
+const EPITAPH_PEAK := 0.72
 ## 离开锈墓：吊灯一盏盏熄灭 → 只剩巨剑剪影 → 留一句墓志才退出。任何按键/点击都能立刻跳到退出。
 const QUIT_ROW_STAGGER := 0.055
 const QUIT_RAIL_FADE := 0.30
@@ -429,7 +408,7 @@ var _journey: Control
 ## 淡入淡出和「继续」高亮都打在这一层上，不跟开屏那层 JourneyColumn 的 alpha 抢。
 var _journey_ink: Control
 ## 短注后面的径向暗斑（静态，不跟呼吸亮暗）。
-var _journey_shade: TextureRect
+var _journey_shade: Control
 var _gauge: TitleGauge
 var _journey_count: Label
 var _journey_chapter: Label
@@ -497,8 +476,8 @@ func _ready() -> void:
 	_build_masthead()
 	_build_rail()
 	_build_journey()
-	_build_inscription()
 	_build_chrome()
+	_build_inscription()
 	_build_ui_sparks()
 	# 覆盖层最后加：Control 的绘制与鼠标拾取都按子节点顺序，越后越上。
 	_build_overlays()
@@ -587,17 +566,17 @@ func _add_world_bloom() -> void:
 	env.background_mode = Environment.BG_CANVAS
 	env.glow_enabled = true
 	env.glow_normalized = false
-	env.glow_intensity = 0.48
-	env.glow_strength = 0.88
-	env.glow_bloom = 0.14
-	env.glow_hdr_threshold = 1.06
+	env.glow_intensity = 0.38
+	env.glow_strength = 0.78
+	env.glow_bloom = 0.08
+	env.glow_hdr_threshold = 1.12
 	env.glow_hdr_scale = 1.6
 	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
 	env.set_glow_level(0, 0.25)
 	env.set_glow_level(1, 0.65)
 	env.set_glow_level(2, 0.85)
 	env.set_glow_level(3, 0.55)
-	env.set_glow_level(4, 0.28)
+	env.set_glow_level(4, 0.12)
 	var env_node := WorldEnvironment.new()
 	env_node.name = "TitleEnv"
 	env_node.environment = env
@@ -734,7 +713,8 @@ func _build_masthead() -> void:
 
 ## 左下菜单：四组刻在厅里的字。光标是一盏吊灯，不画铁条。
 func _build_rail() -> void:
-	_menu_shade = MenuShade.new()
+	_menu_shade = FeatheredScrim.new(Vector2(0.29, 0.24), 0.42)
+	_menu_shade.name = "MenuShade"
 	_menu_shade.position = Vector2(4.0, 156.0)
 	_menu_shade.size = Vector2(500.0, 560.0)
 	add_child(_menu_shade)
@@ -982,31 +962,10 @@ func _build_journey() -> void:
 	_journey.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_journey)
 
-	# 静态径向暗斑：12/13px 小字压在炉厅亮光上也能读出来。压暗的是注后面的空气，
-	# 不跟着「继续」高亮或厅灯呼吸变亮（不脉动）。
-	var shade := TextureRect.new()
+	var shade := FeatheredScrim.new(Vector2(0.10, 0.16), 0.35)
 	shade.name = "JourneyShade"
-	shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	shade.position = JOURNEY_SHADE_RECT.position - Vector2(JOURNEY_X, JOURNEY_Y)
 	shade.size = JOURNEY_SHADE_RECT.size
-	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	shade.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	shade.stretch_mode = TextureRect.STRETCH_SCALE
-	var spot := Gradient.new()
-	spot.offsets = PackedFloat32Array([0.0, 0.55, 1.0])
-	spot.colors = PackedColorArray([
-		Color(0.02, 0.01, 0.015, 0.62),
-		Color(0.02, 0.01, 0.015, 0.32),
-		Color(0.02, 0.01, 0.015, 0.0),
-	])
-	var spot_tex := GradientTexture2D.new()
-	spot_tex.gradient = spot
-	spot_tex.width = 128
-	spot_tex.height = 128
-	spot_tex.fill = GradientTexture2D.FILL_RADIAL
-	spot_tex.fill_from = Vector2(0.5, 0.5)
-	spot_tex.fill_to = Vector2(1.12, 1.12)
-	shade.texture = spot_tex
 	_journey.add_child(shade)
 	_journey_shade = shade
 
@@ -1019,10 +978,13 @@ func _build_journey() -> void:
 	_journey.add_child(_journey_ink)
 
 	var header := UiKit.label("旅 程", &"TinyStrongLabel")
+	var display_theme := load(UiKit.THEME_PATH) as Theme
+	var display_font: Font = display_theme.get_font(&"font", &"HeadLabel") if display_theme != null else null
+	if display_font != null:
+		header.add_theme_font_override(&"font", display_font)
+	header.add_theme_color_override(&"font_color", Color(1.0, 0.80, 0.57))
+	_style_engraved_label(header)
 	header.name = "JourneyHeader"
-	# 余烬色乘在锈字上再乘 0.72 时，亮态标题实测只有约 3.8:1。不透明度拉满后亮态能过 4.5:1；
-	# 没停在「继续」上时仍由 JourneyInk 的 JOURNEY_DIM 把整列压淡。
-	header.modulate = Color(UiKit.EMBER.r, UiKit.EMBER.g, UiKit.EMBER.b, 1.0)
 	header.position = Vector2(0.0, 0.0)
 	header.size = Vector2(72.0, 16.0)
 	_journey_ink.add_child(header)
@@ -1030,6 +992,7 @@ func _build_journey() -> void:
 	_journey_count.name = "JourneyCount"
 	_journey_count.position = Vector2(JOURNEY_W - 88.0, 0.0)
 	_journey_count.size = Vector2(88.0, 16.0)
+	_style_engraved_label(_journey_count)
 	_journey_ink.add_child(_journey_count)
 	_journey_chapter = UiKit.label("", &"TinyStrongLabel", HORIZONTAL_ALIGNMENT_LEFT)
 	_journey_chapter.name = "JourneyChapter"
@@ -1037,6 +1000,7 @@ func _build_journey() -> void:
 	_journey_chapter.size = Vector2(JOURNEY_W, 16.0)
 	_journey_chapter.clip_text = true
 	_journey_chapter.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_style_engraved_label(_journey_chapter)
 	_journey_ink.add_child(_journey_chapter)
 
 	_gauge = TitleGauge.new()
@@ -1045,16 +1009,15 @@ func _build_journey() -> void:
 	_gauge.position = Vector2(0.0, 38.0)
 	_journey_ink.add_child(_gauge)
 
-	# 四行档案摘要：把原来只藏在 Tab 档案卡里的信息匀到右列下半，
-	# 让左右两块视觉重量对等（左边七行菜单，右边短注 + 四行摘要 + 回看条）。
-	var divider := ColorRect.new()
+	# 渐隐细蚀线：两端自然融进石壁阴影，不再形成浮空卡片分割感。
+	var divider := _tapered_rule(Vector2(0.0, 100.0), JOURNEY_W, Color(UiKit.EMBER.r, UiKit.EMBER.g, UiKit.EMBER.b, 0.24))
 	divider.name = "JourneyRule"
-	divider.color = Color(UiKit.EMBER.r, UiKit.EMBER.g, UiKit.EMBER.b, 0.18)
-	divider.position = Vector2(0.0, 100.0)
-	divider.size = Vector2(JOURNEY_W, 1.0)
-	divider.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_journey_ink.add_child(divider)
 	var facts_title := UiKit.label("档 案", &"TinyLabel")
+	if display_font != null:
+		facts_title.add_theme_font_override(&"font", display_font)
+	facts_title.add_theme_color_override(&"font_color", Color(0.95, 0.78, 0.56, 1.0))
+	_style_engraved_label(facts_title)
 	facts_title.name = "JourneyFactsTitle"
 	facts_title.position = Vector2(0.0, 110.0)
 	facts_title.size = Vector2(72.0, 16.0)
@@ -1067,7 +1030,8 @@ func _build_journey() -> void:
 		key.name = "JourneyFactKey%d" % i
 		key.position = Vector2(0.0, 136.0 + 27.0 * float(i))
 		key.size = Vector2(96.0, 18.0)
-		key.modulate = Color(0.62, 0.55, 0.48, 0.9)
+		key.modulate = Color(0.88, 0.82, 0.74, 0.98)
+		_style_engraved_label(key)
 		_journey_ink.add_child(key)
 		var value := UiKit.label("", &"TinyLabel", HORIZONTAL_ALIGNMENT_RIGHT)
 		value.name = "Journey" + String(row[0])
@@ -1075,6 +1039,7 @@ func _build_journey() -> void:
 		value.size = Vector2(JOURNEY_W - 100.0, 18.0)
 		value.clip_text = true
 		value.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		_style_engraved_label(value)
 		_journey_ink.add_child(value)
 		_journey_facts[String(row[0]).trim_prefix("Fact")] = value
 	# 印记：与档案卡同源（第几次点燃 / 上次殁于哪里）。
@@ -1082,7 +1047,8 @@ func _build_journey() -> void:
 	sigil_key.name = "JourneyFactKeySigil"
 	sigil_key.position = Vector2(0.0, 136.0 + 27.0 * 4.0)
 	sigil_key.size = Vector2(96.0, 18.0)
-	sigil_key.modulate = Color(0.62, 0.55, 0.48, 0.9)
+	sigil_key.modulate = Color(0.88, 0.82, 0.74, 0.98)
+	_style_engraved_label(sigil_key)
 	_journey_ink.add_child(sigil_key)
 	var sigil_value := UiKit.label("", &"TinyLabel", HORIZONTAL_ALIGNMENT_RIGHT)
 	sigil_value.name = "JourneyFactSigil"
@@ -1090,6 +1056,7 @@ func _build_journey() -> void:
 	sigil_value.size = Vector2(JOURNEY_W - 100.0, 18.0)
 	sigil_value.clip_text = true
 	sigil_value.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_style_engraved_label(sigil_value)
 	_journey_ink.add_child(sigil_value)
 	_journey_facts["Sigil"] = sigil_value
 
@@ -1216,35 +1183,16 @@ func _soft_vignette() -> TextureRect:
 func _build_dossier_card() -> void:
 	_card = TitleCard.new()
 	_card.name = "DossierWrap"
-	# closed: parked 24px to the right and invisible; it slides home when it opens
 	_card.position = CARD_RECT.position + Vector2(CARD_SLIDE, 0.0)
 	_card.size = CARD_RECT.size
 	_card.visible = false
 	_card.modulate.a = 0.0
 	_card.framed = false
 	add_child(_card)
-	# 软暗斑：径向渐变的椭圆，中心暗、边缘透明，替掉原来的硬边框卡片底板。
-	var wash_grad := Gradient.new()
-	wash_grad.offsets = PackedFloat32Array([0.0, 0.55, 1.0])
-	wash_grad.colors = PackedColorArray([
-		Color(0.03, 0.02, 0.045, 0.78),
-		Color(0.03, 0.02, 0.045, 0.58),
-		Color(0.03, 0.02, 0.045, 0.0),
-	])
-	var wash_tex := GradientTexture2D.new()
-	wash_tex.gradient = wash_grad
-	wash_tex.width = 128
-	wash_tex.height = 128
-	wash_tex.fill_from = Vector2(0.5, 0.5)
-	wash_tex.fill_to = Vector2(1.0, 0.5)
-	var wash := TextureRect.new()
+	var wash := FeatheredScrim.new(Vector2(0.105, 0.092), 0.76)
 	wash.name = "DossierWash"
-	wash.texture = wash_tex
-	wash.position = Vector2(-34.0, -30.0)
-	wash.size = CARD_RECT.size + Vector2(68.0, 60.0)
-	wash.stretch_mode = TextureRect.STRETCH_SCALE
-	wash.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	wash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	wash.position = Vector2(-16.0, -2.0)
+	wash.size = CARD_RECT.size + Vector2(32.0, 4.0)
 	_card.add_child(wash)
 
 	var panel := PanelContainer.new()
@@ -1258,12 +1206,13 @@ func _build_dossier_card() -> void:
 	_dossier_panel = panel
 	var box := VBoxContainer.new()
 	box.name = "Content"
-	box.add_theme_constant_override("separation", 12)
+	box.add_theme_constant_override("separation", 8)
 	panel.add_child(box)
 	_dossier_contents = box
-	var head := UiKit.label("行 程 档 案", &"TinyStrongLabel", HORIZONTAL_ALIGNMENT_CENTER)
-	head.modulate = UiKit.EMBER
+	var head := UiKit.label("行 程 档 案", &"TinyStrongLabel")
+	head.add_theme_color_override(&"font_color", Color("#F0C493"))
 	head.name = "DossierHead"
+	_style_engraved_label(head)
 	box.add_child(head)
 	_dossier_section(box, "成 长")
 	_add_dossier_row(box, "Rank", "余 烬 阶 位")
@@ -1275,56 +1224,87 @@ func _build_dossier_card() -> void:
 	_add_dossier_row(box, "Sigil", "印 记")
 	_dossier_recap = UiKit.label("", &"FootnoteLabel")
 	_dossier_recap.name = "DossierRecap"
-	_dossier_recap.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
-	# 44→30：卡里多了「印记」一行，概述压到两行（全文仍在「回看余烬」页里）。
+	_dossier_recap.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	# max_lines_visible 同时封顶最小高度：autowrap 标签在宽度 0 下会把每个字算一行，
 	# 不封顶会把整张卡的最小高撑到几百像素（135% 下直接溢出卡身）。
-	_dossier_recap.custom_minimum_size = Vector2(0.0, 30.0)
 	_dossier_recap.max_lines_visible = 2
 	_dossier_recap.clip_text = true
-	_dossier_recap.modulate = Color(UiKit.EMBER_ASH.r, UiKit.EMBER_ASH.g, UiKit.EMBER_ASH.b, 0.85)
+	_dossier_recap.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_dossier_recap.add_theme_color_override(&"font_color", Color("#CBB59E"))
+	_style_engraved_label(_dossier_recap)
 	box.add_child(_dossier_recap)
 	if not _trial_ready():
 		var trial_hint := UiKit.label("通关%s或任一结局后解锁「回火试炼」" % TrialCatalogScript.unlock_chapter_label(), &"FootnoteLabel")
 		trial_hint.name = "TrialLockHint"
-		trial_hint.modulate = UiKit.ASH
+		trial_hint.add_theme_color_override(&"font_color", DOSSIER_SECONDARY_INK)
 		trial_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		# 同上：给 autowrap 底注封顶，避免它按"每字一行"撑爆卡片最小高。
 		trial_hint.max_lines_visible = 2
 		trial_hint.clip_text = true
 		trial_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		trial_hint.custom_minimum_size = Vector2(0.0, 30.0)
+		_style_engraved_label(trial_hint)
 		box.add_child(trial_hint)
-	var hint := UiKit.label("Tab 展开档案 · 存档记录同步自烬巢", &"FootnoteLabel",
-			HORIZONTAL_ALIGNMENT_CENTER)
-	hint.name = "DossierHint"
-	hint.modulate = UiKit.ASH
-	box.add_child(hint)
 	var flex := Control.new()
 	flex.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	flex.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(flex)
-	var foot := UiKit.label("档 案 随 存 档 更 新", &"FootnoteLabel", HORIZONTAL_ALIGNMENT_CENTER)
+	var footer := HBoxContainer.new()
+	footer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(footer)
+	var hint := UiKit.label("Tab / Y · 收起档案", &"FootnoteLabel")
+	hint.name = "DossierHint"
+	hint.add_theme_color_override(&"font_color", DOSSIER_SECONDARY_INK)
+	hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_style_engraved_label(hint)
+	footer.add_child(hint)
+	var foot := UiKit.label("档案随存档更新", &"FootnoteLabel", HORIZONTAL_ALIGNMENT_RIGHT)
 	foot.name = "DossierFoot"
-	foot.modulate = UiKit.ASH
-	box.add_child(foot)
+	foot.add_theme_color_override(&"font_color", DOSSIER_SECONDARY_INK)
+	_style_engraved_label(foot)
+	footer.add_child(foot)
 
 
-## 档案卡的小节标题：琥珀色小字 + 一条渐隐锈线，把"成长/旅程"分开。
+static func _style_engraved_label(label: Label) -> void:
+	label.add_theme_color_override(&"font_shadow_color", Color(0.01, 0.008, 0.014, 0.92))
+	label.add_theme_constant_override(&"shadow_offset_x", 1)
+	label.add_theme_constant_override(&"shadow_offset_y", 1)
+	label.add_theme_constant_override(&"shadow_outline_size", 2)
+
+
+static func _tapered_rule(pos: Vector2, width: float, color: Color) -> TextureRect:
+	var grad := Gradient.new()
+	grad.offsets = PackedFloat32Array([0.0, 0.18, 0.82, 1.0])
+	var clear := Color(color.r, color.g, color.b, 0.0)
+	grad.colors = PackedColorArray([clear, color, color, clear])
+	var tex := GradientTexture1D.new()
+	tex.gradient = grad
+	tex.width = 64
+	var rule := TextureRect.new()
+	rule.texture = tex
+	rule.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	rule.stretch_mode = TextureRect.STRETCH_SCALE
+	rule.position = pos
+	rule.size = Vector2(width, 1.0)
+	rule.custom_minimum_size = Vector2(width, 1.0)
+	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return rule
+
+
+## 档案卡的小节标题：琥珀色小字 + 渐隐蚀线，把"成长/旅程"分开。
 func _dossier_section(parent: VBoxContainer, title: String) -> void:
 	var row := HBoxContainer.new()
 	row.name = "DossierSection" + title
 	row.add_theme_constant_override("separation", 8)
 	parent.add_child(row)
 	var lab := UiKit.label(title, &"TinyStrongLabel")
-	lab.modulate = Color(UiKit.EMBER_ASH.r, UiKit.EMBER_ASH.g, UiKit.EMBER_ASH.b, 0.9)
+	lab.add_theme_color_override(&"font_color", Color("#D2A37E"))
+	_style_engraved_label(lab)
 	row.add_child(lab)
-	var rule := ColorRect.new()
+	var rule := _tapered_rule(Vector2.ZERO, 1.0, Color(0.42, 0.26, 0.16, 0.45))
 	rule.custom_minimum_size = Vector2(0.0, 1.0)
 	rule.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	rule.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	rule.color = Color(0.42, 0.26, 0.16, 0.55)
-	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(rule)
 
 
@@ -1340,15 +1320,18 @@ func _add_dossier_row(parent: VBoxContainer, key: String, title: String) -> void
 	tick.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(tick)
 	var tag := UiKit.label(title, &"TinyLabel")
-	tag.modulate = UiKit.ASH
+	tag.add_theme_color_override(&"font_color", DOSSIER_SECONDARY_INK)
 	tag.custom_minimum_size = Vector2(96.0, 0.0)
+	_style_engraved_label(tag)
 	row.add_child(tag)
 	var value := UiKit.label("", &"TinyStrongLabel", HORIZONTAL_ALIGNMENT_RIGHT)
 	value.name = "Dossier" + key
+	value.add_theme_color_override(&"font_color", Color("#EDD4B7"))
 	value.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	value.clip_text = true
 	value.max_lines_visible = 1
 	value.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_style_engraved_label(value)
 	row.add_child(value)
 	_dossier_values[key] = value
 
@@ -1399,6 +1382,7 @@ func _refresh_dossier() -> void:
 		recap = ChapterText.ending_summary_of(ending)
 	_dossier_values["Chapter"].text = chapter_text
 	_dossier_recap.text = recap
+	_dossier_recap.visible = not recap.is_empty()
 
 	# 印记行：炉厅记得的账——第几次点燃、上次殁于哪里（与存档无关，删档不清）。
 	var sigil_text := "尚无印记"
@@ -1434,7 +1418,7 @@ func _refresh_dossier() -> void:
 	_journey_count.text = "%02d / %02d" % [cleared, ChapterText.order().size()]
 	_journey_chapter.text = chapter_text if (has_save or ending != "") else "尚无旅程"
 	var cold := not has_save and ending == ""
-	_journey_chapter.modulate = Color(0.45, 0.42, 0.40, 0.7) if cold else Color(0.86, 0.78, 0.68, 0.9)
+	_journey_chapter.modulate = Color(0.75, 0.73, 0.71) if cold else Color(0.92, 0.86, 0.78)
 	var done: Array[bool] = []
 	done.assign(_look.get("done", []))
 	_gauge.set_journey(done, int(_look.get("chapter_index", -1)) if ending == "" else -1)
@@ -1509,9 +1493,9 @@ func _build_inscription() -> void:
 	var spot := Gradient.new()
 	spot.offsets = PackedFloat32Array([0.0, 0.55, 1.0])
 	spot.colors = PackedColorArray([
-		Color(0.02, 0.01, 0.015, 0.42),
-		Color(0.02, 0.01, 0.015, 0.16),
-		Color(0.02, 0.01, 0.015, 0.0),
+		Color(0.015, 0.010, 0.014, 0.64),
+		Color(0.015, 0.010, 0.014, 0.34),
+		Color(0.015, 0.010, 0.014, 0.0),
 	])
 	var spot_tex := GradientTexture2D.new()
 	spot_tex.gradient = spot
@@ -1529,7 +1513,7 @@ func _build_inscription() -> void:
 	# 炉厅记得的私事（点燃次数 / 上次殁于哪里）：有印记才会多出这些句子。
 	for line in _personal_epitaph_lines():
 		_ep_lines.append(line)
-	# 整句右齐在墓志条里。条本身比旅程列窄一截，字再长也停在条内，不压到「回看余烬」。
+	# 整句右齐，右缘贴着墓志条。条宽够放下最长的轮换句。
 	_epitaph = UiKit.label(EPITAPH, &"EpitaphLabel", HORIZONTAL_ALIGNMENT_RIGHT)
 	_epitaph.name = "Epitaph"
 	_epitaph.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -1647,27 +1631,23 @@ func _refresh_text_layout() -> void:
 		if _masthead_column != null:
 			var bottom := TOP_INSET + LOGO_H + 8.0 + sub_h
 			_masthead_column.offset_bottom = minf(bottom, RAIL_TOP - 12.0)
-	# 墓志：字号封顶 26。右下角这条带只有 656..684（上边是档案列 650，下边是页脚 688），
-	# 再大一行就会顶回档案列；条高跟着真实行高，底边停在 EPITAPH_RECT 的底边（684）。
+	if _continue_item != null:
+		_continue_item.set_note(continue_note(_look), true)
 	if _epitaph != null:
-		var ep_size := mini(roundi(24.0 * scale_f), 26)
-		_epitaph.add_theme_font_size_override("font_size", ep_size)
 		_fit_epitaph()
 	for label in _station_labels:
 		label.add_theme_font_size_override("font_size",
 				maxi(roundi(float(STATION_LABEL_SIZE) * scale_f), 12))
 	_refresh_journey_typography()
 	_refresh_footer_typography()
-	# 档案卡：135% 时 12px 行距会把内容顶出卡身，收紧到 8 并给底注封顶；
-	# 行距/字号变化会让最小高先涨后落，重设回卡身尺寸，避免面板被瞬时撑大后收不回来。
+	# 档案遇到大字号时留出更多行高，避免卡身伸进墓志。
 	if _dossier_contents != null:
 		var tight := scale_f >= 1.3
-		# 12→6：印记行加入后，135% 下行距再收一档，内容最小高才停得进卡身。
-		_dossier_contents.add_theme_constant_override("separation", 6 if tight else 12)
+		_dossier_contents.add_theme_constant_override("separation", 4 if tight else 8)
 		if _dossier_recap != null:
-			_dossier_recap.custom_minimum_size = Vector2(0.0, 30.0)
-			_dossier_recap.max_lines_visible = 2
-			_dossier_recap.clip_text = true
+			var line_height := _dossier_recap.get_line_height()
+			_dossier_recap.custom_minimum_size = Vector2(0.0,
+					2.0 * line_height + _dossier_recap.get_theme_constant(&"line_spacing"))
 		if _dossier_panel != null:
 			var body_size := CARD_RECT.size - Vector2(44.0, 44.0)
 			_dossier_panel.custom_minimum_size = body_size
@@ -2167,18 +2147,21 @@ func _update_epitaph(delta: float) -> void:
 				_ep_t = 0.0
 
 
-## 墓志标签按当前这一行的整句定宽，右端贴着墓志条，不超出条的右缘。
-## 条高跟着真实字形行高：字大了只向上长，底边永远停在 656（页脚带上沿之上）。
+## 整句先在墓志条内适配字号，再开始逐字显现，右缘始终避开版本提示。
 func _fit_epitaph() -> void:
 	var font := _epitaph.get_theme_font(&"font")
-	var font_size := _epitaph.get_theme_font_size(&"font_size")
-	var width := 8.0
-	if font != null:
-		width = font.get_string_size(_epitaph.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	var font_size := mini(roundi(24.0 * Settings.assist(&"text_scale")), 26)
 	var max_w := EPITAPH_RECT.size.x
-	var use := minf(ceilf(width) + 8.0, max_w)
+	var padding := 8.0
+	var width := font.get_string_size(_epitaph.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	while font_size > 16 and ceilf(width) + padding > max_w:
+		font_size -= 1
+		width = font.get_string_size(_epitaph.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	_epitaph.add_theme_font_size_override(&"font_size", font_size)
 	_epitaph.clip_text = true
-	var line_h := maxf(EPITAPH_RECT.size.y, _epitaph.get_combined_minimum_size().y)
+	_epitaph.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	var use := minf(ceilf(width) + padding, max_w)
+	var line_h := maxf(EPITAPH_RECT.size.y, _epitaph.get_minimum_size().y)
 	_epitaph.custom_minimum_size = Vector2(use, line_h)
 	_epitaph.size = Vector2(use, line_h)
 	_epitaph.position = Vector2(max_w - use, EPITAPH_RECT.size.y - line_h)
@@ -2196,18 +2179,13 @@ func epitaph_line() -> String:
 
 # ------------------------------------------------------------------ choices -----
 
-## 短注跟着厅里 14 盏吊灯一起呼吸；焦点在「继续旅程」上才从淡变亮。
-## 后排的 JourneyShade 是静态的：这里只推 _journey_ink 的 alpha。
+## 只有横轨灯珠跟着厅灯呼吸；正文的亮度只随焦点变化。
 func _pulse_journey() -> void:
 	if _journey_ink == null or _menu == null or _dossier_open:
 		return
-	var pulse := 1.0
-	if _world != null:
-		pulse = _world.lantern_pulse()
-	var base := JOURNEY_LIT if _menu.selected_id() == ID_CONTINUE else JOURNEY_DIM
-	_journey_ink.modulate.a = base * pulse
+	_journey_ink.modulate.a = JOURNEY_LIT if _menu.selected_id() == ID_CONTINUE else JOURNEY_DIM
 	if _gauge != null:
-		_gauge.set_lantern_pulse(pulse)
+		_gauge.set_lantern_pulse(_world.lantern_pulse() if _world != null else 1.0)
 
 
 func _on_focus_changed(id: StringName) -> void:

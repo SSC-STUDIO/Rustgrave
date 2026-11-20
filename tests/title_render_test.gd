@@ -52,6 +52,50 @@ func test_title_preserves_4k_raster_without_loading_legacy_upscales() -> void:
 	DensityTextures.set_world_density(previous_density)
 
 
+func test_title_layers_atmosphere_behind_the_crest_and_keeps_ink_steady() -> void:
+	var title := TITLE.instantiate() as TitleScreen
+	add_child(title)
+	title._skip_intro()
+	var world := title.world()
+	for atmosphere_name in ["Motes", "Souls"]:
+		var atmosphere := world.get_node_or_null(atmosphere_name) as Node2D
+		ok(atmosphere != null, "浮尘和魂光留在有遮挡的世界层")
+		if atmosphere != null:
+			ok(atmosphere.z_index < world.signboard().z_index, "环境粒子在招牌后面")
+			ok(atmosphere.z_index < world.get_node("Stage/BridgeFront").z_index + world.get_node("Stage").z_index,
+					"环境粒子被近桥围栏遮挡")
+	var ink := title._journey_ink
+	title._pulse_journey()
+	var idle_alpha := ink.modulate.a
+	ok(idle_alpha >= 0.80, "没有焦点时也能读右侧档案")
+	for step in 24:
+		world._t = float(step) / 12.0
+		title._pulse_journey()
+		almost(ink.modulate.a, idle_alpha, 0.0001, "厅灯明灭不能影响档案文字")
+	title.queue_free()
+	await get_tree().process_frame
+
+
+func test_readability_scrim_has_fully_feathered_edges() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var viewport := _make_viewport(false)
+	var backing := ColorRect.new()
+	backing.color = Color.WHITE
+	backing.size = SWATCH_SIZE
+	viewport.add_child(backing)
+	var scrim := TitleScreen.FeatheredScrim.new(Vector2(0.30, 0.30), 0.40)
+	scrim.size = SWATCH_SIZE
+	viewport.add_child(scrim)
+	var image := await _draw_viewport(viewport)
+	for point in [Vector2i(0, 8), Vector2i(15, 8), Vector2i(8, 0), Vector2i(8, 15)]:
+		almost(image.get_pixelv(point).r, 1.0, 0.025, "衬底四边没有黑线")
+	var center_luma := image.get_pixel(8, 8).r
+	var feather_luma := image.get_pixel(2, 8).r
+	ok(center_luma < feather_luma and feather_luma < 0.95, "场景由边缘到文字下方逐渐压暗")
+	viewport.queue_free()
+
+
 func test_title_lettering_fades_and_flashes_within_its_own_silhouette() -> void:
 	var title := TITLE.instantiate() as TitleScreen
 	add_child(title)

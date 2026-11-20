@@ -519,7 +519,7 @@ func test_journey_note_is_a_short_horizontal_rail() -> void:
 	await get_tree().process_frame
 
 
-## 没停在「继续旅程」上时短注是淡的；停上去才亮，并且跟着厅灯呼吸。
+## 待机文字仍可读，聚焦「继续旅程」时提亮，离开焦点时复原。
 func test_continue_focus_brightens_the_journey_note() -> void:
 	var title: TitleScreen = await _open_title()
 	title._skip_intro()
@@ -532,10 +532,14 @@ func test_continue_focus_brightens_the_journey_note() -> void:
 	menu.select(6, false)
 	await get_tree().process_frame
 	var dim: float = ink.modulate.a
+	almost(dim, TitleScreen.JOURNEY_DIM, 0.001, "待机档案亮度稳定")
 	menu.select(1, false)
 	await get_tree().process_frame
-	ok(ink.modulate.a > dim + 0.25, "继续旅程把短注点亮 (%.2f -> %.2f)" % [dim, ink.modulate.a])
-	ok(ink.modulate.a <= 1.0, "亮不过满")
+	ok(ink.modulate.a > dim, "继续旅程把短注点亮")
+	almost(ink.modulate.a, TitleScreen.JOURNEY_LIT, 0.001, "聚焦时亮到全亮但不溢出")
+	menu.select(6, false)
+	await get_tree().process_frame
+	almost(ink.modulate.a, dim, 0.001, "移走焦点后回到同一亮度")
 	title.queue_free()
 	await get_tree().process_frame
 
@@ -603,9 +607,11 @@ func test_quit_row_center_and_epitaph_bottom_right() -> void:
 ## 重叠防线：展开的档案卡（含底注）必须停在墓志上方、停在菜单右侧、停在字标下方。
 func test_no_overlap_between_dossier_and_epitaph() -> void:
 	var title: TitleScreen = await _open_title()
+	title._skip_intro()
 	var dossier := title.find_child("Dossier", true, false) as Control
 	var epitaph := title.get_node_or_null("Inscription/EpitaphRow/Epitaph") as Control
 	var foot := title.find_child("DossierFoot", true, false) as Control
+	var wash := title.find_child("DossierWash", true, false) as Control
 	ok(dossier != null and epitaph != null, "档案与墓志都存在")
 	if dossier != null and epitaph != null:
 		var panel_rect := title.design_rect(dossier)
@@ -616,9 +622,19 @@ func test_no_overlap_between_dossier_and_epitaph() -> void:
 		ok(panel_rect.position.x >= menu_rect.end.x, "档案卡在菜单右侧")
 		var logo_rect := title.design_rect(title.find_child("Subtitle", true, false) as Control)
 		ok(panel_rect.position.y >= logo_rect.end.y, "档案卡在字标副题下方")
+		var board := title.world().signboard().get_node("BoardBody") as Node2D
+		var crest_bottom := title._world_to_design(board.to_global(TitleSignboard.SIZE)).y
+		var wash_rect := title.design_rect(wash)
+		ok(wash_rect.position.y > crest_bottom, "档案衬底从整块铁架下方开始")
+		ok(wash_rect.encloses(panel_rect), "衬底超出档案文字的四边")
+		var journey_rect := title.design_rect(title.get_node("JourneyColumn") as Control)
+		almost(panel_rect.position.x, journey_rect.position.x, 0.5, "展开后与旅程列同左缘")
+		almost(panel_rect.end.x, journey_rect.end.x, 0.5, "展开后与旅程列同右缘")
 		if foot != null:
 			var foot_rect := title.design_rect(foot)
 			ok(panel_rect.encloses(foot_rect), "底注完整落在档案内")
+	ok(title.get_node("FooterShade").get_index() < title.get_node("Inscription").get_index(),
+			"底部遮光只压熔河，不盖在墓志文字上")
 	title.queue_free()
 	await get_tree().process_frame
 
@@ -685,6 +701,32 @@ func test_epitaph_first_line_is_complete_after_the_intro() -> void:
 	eq(label.visible_characters, 3, "后续轮换仍走打字机：打了三个字")
 	title._update_epitaph(TitleScreen.EPITAPH_CHAR * 40.0)
 	eq(label.visible_characters, -1, "整句打完")
+	title.queue_free()
+	await get_tree().process_frame
+
+
+func test_large_text_keeps_epitaph_and_progress_note_readable() -> void:
+	var previous_scale := Settings.assist(&"text_scale")
+	Settings.set_value(&"text_scale", 0.85, false)
+	var title := await _open_title()
+	title._skip_intro()
+	Settings.set_value(&"text_scale", 1.35, false)
+	await get_tree().process_frame
+	var epitaph := title.get_node("Inscription/EpitaphRow/Epitaph") as Label
+	var rect := title.design_rect(epitaph)
+	var epitaph_font := epitaph.get_theme_font(&"font")
+	var epitaph_width := epitaph_font.get_string_size(epitaph.text, HORIZONTAL_ALIGNMENT_LEFT, -1,
+			epitaph.get_theme_font_size(&"font_size")).x
+	ok(epitaph.text == TitleScreen.EPITAPH and epitaph_width < rect.size.x, "大字号首句完整可见")
+	almost(rect.end.x, TitleScreen.EPITAPH_RECT.end.x, 0.5, "墓志右缘仍避开版本提示")
+	var row := _continue_row(title)
+	var label := row._label
+	var title_font := label.get_theme_font(&"font")
+	var title_width := title_font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1,
+			label.get_theme_font_size(&"font_size")).x
+	ok(row._note.position.x >= label.position.x + title_width + MenuItem.NOTE_INLINE_GAP - 0.1,
+			"存档短注给实际字尾留出间隙")
+	Settings.set_value(&"text_scale", previous_scale, false)
 	title.queue_free()
 	await get_tree().process_frame
 
@@ -1319,7 +1361,7 @@ func test_footer_hint_returns_after_closing_a_modal() -> void:
 
 # ------------------------------------------------- journey shade (B1/A2) ------
 
-## 旅程短注垫了一块静态径向暗斑（比注大一圈）；短注 96 高、回看条 30/14px，
+## 旅程短注垫了一块静态羽化衬底（比注大一圈）；回看条 30/14px，
 ## 基础小字 13px；高亮只推墨层 alpha，暗斑不跟着呼吸。
 func test_journey_shade_tokens_and_static_layer() -> void:
 	var title: TitleScreen = await _open_title()
@@ -1330,13 +1372,10 @@ func test_journey_shade_tokens_and_static_layer() -> void:
 	ok(ink != null, "JourneyInk 存在")
 	if shade != null and ink != null:
 		var rect := title.design_rect(shade)
-		almost(rect.position.x, TitleScreen.JOURNEY_X - 14.0, 0.5, "暗斑左缘外扩 14")
-		almost(rect.position.y, TitleScreen.JOURNEY_Y - 12.0, 0.5, "暗斑上缘外扩 12")
-		almost(rect.size.x, TitleScreen.JOURNEY_W + 28.0, 0.5, "暗斑宽 +28")
-		almost(rect.size.y, TitleScreen.JOURNEY_H + 24.0, 0.5, "暗斑高 +24")
+		ok(rect.encloses(title.design_rect(ink)), "衬底超出文字范围，羽化区不切入文字")
+		ok(rect.position.x > KEYART_CENTER and rect.end.x <= 1280.0, "衬底不遮暗桥心、不伸出画面")
 		eq(shade.mouse_filter, Control.MOUSE_FILTER_IGNORE, "暗斑不吃鼠标")
 		almost(TitleScreen.JOURNEY_H, 396.0, 0.01, "右列与菜单同顶、同块高度 396")
-		almost(TitleScreen.JOURNEY_DIM, 0.62, 0.001, "暗态 0.62")
 		almost(TitleScreen.JOURNEY_LIT, 1.0, 0.001, "亮态 1.0")
 		almost(TitleScreen.RecapStrip.HEIGHT, 30.0, 0.01, "回看条高 30")
 		eq(TitleScreen.RecapStrip.FONT_SIZE, 14, "回看条 14px")
@@ -1478,16 +1517,14 @@ func test_title_blocks_do_not_overlap_at_three_text_scales() -> void:
 		ok(epitaph.get_theme_font_size("font_size") <= 26, "墓志字号封顶 26 @%.2f" % text_scale)
 		almost(title.design_rect(epitaph).end.y, TitleScreen.EPITAPH_RECT.end.y, 1.0,
 				"墓志底边停在右下角条底 @%.2f" % text_scale)
-		# 档案卡：135% 收紧行距、底注封顶，内容最小高不超过卡身。
+		# 档案卡：大字号收紧行距，内容不超过卡身。
 		var dossier := title.find_child("Dossier", true, false) as Control
 		var contents := title._dossier_contents as Control
 		if contents != null and dossier != null:
 			var sep: int = contents.get_theme_constant("separation")
-			# 印记行加入后 135% 收到 6（v3.1）：内容最小高才停得进 440 的卡身。
-			eq(sep, 6 if text_scale >= 1.3 else 12, "档案卡行距 @%.2f" % text_scale)
+			eq(sep, 4 if text_scale >= 1.3 else 8, "档案卡行距 @%.2f" % text_scale)
 			var min_h: float = contents.get_combined_minimum_size().y
 			var body_h := TitleScreen.CARD_RECT.size.y - 44.0
-			print("DOSSIER-DEBUG scale=%.2f min=%.1f body=%.1f size=%.1f sep=%d" % [text_scale, min_h, body_h, dossier.size.y, sep])
 			ok(min_h <= body_h + 0.5,
 					"%.2f 档案内容最小高 %.0f <= 卡身 %.0f" % [text_scale, min_h, body_h])
 			ok(dossier.size.y <= body_h + 0.5, "%.2f 档案卡身没被内容撑大 (%.0f)" % [text_scale, dossier.size.y])

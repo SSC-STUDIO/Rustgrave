@@ -69,7 +69,7 @@ const LIGHT_POOL_FIXTURES := [1, 4, 7, 10, 13]
 const DECK_Y := 266.0
 const KNIGHT_X := 326.0
 ## 'keep': a seated knight beside the furnace, clear of the foreground housing.
-const KEEP_X := 420.0
+const KEEP_X := 380.0
 const FEET := Vector2(KNIGHT_X, DECK_Y)
 const BRIDGE_POS := Vector2(150.0, DECK_Y - 26.0)
 const MASS_LEFT_POS := Vector2(-16.0, -8.0)
@@ -585,22 +585,6 @@ func _build() -> void:
 	var far_wall_material := ShaderMaterial.new()
 	far_wall_material.shader = _far_wall_shader
 	hall_far.material = far_wall_material
-	# 字标在 UI 层，点光进不了这个视口。字标底下用一张加色光斑假一盏灯，不占 8 盏预算。
-	var logo_wash := Sprite2D.new()
-	logo_wash.name = "LogoWash"
-	logo_wash.texture = _tex("glow.png")
-	logo_wash.centered = true
-	logo_wash.position = Vector2(320.0, 46.0)
-	logo_wash.scale = Vector2(2.2, 0.72)
-	logo_wash.z_index = 3
-	logo_wash.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	var wash_mat := CanvasItemMaterial.new()
-	wash_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
-	wash_mat.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
-	logo_wash.material = wash_mat
-	logo_wash.modulate = Color(1.0, 0.72, 0.38, 0.20)
-	add_child(logo_wash)
-	_register(logo_wash, logo_wash.position, -0.12, logo_wash.position)
 	# 比厅尾墙再远一档（视差更大），雾和远窗才跟墙错开。
 	var haze := FarHazeScript.new()
 	haze.name = "FarHaze"
@@ -788,20 +772,22 @@ func _build_chains() -> void:
 		host.add_child(c)
 		_chains.append(c)
 		_register(c, c.position, float(spec[3]), c.position + Vector2(0.0, c.length * 0.5))
-	# All fourteen chapter lamps remain below the logo and above the menu rail.
+	# All fourteen chapter lamps hang in a cathedral-vault arch contour cleanly below the signboard.
 	for i in LANTERN_COUNT:
 		var lantern := TitleLantern.new()
 		lantern.name = "Lantern%d" % _lanterns.size()
 		# The fourteen progress cages must remain in front of the side machinery.
 		lantern.z_index = 25
-		lantern.length = 62.0 + float(i % 3) * 4.0
-		lantern.swing_amp = 1.0
+		# Arch contour: higher across the central skylight nave, stepping lower along the outer buttresses.
+		var arch_u := absf((float(i) - 6.5) / 6.5)
+		var hang := 70.0 + arch_u * arch_u * 22.0 + float((i * 5) % 3) * 3.0
+		lantern.length = hang + 38.0
+		lantern.swing_amp = 1.15
 		lantern.swing_period = 6.2 + float(i % 4) * 0.4
 		lantern.swing_phase = float(i) * 0.7
-		lantern.light_radius = 84.0
 		lantern.emits_light = LIGHT_POOL_FIXTURES.has(i)
 		lantern.casts_shadows = i in [4, 10]
-		lantern.position = Vector2(80.0 + float(i) * 31.0, 38.0)
+		lantern.position = Vector2(80.0 + float(i) * 31.0, 0.0)
 		host.add_child(lantern)
 		_lanterns.append(lantern)
 		_register(lantern, lantern.position, 0.15, lantern.position + Vector2(0.0, lantern.length * 0.5))
@@ -850,8 +836,7 @@ func _build_far_props() -> void:
 	_heat_props.append(_ghosts)
 
 
-## Furnace light spilled onto the planks.
-## Additive sprites only — the eight PointLight2D slots are already taken.
+## Furnace light spilled onto the planks, without adding another PointLight2D.
 func _build_spill() -> void:
 	var glow := _tex("glow.png")
 	_wash = Sprite2D.new()
@@ -859,7 +844,7 @@ func _build_spill() -> void:
 	_wash.texture = glow
 	_wash.centered = true
 	_wash.position = Vector2(418.0, DECK_Y + 2.0)
-	_wash.scale = Vector2(2.6, 0.42)
+	_wash.scale = Vector2(1.9, 0.36)
 	_wash.z_index = -4
 	_wash.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	_wash.material = Fx.additive_mat()
@@ -915,9 +900,9 @@ func _make_light(node_name: String, pos: Vector2, radius: float) -> PointLight2D
 
 
 func _build_lights() -> void:
-	_pit_light = _make_light("PitLight", Vector2(340.0, 336.0), 280.0)
-	_shaft_light = _make_light("ShaftLight", Vector2(292.0, 150.0), 210.0)
-	_forge_light = _make_light("ForgeLight", Vector2(486.0, 246.0), 150.0)
+	_pit_light = _make_light("PitLight", Vector2(345.0, 336.0), 215.0)
+	_shaft_light = _make_light("ShaftLight", Vector2(292.0, 150.0), 220.0)
+	_forge_light = _make_light("ForgeLight", Vector2(486.0, 246.0), 165.0)
 	_shaft_light.shadow_enabled = true
 	_shaft_light.shadow_filter = PointLight2D.SHADOW_FILTER_PCF13
 	_shaft_light.shadow_filter_smooth = 6.5
@@ -942,17 +927,18 @@ func _build_glow_layer() -> void:
 	_motes = TitleSparks.new()
 	_motes.name = "Motes"
 	_motes.beam_origin = BEAM_POS
-	_glow_layer.add_child(_motes)
+	_motes.z_index = 1
+	add_child(_motes)
 	_register(_motes, Vector2.ZERO, -0.2, CENTER)
 	_sparks = TitleSparks.new()
 	_sparks.name = "Sparks"
 	_sparks.speck_center = FEET + Vector2(0.0, -34.0)
 	_glow_layer.add_child(_sparks)
 	_register(_sparks, Vector2.ZERO, 0.45, CENTER)
-	# soul lights rise off the river: additive, in the unlit glow layer, river depth (-0.30)
 	_souls = SoulScript.new()
 	_souls.name = "Souls"
-	_glow_layer.add_child(_souls)
+	_souls.z_index = 3
+	add_child(_souls)
 	_register(_souls, Vector2.ZERO, -0.30, CENTER)
 	_vignette = Sprite2D.new()
 	_vignette.name = "Vignette"
@@ -1003,9 +989,9 @@ func _apply_state() -> void:
 	# machines + particles
 	for g in _gears:
 		g.speed_mult = float(_grade["gears"])
-	var embers := float(_grade["embers"])
+	var embers := clampf(float(_grade["embers"]), 0.0, 1.0) * 0.70
 	_sparks.set_rates(embers, float(_grade["ash"]), 0.0, 1.0 if (var_id == VARIANT_GIVE or var_id == VARIANT_TRUE_BREAK) else 0.0)
-	_motes.set_rates(0.0, 0.0, clampf(float(_grade["shaft"]), 0.0, 1.0), 0.0)
+	_motes.set_rates(0.0, 0.0, clampf(float(_grade["shaft"]), 0.0, 1.0) * 0.78, 0.0)
 	_sparks.set_vents(PackedVector2Array([Vector2(194.0, 244.0), Vector2(172.0, 204.0), Vector2(470.0, 150.0)]),
 			float(_grade["steam"]))
 	_apply_props()
@@ -1186,12 +1172,12 @@ func _apply_spill() -> void:
 	var level := _intro_level * _quit_level
 	var hot := float(_grade["furnace"])
 	var snuff := variant() == VARIANT_SNUFF
-	var wash_a := (0.05 if snuff else clampf(0.16 + hot * 0.22 + _flare * 0.17 + _surge * 0.13, 0.0, 0.50)) * level
+	var wash_a := (0.04 if snuff else clampf(0.10 + hot * 0.17 + _flare * 0.12 + _surge * 0.10, 0.0, 0.36)) * level
 	var amb := _ambient.color
 	var lr := 1.0 / maxf(amb.r, 0.2)
 	var lg := 1.0 / maxf(amb.g, 0.2)
 	var lb := 1.0 / maxf(amb.b, 0.2)
-	var wash_col := Color(1.0, 0.42, 0.14) if not snuff else Color(0.7, 0.16, 0.08)
+	var wash_col := Color(0.95, 0.51, 0.26) if not snuff else Color(0.7, 0.16, 0.08)
 	_wash.modulate = Color(wash_col.r * lr, wash_col.g * lg, wash_col.b * lb, wash_a)
 
 

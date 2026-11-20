@@ -388,12 +388,26 @@ func _draw_steam() -> void:
 		if _puff_age[i] >= _puff_life[i]:
 			continue
 		var f := _puff_age[i] / _puff_life[i]
-		var frame := mini(int(f * float(STEAM_FRAMES)), STEAM_FRAMES - 1)
-		var a := minf(f * 6.0, 1.0) * (1.0 - f) * 0.9
+		var f_cont := clampf(f * float(STEAM_FRAMES - 1), 0.0, float(STEAM_FRAMES - 1))
+		var f0 := mini(int(floor(f_cont)), STEAM_FRAMES - 1)
+		var f1 := mini(f0 + 1, STEAM_FRAMES - 1)
+		var blend := f_cont - float(f0)
+		var a := smoothstep(0.0, 0.24, f) * (1.0 - smoothstep(0.24, 1.0, f)) * 0.46
 		var p := _puff_pos[i]
-		var dest := Rect2(floorf(p.x) - STEAM_SIZE * 0.5, floorf(p.y) - STEAM_SIZE + 6.0, STEAM_SIZE, STEAM_SIZE)
-		ArtTexture.draw_region(self, _steam, dest, Rect2(frame * STEAM_SIZE, 0, STEAM_SIZE, STEAM_SIZE),
-				Color(0.88, 0.80, 0.76, a * 0.8))
+		var grow := 0.76 + 0.72 * f
+		var half := STEAM_SIZE * 0.5 * grow
+		var rot := (_puff_drift[i] * 0.04 + sin(_t * 0.7 + float(i))) * 0.30
+		# 下方吃炉火暖红反光，上方逐渐融进天窗冷雾蓝灰
+		var steam_col := Color(0.96, 0.70, 0.52).lerp(Color(0.76, 0.82, 0.88), clampf(f * 1.15, 0.0, 1.0))
+		draw_set_transform(p + Vector2(0.0, -half + 4.0), rot, Vector2.ONE)
+		var dest := Rect2(-half, -half, STEAM_SIZE * grow, STEAM_SIZE * grow)
+		if blend < 0.99:
+			ArtTexture.draw_region(self, _steam, dest, Rect2(f0 * STEAM_SIZE, 0, STEAM_SIZE, STEAM_SIZE),
+					Color(steam_col.r, steam_col.g, steam_col.b, a * (1.0 - blend) * 0.85))
+		if blend > 0.01 and f1 != f0:
+			ArtTexture.draw_region(self, _steam, dest, Rect2(f1 * STEAM_SIZE, 0, STEAM_SIZE, STEAM_SIZE),
+					Color(steam_col.r, steam_col.g, steam_col.b, a * blend * 0.85))
+		draw_set_transform(Vector2.ZERO)
 
 
 func _draw_pool(kind: int) -> void:

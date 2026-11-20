@@ -374,26 +374,22 @@ func _draw_overlay() -> void:
 	var h := heat01()
 	if not _pouring_enabled or h < 0.06:
 		return
-	var cup_center := Vector2(roundf(_x) + _swing(), PIVOT_Y + 6.0)
-	_glow_at(cup_center, 44.0 + 18.0 * _tilt, Color(1.0, 0.55, 0.2, (0.28 + 0.22 * _tilt) * h))
+	var cup_center := Vector2(_x + _swing(), PIVOT_Y + 6.0)
+	_glow_at(cup_center, 34.0 + 14.0 * _tilt, Color(1.0, 0.57, 0.26, (0.16 + 0.16 * _tilt) * h))
 	if _stream_bot > _stream_top:
-		var span := stream_max()
-		var u0 := _stream_top / span
-		var u1 := _stream_bot / span
-		for s in [0.2, 0.55, 0.85]:
-			var p := stream_point(lerpf(u0, u1, s))
-			_glow_at(p, 22.0, Color(1.0, 0.48, 0.14, 0.20 * h))
-		_glow_at(stream_point(u0), 16.0, Color(1.0, 0.92, 0.7, 0.35 * h))
+		var lip_heat := h * (1.0 - smoothstep(0.0, 6.0, _stream_top))
+		if lip_heat > 0.01:
+			_glow_at(stream_point(0.0), 13.0, Color(1.0, 0.89, 0.67, 0.24 * lip_heat))
 		if _landed:
-			var flick := 0.8 + 0.2 * sin(_t * 31.0)
-			_glow_at(impact_point() + Vector2(0.0, -2.0), 72.0, Color(1.0, 0.55, 0.18, 0.40 * h * flick))
-			_glow_at(impact_point() + Vector2(0.0, -6.0), 22.0, Color(1.0, 0.95, 0.7, 0.28 * h * flick))
+			var flick := 0.92 + 0.08 * sin(_t * 8.4)
+			_glow_at(impact_point() + Vector2(0.0, -2.0), 52.0, Color(1.0, 0.57, 0.23, 0.30 * h * flick))
+			_glow_at(impact_point() + Vector2(0.0, -6.0), 18.0, Color(1.0, 0.95, 0.7, 0.23 * h * flick))
 			if _splash_pulse > 0.01:
-				_glow_at(impact_point() + Vector2(0.0, -2.0), 40.0 + 20.0 * _splash_pulse,
-						Color(1.0, 0.92, 0.70, 0.50 * h * _splash_pulse))
+				_glow_at(impact_point() + Vector2(0.0, -2.0), 28.0 + 16.0 * _splash_pulse,
+						Color(1.0, 0.92, 0.70, 0.32 * h * _splash_pulse))
 		if _impact_flash > 0.01:
-			_glow_at(impact_point(), 120.0 + 40.0 * _impact_flash,
-					Color(1.0, 0.82, 0.45, 0.55 * h * _impact_flash))
+			_glow_at(impact_point(), 62.0 + 26.0 * _impact_flash,
+					Color(1.0, 0.82, 0.45, 0.34 * h * _impact_flash))
 
 
 # --- 测试 / 工具用 ------------------------------------------------------------

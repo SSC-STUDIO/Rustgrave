@@ -364,6 +364,7 @@ func set_note(value: String, inline: bool = false) -> void:
 		_note.add_theme_color_override("font_outline_color", Color(0.04, 0.03, 0.06, 0.92))
 		_note.position = Vector2(NOTE_FIXED_X, 0.0)
 		_note.size = Vector2(NOTE_INLINE_W, HEIGHT)
+		_apply_land()
 		queue_redraw()
 		return
 	_note.text = value
@@ -401,16 +402,24 @@ func _apply_land() -> void:
 		_place_lock_beside_title(ox)
 	elif _note != null:
 		if _note_inline:
-			_note.position.x = _inline_note_x() + ox
+			var note_x := _inline_note_x()
+			_note.position.x = note_x + ox
+			if lamp:
+				var row_width: float = STRIP_WIDTH.get(kind, 344.0)
+				_note.size.x = clampf(row_width - note_x - NOTE_INLINE_RIGHT, 1.0, NOTE_INLINE_W)
 		else:
 			_note.position.x = size.x - 124.0 + ox
 	queue_redraw()
 
 
-## 行内注的左端：灯标行紧跟在字后面（不悬在条的右端），其余版式靠右。
-## 行内小注统一贴固定列：所有行的注记左缘相同（用户反馈左侧文字块不够对称）。
+## 留住固定注记列；大字号题字越过列界时，把小注让到实际字尾之后。
 func _inline_note_x() -> float:
-	return NOTE_FIXED_X
+	if not lamp or _label == null:
+		return NOTE_FIXED_X
+	var font := _label.get_theme_font(&"font")
+	var font_size := _label.get_theme_font_size(&"font_size")
+	var text_width := font.get_string_size(_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	return maxf(NOTE_FIXED_X, LAMP_LABEL_X + ceilf(text_width) + NOTE_INLINE_GAP)
 
 
 func set_text(value: String) -> void:

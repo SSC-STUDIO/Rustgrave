@@ -1,23 +1,21 @@
 class_name TitleLantern
 extends TitleChain
 ## A swaying lantern on a chain for the title hall: cold iron cage when unlit, a
-## flickering point light plus an additive halo when lit. Brightness steps at
-## ~12 fps like the world's torches so the flame reads as pixel-art, not a fade.
+## flickering point light plus a local additive halo when lit.
 
 const SHEET := "res://assets/title/lantern.png"
 const GLOW := "res://assets/title/glow.png"
 const FRAME_W := 12
 const FRAME_H := 17
-const FLICKER_FPS := 12.0
 ## Where the glass core sits below the chain end.
 const CORE := Vector2(0.0, 10.0)
 
-var base_energy := 1.0
-var light_radius := 86.0
+var base_energy := 0.48
+var light_radius := 54.0
 var tint := Color(1.0, 0.68, 0.34)
 ## 0 = steady flame (the 'give' ending), 1 = normal flicker.
 var flicker := 1.0
-## Fourteen visible fixtures share five physical light pools, within the eight-light budget.
+## Fourteen visible fixtures share five physical light pools.
 var emits_light := true
 var casts_shadows := false
 
@@ -28,7 +26,6 @@ var _lit_amount := 0.0
 var _lit_target := 0.0
 var _flare := 0.0
 var _flick := 1.0
-var _step := -1
 var _seed := 0.0
 var _last_energy := -1.0
 
@@ -50,7 +47,7 @@ func _ready() -> void:
 	_halo.texture = DensityTextures.load_texture(GLOW)
 	_halo.material = Fx.additive_mat()
 	_halo.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	_halo.scale = Vector2.ONE * (light_radius * 0.5 / 64.0)
+	_halo.scale = Vector2.ONE * (light_radius * 0.42 / 64.0)
 	_halo.visible = false
 	add_child(_halo)
 	if emits_light:
@@ -60,6 +57,9 @@ func _ready() -> void:
 		_light.texture_scale = light_radius * 2.0 / 128.0
 		_light.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 		_light.shadow_enabled = casts_shadows
+		if casts_shadows:
+			_light.shadow_filter = PointLight2D.SHADOW_FILTER_PCF13
+			_light.shadow_filter_smooth = 5.0
 		_light.energy = 0.0
 		_light.enabled = false
 		add_child(_light)
@@ -112,14 +112,10 @@ func _process(delta: float) -> void:
 		_refresh(true)
 	if _flare > 0.0:
 		_flare = maxf(0.0, _flare - delta * 1.6)
-	var step := int(_t * FLICKER_FPS + _seed)
-	if step != _step:
-		_step = step
-		var n := sin(float(step) * 1.7 + _seed) * 0.6 + sin(float(step) * 4.3 + _seed * 2.0) * 0.4
-		_flick = 1.0 + flicker * 0.18 * n
-		_refresh(false)
-	elif _flare > 0.0:
-		_refresh(false)
+	var ph := _t * 3.8 + _seed * 1.7
+	var n := sin(ph * 1.7) * 0.55 + sin(ph * 4.3 + _seed) * 0.30 + sin(ph * 7.9 + _seed * 2.0) * 0.15
+	_flick = 1.0 + flicker * 0.16 * n
+	_refresh(false)
 
 
 func _refresh(force: bool) -> void:
@@ -138,5 +134,4 @@ func _refresh(force: bool) -> void:
 		_light.color = tint
 	_halo.visible = on
 	if on:
-		# the additive halo sits on the ambient-dimmed canvas, so push it up to read
-		_halo.modulate = Color(tint.r, tint.g, tint.b, clampf(0.26 * energy, 0.0, 0.9))
+		_halo.modulate = Color(tint.r, tint.g, tint.b, clampf(0.26 * energy, 0.0, 0.30))

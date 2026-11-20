@@ -364,19 +364,21 @@ func test_lamp_cursor_flare_and_halo_falloff_adversarial() -> void:
 	var lamp := title.find_child("LampCursor", true, false) as TitleLampCursor
 	var menu := title.get_node("Menu") as MenuList
 
-	# 测试极端 flare 注入
-	lamp.flare(5.0)
-	lamp.advance(0.016, menu)
 	var halo := lamp.get_node("Halo") as TextureRect
 	ok(halo != null, "光晕节点存在")
-	ok(halo.modulate.a <= 0.7201, "光晕 Alpha 受到上限约束 <= 0.72 (实测: %.3f)" % halo.modulate.a)
-	ok(halo.size.x > 252.0, "耀斑激发时光晕尺寸明显扩大 (size=%.1f)" % halo.size.x)
+	lamp.advance(0.016, menu)
+	var idle_size := halo.size
+	lamp.flare(5.0)
+	lamp.advance(0.016, menu)
+	ok(halo.modulate.a <= 0.4801, "耀斑的透明度有上限 (%.3f)" % halo.modulate.a)
+	ok(halo.size.x > idle_size.x and halo.size.y > idle_size.y, "耀斑激发时光晕扩大")
+	ok(halo.size.y < halo.size.x, "灯晕偏扁，不扫亮邻近菜单行")
 
 	# 验证衰减：推进 4 秒后 flare 彻底衰减回 0
 	for i in 100:
 		lamp.advance(0.04, menu)
 	almost(lamp._flare, 0.0, 0.001, "4秒后耀斑完全衰减归零")
-	almost(halo.size.x, 252.0, 1.0, "耀斑归零后光晕恢复基准池尺寸 252px")
+	ok(halo.size.is_equal_approx(idle_size), "耀斑归零后光晕恢复待机尺寸")
 
 	# 验证光照衰减截止：离灯芯超过 FALLOFF (136px) 的行 lamp_light 必须严格为 0
 	menu.select(0, false)
