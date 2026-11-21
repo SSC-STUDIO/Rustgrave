@@ -3,7 +3,7 @@ extends Node2D
 ## 桥头机务台：系统菜单（设置 / 操作说明 / 离开锈墓）在活景里的实体。
 ##
 ## 不是一块盖住场景的大板：三枚小卡座直接铆在桥头机务块的立面和墩台上，各自带
-## 支架、螺栓、铭牌槽；三条锚臂接到一根竖向蒸汽管上，管顶弯进机务块立面，管上
+## 螺栓和铭牌槽；三条锚臂接到一根竖向蒸汽管上，管顶弯进机务块立面，管上
 ## 骑一只压力表；一盏工作灯从板左缘伸出。
 ## 三件机件、灯、遮挡、接触阴影全在 TitleWorld 的 640x360 画布内，和炉厅共享
 ## 同一套 CanvasModulate / 点光 / 视差；UI 只负责投影在铭牌上的字。
@@ -18,7 +18,6 @@ const GEAR_SHEET := "res://assets/title/station_gear.png"
 const VALVE_SHEET := "res://assets/title/station_valve.png"
 const MOUNT_TEX := "res://assets/title/station_mount.png"
 const NAMEPLATE_TEX := "res://assets/title/station_nameplate.png"
-const MANUAL_TEX := "res://assets/title/station_manual.png"
 const GAUGE_TEX := "res://assets/title/station_gauge.png"
 const BAY_TEX := "res://assets/title/station_bay.png"
 
@@ -59,19 +58,15 @@ const WASH_POS := Vector2(4.0, 33.0)
 const WASH_RADIUS := Vector2(100.0, 68.0)
 const WASH_ALPHA := 0.016
 const WASH_COLOR := Color(1.0, 0.68, 0.36)
-## 灯窗（老图里那颗小黄方窗）：一小格暖光，靠加法光晕散开；灯头本身压暗。
-const LAMP_WINDOW := Color(0.36, 0.26, 0.12)
+const LAMP_WINDOW := Color(1.18, 1.12, 0.52)
 
 ## 旧铜铁件：暗卡面 + 暖铁边。受光后升起暖棕，而不是白贴片。
 const MOUNT_IDLE := Color(0.74, 0.60, 0.50)
 const MOUNT_LIT := Color(0.92, 0.75, 0.56)
-const PLATE_IDLE := Color(0.68, 0.55, 0.43)
-const PLATE_LIT := Color(0.90, 0.73, 0.50)
+const PLATE_IDLE := Color(0.55, 0.44, 0.37)
+const PLATE_LIT := Color(0.73, 0.60, 0.47)
 const PART_IDLE := Color(0.95, 0.64, 0.36)
 const PART_LIT := Color(1.0, 0.76, 0.46)
-## 检修手册：HD 纸面本身是浅色的，必须压成深棕卡面 + 锈橙刻线，否则读成发光贴纸。
-const MANUAL_IDLE := Color(0.49, 0.26, 0.16)
-const MANUAL_LIT := Color(0.62, 0.35, 0.21)
 const BAY_IDLE := Color(0.38, 0.34, 0.31)
 const BAY_LIT := Color(0.60, 0.52, 0.44)
 const GAUGE_TINT := Color(0.60, 0.52, 0.45)
@@ -97,12 +92,12 @@ var _gear_tex: Texture2D
 var _valve_tex: Texture2D
 var _mount_tex: Texture2D
 var _nameplate_tex: Texture2D
-var _manual_tex: Texture2D
 var _gauge_tex: Texture2D
 var _bay_tex: Texture2D
 var _gear_region := Rect2()
 var _valve_region := Rect2()
 var _lamp: PointLight2D
+var _lamp_window: Polygon2D
 var _lamp_glow: Sprite2D
 ## 落在整块机务台上的加法暖斑（不是点光：预算 9 盏已满）。随炉温/聚焦提亮。
 var _lamp_wash: Sprite2D
@@ -116,7 +111,6 @@ func _ready() -> void:
 	_valve_tex = TitleSignboard.load_cached_tex(VALVE_SHEET)
 	_mount_tex = TitleSignboard.load_cached_tex(MOUNT_TEX)
 	_nameplate_tex = TitleSignboard.load_cached_tex(NAMEPLATE_TEX)
-	_manual_tex = TitleSignboard.load_cached_tex(MANUAL_TEX)
 	_gauge_tex = TitleSignboard.load_cached_tex(GAUGE_TEX)
 	_bay_tex = TitleSignboard.load_cached_tex(BAY_TEX)
 	_set_regions(0, 0)
@@ -151,8 +145,10 @@ func advance(delta: float) -> void:
 		var boost := 1.20 if control_room_open else (1.12 if lit else 1.0)
 		_lamp.energy = (1.35 + 0.15 * hot) * flick * boost * (0.5 if engaged else 1.0)
 	if _lamp_glow != null:
-		var glow_base := 0.34 if control_room_open else 0.22
-		_lamp_glow.modulate = Color(1.0, 0.68, 0.34, glow_base + 0.06 * sin(_t * 3.0))
+		var glow_base := 0.22 if control_room_open else 0.13
+		var dim := 0.20 if engaged else 1.0
+		_lamp_glow.modulate = Color(1.0, 0.68, 0.34, (glow_base + 0.03 * sin(_t * 3.0)) * dim)
+		_lamp_window.color = LAMP_WINDOW.lerp(Color("#382011"), 1.0 - dim)
 	if _lamp_wash != null:
 		var wash_boost := 1.20 if control_room_open else (1.10 if lit else 1.0)
 		# 不乘 1/环境色：加法层就是灯附近的局部池，不能因为 ambient 变暗而被放大
@@ -296,6 +292,16 @@ func _build_lamp() -> void:
 	_lamp_glow.material = glow_mat
 	_lamp_glow.modulate = Color(1.0, 0.70, 0.38, 0.22)
 	add_child(_lamp_glow)
+	_lamp_window = Polygon2D.new()
+	_lamp_window.name = "LampWindow"
+	_lamp_window.polygon = PackedVector2Array([
+		Vector2(-11, 38), Vector2(-7.5, 38), Vector2(-7.5, 46), Vector2(-11, 46),
+	])
+	_lamp_window.color = LAMP_WINDOW
+	var window_material := CanvasItemMaterial.new()
+	window_material.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
+	_lamp_window.material = window_material
+	add_child(_lamp_window)
 	# 灯头附近的局部暖斑：只补一点点「灯附近的受光面」，不是盖住桥面的常亮暖雾。
 	# ADD 混合、很低 α；不乘 1/ambient，亮度随炉温一起收（snuff 不能反而最亮）。
 	_lamp_wash = Sprite2D.new()
@@ -388,15 +394,6 @@ func _draw() -> void:
 		if _nameplate_tex != null:
 			var plate_tint := PLATE_LIT if mount_lit else PLATE_IDLE
 			draw_texture_rect(_nameplate_tex, plate, false, plate_tint)
-			draw_rect(Rect2(plate.position.x + 1.0, plate.position.y + 0.6,
-					plate.size.x - 2.0, 0.7), Color(0.92, 0.72, 0.42, 0.20 + 0.14 * warm))
-			draw_rect(Rect2(plate.position.x + 1.0, plate.end.y - 1.1,
-					plate.size.x - 2.0, 0.7), Color(0.05, 0.03, 0.02, 0.42))
-			for corner in [Vector2(plate.position.x + 1.2, plate.position.y + 1.2),
-					Vector2(plate.end.x - 2.2, plate.position.y + 1.2),
-					Vector2(plate.position.x + 1.2, plate.end.y - 2.2),
-					Vector2(plate.end.x - 2.2, plate.end.y - 2.2)]:
-				draw_rect(Rect2(corner, Vector2(1.0, 1.0)), Color(0.90, 0.70, 0.42, 0.38))
 		else:
 			draw_rect(plate.grow(1.0), INK)
 			draw_rect(plate, Color("#5A3A1E") if mount_lit else Color("#33230F"))
@@ -409,15 +406,11 @@ func _draw() -> void:
 			draw_rect(Rect2(plate.end.x - 2, plate.end.y - 3, 1, 1), Color("#6E5236"))
 	# 工作灯：从板左缘伸出的鹅颈灯，灯头在 LAMP_POS。点光就在灯头上，受光倍率最高：
 	# 灯罩/外壳用暗铁色，只有一小格灯窗是暖的——它是"照着台面"的灯，不是悬在板上的亮球。
-	draw_rect(Rect2(-6, 40, 14, 2), IRON)
-	draw_rect(Rect2(-6, 40, 14, 1), IRON_LIGHT)
+	draw_rect(Rect2(-6, 40, 14, 2.5), Color("#69432E"))
+	draw_rect(Rect2(-6, 40, 14, 0.8), Color("#A06C47"))
 	draw_rect(Rect2(-12, 36, 6, 12), INK)
-	draw_rect(Rect2(-13, 36, 8, 1), IRON)
-	draw_rect(Rect2(-13, 47, 8, 1), IRON)
-	draw_rect(Rect2(-11, 38, 4, 8), Color(0.20, 0.12, 0.05))
-	draw_rect(Rect2(-11, 41, 4, 1), INK)
-	draw_rect(Rect2(-10, 39, 2, 5), Color(0.34, 0.23, 0.10))
-	draw_rect(Rect2(-10, 41, 2, 2), LAMP_WINDOW)
+	draw_rect(Rect2(-13, 36, 8, 1), BRASS)
+	draw_rect(Rect2(-13, 47, 8, 1), BRASS)
 	# 三件机件：常态压进暗卡面（旧铜/锈铁色），聚焦才被灯烤亮。
 	var idle_tint := PART_IDLE
 	var lit_tint := PART_LIT
@@ -432,17 +425,8 @@ func _draw() -> void:
 
 func _draw_pipe() -> void:
 	var top := -14.0
-	# 承重立柱与蒸汽管贯通向下直到画面底缘桥台基座，彻底消除机务台下端悬空在熔岩深渊上空的问题。
-	var bottom := 118.0
-	# 左侧铆接墙面承重背梁（紧贴 MassLeft 机房立面）与下方斜撑角铁
-	draw_rect(Rect2(-2.0, -10.0, 6.0, bottom + 10.0), INK)
-	draw_rect(Rect2(-1.0, -10.0, 4.0, bottom + 10.0), IRON_DARK)
-	draw_rect(Rect2(0.0, -10.0, 1.5, bottom + 10.0), IRON_LIGHT)
-	# 斜向角撑把三个卡座与右侧蒸汽管稳固锚进左侧墩台
-	draw_line(Vector2(2.0, MOUNTS[2].y + 22.0), Vector2(PIPE_X + 1.5, MOUNTS[2].y + 4.0), INK, 4.2, true)
-	draw_line(Vector2(2.0, MOUNTS[2].y + 22.0), Vector2(PIPE_X + 1.5, MOUNTS[2].y + 4.0), IRON, 2.4, true)
-	draw_line(Vector2(2.0, MOUNTS[2].y + 21.2), Vector2(PIPE_X + 1.5, MOUNTS[2].y + 3.2), IRON_LIGHT, 0.8, true)
-	# 竖向蒸汽主干管（上弯入机务块立面，下贯通落入桥头墩座）
+	var bottom := MOUNTS[2].y + 5.0
+	# 卡座靠桥身固定，蒸汽管在阀轮旁收口。
 	draw_rect(Rect2(PIPE_X - 0.5, top, 4.0, bottom - top), INK)
 	draw_rect(Rect2(PIPE_X, top, 3.0, bottom - top), IRON_DARK)
 	draw_rect(Rect2(PIPE_X + 0.5, top, 1.1, bottom - top), IRON_LIGHT)
@@ -456,8 +440,8 @@ func _draw_pipe() -> void:
 		draw_rect(Rect2(PIPE_X - 1.5, c.y - 2.5, 6.0, 5.0), IRON_DARK)
 		draw_rect(Rect2(PIPE_X - 1.5, c.y - 2.5, 6.0, 1.2), IRON_LIGHT)
 		draw_circle(Vector2(PIPE_X + 1.5, c.y), 0.9, BRASS)
-	draw_rect(Rect2(PIPE_X - 3.0, MOUNTS[2].y + 16.0, 9.0, 3.0), IRON)
-	draw_rect(Rect2(PIPE_X - 3.0, MOUNTS[2].y + 16.0, 9.0, 1.0), IRON_LIGHT)
+	draw_rect(Rect2(PIPE_X - 5.0, bottom - 1.0, 9.0, 3.0), INK)
+	draw_rect(Rect2(PIPE_X - 5.0, bottom - 1.0, 9.0, 0.8), IRON_LIGHT)
 
 
 func _draw_control_bay() -> void:
@@ -514,32 +498,17 @@ func _draw_part(tex: Texture2D, region: Rect2, kind: int, tint: Color) -> void:
 func _draw_manual(center: Vector2) -> void:
 	var lit := focus_kind == 1 and not engaged
 	var sway := sin(_t * (2.4 if lit else 1.3)) * (0.9 if lit else 0.55)
-	if _manual_tex != null:
-		var rect := Rect2(center - Vector2(BAY, BAY) * 0.5 + Vector2(sway, 0.0), Vector2(BAY, BAY))
-		# HD 纸面本身是浅色的：压成深棕卡面，再刻三道锈橙刻线 + 一粒指示灯。
-		# 老版本这里读的是"挂在机器上的旧检修手册"，不是一张发亮的白纸。
-		draw_texture_rect(_manual_tex, rect, false, MANUAL_LIT if lit else MANUAL_IDLE)
-		var line_col := Color(0.88, 0.46, 0.18, 0.50 if lit else 0.34)
-		var line_x := rect.position.x + 3.2
-		var line_y := rect.position.y + 7.6
-		draw_rect(Rect2(line_x, line_y, 7.4, 0.8), line_col)
-		draw_rect(Rect2(line_x, line_y + 2.2, 7.4, 0.8), line_col)
-		draw_rect(Rect2(line_x, line_y + 4.4, 4.4, 0.8), line_col)
-		draw_rect(Rect2(rect.end.x - 4.4, rect.end.y - 4.4, 1.6, 1.6),
-				Color(0.92, 0.44, 0.12, 0.58 if lit else 0.40))
-		return
-	var x := center.x - 7.0 + sway
-	var y := center.y - 7.0
-	draw_rect(Rect2(x + 5, y - 2, 4, 2), IRON)
-	draw_rect(Rect2(x + 6, y, 2, 2), IRON_DARK)
-	draw_rect(Rect2(x, y + 2, 14, 12), INK)
-	draw_rect(Rect2(x + 1, y + 3, 12, 10), Color("#3D261A") if lit else Color("#1E1612"))
-	draw_rect(Rect2(x + 1, y + 3, 12, 1), Color("#7A4E32") if lit else Color("#34261E"))
-	var line_col := Color("#D08A3C") if lit else Color("#6A4A2A")
-	draw_rect(Rect2(x + 3, y + 5, 8, 1), line_col)
-	draw_rect(Rect2(x + 3, y + 7, 8, 1), line_col)
-	draw_rect(Rect2(x + 3, y + 9, 5, 1), line_col)
-	draw_rect(Rect2(x + 11, y + 10, 2, 2), Color("#C86A1C") if lit else Color("#4A2810"))
+	var origin := center + Vector2(sway - 6.5, -5.5)
+	var cover := Rect2(origin, Vector2(13, 13))
+	draw_rect(Rect2(origin + Vector2(4.5, -2.0), Vector2(4, 2)), IRON_DARK)
+	draw_rect(cover.grow(0.8), Color("#21130E"))
+	draw_rect(cover, Color("#995523") if lit else Color("#723C20"))
+	draw_line(origin + Vector2(0.5, 0.7), origin + Vector2(12.5, 0.7), Color("#AA6536"), 0.7, true)
+	var ink := Color("#E69E59") if lit else Color("#BD7441")
+	for i in 3:
+		var start := origin + Vector2(2.5, 4.0 + float(i) * 2.2)
+		draw_line(start, start + Vector2(7.5 if i < 2 else 5.5, 0), ink, 0.85, true)
+	draw_circle(origin + Vector2(10.5, 10.5), 0.9, ink, true, -1.0, true)
 
 
 func _draw_gauge(rect: Rect2) -> void:
@@ -550,7 +519,7 @@ func _draw_gauge(rect: Rect2) -> void:
 	if _gauge_tex != null:
 		draw_texture_rect(_gauge_tex, rect, false, GAUGE_TINT)
 		var end := c + Vector2(cos(a), sin(a)) * 3.1
-		draw_line(c, end, Color(0.92, 0.66, 0.30, 0.82), 0.75, true)
+		draw_line(c, end, Color(0.96, 0.76, 0.38, 0.90), 0.75, true)
 		draw_circle(c, 0.75, Color("#6A5038"))
 		var pip_lit := not engaged and heat > 0.18
 		var pip_col := Color(0.86, 0.44, 0.14, 0.72) if pip_lit else Color(0.22, 0.16, 0.14, 0.70)

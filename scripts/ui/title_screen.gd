@@ -301,10 +301,10 @@ const STATION_NAMES := ["设置", "操作说明", "离开锈墓"]
 const STATION_IDS := [ID_SETTINGS, ID_CONTROLS, ID_QUIT]
 const STATION_LABEL_W := 84.0
 const STATION_LABEL_H := 22.0
-const STATION_LABEL_SIZE := 16
-const STATION_LABEL_IDLE := Color(0.98, 0.86, 0.67)
-const STATION_LABEL_IDLE_ALPHA := 0.94
-const STATION_LABEL_LIT := Color(1.0, 0.88, 0.64)
+const STATION_LABEL_SIZE := 13
+const STATION_LABEL_IDLE := Color(0.86, 0.73, 0.54)
+const STATION_LABEL_IDLE_ALPHA := 0.84
+const STATION_LABEL_LIT := Color(0.99, 0.84, 0.61)
 
 ## 页脚右侧：焦点停在哪一行，就用一句话说明这一行是什么（每句 ≤ 24 字）。
 ## 「继续」行有结局时写作「回看余烬」（RECAP_HINT），有档时写章节与进度（continue_hint），
@@ -849,16 +849,13 @@ func _build_station_labels() -> void:
 	_station_label_host.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_station_label_host.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_station_label_host)
-	var font_size := maxi(roundi(float(STATION_LABEL_SIZE) * Settings.assist(&"text_scale")), 12)
 	for i in 3:
 		var label := UiKit.label(STATION_NAMES[i], &"MenuItemLabel", HORIZONTAL_ALIGNMENT_CENTER)
 		label.name = "StationLabel%d" % i
 		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		label.size = Vector2(STATION_LABEL_W, STATION_LABEL_H)
-		label.add_theme_font_size_override("font_size", font_size)
-		label.add_theme_constant_override("outline_size", 1)
-		label.add_theme_color_override("font_outline_color", Color(0.09, 0.05, 0.025, 0.92))
+		label.add_theme_constant_override("outline_size", 0)
 		label.add_theme_color_override("font_color", STATION_LABEL_IDLE)
 		label.add_theme_color_override("font_shadow_color", Color(0.02, 0.01, 0.01, 0.88))
 		label.add_theme_constant_override("shadow_offset_x", 1)
@@ -1662,8 +1659,8 @@ func _refresh_text_layout() -> void:
 		_fit_epitaph()
 	for label in _station_labels:
 		var font := label.get_theme_font(&"font")
-		var font_size := maxi(roundi(float(STATION_LABEL_SIZE) * scale_f), 12)
-		while font_size > 12 and font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x > 68.0:
+		var font_size := roundi(float(STATION_LABEL_SIZE) * scale_f)
+		while font_size > 11 and font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x > 64.0:
 			font_size -= 1
 		label.add_theme_font_size_override("font_size", font_size)
 	_refresh_journey_typography()

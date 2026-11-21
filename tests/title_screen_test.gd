@@ -1883,7 +1883,7 @@ func test_station_labels_sync_with_plaques() -> void:
 	var board: TitleMachineStation = title._world.station() if title._world != null else null
 	ok(board != null, "桥头机务台已挂载")
 	if board != null:
-		ok(board._nameplate_tex != null and board._mount_tex != null and board._manual_tex != null,
+		ok(board._nameplate_tex != null and board._mount_tex != null,
 				"机务台底板与卡座使用高精贴图而非裸色块")
 	if keyart != null and labels_host != null:
 		keyart.modulate.a = 0.45
