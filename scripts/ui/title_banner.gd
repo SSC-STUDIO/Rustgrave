@@ -36,41 +36,59 @@ func amplitude() -> float:
 	return lerpf(0.8, 3.0, clampf(heat, 0.0, 1.3) / 1.3) + clampf(gust, 0.0, 1.0) * 3.0
 
 
-## 此刻第 row 行的横向位移（整像素）。
-func shift_of(row: int) -> int:
+## 此刻第 row 行的横向平滑位移。
+func shift_of(row: int) -> float:
 	var f := float(row) / float(ROWS - 1)
-	var snap := floorf(_t * 8.0) / 8.0
-	return int(roundf(sin(snap * 2.4 + phase + float(row) * 0.62) * amplitude() * f))
+	return sin(_t * 2.4 + phase + float(row) * 0.62) * amplitude() * f
 
 
 func _draw() -> void:
-	var left := -HALF
-	# 旗杆
-	draw_rect(Rect2(left - 2, -3, WIDTH + 4, 3), OUTLINE)
-	draw_rect(Rect2(left - 1, -2, WIDTH + 2, 2), POLE)
-	draw_rect(Rect2(left - 1, -2, WIDTH + 2, 1), IRON_LIGHT)
+	var left := float(-HALF)
+	# Molded iron rod & end caps
+	draw_line(Vector2(left - 2.0, -1.2), Vector2(left + WIDTH + 2.0, -1.2), OUTLINE, 3.2, true)
+	draw_line(Vector2(left - 1.5, -1.2), Vector2(left + WIDTH + 1.5, -1.2), POLE, 2.0, true)
+	draw_line(Vector2(left - 1.5, -1.8), Vector2(left + WIDTH + 1.5, -1.8), IRON_LIGHT, 0.7, true)
+	draw_circle(Vector2(left - 2.0, -1.2), 1.8, IRON_LIGHT)
+	draw_circle(Vector2(left + WIDTH + 2.0, -1.2), 1.8, IRON_LIGHT)
 	var warm := em(Color(0.9, 0.38, 0.14, 0.55 * heat01()))
-	for r in ROWS:
-		var shift := shift_of(r)
-		var x0 := left + TEAR_L[r] + shift
-		var w := WIDTH - TEAR_L[r] - TEAR_R[r]
-		var y := r * ROW_H
-		draw_rect(Rect2(x0, y, w, ROW_H), CLOTH)
-		# 褶皱：竖着两道明暗条，三行一换
-		var fold := CLOTH_LIGHT if r % 3 != 1 else CLOTH_DARK
-		draw_rect(Rect2(x0 + 3, y, 2, ROW_H), fold)
-		draw_rect(Rect2(x0 + w - 4, y, 1, ROW_H), CLOTH_DARK)
-	# 下沿撕成几缕
+	# Continuous flowing polygon cloth quads across banner rows (eliminating 4px stairsteps)
+	for r in ROWS - 1:
+		var s0 := shift_of(r)
+		var s1 := shift_of(r + 1)
+		var x0_l := left + float(TEAR_L[r]) + s0
+		var x0_r := left + float(WIDTH - TEAR_R[r]) + s0
+		var x1_l := left + float(TEAR_L[r + 1]) + s1
+		var x1_r := left + float(WIDTH - TEAR_R[r + 1]) + s1
+		var y0 := float(r * ROW_H)
+		var y1 := float((r + 1) * ROW_H)
+		var wave := sin(_t * 2.4 + phase + float(r) * 0.62)
+		var shade := CLOTH.lerp(CLOTH_LIGHT if wave > 0.0 else CLOTH_DARK, absf(wave) * 0.35)
+		draw_colored_polygon(PackedVector2Array([
+			Vector2(x0_l, y0), Vector2(x0_r, y0), Vector2(x1_r, y1), Vector2(x1_l, y1),
+		]), shade)
+		# Crisp fabric fold crease lines
+		draw_line(Vector2(x0_l + 3.5, y0), Vector2(x1_l + 3.5, y1), CLOTH_LIGHT, 1.1, true)
+		draw_line(Vector2(x0_r - 3.5, y0), Vector2(x1_r - 3.5, y1), CLOTH_DARK, 1.1, true)
+	# Tapered torn fringe swallowtails at hem
 	var last := ROWS - 1
 	var bottom_shift := shift_of(last)
+	var tip_shift := bottom_shift * 1.15
+	var hem_y := float(last * ROW_H)
 	for strip in FRINGE:
-		var sx := int(strip[0])
-		var sw := int(strip[1])
-		var extra := int(strip[2])
-		draw_rect(Rect2(left + sx + bottom_shift, ROWS * ROW_H, sw, extra), CLOTH)
-	# 徽记：一把竖着的剑，只剩半截（被撕掉了）
+		var sx := float(int(strip[0]))
+		var sw := float(int(strip[1]))
+		var extra := float(int(strip[2])) + float(ROW_H)
+		draw_colored_polygon(PackedVector2Array([
+			Vector2(left + sx + bottom_shift, hem_y),
+			Vector2(left + sx + sw + bottom_shift, hem_y),
+			Vector2(left + sx + sw * 0.5 + tip_shift, hem_y + extra),
+		]), CLOTH)
+	# Gold-embroidered broken sword insignia
 	var mid := shift_of(4)
-	draw_rect(Rect2(-1 + mid, 6, 2, 12), EMBLEM)
-	draw_rect(Rect2(-4 + mid, 12, 8, 2), EMBLEM)
-	# 炉里的热气烤在旗布下沿的一道暖光
-	draw_rect(Rect2(left + TEAR_L[last] + bottom_shift, ROWS * ROW_H - 1, WIDTH - TEAR_L[last] - TEAR_R[last], 1), warm)
+	draw_line(Vector2(mid, 6.0), Vector2(mid + (shift_of(5) - mid) * 0.5, 18.0), EMBLEM, 1.6, true)
+	draw_line(Vector2(-3.5 + mid, 12.0), Vector2(3.5 + mid, 12.0), EMBLEM, 1.5, true)
+	# Warm furnace underglow caressing lower frayed edge
+	draw_line(
+			Vector2(left + float(TEAR_L[last]) + bottom_shift, hem_y),
+			Vector2(left + float(WIDTH - TEAR_R[last]) + bottom_shift, hem_y),
+			warm, 1.4, true)

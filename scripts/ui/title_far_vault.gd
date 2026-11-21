@@ -1,4 +1,5 @@
 extends Node2D
+const FxParticles := preload("res://scripts/fx/fx_particles.gd")
 ## 远景深层（FarVault，视差深度 -0.45）：
 ## 位于 HallFar 背景层之后，通过空气透视呈现高大拱顶骨架、两座远烟囱、高窗、
 ## 以及自高窗投射出的 3 道轻微摆动光柱与浮尘。
@@ -77,15 +78,12 @@ var _quad_buffer := PackedVector2Array([Vector2.ZERO, Vector2.ZERO, Vector2.ZERO
 
 
 func _ready() -> void:
-	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	texture_filter = DensityTextures.preferred_canvas_filter()
 
 
 func _process(delta: float) -> void:
 	_t += delta
-	var step := int(_t * 6.0)
-	if step == _step:
-		return
-	_step = step
+	_step += 1
 	queue_redraw()
 
 
@@ -94,13 +92,13 @@ func set_cloud(cloud: float) -> void:
 	_cloud = clampf(cloud, 0.0, 1.0)
 
 
-## 2px 栅格对齐
+## 亚像素平滑（保留签名供测试引用）
 static func snap2(v: Vector2) -> Vector2:
-	return Vector2(roundf(v.x * 0.5) * 2.0, roundf(v.y * 0.5) * 2.0)
+	return v
 
 
 static func snap2_f(v: float) -> float:
-	return roundf(v * 0.5) * 2.0
+	return v
 
 
 func _draw() -> void:
@@ -340,7 +338,10 @@ func _draw_dust_motes() -> void:
 		var alpha := COL_MOTE.a * edge_fade * twinkle * _cloud
 
 		if alpha > 0.04:
-			draw_rect(Rect2(mote_pos, Vector2(2.0, 2.0)), Color(COL_MOTE.r, COL_MOTE.g, COL_MOTE.b, alpha))
+			var ember_col := Color(COL_MOTE.r, COL_MOTE.g, COL_MOTE.b, alpha * 0.9)
+			FxParticles.draw_glow(self, mote_pos, 5.5, Color(ember_col.r, ember_col.g, ember_col.b, alpha * 0.32))
+			FxParticles.draw_ash(self, mote_pos, _t * 1.4 + u0 * 9.0,
+					Vector2.ONE * (2.6 + 0.8 * sin(_t * 2.0 + u0 * 6.0)), shaft_idx, ember_col)
 
 
 # ---------------------------------------------------------------- 查询接口 -------

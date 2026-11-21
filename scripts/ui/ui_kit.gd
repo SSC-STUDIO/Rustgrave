@@ -32,8 +32,7 @@ const TEX_BTN_DISABLED := "res://assets/ui/btn_disabled.png"
 ## 触控最小命中尺寸（设计单位）。所有可点的行、按钮不得低于它。
 const TOUCH_MIN := 52.0
 
-## 余烬帧表：由 CC0 的 CodeManu 火焰帧在 tools/gen_ui_kit.py 里蒸馏成 6x6 像素，
-## 因此只能以整数倍缩放绘制 —— 非整数倍会让 6px 的粒子直接糊成一团。
+## 余烬帧表：由 CC0 的 CodeManu 火焰帧生成，配合线性滤波绘制。
 const TEX_EMBER_MOTES := "res://assets/ui/ember_motes.png"
 const MOTE_FRAMES := 8
 
@@ -42,11 +41,11 @@ const EMBER := Color("#FFC14A")
 const EMBER_ASH := Color("#E8B090")
 const RUST_MID := Color("#A0522D")
 const ASH := Color("#8A8680")
-const SCRIM := Color(0.02, 0.01, 0.03)
+const SCRIM := Color(0.024, 0.02, 0.018)
 
 
 static func tex(path: String) -> Texture2D:
-	if not ResourceLoader.exists(path):
+	if not DensityTextures.image_exists(path):
 		return null
 	return DensityTextures.load_texture(path)
 
@@ -74,11 +73,11 @@ static func panel(variation: StringName = &"") -> PanelContainer:
 	return p
 
 
-## 像素贴图矩形：统一关掉过滤，避免 9-slice 之外的散件被插值糊掉。
+## 界面散件贴图矩形：按全局纹理过滤策略采样。
 static func sprite_rect(path: String) -> TextureRect:
 	var r := TextureRect.new()
 	r.texture = tex(path)
-	r.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	r.texture_filter = DensityTextures.preferred_canvas_filter()
 	r.stretch_mode = TextureRect.STRETCH_KEEP
 	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return r
@@ -105,7 +104,7 @@ static func corner_brackets(parent: Control, inset: float = 10.0,
 	for i in 4:
 		var r := TextureRect.new()
 		r.texture = art
-		r.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		r.texture_filter = DensityTextures.preferred_canvas_filter()
 		r.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		r.flip_h = i % 2 == 1
 		r.flip_v = i >= 2
@@ -254,7 +253,7 @@ static func extras_theme() -> Theme:
 	return t
 
 
-## 9-slice 贴图样式盒（与 gen_theme.gd 的 _sb 同义）。
+## 9-slice 贴图样式盒（与 gen_theme.gd 的 _sb 同义），使用平滑拉伸适配 4x HD 纹理。
 static func _sb(path: String, margin: int, content: Vector4) -> StyleBoxTexture:
 	var sb := StyleBoxTexture.new()
 	sb.texture = tex(path)
@@ -266,13 +265,32 @@ static func _sb(path: String, margin: int, content: Vector4) -> StyleBoxTexture:
 	sb.content_margin_top = content.y
 	sb.content_margin_right = content.z
 	sb.content_margin_bottom = content.w
-	sb.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_TILE
-	sb.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_TILE
+	sb.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_STRETCH
+	sb.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_STRETCH
 	return sb
 
 
 static func _extras_panels(t: Theme) -> void:
-	# 墨带：左侧锈脊 + 铆钉，右侧抖动渐隐（见 gen_ui_kit.py 的 hud_backing）。
+	# 主窗与底栏共用 4x HD 锻铁浮雕贴图（覆盖 theme_rust.tres 的 1x 引用，保持同尺寸 9-slice 边距）。
+	t.set_type_variation(&"OrnatePanel", &"PanelContainer")
+	t.set_stylebox("panel", &"OrnatePanel", _sb("res://assets/ui/panel_ornate.png", 18, Vector4(34, 30, 34, 30)))
+	var band := StyleBoxTexture.new()
+	band.texture = tex(TEX_BAND)
+	band.texture_margin_left = 10
+	band.texture_margin_top = 6
+	band.texture_margin_right = 10
+	band.texture_margin_bottom = 2
+	band.content_margin_left = 24
+	band.content_margin_top = 10
+	band.content_margin_right = 24
+	band.content_margin_bottom = 6
+	band.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_STRETCH
+	band.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_STRETCH
+	t.set_type_variation(&"BandPanel", &"PanelContainer")
+	t.set_stylebox("panel", &"BandPanel", band)
+	t.set_type_variation(&"HudPanel", &"PanelContainer")
+	t.set_stylebox("panel", &"HudPanel", _sb(TEX_PANEL_HUD, 8, Vector4(14, 10, 14, 10)))
+	# 墨带：左侧锈脊 + 铆钉，右侧渐隐（见 hud_backing）。
 	# 贴图 40x32：左切 12、右切 16，上下无边，所以高度随内容走。
 	var plate := StyleBoxTexture.new()
 	plate.texture = tex(TEX_HUD_BACKING)
@@ -297,7 +315,7 @@ static func _extras_panels(t: Theme) -> void:
 	t.set_type_variation(&"HintSparkLabel", &"Label")
 	t.set_font_size("font_size", &"HintSparkLabel", 12)
 	t.set_color("font_color", &"HintSparkLabel", EMBER)
-	t.set_color("font_outline_color", &"HintSparkLabel", Color(0.04, 0.03, 0.06, 0.92))
+	t.set_color("font_outline_color", &"HintSparkLabel", Color(0.035, 0.028, 0.024, 0.92))
 	t.set_constant("outline_size", &"HintSparkLabel", 1)
 	t.set_constant("line_spacing", &"HintSparkLabel", 0)
 	# 交互提示的键帽：一块小铁牌装一个 24px 键名，和设置页的键位写法同源。
@@ -314,7 +332,7 @@ static func _extras_labels(t: Theme) -> void:
 	t.set_type_variation(&"HintLabel", &"Label")
 	t.set_font_size("font_size", &"HintLabel", 24)
 	t.set_color("font_color", &"HintLabel", Color("#E4DCCC"))
-	t.set_color("font_shadow_color", &"HintLabel", Color(0.04, 0.03, 0.06, 0.85))
+	t.set_color("font_shadow_color", &"HintLabel", Color(0.035, 0.028, 0.024, 0.85))
 	t.set_constant("shadow_offset_x", &"HintLabel", 2)
 	t.set_constant("shadow_offset_y", &"HintLabel", 2)
 	t.set_type_variation(&"HintMarkLabel", &"Label")
@@ -325,7 +343,7 @@ static func _extras_labels(t: Theme) -> void:
 	t.set_type_variation(&"TinyHintLabel", &"Label")
 	t.set_font_size("font_size", &"TinyHintLabel", 12)
 	t.set_color("font_color", &"TinyHintLabel", Color("#E4DCCC"))
-	t.set_color("font_outline_color", &"TinyHintLabel", Color(0.04, 0.03, 0.06, 0.92))
+	t.set_color("font_outline_color", &"TinyHintLabel", Color(0.035, 0.028, 0.024, 0.92))
 	t.set_constant("outline_size", &"TinyHintLabel", 1)
 	t.set_constant("line_spacing", &"TinyHintLabel", 0)
 	# HUD 紧凑小字（Hud* / Tiny*）已收进项目主题 theme_rust.tres（12px + 1px 描边），
@@ -352,7 +370,7 @@ static func _extras_buttons(t: Theme) -> void:
 		# 悬停 / 按下 / 聚焦时整块轻微提亮：像素画不加滤镜，用 modulate 让
 		# "这一格活了"的信号在面板上更明确（主题的 stylebox 自带亮边，但
 		# 文字区域仍是同一亮度，12px 小字容易看不出选中了哪行）。
-		t.set_color("font_outline_color", variation, Color(0.04, 0.03, 0.06, 0.92))
+		t.set_color("font_outline_color", variation, Color(0.035, 0.028, 0.024, 0.92))
 		t.set_constant("outline_size", variation, 2)
 	t.set_color("font_color", &"KeyCapButton", EMBER)
 	t.set_color("font_hover_color", &"KeyCapButton", Color("#FFE0A0"))
@@ -385,12 +403,14 @@ static func _extras_scrollbars(t: Theme) -> void:
 	track.texture = tex(TEX_BAR_TRACK)
 	_margins(track, 4)
 	track.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_TILE
+	track.modulate_color = Color(0.58, 0.50, 0.44, 0.72)
 	var grab := StyleBoxTexture.new()
 	grab.texture = tex(TEX_BAR_EMBER)
 	_margins(grab, 4)
 	grab.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_TILE
+	grab.modulate_color = Color(0.56, 0.42, 0.28, 0.86)
 	var grab_hot := grab.duplicate() as StyleBoxTexture
-	grab_hot.modulate_color = Color(1.25, 1.1, 0.9)
+	grab_hot.modulate_color = Color(0.84, 0.64, 0.36, 0.96)
 	for variation in [&"VScrollBar", &"HScrollBar"]:
 		t.set_stylebox("scroll", variation, track)
 		t.set_stylebox("scroll_focus", variation, track)
@@ -433,9 +453,8 @@ static func _margins(sb: StyleBoxTexture, px: int) -> void:
 ## 是"量槽"而不是一道暗缝；毒素冷=毒绿、温/炽=余烬、溢=血红，Boss 血条=琥珀余烬。
 ## 全部落在 Palette 的既有色阶里，不新增贴图。
 static func _extras_bars(t: Theme) -> void:
-	# 槽底压暗：原图内芯只有 (20,16,31)，提亮后会读成一条"浅紫满槽"——空槽必须
-	# 是画面里最暗的一道凹槽，只留一点铁灰刻度和边线提示"这里是量槽"。
-	var toxin_track := _bar_texture(TEX_BAR_TRACK, Color(0.72, 0.68, 0.74))
+	# 槽底压暗：铸铁蚀刻槽底保留冷硬刻度和边框提示空槽位置。
+	var toxin_track := _bar_texture(TEX_BAR_TRACK, Color(0.86, 0.82, 0.78))
 	var boss_track := _bar_texture(TEX_BAR_TRACK, Color(0.9, 0.9, 0.9))
 	var toxin_cold := _bar_texture(TEX_BAR_TOXIN, Color.WHITE)
 	var toxin_warm := _bar_texture(TEX_BAR_EMBER, Color(1.0, 0.92, 0.7))
@@ -474,6 +493,7 @@ class EmberMote extends Sprite2D:
 	var _sway_amp := 8.0
 	var _sway_freq := 1.4
 	var _phase := 0.0
+	var _spin := 0.0
 	var _age := 0.0
 	var _frame0 := 0
 
@@ -482,23 +502,28 @@ class EmberMote extends Sprite2D:
 		texture = sheet
 		hframes = UiKit.MOTE_FRAMES
 		vframes = 1
-		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		texture_filter = DensityTextures.preferred_canvas_filter()
 		_frame0 = randi_range(0, UiKit.MOTE_FRAMES - 1)
 		frame = _frame0
 		_phase = randf() * TAU
 		_sway_amp = randf_range(5.0, 16.0)
 		_sway_freq = randf_range(0.8, 2.0)
-		# 只允许整数倍缩放：远处的一格，近处的两格。
-		var zoom := 1 if randf() < 0.65 else 2
+		_spin = randf_range(-1.4, 1.4)
+		rotation = randf() * TAU
+		# Smooth continuous depth scale across foreground and background motes.
+		var zoom := randf_range(0.70, 1.75)
 		scale = Vector2(zoom, zoom)
 		if falling:
 			_drift = Vector2(0.0, randf_range(9.0, 24.0))
 			modulate = UiKit.ASH.lerp(UiKit.EMBER_ASH, randf() * 0.5)
-			modulate.a = randf_range(0.30, 0.55)
+			modulate.a = randf_range(0.28, 0.52)
 		else:
 			_drift = Vector2(0.0, -randf_range(18.0, 48.0))
 			modulate = UiKit.EMBER.lerp(UiKit.RUST_MID, randf() * 0.6)
-			modulate.a = randf_range(0.55, 1.0)
+			modulate.a = randf_range(0.50, 0.92)
+			var mat := CanvasItemMaterial.new()
+			mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+			material = mat
 		position = Vector2(randf_range(_bounds.position.x, _bounds.end.x),
 				randf_range(_bounds.position.y, _bounds.end.y))
 
@@ -506,6 +531,7 @@ class EmberMote extends Sprite2D:
 		_age += delta
 		position += _drift * delta
 		position.x += sin(_age * _sway_freq + _phase) * _sway_amp * delta
+		rotation += _spin * delta
 		frame = (_frame0 + int(_age / FRAME_STEP)) % UiKit.MOTE_FRAMES
 		# 出界后从对侧重新入场，保持恒定密度。
 		if _drift.y < 0.0 and position.y < _bounds.position.y - 8.0:

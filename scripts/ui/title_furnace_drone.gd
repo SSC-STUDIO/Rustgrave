@@ -21,6 +21,12 @@ func _ready() -> void:
 	_player.play()
 
 
+func _exit_tree() -> void:
+	if _player != null:
+		_player.stop()
+		_player.stream = null
+
+
 ## 周期 = 6s 的正弦叠加：33.3/50/66.7/83.3/100 Hz + 缓慢的 2 次呼吸。
 func _build_loop() -> AudioStreamWAV:
 	var frames := int(RATE * DURATION)

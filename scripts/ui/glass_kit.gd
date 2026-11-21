@@ -9,27 +9,72 @@ extends RefCounted
 ## 章节刻度条（ChapterRail）与结局印记（SealMark）原本只在回看余烬里，现在暂停菜单、地图、
 ## 回看页用的是同一套「第几章、走到哪」的语汇。
 
-const CARD_ALPHA := 0.78
+const CARD_ALPHA := 0.90
+const FxParticles := preload("res://scripts/fx/fx_particles.gd")
 const EMBER := Color("#FFC14A")
 const EMBER_HOT := Color("#FFF0C0")
-const ROD := Color("#4A2A18")
-const COLD := Color("#3A3036")
-const COLD_EDGE := Color("#241C22")
-const COLD_IRON := Color("#5E4A3E")
-const INK := Color("#0E0C15")
+const ROD := Color("#54331D")
+const COLD := Color("#3B302A")
+const COLD_EDGE := Color("#241C18")
+const COLD_IRON := Color("#6E5948")
+const INK := Color("#0C0908")
+const PARCHMENT_INK := Color("#30251D")
+const PARCHMENT_FAINT := Color("#78614B")
+const PARCHMENT_LIT := Color("#B8581E")
+
+## Keep strong references to runtime-loaded HD ImageTextures so transient StyleBoxTexture
+## draws never release the GPU texture RID mid-frame (DensityTextures only caches WeakRefs).
+static var _tex_refs: Dictionary = {}
 
 
-## 给弹窗卡片套玻璃：取额外主题里的 OrnatePanel 纹理盒，复制一份只改着色透明度。
+static func _tex(path: String) -> Texture2D:
+	if _tex_refs.has(path):
+		var cached := _tex_refs[path] as Texture2D
+		if cached != null:
+			return cached
+	var loaded := UiKit.tex(path)
+	if loaded != null:
+		_tex_refs[path] = loaded
+	return loaded
+
+
+## 给弹窗卡片套锻铁浮雕底框：直接取 4x HD 的 panel_ornate，保留透明度调控。
 ## 卡片已经有自定义 panel 样式时不动，免得透明度叠两次。
 static func glass(card: Control, alpha: float = CARD_ALPHA) -> void:
 	if card == null or card.has_theme_stylebox_override(&"panel"):
 		return
-	var base := UiKit.extras_theme().get_stylebox(&"panel", &"OrnatePanel") as StyleBoxTexture
-	if base == null:
-		return
-	var glass_box := base.duplicate() as StyleBoxTexture
-	glass_box.modulate_color = Color(1.0, 1.0, 1.0, alpha)
-	card.add_theme_stylebox_override(&"panel", glass_box)
+	var sb := StyleBoxTexture.new()
+	sb.texture = _tex("res://assets/ui/panel_ornate.png")
+	sb.texture_margin_left = 18.0
+	sb.texture_margin_top = 18.0
+	sb.texture_margin_right = 18.0
+	sb.texture_margin_bottom = 18.0
+	sb.content_margin_left = 20.0
+	sb.content_margin_top = 16.0
+	sb.content_margin_right = 20.0
+	sb.content_margin_bottom = 16.0
+	sb.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_STRETCH
+	sb.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_STRETCH
+	sb.modulate_color = Color(1.0, 1.0, 1.0, alpha)
+	card.add_theme_stylebox_override(&"panel", sb)
+
+
+## Dark forged cast-iron & hammered bronze inner tablet StyleBoxTexture (HD-aware).
+static func forge_tablet_box(alpha: float = 0.94, pad_h: float = 16.0, pad_v: float = 12.0) -> StyleBoxTexture:
+	var sb := StyleBoxTexture.new()
+	sb.texture = _tex("res://assets/ui/forge_tablet.png")
+	sb.texture_margin_left = 14.0
+	sb.texture_margin_top = 14.0
+	sb.texture_margin_right = 14.0
+	sb.texture_margin_bottom = 14.0
+	sb.content_margin_left = pad_h
+	sb.content_margin_top = pad_v
+	sb.content_margin_right = pad_h
+	sb.content_margin_bottom = pad_v
+	sb.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_STRETCH
+	sb.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_STRETCH
+	sb.modulate_color = Color(1.0, 1.0, 1.0, alpha)
+	return sb
 
 
 ## 卡片里的小题头：12px 余烬色，不接收鼠标。
@@ -76,11 +121,15 @@ static func done_from_flags(flags: Variant) -> Array[bool]:
 	return out
 
 
-## 结局印记：一枚菱形章，颜色随结局（还火金 / 守炉橙 / 熄火灰紫），两侧各一道细线。
+## 结局印记：一枚多层锻铜菱形章，颜色随结局（还火金 / 守炉橙 / 熄火灰），支持暗底或羊皮纸。
 class SealMark extends Control:
 	var tint: Color = GlassKit.EMBER:
 		set(value):
 			tint = value
+			queue_redraw()
+	var on_parchment := false:
+		set(value):
+			on_parchment = value
 			queue_redraw()
 
 	func _init() -> void:
@@ -89,14 +138,20 @@ class SealMark extends Control:
 
 	func _draw() -> void:
 		var c := Vector2(floorf(size.x * 0.5), floorf(size.y * 0.5))
-		var line := Color(tint.r, tint.g, tint.b, 0.4)
-		draw_rect(Rect2(c.x - 64.0, c.y, 40.0, 1.0), line)
-		draw_rect(Rect2(c.x + 24.0, c.y, 40.0, 1.0), line)
-		GlassKit.diamond(self, c, 17.0, Color(tint.r, tint.g, tint.b, 0.14))
+		var line := Color(tint.r, tint.g, tint.b, 0.50 if on_parchment else 0.45)
+		draw_rect(Rect2(c.x - 68.0, c.y - 0.5, 42.0, 1.2), line)
+		draw_rect(Rect2(c.x + 26.0, c.y - 0.5, 42.0, 1.2), line)
+		draw_circle(c - Vector2(72.0, 0.0), 2.2, line)
+		draw_circle(c + Vector2(72.0, 0.0), 2.2, line)
+		if not on_parchment:
+			FxParticles.draw_glow(self, c, 24.0, Color(tint.r, tint.g, tint.b, 0.34))
+		var inner_well := Color(0.18, 0.13, 0.10, 0.96) if on_parchment else GlassKit.INK
+		var core := Color(tint.r, tint.g, tint.b, 1.0).lerp(GlassKit.EMBER_HOT, 0.45)
+		GlassKit.diamond(self, c, 17.5, Color(tint.r, tint.g, tint.b, 0.20))
 		GlassKit.diamond(self, c, 14.0, tint)
-		GlassKit.diamond(self, c, 10.0, GlassKit.INK)
-		GlassKit.diamond(self, c, 6.0, tint)
-		GlassKit.diamond(self, c, 2.0, GlassKit.EMBER_HOT)
+		GlassKit.diamond(self, c, 10.5, inner_well)
+		GlassKit.diamond(self, c, 6.5, tint)
+		GlassKit.diamond(self, c, 2.5, core)
 
 
 ## 章节刻度条：每章一粒菱形，已通关的烧成余烬，正在进行的那一章外圈一道光晕，其余是冷铁；
@@ -105,10 +160,14 @@ class ChapterRail extends Control:
 	const PITCH := 20.0
 	var _done: Array[bool] = []
 	var _current := -1
+	var on_parchment := false:
+		set(value):
+			on_parchment = value
+			queue_redraw()
 
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
-		custom_minimum_size = Vector2(0.0, 14.0)
+		custom_minimum_size = Vector2(0.0, 16.0)
 
 	## done = 每章是否通关（战役顺序）；current = 正在进行的章下标（-1 = 不标）。
 	func set_journey(done: Array[bool], current: int = -1) -> void:
@@ -122,19 +181,25 @@ class ChapterRail extends Control:
 			return
 		var x0 := floorf((size.x - float(n - 1) * PITCH) * 0.5)
 		var cy := floorf(size.y * 0.5)
+		var rod_col := Color(0.50, 0.38, 0.26, 0.55) if on_parchment else GlassKit.ROD
+		var lit_rod := Color(0.68, 0.32, 0.12, 0.85) if on_parchment else GlassKit.EMBER
+		var done_outer := Color(0.70, 0.30, 0.10, 1.0) if on_parchment else GlassKit.EMBER
+		var done_inner := Color(0.95, 0.68, 0.28, 1.0) if on_parchment else GlassKit.EMBER_HOT
+		var cold_edge := Color(0.36, 0.28, 0.22, 0.82) if on_parchment else GlassKit.COLD_EDGE
+		var cold_fill := Color(0.58, 0.48, 0.38, 0.72) if on_parchment else GlassKit.COLD
 		for i in n - 1:
 			var lit := _done[i] and _done[i + 1]
-			draw_rect(Rect2(x0 + float(i) * PITCH + 6.0, cy, PITCH - 12.0, 1.0),
-					GlassKit.EMBER if lit else GlassKit.ROD)
+			draw_rect(Rect2(x0 + float(i) * PITCH + 6.0, cy - 0.5, PITCH - 12.0, 1.4),
+					lit_rod if lit else rod_col)
 		for i in n:
 			var c := Vector2(floorf(x0 + float(i) * PITCH), cy)
 			if i > 0 and TitleGauge.ACT_STARTS.has(i):
-				draw_rect(Rect2(c.x, cy - 6.0, 1.0, 13.0), GlassKit.ROD)
+				draw_rect(Rect2(c.x - 0.5, cy - 6.0, 1.2, 13.0), rod_col)
 			if i == _current:
-				GlassKit.diamond(self, c, 8.0, Color(GlassKit.EMBER.r, GlassKit.EMBER.g, GlassKit.EMBER.b, 0.3))
+				GlassKit.diamond(self, c, 8.5, Color(done_outer.r, done_outer.g, done_outer.b, 0.32))
 			if _done[i]:
-				GlassKit.diamond(self, c, 5.0, GlassKit.EMBER)
-				GlassKit.diamond(self, c, 2.0, GlassKit.EMBER_HOT)
+				GlassKit.diamond(self, c, 5.2, done_outer)
+				GlassKit.diamond(self, c, 2.2, done_inner)
 			else:
-				GlassKit.diamond(self, c, 4.0, GlassKit.COLD_EDGE)
-				GlassKit.diamond(self, c, 2.0, GlassKit.COLD)
+				GlassKit.diamond(self, c, 4.2, cold_edge)
+				GlassKit.diamond(self, c, 2.0, cold_fill)

@@ -43,6 +43,7 @@ const FORGE_SHADER := preload("res://assets/shaders/title_forge.gdshader")
 const LEVEL_PATH := "res://scenes/levels/Stage01_Graveyard.tscn"
 const Transitions := preload("res://scripts/ui/ui_transition.gd")
 const ForgeWipeScript := preload("res://scripts/ui/title_forge_wipe.gd")
+const CorridorLoadingScript := preload("res://scripts/ui/corridor_loading.gd")
 const AnvilScript := preload("res://scripts/ui/title_anvil.gd")
 const MenuMountScript := preload("res://scripts/ui/title_menu_mount.gd")
 const FurnaceDroneScript := preload("res://scripts/ui/title_furnace_drone.gd")
@@ -55,6 +56,7 @@ const TrialCatalogScript := preload("res://scripts/data/trial_catalog.gd")
 const TrialRecordsScript := preload("res://scripts/data/trial_records.gd")
 const EmberRankScript := preload("res://scripts/data/ember_rank.gd")
 const ArenaRunScript := preload("res://scripts/autoload/arena_run.gd")
+const MobaRunScript := preload("res://scripts/moba/moba_run.gd")
 const SkinCatalogScript := preload("res://scripts/data/skin_catalog.gd")
 ## 「回看余烬」总结页（ember_recap.gd，没有 class_name）。
 const RecapScript := preload("res://scripts/ui/ember_recap.gd")
@@ -101,7 +103,7 @@ class RecapStrip:
 			draw_rect(Rect2(1.0, h * 0.5 - 1.0, 2.0, 2.0), Color(1.0, 0.94, 0.72))
 		var font := get_theme_default_font()
 		if font != null:
-			draw_string(font, Vector2(10.0, h * 0.5 + 5.0), LABEL, HORIZONTAL_ALIGNMENT_LEFT, -1,
+			draw_string(font, Vector2(10.0, h * 0.5 + 5.0), LocaleCatalog.translate(LABEL), HORIZONTAL_ALIGNMENT_LEFT, -1,
 					FONT_SIZE, col)
 
 ## 副题两侧的余烬菱形饰：作为 Subtitle 的子节点画在文字两边，随副题定宽自动对中。
@@ -119,21 +121,23 @@ class SubtitleFlanks:
 			queue_redraw()
 
 	func _draw() -> void:
-		var cy := floorf(size.y * 0.5)
+		var cy := size.y * 0.5
 		for cx in [12.0, size.x - 12.0]:
 			var inward := 1.0 if cx < size.x * 0.5 else -1.0
-			# 一道短锈线指向文字，线头一粒 2px 余烬菱形。
-			draw_rect(Rect2(cx - 5.0 if inward < 0.0 else cx + 2.0, cy, 6.0, 1.0),
-					Color(0.42, 0.26, 0.16, 0.8))
+			draw_line(Vector2(cx - 5.0 if inward < 0.0 else cx + 2.0, cy),
+					Vector2(cx + 1.0 if inward < 0.0 else cx + 8.0, cy),
+					Color(0.42, 0.26, 0.16, 0.8), 1.0, true)
 			var c := Vector2(cx, cy - 1.0)
-			for dy in range(-2, 3):
-				var half := 2 - absi(dy)
-				draw_rect(Rect2(c.x - half - 1.0, c.y + dy, 2.0 * half + 3.0, 1.0),
-						Color(0.55, 0.28, 0.10, 0.9))
-			for dy in range(-1, 2):
-				var half := 1 - absi(dy)
-				draw_rect(Rect2(c.x - half, c.y + dy, 2.0 * half + 1.0, 1.0),
-						Color(1.0, 0.76, 0.29, 0.95))
+			var outer := PackedVector2Array([
+				c + Vector2(0.0, -3.5), c + Vector2(3.5, 0.0),
+				c + Vector2(0.0, 3.5), c + Vector2(-3.5, 0.0),
+			])
+			draw_colored_polygon(outer, Color(0.55, 0.28, 0.10, 0.9))
+			var inner := PackedVector2Array([
+				c + Vector2(0.0, -2.0), c + Vector2(2.0, 0.0),
+				c + Vector2(0.0, 2.0), c + Vector2(-2.0, 0.0),
+			])
+			draw_colored_polygon(inner, Color(1.0, 0.76, 0.29, 0.95))
 
 ## 机务组的背板：一根从左下机器里竖起来的燃料管，三个卡箍把三件机件挂在上面。
 ## 没有它，三件机件就像三枚浮在墙上的图标；有了它，它们才是同一台机器上的三颗旋钮。
@@ -152,26 +156,23 @@ class MachineBank:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	func _draw() -> void:
-		# 竖管：左缘受光，右缘落影，管口上下各一只法兰
+		# Beveled cylindrical iron fuel pipe + rounded flange brackets & bronze rivets
 		draw_rect(Rect2(0.0, 8.0, 8.0, 188.0), IRON_DARK)
-		draw_rect(Rect2(0.0, 8.0, 2.0, 188.0), IRON)
-		draw_rect(Rect2(6.0, 8.0, 2.0, 188.0), Color("#151016"))
-		draw_rect(Rect2(-2.0, 2.0, 12.0, 6.0), IRON)
-		draw_rect(Rect2(-2.0, 2.0, 12.0, 2.0), IRON_LIGHT)
-		draw_rect(Rect2(-2.0, 190.0, 12.0, 6.0), IRON_DARK)
+		draw_line(Vector2(2.0, 8.0), Vector2(2.0, 196.0), IRON, 2.4, true)
+		draw_line(Vector2(6.5, 8.0), Vector2(6.5, 196.0), Color("#151016"), 2.0, true)
+		draw_line(Vector2(-2.0, 4.5), Vector2(10.0, 4.5), IRON, 5.5, true)
+		draw_line(Vector2(-2.0, 2.5), Vector2(10.0, 2.5), IRON_LIGHT, 1.5, true)
+		draw_line(Vector2(-2.0, 193.0), Vector2(10.0, 193.0), IRON_DARK, 5.5, true)
 		for y in centres:
-			# 卡箍：一圈抱在管上，再伸出一小段托臂接住机件
-			draw_rect(Rect2(-2.0, y - 4.0, 12.0, 8.0), IRON)
-			draw_rect(Rect2(-2.0, y - 4.0, 12.0, 2.0), IRON_LIGHT)
-			draw_rect(Rect2(-2.0, y + 2.0, 12.0, 2.0), Color("#151016"))
-			draw_rect(Rect2(10.0, y - 1.0, 10.0, 2.0), IRON)
-			draw_rect(Rect2(10.0, y - 1.0, 10.0, 1.0), Color("#5A4A44"))
-			for bolt in [Vector2(1.0, y - 2.0), Vector2(5.0, y - 2.0)]:
-				draw_rect(Rect2(bolt, Vector2(2.0, 2.0)), Color(0.48, 0.40, 0.38, 0.9))
-		# 管身的一道锈迹和铆钉
-		draw_rect(Rect2(2.0, 30.0, 2.0, 54.0), Color(RUST_MID, 0.35))
+			draw_line(Vector2(-2.0, y), Vector2(10.0, y), IRON, 7.5, true)
+			draw_line(Vector2(-2.0, y - 3.0), Vector2(10.0, y - 3.0), IRON_LIGHT, 1.6, true)
+			draw_line(Vector2(-2.0, y + 3.0), Vector2(10.0, y + 3.0), Color("#151016"), 1.6, true)
+			draw_line(Vector2(10.0, y), Vector2(20.0, y), IRON, 2.2, true)
+			draw_line(Vector2(10.0, y - 0.6), Vector2(20.0, y - 0.6), Color("#5A4A44"), 0.9, true)
+			for bx in [1.8, 5.8]:
+				draw_circle(Vector2(bx, y - 1.2), 1.1, Color(0.48, 0.40, 0.38, 0.92))
 		for y in [24.0, 112.0, 132.0, 176.0]:
-			draw_rect(Rect2(2.0, y, 2.0, 2.0), Color(0.30, 0.22, 0.20, 0.8))
+			draw_circle(Vector2(3.0, y + 1.0), 1.1, Color(0.30, 0.22, 0.20, 0.85))
 
 
 ## 左右文字共用的中性羽化衬底，不用额外的冷暖光斑。
@@ -249,12 +250,12 @@ const JOURNEY_H := 396.0
 ## 环画在字标后面（先加环，后加字标）。
 const SIGIL_RECT := Rect2(220.0, 34.0, 840.0, 190.0)
 ## 待机仍可读，只有「继续旅程」焦点会把字提高到全亮。
-const JOURNEY_DIM := 0.86
+const JOURNEY_DIM := 0.94
 const JOURNEY_LIT := 1.0
 const JOURNEY_SHADE_RECT := Rect2(JOURNEY_X - 30.0, JOURNEY_Y - 36.0, JOURNEY_W + 60.0, JOURNEY_H + 66.0)
 ## 展开时文字跟右列对齐，和铁架、墓志留出空隙。
 const CARD_RECT := Rect2(JOURNEY_X - 22.0, JOURNEY_Y - 22.0, JOURNEY_W + 44.0, 430.0)
-const DOSSIER_SECONDARY_INK := Color("#B7AA9A")
+const DOSSIER_SECONDARY_INK := Color("#D0C2B2")
 ## 不再从右边滑进来：原地淡入，位置就是右列自己。
 const CARD_SLIDE := 0.0
 ## 墓志行（与"离开"行同一条中心线）。左移到菜单列与右列之间的空档居中（446..850），
@@ -300,7 +301,10 @@ const STATION_NAMES := ["设置", "操作说明", "离开锈墓"]
 const STATION_IDS := [ID_SETTINGS, ID_CONTROLS, ID_QUIT]
 const STATION_LABEL_W := 84.0
 const STATION_LABEL_H := 22.0
-const STATION_LABEL_SIZE := 15
+const STATION_LABEL_SIZE := 16
+const STATION_LABEL_IDLE := Color(0.98, 0.86, 0.67)
+const STATION_LABEL_IDLE_ALPHA := 0.94
+const STATION_LABEL_LIT := Color(1.0, 0.88, 0.64)
 
 ## 页脚右侧：焦点停在哪一行，就用一句话说明这一行是什么（每句 ≤ 24 字）。
 ## 「继续」行有结局时写作「回看余烬」（RECAP_HINT），有档时写章节与进度（continue_hint），
@@ -322,6 +326,10 @@ const MACHINE_ROWS := {
 	ID_CONTROLS: TitleMachineStation.Kind.MANUAL,
 	ID_QUIT: TitleMachineStation.Kind.VALVE,
 }
+const MENU_GHOSTS := {
+	ID_NEW: "EMBER", ID_TRIAL: "TRIALS", ID_ARENA: "ARENA",
+	ID_SETTINGS: "SYSTEM", ID_CONTROLS: "CONTROLS", ID_QUIT: "LEAVE",
+}
 const RECAP_HINT := "回看余烬 · 翻看行程，重温序章与结局"
 const FOOTER_DEFAULT := "↑↓ 选择 · Enter 确认 · Tab/Y 档案"
 
@@ -334,6 +342,8 @@ const SEAL_HOLD_TIME := 0.45
 const SEAL_HOLD_LABEL := "按住火漆 · 确认覆盖"
 ## 覆盖存档失败的页脚说明（保留原文件，不 fades，不清档）。
 const LOAD_FAILED_HINT := "存档读不出来 · 已保留原文件，可点燃余烬"
+const SCENE_FAILED_HINT := "无法载入目的地，请重试。"
+const SAVE_FAILED_HINT := "保存失败，请重试；原有旅程已保留。"
 
 ## Instance switch (tests set it before add_child); defaults to the USE_LIVE_SCENE const.
 var live_scene_enabled: bool = USE_LIVE_SCENE
@@ -346,6 +356,7 @@ var arena_start: Callable = Callable()
 var quit_skip_grace := 0.25
 
 var _started := false
+var _launch_target := ""
 var _time := 0.0
 var _look: Dictionary = {}
 var _world_viewport: SubViewport
@@ -366,6 +377,10 @@ var _station_labels: Array[Label] = []
 var _lamp: TitleLampCursor
 var _controls: ControlsPanel
 var _settings: SettingsScreen
+var _control_room_pending := false
+var _switching_control_room := false
+var _title_chrome_visible := true
+var _menu_fade: Tween
 var _confirm: CanvasLayer
 var _confirm_menu: MenuList
 var _confirm_shell: Dictionary = {}
@@ -385,6 +400,7 @@ var _update_prompt: UpdatePrompt
 var _update_notice: Button
 var _fade: ColorRect
 var _forge_wipe: TitleForgeWipe
+var _corridor_loading: Control
 var _wipe_caption: Label
 var _menu_mount: Node2D
 ## 新开局从标题进关时的一句话世界钩子（与 storyboards 的序章首镜同一句）。
@@ -418,6 +434,8 @@ var _journey_facts: Dictionary = {}
 var _journey_recap_line: Label
 ## 盖在计数/章名/横轨上的透明点按区：触屏/手柄也能展开档案（不盖「回看余烬」）。
 var _journey_button: Button
+var _journey_archive_hint: Label
+var _dossier_close_button: Button
 ## 通关后的「回看余烬」总结页（ember_recap.gd）；菜单「继续」行在有结局时也打开它。
 var _recap
 var _recap_button: Button
@@ -442,7 +460,7 @@ var _aux_focus_locked := false
 
 # epitaph typewriter
 var _epitaph: Label
-var _ep_shade: TextureRect
+var _ep_shade: Control
 var _ep_lines: PackedStringArray = []
 var _ep_index := 0
 var _ep_phase := 0            # 0 idle, 1 typing, 2 holding, 3 fading
@@ -452,7 +470,8 @@ var _pointer_seen := false
 
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_preset(Control.PRESET_TOP_LEFT)
+	size = Vector2(PresentationMetrics.UI_SIZE)
 	# 标题屏是根窗口里的普通 Control（不在 GamePresentation 下）。套上同一条
 	# 整数内容矩形，非 16:9 窗口才会和游戏中 UI 一样留黑边，而不是被拉满。
 	PresentationMetrics.bind_control(self)
@@ -481,8 +500,7 @@ func _ready() -> void:
 	_build_ui_sparks()
 	# 覆盖层最后加：Control 的绘制与鼠标拾取都按子节点顺序，越后越上。
 	_build_overlays()
-	if LocaleCatalog.is_english():
-		_refresh_locale()
+	_refresh_locale()
 	# 文字缩放改成主题单一来源后，标题自己的固定版式（副题行高 / 墓志条 / 档案卡 /
 	# 版本按钮）要按真实字号重新排一遍；85/100/135% 下都不叠。
 	_refresh_text_layout()
@@ -490,6 +508,7 @@ func _ready() -> void:
 	# 不弹窗、不打断。检查失败/没有新版时保持原样。
 	UpdateService.checked.connect(_on_update_checked)
 	UpdateService.check_async()
+	Director.scene_load_failed.connect(_on_scene_load_failed)
 	_ui_ready = true
 	_play_intro()
 
@@ -515,11 +534,10 @@ func _build_backdrop() -> void:
 	_keyart.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_keyart.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_keyart.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	_keyart.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_keyart.texture_filter = DensityTextures.preferred_canvas_filter()
 	_keyart.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_keyart)
-	if live_scene_enabled:
-		_build_live_world()
+	if live_scene_enabled and _build_live_world():
 		return
 	_keyart.texture = UiKit.tex(KEYART_PATH)
 	add_child(_soft_vignette())
@@ -531,22 +549,24 @@ func _build_backdrop() -> void:
 
 ## The live scene: a 640x360 SubViewport (same recipe as GamePresentation's world) holding
 ## a TitleWorld, shown through the existing `Keyart` TextureRect + pixel-smoothing shader.
-func _build_live_world() -> void:
+func _build_live_world() -> bool:
+	var packed := load(WORLD_SCENE) as PackedScene if ResourceLoader.exists(WORLD_SCENE) else null
+	if packed == null:
+		return false
+	_world = packed.instantiate() as TitleWorld
 	_world_viewport = SubViewport.new()
 	_world_viewport.name = "WorldViewport"
-	_configure_world_raster(PresentationMetrics.for_window(get_tree().root))
+	_configure_world_raster(presentation_for_size(_presentation_size(), DisplayFit.get_fit_mode()))
 	_world_viewport.world_2d = World2D.new()
 	_world_viewport.disable_3d = true
 	_world_viewport.use_hdr_2d = DisplayServer.get_name() != "headless" \
 			and RenderingServer.get_current_rendering_method() == "forward_plus"
-	_world_viewport.snap_2d_transforms_to_pixel = true
+	_world_viewport.snap_2d_transforms_to_pixel = not DensityTextures.hd_enabled
 	_world_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	_world_viewport.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST
+	_world_viewport.canvas_item_default_texture_filter = DensityTextures.preferred_viewport_filter()
 	add_child(_world_viewport)
 	if _world_viewport.use_hdr_2d:
 		_add_world_bloom()
-	var packed := load(WORLD_SCENE) as PackedScene
-	_world = packed.instantiate() as TitleWorld
 	_world.state = _look
 	_world_viewport.add_child(_world)
 	_keyart.texture = _world_viewport.get_texture()
@@ -555,7 +575,10 @@ func _build_live_world() -> void:
 	_smooth_material.set_shader_parameter("smoothing",
 			bool(Settings.value(&"pixel_smoothing", GamePresentation.pixel_smoothing)))
 	get_tree().root.size_changed.connect(_update_smooth_scale)
+	if get_viewport() != get_tree().root:
+		get_viewport().size_changed.connect(_update_smooth_scale)
 	_update_smooth_scale()
+	return true
 
 
 func _add_world_bloom() -> void:
@@ -594,11 +617,24 @@ func _configure_world_raster(metrics: Dictionary) -> void:
 	DensityTextures.set_world_density(mini(TITLE_ART_DENSITY_CAP, int(metrics["scale"])))
 
 
+static func presentation_for_size(window_size: Vector2i, mode: int) -> Dictionary:
+	var fit := DisplayFit.FitMode.INTEGER if mode == DisplayFit.FitMode.INTEGER else DisplayFit.FitMode.ADAPTIVE
+	return PresentationMetrics.calculate(window_size, fit)
+
+
+func _presentation_size() -> Vector2i:
+	var viewport := get_viewport()
+	return viewport.size if viewport is SubViewport else get_tree().root.size
+
+
 func _update_smooth_scale() -> void:
-	if _smooth_material == null:
+	if _world_viewport == null:
 		return
-	_configure_world_raster(PresentationMetrics.for_window(get_tree().root))
-	_configure_live_composite(false)
+	_configure_world_raster(presentation_for_size(_presentation_size(), DisplayFit.get_fit_mode()))
+	_keyart.texture_filter = DensityTextures.preferred_canvas_filter()
+	_world_viewport.snap_2d_transforms_to_pixel = not DensityTextures.hd_enabled
+	_world_viewport.canvas_item_default_texture_filter = DensityTextures.preferred_viewport_filter()
+	_configure_live_composite(DensityTextures.hd_enabled)
 
 
 ## ---------------------------------------------------------------- 印记环 -----
@@ -652,14 +688,22 @@ func _personal_epitaph_lines() -> PackedStringArray:
 	var visits := EmberSigils.visit_count()
 	if visits <= 0:
 		return out
-	out.append("炉厅记得 · 你已点燃 %d 次" % visits)
+	out.append(LocaleCatalog.translate("炉厅记得 · 你已点燃 %d 次") % visits)
 	var last: Dictionary = EmberSigils.last_death()
 	if not last.is_empty():
 		var label := EmberSigils.chapter_label_of(String(last.get("c", "")))
 		if label != "":
 			var ago := EmberSigils.ago_text(EmberSigils.today() - int(last.get("d", 0)))
-			out.append("上次殁于%s · %s" % [label, ago])
+			out.append(LocaleCatalog.translate("上次殁于%s · %s") % [label, ago])
 	return out
+
+
+func _base_epitaph_lines() -> PackedStringArray:
+	var lines := PackedStringArray([LocaleCatalog.translate(EPITAPH)])
+	for line in ChapterText.TITLE_LINES:
+		lines.append(LocaleCatalog.translate(line))
+	lines.append_array(_personal_epitaph_lines())
+	return lines
 
 
 ## 顶部正中：字标夹在副题上面，整块居中。
@@ -727,7 +771,8 @@ func _build_rail() -> void:
 	_menu = MenuList.new()
 	_menu.name = "Menu"
 	_menu.lamp_style = true
-	_menu.machine_kinds = MACHINE_ROWS
+	if _world != null and is_instance_valid(_world.station()):
+		_menu.machine_kinds = MACHINE_ROWS
 	_menu.add_theme_constant_override("separation", 0)
 	_menu.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	_menu.position = Vector2(RAIL_X, RAIL_TOP)
@@ -762,7 +807,7 @@ func _build_rail() -> void:
 		trial_item.set_note("%s后解锁" % TrialCatalogScript.unlock_chapter_label())
 		# 禁用行不进键盘导航，但鼠标悬停时页脚仍交代它为什么锁着。
 		trial_item.mouse_entered.connect(
-				func() -> void: _set_footer_hint("回火试炼 · 通关%s后解锁" % TrialCatalogScript.unlock_chapter_label()))
+				func() -> void: _set_footer_hint(LocaleCatalog.translate("回火试炼 · 通关%s后解锁") % TrialCatalogScript.unlock_chapter_label()))
 		trial_item.mouse_exited.connect(
 				func() -> void: if _menu != null: _refresh_footer_hint(_menu.selected_id()))
 	_menu.add_item(ID_ARENA, "余 烬 竞 技 场", false, MenuItem.Kind.SECONDARY, true)
@@ -773,24 +818,13 @@ func _build_rail() -> void:
 	_gap(GROUP_GAP)
 	# 离开
 	_menu.add_item(ID_QUIT, "离 开 锈 墓", false, MenuItem.Kind.GHOST, true)
-	# 行尾英文魂注：一枚刻在铁上的小字，选中时烧暖。「继续旅程」有行内小注，不挂。
-	const GHOSTS := {
-		ID_NEW: "EMBER", ID_TRIAL: "TRIALS", ID_ARENA: "ARENA",
-		ID_SETTINGS: "SYSTEM", ID_CONTROLS: "CONTROLS", ID_QUIT: "LEAVE",
-	}
-	for child in _menu.get_children():
-		var item := child as MenuItem
-		if item != null and GHOSTS.has(item.id):
-			item.ghost = GHOSTS[item.id]
 	_menu.reset_size()
 	_menu.chosen.connect(_on_chosen)
 	_menu.focus_changed.connect(_on_focus_changed)
 	_lamp = TitleLampCursor.new()
 	_lamp.name = "LampCursor"
-	_lamp.anchor = Vector2(RAIL_X + 18.0, 176.0)
-	# 灯铆在左侧菜单挂板上，不再从半空垂一根长链。
-	_lamp.wall_mount = true
-	_lamp.wall_x = RAIL_X - 26.0 + 16.0
+	# 链条沿菜单左侧垂下，避开世界里的悬挂牌。
+	_lamp.anchor = Vector2(RAIL_X + 18.0, 0.0)
 	add_child(_lamp)
 	move_child(_lamp, _menu.get_index())
 	_build_station_labels()
@@ -823,12 +857,13 @@ func _build_station_labels() -> void:
 		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		label.size = Vector2(STATION_LABEL_W, STATION_LABEL_H)
 		label.add_theme_font_size_override("font_size", font_size)
-		label.add_theme_constant_override("outline_size", 0)
-		label.add_theme_color_override("font_color", Color(0.78, 0.68, 0.54))
-		label.add_theme_color_override("font_shadow_color", Color(0.03, 0.02, 0.02, 0.75))
+		label.add_theme_constant_override("outline_size", 1)
+		label.add_theme_color_override("font_outline_color", Color(0.09, 0.05, 0.025, 0.92))
+		label.add_theme_color_override("font_color", STATION_LABEL_IDLE)
+		label.add_theme_color_override("font_shadow_color", Color(0.02, 0.01, 0.01, 0.88))
 		label.add_theme_constant_override("shadow_offset_x", 1)
 		label.add_theme_constant_override("shadow_offset_y", 1)
-		label.modulate.a = 0.55
+		label.modulate.a = STATION_LABEL_IDLE_ALPHA
 		_station_label_host.add_child(label)
 		_station_labels.append(label)
 
@@ -874,43 +909,33 @@ func _update_station_labels() -> void:
 		return
 	var board = _world.station() if _world != null else null
 	if board == null or not is_instance_valid(board):
-		_station_label_host.visible = false
-		if _lamp != null:
-			_lamp.clear_target_override()
-			_lamp.set_halo_scale(1.0)
+		_station_label_host.hide()
 		return
-	_station_label_host.visible = true
+	_station_label_host.visible = _title_chrome_visible
+	if not _quitting and _keyart != null:
+		_station_label_host.modulate.a = _keyart.modulate.a
 	var selected := _menu.selected_id() if _menu != null else &""
 	for i in 3:
 		var label := _station_labels[i]
 		var centre := _world_to_design(board.name_anchor(i))
-		label.size = Vector2(STATION_LABEL_W, STATION_LABEL_H)
 		label.position = (centre - label.size * 0.5).round()
 		var lit: bool = selected == STATION_IDS[i]
-		label.modulate.a = 1.0 if lit else 0.55
+		label.modulate.a = 1.0 if lit else STATION_LABEL_IDLE_ALPHA
 		label.add_theme_color_override("font_color",
-				Color(1.0, 0.86, 0.62) if lit else Color(0.78, 0.68, 0.54))
-	if _lamp == null:
-		return
-	var kind := _station_kind_for(selected)
-	if kind >= 0:
-		_lamp.set_target_override(_world_to_design(board.anchor(kind)))
-		_lamp.set_halo_scale(0.35)
-	else:
-		_lamp.clear_target_override()
-		_lamp.set_halo_scale(1.0)
+				STATION_LABEL_LIT if lit else STATION_LABEL_IDLE)
 
 
-## 世界坐标 → 1280x720 设计层。活景按整数倍率铺在 Keyart 矩形里，相机在
-## WorldViewport.canvas_transform 里、部件视差在 station 的 global_position 里。
+func _design_to_world_transform() -> Transform2D:
+	var image_rect := Rect2(_keyart.position, _keyart.size)
+	return _world_viewport.get_canvas_transform().affine_inverse() \
+			* PresentationMetrics.world_input_transform(_world_viewport.size_2d_override, image_rect)
+
+
 func _world_to_design(point: Vector2) -> Vector2:
-	if _world_viewport == null or _keyart == null:
+	if _world_viewport == null or _keyart == null or not _keyart.size.is_finite() \
+			or _keyart.size.x <= 0.0 or _keyart.size.y <= 0.0:
 		return Vector2.ZERO
-	var logical := Vector2(_world_viewport.size_2d_override)
-	if logical.x <= 0.0 or _keyart.size.x <= 0.0:
-		return Vector2.ZERO
-	var in_view: Vector2 = _world_viewport.get_canvas_transform() * point
-	return _keyart.position + in_view / logical * _keyart.size
+	return _design_to_world_transform().affine_inverse() * point
 
 
 ## 指针 → 世界，命中三个卡座/铭牌。返回 TitleMachineStation.Kind，-1 = 没点到。
@@ -920,11 +945,9 @@ func _station_kind_at(design_pos: Vector2) -> int:
 	var board = _world.station()
 	if board == null or not is_instance_valid(board):
 		return -1
-	var logical := Vector2(_world_viewport.size_2d_override)
-	if logical.x <= 0.0 or _keyart.size.x <= 0.0:
+	if not Rect2(_keyart.position, _keyart.size).has_point(design_pos):
 		return -1
-	var in_view := (design_pos - _keyart.position) / _keyart.size * logical
-	var point: Vector2 = _world_viewport.get_canvas_transform().affine_inverse() * in_view
+	var point := _design_to_world_transform() * design_pos
 	for entry in board.hit_rects():
 		if (entry["part"] as Rect2).has_point(point) or (entry["name"] as Rect2).has_point(point):
 			return int(entry["kind"])
@@ -976,6 +999,7 @@ func _build_journey() -> void:
 	_journey.add_child(_journey_ink)
 
 	var header := UiKit.label("旅 程", &"TinyStrongLabel")
+	header.set_meta(&"title_locale_source", "旅 程")
 	var display_theme := load(UiKit.THEME_PATH) as Theme
 	var display_font: Font = display_theme.get_font(&"font", &"HeadLabel") if display_theme != null else null
 	if display_font != null:
@@ -986,6 +1010,11 @@ func _build_journey() -> void:
 	header.position = Vector2(0.0, 0.0)
 	header.size = Vector2(72.0, 16.0)
 	_journey_ink.add_child(header)
+	_journey_archive_hint = UiKit.label("打开档案 · Tab / Y", &"TinyStrongLabel")
+	_journey_archive_hint.name = "JourneyArchiveHint"
+	_journey_archive_hint.add_theme_color_override(&"font_color", Color("#E6C398"))
+	_style_engraved_label(_journey_archive_hint)
+	_journey_ink.add_child(_journey_archive_hint)
 	_journey_count = UiKit.label("", &"TinyLabel", HORIZONTAL_ALIGNMENT_RIGHT)
 	_journey_count.name = "JourneyCount"
 	_journey_count.position = Vector2(JOURNEY_W - 88.0, 0.0)
@@ -1012,6 +1041,7 @@ func _build_journey() -> void:
 	divider.name = "JourneyRule"
 	_journey_ink.add_child(divider)
 	var facts_title := UiKit.label("档 案", &"TinyLabel")
+	facts_title.set_meta(&"title_locale_source", "档 案")
 	if display_font != null:
 		facts_title.add_theme_font_override(&"font", display_font)
 	facts_title.add_theme_color_override(&"font_color", Color(0.95, 0.78, 0.56, 1.0))
@@ -1025,6 +1055,7 @@ func _build_journey() -> void:
 	for i in fact_rows.size():
 		var row: Array = fact_rows[i]
 		var key := UiKit.label(String(row[1]), &"TinyLabel")
+		key.set_meta(&"title_locale_source", String(row[1]))
 		key.name = "JourneyFactKey%d" % i
 		key.position = Vector2(0.0, 136.0 + 27.0 * float(i))
 		key.size = Vector2(96.0, 18.0)
@@ -1042,6 +1073,7 @@ func _build_journey() -> void:
 		_journey_facts[String(row[0]).trim_prefix("Fact")] = value
 	# 印记：与档案卡同源（第几次点燃 / 上次殁于哪里）。
 	var sigil_key := UiKit.label("印 记", &"TinyLabel")
+	sigil_key.set_meta(&"title_locale_source", "印 记")
 	sigil_key.name = "JourneyFactKeySigil"
 	sigil_key.position = Vector2(0.0, 136.0 + 27.0 * 4.0)
 	sigil_key.size = Vector2(96.0, 18.0)
@@ -1115,7 +1147,7 @@ func _refresh_journey_typography() -> void:
 		return
 	var font_size := mini(roundi(13.0 * Settings.assist(&"text_scale")), 16)
 	var line_height := 16.0
-	for node_name in ["JourneyHeader", "JourneyCount", "JourneyChapter"]:
+	for node_name in ["JourneyHeader", "JourneyCount", "JourneyChapter", "JourneyArchiveHint"]:
 		var label := _journey_ink.get_node_or_null(node_name) as Label
 		if label == null:
 			continue
@@ -1128,6 +1160,8 @@ func _refresh_journey_typography() -> void:
 	var header := _journey_ink.get_node("JourneyHeader") as Label
 	header.position = Vector2.ZERO
 	header.size = Vector2(72.0, line_height)
+	_journey_archive_hint.position = Vector2(72.0, 0.0)
+	_journey_archive_hint.size = Vector2(JOURNEY_W - 168.0, line_height)
 	_journey_count.position = Vector2(JOURNEY_W - 88.0, 0.0)
 	_journey_count.size = Vector2(88.0, line_height)
 	_journey_chapter.position = Vector2(0.0, line_height)
@@ -1187,20 +1221,27 @@ func _build_dossier_card() -> void:
 	_card.modulate.a = 0.0
 	_card.framed = false
 	add_child(_card)
-	var wash := FeatheredScrim.new(Vector2(0.105, 0.092), 0.76)
+	var wash := FeatheredScrim.new(Vector2(0.105, 0.092), 0.82)
 	wash.name = "DossierWash"
 	wash.position = Vector2(-16.0, -2.0)
 	wash.size = CARD_RECT.size + Vector2(32.0, 4.0)
 	_card.add_child(wash)
 
+	var content_size := CARD_RECT.size - Vector2(44.0, 44.0)
+	var clip := Control.new()
+	clip.position = Vector2(22.0, 22.0)
+	clip.size = content_size
+	clip.clip_contents = true
+	clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_card.add_child(clip)
+
 	var panel := PanelContainer.new()
 	panel.name = "Dossier"
-	panel.position = Vector2(22.0, 22.0)
-	panel.size = CARD_RECT.size - Vector2(44.0, 44.0)
-	panel.custom_minimum_size = panel.size
+	panel.size = content_size
+	panel.custom_minimum_size = content_size
 	panel.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_card.add_child(panel)
+	clip.add_child(panel)
 	_dossier_panel = panel
 	var box := VBoxContainer.new()
 	box.name = "Content"
@@ -1208,6 +1249,7 @@ func _build_dossier_card() -> void:
 	panel.add_child(box)
 	_dossier_contents = box
 	var head := UiKit.label("行 程 档 案", &"TinyStrongLabel")
+	head.set_meta(&"title_locale_source", "行 程 档 案")
 	head.add_theme_color_override(&"font_color", Color("#F0C493"))
 	head.name = "DossierHead"
 	_style_engraved_label(head)
@@ -1232,7 +1274,7 @@ func _build_dossier_card() -> void:
 	_style_engraved_label(_dossier_recap)
 	box.add_child(_dossier_recap)
 	if not _trial_ready():
-		var trial_hint := UiKit.label("通关%s或任一结局后解锁「回火试炼」" % TrialCatalogScript.unlock_chapter_label(), &"FootnoteLabel")
+		var trial_hint := UiKit.label("", &"FootnoteLabel")
 		trial_hint.name = "TrialLockHint"
 		trial_hint.add_theme_color_override(&"font_color", DOSSIER_SECONDARY_INK)
 		trial_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -1250,17 +1292,19 @@ func _build_dossier_card() -> void:
 	var footer := HBoxContainer.new()
 	footer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(footer)
-	var hint := UiKit.label("Tab / Y · 收起档案", &"FootnoteLabel")
+	var hint := Button.new()
 	hint.name = "DossierHint"
-	hint.add_theme_color_override(&"font_color", DOSSIER_SECONDARY_INK)
+	hint.flat = true
+	hint.clip_text = true
 	hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_style_engraved_label(hint)
+	hint.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	hint.focus_mode = Control.FOCUS_NONE
+	hint.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	hint.add_theme_font_override(&"font", get_theme_font(&"font", &"FootnoteLabel"))
+	hint.add_theme_color_override(&"font_color", Color("#E6C398"))
+	hint.pressed.connect(_toggle_dossier_pinned)
 	footer.add_child(hint)
-	var foot := UiKit.label("档案随存档更新", &"FootnoteLabel", HORIZONTAL_ALIGNMENT_RIGHT)
-	foot.name = "DossierFoot"
-	foot.add_theme_color_override(&"font_color", DOSSIER_SECONDARY_INK)
-	_style_engraved_label(foot)
-	footer.add_child(foot)
+	_dossier_close_button = hint
 
 
 static func _style_engraved_label(label: Label) -> void:
@@ -1296,6 +1340,7 @@ func _dossier_section(parent: VBoxContainer, title: String) -> void:
 	row.add_theme_constant_override("separation", 8)
 	parent.add_child(row)
 	var lab := UiKit.label(title, &"TinyStrongLabel")
+	lab.set_meta(&"title_locale_source", title)
 	lab.add_theme_color_override(&"font_color", Color("#D2A37E"))
 	_style_engraved_label(lab)
 	row.add_child(lab)
@@ -1318,8 +1363,11 @@ func _add_dossier_row(parent: VBoxContainer, key: String, title: String) -> void
 	tick.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(tick)
 	var tag := UiKit.label(title, &"TinyLabel")
+	tag.set_meta(&"title_locale_source", title)
 	tag.add_theme_color_override(&"font_color", DOSSIER_SECONDARY_INK)
-	tag.custom_minimum_size = Vector2(96.0, 0.0)
+	tag.custom_minimum_size = Vector2(112.0, 0.0)
+	tag.clip_text = true
+	tag.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_style_engraved_label(tag)
 	row.add_child(tag)
 	var value := UiKit.label("", &"TinyStrongLabel", HORIZONTAL_ALIGNMENT_RIGHT)
@@ -1346,6 +1394,8 @@ func _refresh_dossier() -> void:
 	if has_save:
 		# 一行放得下：阶位 + 阶名 + 属性点；XP 进度在角色面板里看。
 		rank_text = "%d 阶 · %s · 点 %d" % [rank, EmberRankScript.name_for_rank(rank), points]
+	if LocaleCatalog.is_english():
+		rank_text = "Rank %d · %d pts" % [rank, points] if has_save else "Start a journey to record rank"
 	_dossier_values["Rank"].text = rank_text
 
 	var skin_id := String(_look.get("skin", peek.get("skin", "")))
@@ -1383,14 +1433,14 @@ func _refresh_dossier() -> void:
 	_dossier_recap.visible = not recap.is_empty()
 
 	# 印记行：炉厅记得的账——第几次点燃、上次殁于哪里（与存档无关，删档不清）。
-	var sigil_text := "尚无印记"
+	var sigil_text := LocaleCatalog.translate("尚无印记")
 	if EmberSigils.visit_count() > 0:
-		sigil_text = "第 %d 次点燃" % EmberSigils.visit_count()
+		sigil_text = LocaleCatalog.translate("第 %d 次点燃") % EmberSigils.visit_count()
 		var last: Dictionary = EmberSigils.last_death()
 		if not last.is_empty():
 			var death_label := EmberSigils.chapter_label_of(String(last.get("c", "")))
 			if death_label != "":
-				sigil_text += " · 殁于%s" % death_label
+				sigil_text += LocaleCatalog.translate(" · 殁于%s") % death_label
 	_dossier_values["Sigil"].text = sigil_text
 
 	# 右列下半的四行摘要：与档案卡同一份数据，短到能放进 228px 的值列。
@@ -1414,7 +1464,7 @@ func _refresh_dossier() -> void:
 	# 收起的短注只留计数、章名和 14 格。阶位那些在档案卡里。
 	var cleared := int(_look.get("cleared", 0))
 	_journey_count.text = "%02d / %02d" % [cleared, ChapterText.order().size()]
-	_journey_chapter.text = chapter_text if (has_save or ending != "") else "尚无旅程"
+	_journey_chapter.text = chapter_text
 	var cold := not has_save and ending == ""
 	_journey_chapter.modulate = Color(0.75, 0.73, 0.71) if cold else Color(0.92, 0.86, 0.78)
 	var done: Array[bool] = []
@@ -1441,26 +1491,26 @@ static func ending_name(kind: String) -> String:
 static func continue_note(look: Dictionary) -> String:
 	var ending := String(look.get("ending", ""))
 	if ending != "":
-		return "结局 · %s" % ending_name(ending)
+		return LocaleCatalog.translate("结局 · %s") % ending_name(ending)
 	if not bool(look.get("has_save", false)):
-		return "尚无存档"
+		return LocaleCatalog.translate("尚无存档")
 	var number := ChapterText.number_of(String(look.get("chapter_id", "")))
 	if number == "":
-		return "继续上次旅程"
-	return "%s章 · %02d/%02d" % [number, int(look.get("cleared", 0)), ChapterText.order().size()]
+		return LocaleCatalog.translate("继续上次旅程")
+	return LocaleCatalog.translate("%s章 · %02d/%02d") % [number, int(look.get("cleared", 0)), ChapterText.order().size()]
 
 
 ## 「继续旅程」行的页脚说明（焦点停在这一行时写）：无档先点燃余烬；有结局回看；有档写章节 + 进度。
 static func continue_hint(look: Dictionary) -> String:
 	var ending := String(look.get("ending", ""))
 	if ending != "":
-		return RECAP_HINT
+		return LocaleCatalog.translate(RECAP_HINT)
 	if not bool(look.get("has_save", false)):
-		return "继续旅程 · 尚无存档，先点燃余烬"
+		return LocaleCatalog.translate("继续旅程 · 尚无存档，先点燃余烬")
 	var chapter_name := ChapterText.name_of(String(look.get("chapter_id", "")))
 	if chapter_name == "":
-		return String(MENU_HINTS[ID_CONTINUE])
-	return "继续旅程 · %s · %02d/%02d" % [chapter_name, int(look.get("cleared", 0)),
+		return LocaleCatalog.translate(String(MENU_HINTS[ID_CONTINUE]))
+	return LocaleCatalog.translate("继续旅程 · %s · %02d/%02d") % [chapter_name, int(look.get("cleared", 0)),
 			ChapterText.order().size()]
 
 
@@ -1482,35 +1532,12 @@ func _build_inscription() -> void:
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	strip.add_child(row)
 
-	# 炉影里一块软暗斑，没有线、没有钉、没有底板。字淡淡地停在它上面。
-	_ep_shade = TextureRect.new()
+	# 炉影里一块四边完全羽化的软暗斑（与左右文案共用的 FeatheredScrim），绝不在岩浆上切出硬矩形边。
+	_ep_shade = FeatheredScrim.new(Vector2(0.28, 0.44), 0.56)
 	_ep_shade.name = "EpitaphShade"
-	_ep_shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_ep_shade.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	_ep_shade.stretch_mode = TextureRect.STRETCH_SCALE
-	var spot := Gradient.new()
-	spot.offsets = PackedFloat32Array([0.0, 0.55, 1.0])
-	spot.colors = PackedColorArray([
-		Color(0.015, 0.010, 0.014, 0.64),
-		Color(0.015, 0.010, 0.014, 0.34),
-		Color(0.015, 0.010, 0.014, 0.0),
-	])
-	var spot_tex := GradientTexture2D.new()
-	spot_tex.gradient = spot
-	spot_tex.width = 128
-	spot_tex.height = 64
-	spot_tex.fill = GradientTexture2D.FILL_RADIAL
-	spot_tex.fill_from = Vector2(0.62, 0.42)
-	spot_tex.fill_to = Vector2(1.15, 0.95)
-	_ep_shade.texture = spot_tex
 	row.add_child(_ep_shade)
 
-	_ep_lines = PackedStringArray([EPITAPH])
-	for line in ChapterText.TITLE_LINES:
-		_ep_lines.append(line)
-	# 炉厅记得的私事（点燃次数 / 上次殁于哪里）：有印记才会多出这些句子。
-	for line in _personal_epitaph_lines():
-		_ep_lines.append(line)
+	_ep_lines = _base_epitaph_lines()
 	# 整句右齐，右缘贴着墓志条。条宽够放下最长的轮换句。
 	_epitaph = UiKit.label(EPITAPH, &"EpitaphLabel", HORIZONTAL_ALIGNMENT_RIGHT)
 	_epitaph.name = "Epitaph"
@@ -1634,8 +1661,11 @@ func _refresh_text_layout() -> void:
 	if _epitaph != null:
 		_fit_epitaph()
 	for label in _station_labels:
-		label.add_theme_font_size_override("font_size",
-				maxi(roundi(float(STATION_LABEL_SIZE) * scale_f), 12))
+		var font := label.get_theme_font(&"font")
+		var font_size := maxi(roundi(float(STATION_LABEL_SIZE) * scale_f), 12)
+		while font_size > 12 and font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x > 68.0:
+			font_size -= 1
+		label.add_theme_font_size_override("font_size", font_size)
 	_refresh_journey_typography()
 	_refresh_footer_typography()
 	# 档案遇到大字号时留出更多行高，避免卡身伸进墓志。
@@ -1650,6 +1680,8 @@ func _refresh_text_layout() -> void:
 			var body_size := CARD_RECT.size - Vector2(44.0, 44.0)
 			_dossier_panel.custom_minimum_size = body_size
 			_dossier_panel.size = body_size
+	if _dossier_close_button != null:
+		_dossier_close_button.add_theme_font_size_override(&"font_size", roundi(13.0 * scale_f))
 	# 版本按钮：右对齐页脚右缘，高 22。
 	if _update_notice != null:
 		_update_notice.reset_size()
@@ -1666,10 +1698,24 @@ func _on_title_setting_changed(key: StringName) -> void:
 
 
 func _refresh_locale() -> void:
+	var english := LocaleCatalog.is_english()
 	if _subtitle != null:
 		_subtitle.text = LocaleCatalog.translate("锈 墓 · 余 烬 骑 士")
 	if _quit_caption != null:
 		_quit_caption.text = LocaleCatalog.translate(QUIT_CAPTION)
+	if _journey_archive_hint != null:
+		_journey_archive_hint.text = "Archive · Tab / Y" if english else "打开档案 · Tab / Y"
+	_dossier_close_button.text = "Close archive · Tab / Y" if english else "收起档案 · Tab / Y"
+	for root: Control in [_journey_ink, _card]:
+		for node in root.find_children("*", "Label", true, false):
+			if node.has_meta(&"title_locale_source"):
+				(node as Label).text = LocaleCatalog.translate(String(node.get_meta(&"title_locale_source")))
+	var lock_hint := _card.find_child("TrialLockHint", true, false) as Label
+	if lock_hint != null:
+		lock_hint.text = LocaleCatalog.translate("通关%s或任一结局后解锁「回火试炼」") % TrialCatalogScript.unlock_chapter_label()
+	var english_station_names := ["Settings", "Controls", "Quit"]
+	for i in _station_labels.size():
+		_station_labels[i].text = english_station_names[i] if english else STATION_NAMES[i]
 	if _menu != null:
 		var cont := "回 看 余 烬" if _continue_opens_recap else "继 续 旅 程"
 		var row_titles := {
@@ -1685,6 +1731,14 @@ func _refresh_locale() -> void:
 			var row := child as MenuItem
 			if row != null and row_titles.has(row.id):
 				row.set_text(LocaleCatalog.translate(String(row_titles[row.id])))
+				row.ghost = "" if english else String(MENU_GHOSTS.get(row.id, ""))
+				if row.id == ID_TRIAL and row.disabled:
+					row.set_note(LocaleCatalog.translate("%s后解锁") % TrialCatalogScript.unlock_chapter_label())
+	_ep_lines = _base_epitaph_lines()
+	_ep_index = mini(_ep_index, _ep_lines.size() - 1)
+	_epitaph.text = _ep_lines[_ep_index]
+	_update_notice.text = LocaleCatalog.translate("有 新 版 本 · 查 看")
+	(_recap_button.get_node("Strip") as Control).queue_redraw()
 	_refresh_dossier()
 	if _menu != null:
 		_refresh_footer_hint(_menu.selected_id())
@@ -1704,20 +1758,19 @@ func _build_ui_sparks() -> void:
 func _build_overlays() -> void:
 	_controls = ControlsPanel.new()
 	_controls.layer = 5
-	_controls.closed.connect(func() -> void:
-		_menu.active = true
-		_fade_title_menu(1.0)
-		_sync_aux_focus()
-	)
+	_controls.closed.connect(_close_control_room)
 	add_child(_controls)
 	_settings = SettingsScreen.new()
 	_settings.layer = 6
-	_settings.closed.connect(func() -> void:
-		_menu.active = true
-		_fade_title_menu(1.0)
-		_sync_aux_focus()
-	)
+	_settings.closed.connect(_close_control_room)
 	add_child(_settings)
+	if _world != null:
+		_settings.bind_control_room(
+			_switch_to_controls_in_control_room,
+			_on_settings_tab_changed_in_control_room,
+			_on_control_room_scene_click
+		)
+		_controls.bind_control_room(_switch_to_settings_in_control_room, _on_control_room_scene_click)
 	_build_recap_page()
 	_build_confirm()
 	_build_character_select()
@@ -1728,6 +1781,13 @@ func _build_overlays() -> void:
 		_sync_aux_focus()
 	)
 	add_child(_update_prompt)
+	var corridor_layer := CanvasLayer.new()
+	corridor_layer.name = "CorridorLoadingLayer"
+	corridor_layer.layer = 8
+	add_child(corridor_layer)
+	PresentationMetrics.bind_layer(corridor_layer)
+	_corridor_loading = CorridorLoadingScript.new()
+	corridor_layer.add_child(_corridor_loading)
 
 	_fade = ColorRect.new()
 	_fade.name = "Fade"
@@ -1783,8 +1843,7 @@ func _build_overlays() -> void:
 ## 不该被同一段开场拖第二次。
 func _play_intro() -> void:
 	_intro_playing = true
-	# 菜单在开屏期间保持 active：悬停/上下键照常工作，确认键由 _on_chosen
-	# 跳过开屏后照常执行——进场动画不是输入门禁，只是"还没演完"。
+	# 开屏期间的确认键只揭开菜单，避免在选择还没显现时启动游戏。
 	# 黑幕盖住整个内容矩形，单独淡出以露出场景。
 	_curtain = ColorRect.new()
 	_curtain.name = "BootCurtain"
@@ -1809,7 +1868,7 @@ func _play_intro() -> void:
 	if _menu_shade != null:
 		_menu_shade.modulate.a = 0.0
 	if _station_label_host != null:
-		_station_label_host.modulate.a = 0.0
+		_station_label_host.modulate.a = _keyart.modulate.a if _keyart != null else 1.0
 	if _knight_light != null:
 		_knight_light.modulate.a = 0.0
 	var rows: Array[MenuItem] = []
@@ -1852,8 +1911,6 @@ func _play_intro() -> void:
 		tw.tween_property(_lamp, "modulate:a", 1.0, 0.35).set_delay(MENU_AT)
 	if _menu_shade != null:
 		tw.tween_property(_menu_shade, "modulate:a", 1.0, 0.4).set_delay(MENU_AT)
-	if _station_label_host != null:
-		tw.tween_property(_station_label_host, "modulate:a", 1.0, 0.35).set_delay(MENU_AT)
 	var delay := MENU_AT
 	for i in rows.size():
 		var row := rows[i]
@@ -1972,40 +2029,55 @@ func skip_intro() -> void:
 func _input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:
 		_pointer_seen = true
-	# 机务台在世界里：指针投回世界命中三块卡座。命中时选行，点击走确认。
-	if not _quitting and not _started and not _intro_playing and not _modal_open():
-		if event is InputEventMouseMotion:
-			var hovered := _station_kind_at(get_local_mouse_position())
-			if hovered >= 0:
-				var hover_index := _station_index_for(hovered)
-				if hover_index >= 0 and _menu.selected_id() != STATION_IDS[hovered]:
-					_menu.select(hover_index)
-		elif event is InputEventMouseButton and event.pressed \
-				and event.button_index == MOUSE_BUTTON_LEFT:
-			var clicked := _station_kind_at(get_local_mouse_position())
-			if clicked >= 0:
-				var clicked_index := _station_index_for(clicked)
-				if clicked_index >= 0:
-					_menu.select(clicked_index, false)
-					_menu.activate_selected()
-					get_viewport().set_input_as_handled()
-	# 开屏只负责气氛；实际按下立即落位，同一次输入继续交给菜单。
-	# 必须早于 _unhandled_input，方向键常已被 MenuList 消耗。
-	if not _intro_playing:
-		return
-	var pressed := false
-	if event is InputEventKey:
-		pressed = event.pressed and not event.echo
-	elif event is InputEventMouseButton or event is InputEventJoypadButton:
-		pressed = event.is_pressed()
-	if pressed:
+	var pointer_pressed: bool = (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT \
+			or event is InputEventScreenTouch) and event.is_pressed()
+	if _intro_playing and (pointer_pressed or event is InputEventJoypadButton and event.is_pressed() \
+			or event is InputEventKey and event.is_pressed() and not event.is_echo()):
 		_skip_intro()
+		# An accept key used to reveal the menu must not activate an unseen choice.
+		if event.is_action_pressed(&"ui_accept"):
+			get_viewport().set_input_as_handled()
+			return
+	if _control_room_pending and event.is_action_pressed(&"ui_cancel"):
+		_cancel_control_room_walk()
+		get_viewport().set_input_as_handled()
+		return
+	if event is InputEventScreenTouch and event.is_pressed() and _world != null \
+			and _world.is_in_control_room():
+		var touch := event as InputEventScreenTouch
+		var room_pos := get_global_transform_with_canvas().affine_inverse() * touch.position
+		if _on_control_room_scene_click(room_pos):
+			get_viewport().set_input_as_handled()
+			return
+	if not _title_menu_available() or _intro_playing:
+		return
+	if _archive_shortcut(event):
+		_toggle_dossier_pinned()
+		get_viewport().set_input_as_handled()
+		return
+	if event is InputEventMouseMotion or pointer_pressed:
+		var pointer: Vector2 = event.get("position")
+		var design_pos := get_global_transform_with_canvas().affine_inverse() * pointer
+		if event is InputEventScreenTouch:
+			var archive_button := _dossier_close_button if _dossier_open else _journey_button
+			if archive_button.is_visible_in_tree() and _local_rect(archive_button).has_point(design_pos):
+				_toggle_dossier_pinned()
+				get_viewport().set_input_as_handled()
+				return
+		var index := _station_index_for(_station_kind_at(design_pos))
+		if event is InputEventMouseMotion:
+			mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if index >= 0 else Control.CURSOR_ARROW
+			if index >= 0:
+				_menu.select(index)
+		elif index >= 0:
+			_menu.select(index, false)
+			_menu.activate_selected()
+			get_viewport().set_input_as_handled()
 
 
 func _process(delta: float) -> void:
 	_time += delta
 	_update_pointer()
-	_update_dossier_hover()
 	_update_epitaph(delta)
 	_update_seal_hold(delta)
 	_sync_aux_focus()
@@ -2037,7 +2109,8 @@ func _update_pointer() -> void:
 
 ## 任何盖在标题上的子界面（设置 / 说明 / 续看页 / 选人 / 覆盖确认 / 更新提示）。
 func _modal_open() -> bool:
-	return (_settings != null and _settings.visible) \
+	return _control_room_pending or _switching_control_room \
+			or (_settings != null and _settings.visible) \
 			or (_controls != null and _controls.visible) \
 			or (_recap != null and _recap.is_open()) \
 			or (_char_select != null and _char_select.is_open()) \
@@ -2053,36 +2126,41 @@ func sub_screen_open() -> bool:
 	return _sub_screen_open()
 
 
+func _title_menu_available() -> bool:
+	return _menu != null and _menu.active and not _started and not _quitting and not _modal_open()
+
+
 ## 模态开着时，旅程列里的「回看余烬」和页脚版本按钮暂时不收焦点；
 ## 关闭后恢复。只在真的换状态时写属性。
 func _sync_aux_focus() -> void:
-	var locked := _modal_open()
+	var locked := not _title_menu_available()
 	if locked == _aux_focus_locked:
 		return
 	_aux_focus_locked = locked
 	if _recap_button != null:
-		_recap_button.focus_mode = Control.FOCUS_NONE if locked else Control.FOCUS_ALL
+		_recap_button.focus_mode = Control.FOCUS_NONE if locked or _dossier_open else Control.FOCUS_ALL
+		_recap_button.disabled = locked or _dossier_open
 	if _update_notice != null:
 		_update_notice.focus_mode = Control.FOCUS_NONE if locked else Control.FOCUS_ALL
+		_update_notice.disabled = locked
+	if _journey_button != null:
+		_journey_button.disabled = locked
+	_dossier_close_button.disabled = locked
 
 
 ## 点按短注（触屏/鼠标）或手柄 Y：固定 / 收起完整档案（和 Tab 同一条路）。
 func _toggle_dossier_pinned() -> void:
-	if _quitting or _started or _modal_open():
+	if not _title_menu_available():
 		return
 	_dossier_pinned = not _dossier_pinned
 	_set_dossier_open(_dossier_pinned)
 
 
-## 只有 Tab / 点按短注才展开完整档案：鼠标划过不再弹卡（用户反馈像浮窗）。
-func _update_dossier_hover() -> void:
-	var want := _dossier_pinned
-	if want != _dossier_open:
-		_set_dossier_open(want)
-
-
 func _set_dossier_open(open: bool) -> void:
 	_dossier_open = open
+	if _recap_button != null:
+		_recap_button.disabled = open
+		_recap_button.focus_mode = Control.FOCUS_NONE if open else Control.FOCUS_ALL
 	# 档案展开/收起的一记轻响：和旅程列的灯标短注同一套 UI 音。
 	Sfx.play(&"ui_move" if open else &"ui_back", 0.03, -6.0)
 	if _card_tween != null and _card_tween.is_valid():
@@ -2245,18 +2323,21 @@ func _refresh_footer_hint(id: StringName) -> void:
 	# 「继续旅程」这一行的说明要跟着存档说真话（结局 / 章节+进度 / 尚无存档），
 	# 其余行仍走静态 MENU_HINTS。
 	var text := continue_hint(_look) if id == ID_CONTINUE else hint_for(id, _continue_opens_recap)
-	_set_footer_hint(text if text != "" else FOOTER_DEFAULT)
+	_set_footer_hint(text if text != "" else LocaleCatalog.translate(FOOTER_DEFAULT))
 
 
 ## 换页脚说明：淡出 → 换字 → 淡入，不硬切。无显示服务器（headless）时直接写。
 func _set_footer_hint(text: String) -> void:
-	if _footer_hint == null or _footer_hint.text == text:
+	if _footer_hint == null:
+		return
+	if _hint_tween != null and _hint_tween.is_valid():
+		_hint_tween.kill()
+	if _footer_hint.text == text:
+		_footer_hint.modulate.a = 1.0
 		return
 	if DisplayServer.get_name() == "headless" or not is_inside_tree():
 		_footer_hint.text = text
 		return
-	if _hint_tween != null and _hint_tween.is_valid():
-		_hint_tween.kill()
 	_hint_tween = create_tween()
 	_hint_tween.tween_property(_footer_hint, "modulate:a", 0.0, 0.08)
 	_hint_tween.tween_callback(func() -> void: _footer_hint.text = text)
@@ -2284,10 +2365,9 @@ func design_rect(control: Control) -> Rect2:
 
 
 func _on_chosen(id: StringName) -> void:
-	if _started or _quitting:
+	if not _title_menu_available():
 		return
-	# 开屏没播完时确认键 = 直接跳到终态并照常执行这一格：
-	# 进场动画不是门禁，玩家/测试按了确认就该有反应。
+	# 鼠标点中菜单项时先结束开屏，再执行该项。
 	if _intro_playing:
 		_skip_intro()
 	match id:
@@ -2306,45 +2386,224 @@ func _on_chosen(id: StringName) -> void:
 			else:
 				_start(true)
 		ID_TRIAL:
-			_menu.active = false
+			if not _prepare_launch(TRIAL_MENU):
+				return
 			Sfx.play(&"gate")
 			_confirm_effect()
 			_play_forge_wipe(1, func() -> void: Director.fade_to(TRIAL_MENU, 0.5),
 					"回火试炼 · 把命押进炉里，看看还剩多少可以烧。")
 		ID_ARENA:
-			# 余烬竞技场：落闸声 + 前推闪光 + 从中心烧开的熔铁幕（和进关的斜扫区分开）。
-			_menu.active = false
+			if not _prepare_launch(MobaRunScript.SCENE):
+				return
 			Sfx.play(&"gate")
 			_confirm_effect()
-			if _forge_wipe == null or DisplayServer.get_name() == "headless":
+			_play_forge_wipe(1, func() -> void:
 				if not _start_arena():
-					_menu.active = true
-					Sfx.play(&"ui_denied")
-			else:
-				_play_forge_wipe(1, func() -> void:
-					if not _start_arena():
-						_forge_wipe.reset()
-						_menu.active = true
-						Sfx.play(&"ui_denied"),
-					"余烬竞技场 · 没有故事，只有还站着的那个。")
+					_restore_after_launch_failure(SCENE_FAILED_HINT),
+				"余烬竞技场 · 没有故事，只有还站着的那个。")
 		ID_SETTINGS:
-			_menu.active = false
-			_fade_title_menu(0.0)
-			_settings.open()
-			_sync_aux_focus()
+			_open_control_room(&"settings")
 		ID_CONTROLS:
-			_menu.active = false
-			_fade_title_menu(0.0)
-			_controls.open()
-			_sync_aux_focus()
+			_open_control_room(&"controls")
 		ID_QUIT:
 			_quit_sequence()
+
+
+func _open_control_room(mode: StringName, corridor_dir: int = 1) -> void:
+	if not _title_menu_available():
+		return
+	if _intro_playing:
+		_skip_intro()
+	var dir := 1 if corridor_dir == 0 else (-1 if corridor_dir < 0 else 1)
+	_control_room_pending = true
+	_menu.active = false
+	get_viewport().gui_release_focus()
+	_fade_title_menu(0.0)
+	_set_title_chrome_visible(false)
+	_sync_aux_focus()
+	var finish := func() -> void:
+		if not _control_room_pending:
+			return
+		_control_room_pending = false
+		_enter_control_room(true, mode, dir)
+		if mode == &"controls":
+			_controls.open()
+		else:
+			_settings.set_corridor_entry_dir(dir)
+			_settings.open()
+		_sync_aux_focus()
+	if _world != null:
+		_world.walk_to_control_room(mode, finish)
+		return
+	finish.call()
+
+
+func _cancel_control_room_walk() -> void:
+	_control_room_pending = false
+	if _world != null:
+		_world.cancel_walk_to_control_room()
+	_restore_title_menu()
+
+
+func _close_control_room() -> void:
+	if _switching_control_room:
+		return
+	_enter_control_room(false)
+	_restore_title_menu()
+
+
+func _restore_title_menu() -> void:
+	_menu.active = true
+	_fade_title_menu(1.0)
+	_set_title_chrome_visible(true)
+	_refresh_footer_hint(_menu.selected_id())
+	_sync_aux_focus()
+
+
+func _play_corridor_load(action: Callable, caption: String = "") -> void:
+	var dir := -1 if randi() % 2 == 0 else 1
+	if _corridor_loading == null or DisplayServer.get_name() == "headless":
+		if _corridor_loading != null:
+			_corridor_loading.play(&"load", dir, caption, 0.95, action)
+			_corridor_loading.skip()
+		else:
+			action.call()
+		return
+	_corridor_loading.play(&"load", dir, caption, 0.95, func() -> void:
+		# Hold the last corridor frame under the Director fade until the scene swaps.
+		_corridor_loading.show()
+		action.call())
+
+
+func _set_title_chrome_visible(show_chrome: bool) -> void:
+	_title_chrome_visible = show_chrome
+	if _card_tween != null and _card_tween.is_valid():
+		_card_tween.kill()
+	var inscription := get_node_or_null("Inscription") as CanvasItem
+	var footer_shade := get_node_or_null("FooterShade") as CanvasItem
+	var credit_band := get_node_or_null("CreditBand") as CanvasItem
+	for item: CanvasItem in [inscription, footer_shade, credit_band]:
+		item.visible = show_chrome
+	_journey.visible = show_chrome
+	_journey.modulate.a = 0.0 if _dossier_open else 1.0
+	_card.visible = show_chrome and _dossier_open
+	_card.modulate.a = 1.0 if _dossier_open else 0.0
+	_card.position.x = CARD_RECT.position.x
+	_masthead_column.modulate.a = 1.0 if show_chrome else 0.0
+	_station_label_host.visible = show_chrome and _world != null
+	_update_notice.modulate.a = 1.0 if show_chrome else 0.0
+
+
+func _enter_control_room(active: bool, mode: StringName = &"settings", dir: int = 1) -> void:
+	if _world != null:
+		_world.enter_control_room(active, mode, dir)
+
+
+func _on_settings_tab_changed_in_control_room(tab: int) -> void:
+	if _world != null and is_instance_valid(_world) and _world.has_method("focus_control_room_station"):
+		_world.focus_control_room_station(&"keys" if tab == SettingsScreen.TAB_KEYS else &"settings")
+
+
+func _on_control_room_scene_click(design_pos: Vector2) -> bool:
+	if _world == null or _switching_control_room or not _world.is_in_control_room() \
+			or not Rect2(_keyart.position, _keyart.size).has_point(design_pos):
+		return false
+	var hit := _world.hit_control_room(_design_to_world_transform() * design_pos)
+	match hit:
+		&"controls":
+			if _settings.visible:
+				_switch_to_controls_in_control_room()
+			else:
+				_world.focus_control_room_station(&"controls")
+		&"settings":
+			if _controls.visible:
+				_switch_to_settings_in_control_room()
+			else:
+				_world.focus_control_room_station(&"settings")
+		&"exit":
+			if _settings.visible:
+				_settings.close()
+			elif _controls.visible:
+				_controls.close()
+	return hit != &""
+
+
+func _switch_to_controls_in_control_room() -> void:
+	if _switching_control_room or not _settings.visible or _settings.is_closing():
+		return
+	_switching_control_room = true
+	var keep_dir := _world.corridor_run_dir()
+	_settings.close(true)
+	_enter_control_room(true, &"controls", keep_dir)
+	_controls.open()
+	_switching_control_room = false
+	_sync_aux_focus()
+
+
+func _switch_to_settings_in_control_room() -> void:
+	if _switching_control_room or not _controls.visible or _controls.is_closing():
+		return
+	_switching_control_room = true
+	var keep_dir := _world.corridor_run_dir()
+	_controls.close(true)
+	_enter_control_room(true, &"settings", keep_dir)
+	_settings.set_corridor_entry_dir(keep_dir)
+	_settings.open()
+	_switching_control_room = false
+	_sync_aux_focus()
 
 
 func _start_arena() -> bool:
 	if arena_start.is_valid():
 		return bool(arena_start.call())
 	return ArenaRunScript.start()
+
+
+func _scene_available(path: String) -> bool:
+	if not ResourceLoader.exists(path, "PackedScene") or not ResourceLoader.load(path) is PackedScene:
+		return false
+	if GameContext.is_world_scene(path) or GameContext.is_mode_scene(path):
+		return ResourceLoader.load(GameContext.PRESENTATION_PATH) is PackedScene
+	return true
+
+
+func _prepare_launch(path: String) -> bool:
+	if not _scene_available(path):
+		_restore_after_launch_failure(SCENE_FAILED_HINT)
+		return false
+	_begin_launch(path)
+	return true
+
+
+func _begin_launch(path: String) -> void:
+	_launch_target = path
+	_started = true
+	_menu.active = false
+	get_viewport().gui_release_focus()
+	_fade_title_menu(0.0)
+	_set_title_chrome_visible(false)
+	_sync_aux_focus()
+
+
+func _on_scene_load_failed(path: String) -> void:
+	if _started and path == _launch_target:
+		if path == MobaRunScript.SCENE:
+			MobaRunScript.abandon()
+		_restore_after_launch_failure(SCENE_FAILED_HINT)
+
+
+func _restore_after_launch_failure(hint: String) -> void:
+	_started = false
+	_launch_target = ""
+	if _forge_wipe != null:
+		_forge_wipe.reset()
+	if _corridor_loading != null:
+		_corridor_loading.hide()
+	if _wipe_caption != null:
+		_wipe_caption.modulate.a = 0.0
+	_restore_title_menu()
+	Sfx.play(&"ui_denied")
+	_set_footer_hint(LocaleCatalog.translate(hint))
 
 
 ## 「回看余烬」总结页：结局、已过的章数、继续旅程、重温序章 / 结局、模式入口、再入某一章。
@@ -2405,18 +2664,17 @@ func _fade_title_menu(alpha: float) -> void:
 			_lamp.modulate.a = alpha
 		if _menu_shade != null:
 			_menu_shade.modulate.a = alpha
-		if _station_label_host != null:
-			_station_label_host.modulate.a = alpha
 		return
+	if _menu_fade != null and _menu_fade.is_valid():
+		_menu_fade.kill()
 	var tw := create_tween()
+	_menu_fade = tw
 	tw.set_parallel(true)
 	tw.tween_property(_menu, "modulate:a", alpha, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	if _lamp != null:
 		tw.tween_property(_lamp, "modulate:a", alpha, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	if _menu_shade != null:
 		tw.tween_property(_menu_shade, "modulate:a", alpha, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	if _station_label_host != null:
-		tw.tween_property(_station_label_host, "modulate:a", alpha, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 
 ## 标题还没读档时，试炼解锁只在磁盘旗标里。内存空着不能把钟楼之后的存档显示成未解锁。
@@ -2505,8 +2763,8 @@ func _reenter_chapter(id: String) -> void:
 	if path == "" or not GameContext.is_world_scene(path):
 		return
 	_recap.dismiss()
-	_started = true
-	_menu.active = false
+	if not _prepare_launch(path):
+		return
 	var spawn := chapter_entry_spawn(id)
 	if not SaveData.data.has("meta") or not SaveData.data["meta"] is Dictionary:
 		SaveData.data["meta"] = {}
@@ -2521,7 +2779,7 @@ func _reenter_chapter(id: String) -> void:
 	SaveData.pending_spawn = spawn
 	Sfx.play(&"gate")
 	_confirm_effect()
-	_play_forge_wipe(0, func() -> void: Director.fade_to(path, FADE_OUT),
+	_play_corridor_load(func() -> void: Director.fade_to(path, FADE_OUT),
 			_transition_caption(true))
 
 
@@ -2562,7 +2820,7 @@ func _on_update_checked(status: StringName, _entry: Dictionary) -> void:
 
 ## 版本提示不进菜单（模式组固定，不会被动态行撑出屏幕）：页脚上方一个小按钮。
 func _open_update_prompt() -> void:
-	if _quitting or _started or _modal_open():
+	if not _title_menu_available():
 		return
 	if _intro_playing:
 		_skip_intro()
@@ -2584,9 +2842,12 @@ func _quit_sequence() -> void:
 	if _intro_playing:
 		_skip_intro()
 	_quitting = true
+	if _menu_fade != null and _menu_fade.is_valid():
+		_menu_fade.kill()
 	# 宽限：选中「离开锈墓」的那一次按下，以及同一次输入的 release，都不能一把跳完整段退场。
 	_quit_guard_until = _time + quit_skip_grace
 	_menu.active = false
+	_sync_aux_focus()
 	_dossier_pinned = false
 	if _dossier_open:
 		_set_dossier_open(false)
@@ -2776,11 +3037,11 @@ func _place_confirm_seal_button() -> void:
 		return
 	var center: Vector2 = seal.call("seal_center")
 	_lock_confirm_seal_button_size()
-	_confirm_seal_button.position = (center - _confirm_seal_button.size * 0.5).round()
+	_confirm_seal_button.position = center - _confirm_seal_button.size * 0.5
 	if _confirm_seal_hint != null:
 		_confirm_seal_hint.position = Vector2(
-				roundf(center.x - _confirm_seal_hint.size.x * 0.5),
-				roundf(_confirm_seal_button.position.y - _confirm_seal_hint.size.y - 6.0))
+				center.x - _confirm_seal_hint.size.x * 0.5,
+				_confirm_seal_button.position.y - _confirm_seal_hint.size.y - 6.0)
 
 
 func open_confirm() -> void:
@@ -2956,26 +3217,27 @@ func _on_char_select_embark(origin_id: StringName, loadout: Dictionary) -> void:
 func _embark_new_game(origin_id: StringName, loadout: Dictionary) -> void:
 	if _started or _quitting:
 		return
+	if not _scene_available(LEVEL_PATH):
+		_restore_after_launch_failure(SCENE_FAILED_HINT)
+		return
 	if not _initialize_new_game(origin_id, loadout):
 		if _char_select != null and _char_select.is_open():
 			var hint := _char_select._shell.get("hint") as Label
 			if hint != null:
-				hint.text = "保存失败，请重试；原有旅程已保留。"
-		# 没有选人界面可回：把标题菜单交还给玩家，并在页脚说明原因。
-		_menu.active = true
-		_set_footer_hint("保存失败，请重试；原有旅程已保留。")
+				hint.text = SAVE_FAILED_HINT
+		else:
+			_restore_after_launch_failure(SAVE_FAILED_HINT)
 		return
 	if _char_select != null and _char_select.is_open():
 		_char_select.close()
-	_started = true
-	_menu.active = false
+	_begin_launch(LEVEL_PATH)
 	# 新旅程也记一枚印记（与 _start 的继续/重开同一条账）。
 	EmberSigils.record_visit("new", "stage01")
 	SaveData.pending_spawn = Vector2.INF
 	SaveData.entering_from_checkpoint = false
 	Sfx.play(&"gate")
 	_confirm_effect()
-	Director.fade_to(LEVEL_PATH, FADE_OUT)
+	_play_corridor_load(func() -> void: Director.fade_to(LEVEL_PATH, FADE_OUT), PROLOGUE_HOOK)
 
 
 ## 保存成功才交接场景；测试可注入拒绝写入，实际失败也保留原有存档。
@@ -2985,6 +3247,16 @@ func _initialize_new_game(origin_id: StringName, loadout: Dictionary) -> bool:
 
 func character_select_screen() -> CharacterSelectScreen:
 	return _char_select
+
+
+func _archive_shortcut(event: InputEvent) -> bool:
+	if event is InputEventKey:
+		var key := event as InputEventKey
+		return key.pressed and not key.echo and key.keycode == KEY_TAB
+	if event is InputEventJoypadButton:
+		var pad := event as InputEventJoypadButton
+		return pad.pressed and pad.button_index == JOY_BUTTON_Y
+	return false
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -3006,21 +3278,6 @@ func _unhandled_input(event: InputEvent) -> void:
 	if confirm_open() and event.is_action_pressed("ui_cancel"):
 		close_confirm()
 		get_viewport().set_input_as_handled()
-		return
-	# Tab：固定 / 收起完整档案（没有弹窗压在上面时）。
-	if event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo \
-			and (event as InputEventKey).keycode == KEY_TAB and _menu != null and _menu.active \
-			and not _modal_open() and not _quitting:
-		_toggle_dossier_pinned()
-		get_viewport().set_input_as_handled()
-		return
-	# 手柄 Y：和 Tab / 点按短注同一条路（菜单激活且没有弹窗时才收）。
-	if event is InputEventJoypadButton:
-		var pad := event as InputEventJoypadButton
-		if pad.pressed and pad.button_index == JOY_BUTTON_Y \
-				and _menu != null and _menu.active and not _modal_open() and not _quitting:
-			_toggle_dossier_pinned()
-			get_viewport().set_input_as_handled()
 
 
 func _start(continue_game: bool) -> void:
@@ -3031,25 +3288,22 @@ func _start(continue_game: bool) -> void:
 		# 读档失败：不能假装开始（会 fade 进一个空场景，甚至把档删了）。
 		# 菜单留在原地、保留原文件，页脚说清楚，玩家可以改点「点燃余烬」。
 		if not SaveData.load_game():
-			_menu.active = true
-			_fade_title_menu(1.0)
-			Sfx.play(&"ui_denied")
-			_set_footer_hint(LOAD_FAILED_HINT)
+			_restore_after_launch_failure(LOAD_FAILED_HINT)
 			return
 		target = SaveData.saved_scene(LEVEL_PATH)
-	else:
+	if not _prepare_launch(target):
+		return
+	if not continue_game:
 		SaveData.delete_save()
-	_started = true
 	# 炉厅记下这一次「点燃」（自动化 headless 会话不记，见 EmberSigils）。
 	EmberSigils.record_visit("continue" if continue_game else "new",
 			String(_look.get("chapter_id", "")) if continue_game else "stage01")
-	_menu.active = false
 	# 标题进关不沿用上一局死亡排队：继续走存档坐标，新开清档。
 	SaveData.pending_spawn = Vector2.INF
 	SaveData.entering_from_checkpoint = false
 	Sfx.play(&"gate")
 	_confirm_effect()
-	_play_forge_wipe(0, func() -> void: Director.fade_to(target, FADE_OUT),
+	_play_corridor_load(func() -> void: Director.fade_to(target, FADE_OUT),
 			_transition_caption(continue_game))
 
 
@@ -3063,6 +3317,10 @@ func _notification(what: int) -> void:
 ## 暴露给测试 / 工具的只读句柄。
 func world() -> TitleWorld:
 	return _world
+
+
+func corridor_loading() -> Control:
+	return _corridor_loading
 
 
 func look() -> Dictionary:

@@ -33,6 +33,9 @@ var _count := 0
 var _keyart := false
 var _shadow_pair := false
 var _sigils_demo := false
+var _locale := ""
+var _text_scale := 1.0
+var _fit_mode := -1
 ## CI / 低速软件渲染模式（RUSTGRAVE_PEEK_FAST=1）：每尺寸只 settle 一次且不因
 ## settle 失败退场，并关掉点光阴影（llvmpipe 上阴影是大头）。截图内容不变。
 var _fast := false
@@ -75,6 +78,12 @@ func _ready() -> void:
 			_subviewport = true
 		elif arg.begins_with("--sigils="):
 			_sigils_demo = arg.trim_prefix("--sigils=") == "demo"
+		elif arg.begins_with("--locale="):
+			_locale = arg.trim_prefix("--locale=")
+		elif arg.begins_with("--text-scale="):
+			_text_scale = float(arg.trim_prefix("--text-scale="))
+		elif arg.begins_with("--fit-mode="):
+			_fit_mode = int(arg.trim_prefix("--fit-mode="))
 	if OS.get_environment("RUSTGRAVE_PEEK_FAST") == "1":
 		_fast = true
 	if OS.get_environment("RUSTGRAVE_PEEK_SUBVIEWPORT") == "1":
@@ -95,6 +104,11 @@ func _ready() -> void:
 	if _sigils_demo:
 		_seed_demo_sigils()
 	Settings.load_settings()
+	if _locale != "":
+		Settings.set_locale(_locale, false)
+	Settings.set_value(&"text_scale", _text_scale, false)
+	if _fit_mode >= 0:
+		Settings.set_value(&"display_fit", _fit_mode, false)
 	Engine.max_fps = 60
 	for size in _sizes:
 		if not await _settle_window(size):
@@ -136,6 +150,9 @@ func _shot(variant: String, tag: String, size: Vector2i) -> void:
 		record["point_lights"] = world.light_count()
 		record["occluders"] = world.find_children("*", "LightOccluder2D", true, false).size()
 		record["knight_pose"] = world.knight_sprite().current() if world.knight_sprite() != null else "absent"
+		record["world_raster"] = str(_current._world_viewport.size)
+	record["title_scale"] = str(_current.scale)
+	record["title_position"] = str(_current.position)
 	var file := FileAccess.open(path.trim_suffix(".png") + ".json", FileAccess.WRITE)
 	file.store_string(JSON.stringify(record, "\t"))
 	_count += 1
@@ -220,9 +237,6 @@ func _variant(variant: String, size: Vector2i) -> void:
 	title.live_scene_enabled = not _keyart
 	if _subviewport:
 		_capture_svp.add_child(title)
-		var metrics := PresentationMetrics.calculate(size, DisplayFit.get_fit_mode())
-		if title._world_viewport != null:
-			title._configure_world_raster(metrics)
 	else:
 		add_child(title)
 	if _fast:
@@ -284,6 +298,17 @@ func _variant(variant: String, size: Vector2i) -> void:
 		await get_tree().create_timer(0.6).timeout
 		await _shot(variant, "recap", size)
 		title.recap_page().dismiss()
+	if _shots.has("settings"):
+		title._open_control_room(&"settings")
+		await get_tree().create_timer(1.2).timeout
+		await _shot(variant, "settings", size)
+	if _shots.has("controls"):
+		if title._settings.visible:
+			title._switch_to_controls_in_control_room()
+		else:
+			title._open_control_room(&"controls")
+		await get_tree().create_timer(1.2).timeout
+		await _shot(variant, "controls", size)
 	title.queue_free()
 	await _frames(3)
 

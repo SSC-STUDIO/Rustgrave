@@ -18,6 +18,7 @@ signal finished
 signal script_finished
 signal step_started(index: int, step: Dictionary)
 signal step_finished(index: int, step: Dictionary)
+signal scene_load_failed(path: String)
 
 const FADE_DEFAULT := 0.45
 const Storyboards := preload("res://scripts/data/storyboards.gd")
@@ -799,7 +800,8 @@ func _on_fade_out_done(scene: String, duration: float) -> void:
 		# Level01 must load inside GamePresentation (640×360 world).
 		# Fading straight into the authored map uses the window as the
 		# viewport and unrolls the whole graveyard beside a 1280px sky plate.
-		get_tree().change_scene_to_file(GameContext.route_scene(target))
+		if get_tree().change_scene_to_file(GameContext.route_scene(target)) != OK:
+			scene_load_failed.emit(target)
 	fade_in(dur)
 
 

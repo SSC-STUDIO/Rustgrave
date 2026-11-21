@@ -15,6 +15,7 @@ signal activated
 signal hover_requested
 
 const Plate := preload("res://scripts/ui/menu_plate.gd")
+const FxParticles := preload("res://scripts/fx/fx_particles.gd")
 
 enum Kind { DEFAULT, PRIMARY, SECONDARY, GHOST }
 
@@ -241,7 +242,7 @@ func _build_plate_row() -> void:
 
 	_plate = TextureRect.new()
 	_plate.texture = Plate.texture(shape, Plate.State.NORMAL)
-	_plate.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_plate.texture_filter = DensityTextures.preferred_canvas_filter()
 	_plate.stretch_mode = TextureRect.STRETCH_KEEP
 	_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_plate.size = size
@@ -321,7 +322,7 @@ func _build_lamp_row() -> void:
 	_label.size = Vector2(width - LAMP_LABEL_X - 12.0, HEIGHT)
 	_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_label.add_theme_constant_override("outline_size", 1)
-	_label.add_theme_color_override("font_outline_color", Color(0.04, 0.03, 0.06, 0.92))
+	_label.add_theme_color_override("font_outline_color", Color(0.035, 0.028, 0.024, 0.92))
 	add_child(_label)
 
 	_note = UiKit.label("", &"FootnoteLabel", HORIZONTAL_ALIGNMENT_RIGHT)
@@ -359,9 +360,9 @@ func set_note(value: String, inline: bool = false) -> void:
 		_note.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		_note.add_theme_font_size_override("font_size",
 				mini(roundi(float(NOTE_INLINE_SIZE) * Settings.assist(&"text_scale")), 12))
-		_note.add_theme_color_override("font_color", Color(0.73, 0.67, 0.58, 0.92))
+		_note.add_theme_color_override("font_color", Color(0.84, 0.78, 0.68, 0.96))
 		_note.add_theme_constant_override("outline_size", 1)
-		_note.add_theme_color_override("font_outline_color", Color(0.04, 0.03, 0.06, 0.92))
+		_note.add_theme_color_override("font_outline_color", Color(0.035, 0.028, 0.024, 0.92))
 		_note.position = Vector2(NOTE_FIXED_X, 0.0)
 		_note.size = Vector2(NOTE_INLINE_W, HEIGHT)
 		_apply_land()
@@ -379,9 +380,9 @@ func set_note(value: String, inline: bool = false) -> void:
 			_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 			_note.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 			_note.add_theme_font_size_override("font_size", 14)
-			_note.add_theme_color_override("font_color", Color(0.58, 0.52, 0.46, 0.88))
+			_note.add_theme_color_override("font_color", Color(0.76, 0.69, 0.61, 0.94))
 			_note.add_theme_constant_override("outline_size", 1)
-			_note.add_theme_color_override("font_outline_color", Color(0.04, 0.03, 0.06, 0.85))
+			_note.add_theme_color_override("font_outline_color", Color(0.035, 0.028, 0.024, 0.85))
 		if _lock_tag != null:
 			_lock_tag.visible = has_text
 		if _label != null:
@@ -457,51 +458,95 @@ func _gui_input(event: InputEvent) -> void:
 		accept_event()
 
 
-## 条身：2px 栅格上的深色铁条，右端两角削成阶梯，左缘一根灯口（选中时烧成余烬色）。
+## 条身：锻造斜切倒角的深色铸铁横条，纵向金属渐变与铜边拉丝，左缘一根灯口（选中时烧成余烬色）。
 func _draw_strip() -> void:
 	var w := size.x
 	var h := STRIP_H
-	var y0 := floorf((size.y - h) * 0.5)
+	var y0 := (size.y - h) * 0.5
 	var ox := -land * LAND_SHIFT
 	var lit := selected and not disabled
-	var fill := Color(0.055, 0.04, 0.075, 0.74)
+	var top_col := Color(0.145, 0.112, 0.094, 0.92)
+	var bot_col := Color(0.082, 0.064, 0.055, 0.94)
 	if dark_plate:
-		fill = Color(0.028, 0.022, 0.038, 0.96)
-	var edge := Color(0.30, 0.17, 0.10, 0.85)
+		top_col = Color(0.115, 0.088, 0.075, 0.97)
+		bot_col = Color(0.062, 0.048, 0.042, 0.98)
+	var sheen_col := Color(0.55, 0.43, 0.32, 0.38)
+	var edge := Color(0.42, 0.26, 0.15, 0.92)
 	var accent := STRIP_RUST if kind == Kind.PRIMARY else STRIP_IRON
 	if kind == Kind.GHOST:
-		fill.a = 0.36
+		top_col.a = 0.52
+		bot_col.a = 0.55
 	if disabled:
-		fill = Color(0.04, 0.035, 0.05, 0.5)
-		edge = Color(0.18, 0.15, 0.17, 0.7)
-		accent = Color(0.22, 0.19, 0.2)
+		top_col = Color(0.09, 0.078, 0.072, 0.62)
+		bot_col = Color(0.06, 0.052, 0.048, 0.64)
+		sheen_col = Color(0.32, 0.27, 0.24, 0.22)
+		edge = Color(0.24, 0.20, 0.18, 0.72)
+		accent = Color(0.28, 0.23, 0.20)
 	elif lit:
-		fill = Color(0.17, 0.09, 0.05, 0.88)
-		edge = Color(0.86, 0.5, 0.18, 0.95)
+		top_col = Color(0.29, 0.15, 0.075, 0.96)
+		bot_col = Color(0.15, 0.078, 0.042, 0.98)
+		sheen_col = Color(1.0, 0.78, 0.42, 0.68)
+		edge = Color(0.92, 0.56, 0.20, 0.98)
 		accent = STRIP_EMBER
 	var x0 := 0.0 + ox
+	var cham := 8.0
+	# 微妙贴地落影
+	draw_colored_polygon(PackedVector2Array([
+		Vector2(x0 + 2.0, y0 + 2.5),
+		Vector2(x0 + w - cham + 2.0, y0 + 2.5),
+		Vector2(x0 + w + 2.0, y0 + cham + 2.5),
+		Vector2(x0 + w + 2.0, y0 + h - cham + 2.5),
+		Vector2(x0 + w - cham + 2.0, y0 + h + 2.5),
+		Vector2(x0 + 2.0, y0 + h + 2.5),
+	]), Color(0.0, 0.0, 0.0, 0.28))
 	if lit:
-		# 条外一圈炉温光晕：选中条像刚从火里抽出来。
-		draw_rect(Rect2(x0 - 2.0, y0 - 2.0, w - 4.0, h + 4.0), Color(1.0, 0.55, 0.15, 0.07))
-		draw_rect(Rect2(x0 - 1.0, y0 - 1.0, w - 6.0, h + 2.0), Color(1.0, 0.65, 0.22, 0.10))
-	# body, right end chamfered in 2px steps (4 steps = 8px)
-	draw_rect(Rect2(x0, y0 + 8.0, w - 8.0, h - 16.0), fill)
-	for i in 4:
-		var inset := 8.0 - 2.0 * float(i)
-		draw_rect(Rect2(x0, y0 + 2.0 * float(i), w - inset, 2.0), fill)
-		draw_rect(Rect2(x0, y0 + h - 2.0 * float(i + 1), w - inset, 2.0), fill)
-	# hairlines top and bottom
-	draw_rect(Rect2(x0 + 4.0, y0, w - 12.0, 1.0), edge)
-	draw_rect(Rect2(x0 + 4.0, y0 + h - 1.0, w - 12.0, 1.0), edge)
-	# the lamp tab on the left edge
-	draw_rect(Rect2(x0, y0, 4.0, h), accent)
+		# 条外一圈平滑炉温光晕：选中条像刚从火里抽出来。
+		var glow_pts := PackedVector2Array([
+			Vector2(x0 - 2.0, y0 - 2.0),
+			Vector2(x0 + w - cham + 2.0, y0 - 2.0),
+			Vector2(x0 + w + 2.0, y0 + cham - 2.0),
+			Vector2(x0 + w + 2.0, y0 + h - cham + 2.0),
+			Vector2(x0 + w - cham + 2.0, y0 + h + 2.0),
+			Vector2(x0 - 2.0, y0 + h + 2.0),
+		])
+		draw_colored_polygon(glow_pts, Color(1.0, 0.55, 0.15, 0.14))
+	var poly := PackedVector2Array([
+		Vector2(x0, y0),
+		Vector2(x0 + w - cham, y0),
+		Vector2(x0 + w, y0 + cham),
+		Vector2(x0 + w, y0 + h - cham),
+		Vector2(x0 + w - cham, y0 + h),
+		Vector2(x0, y0 + h),
+	])
+	draw_polygon(poly, PackedColorArray([top_col, top_col, top_col.lerp(bot_col, 0.35), bot_col.lerp(top_col, 0.25), bot_col, bot_col]))
+	# 顶部金属拉丝高光唇
+	draw_line(Vector2(x0 + 4.0, y0 + 1.5), Vector2(x0 + w - cham - 2.0, y0 + 1.5), sheen_col, 1.0, true)
+	draw_polyline(PackedVector2Array([
+		poly[0], poly[1], poly[2], poly[3], poly[4], poly[5], poly[0],
+	]), edge, 1.3, true)
+	# 左侧脊柱铁栏与铜钉
+	draw_rect(Rect2(x0, y0, 4.5, h), accent)
+	if not disabled:
+		var rivet_c := Color(0.95, 0.72, 0.34, 0.90) if lit else Color(0.55, 0.38, 0.24, 0.75)
+		draw_circle(Vector2(x0 + w - cham - 6.0, y0 + h * 0.5), 1.8, rivet_c)
 	if lit:
-		draw_rect(Rect2(x0 + 4.0, y0 + 1.0, 56.0, h - 2.0), Color(1.0, 0.6, 0.2, 0.16))
-		draw_rect(Rect2(x0 + 4.0, y0 + 1.0, 28.0, h - 2.0), Color(1.0, 0.7, 0.25, 0.14))
-		draw_rect(Rect2(x0 + 1.0, y0 + 4.0, 2.0, h - 8.0), Color(1.0, 0.94, 0.7))
-		# 削角尖上一粒余烬：右端不再是个闷头。
-		draw_rect(Rect2(x0 + w - 10.0, y0 + h * 0.5 - 2.0, 4.0, 4.0), Color(0.55, 0.28, 0.10))
-		draw_rect(Rect2(x0 + w - 9.0, y0 + h * 0.5 - 1.0, 2.0, 2.0), Color(1.0, 0.85, 0.45))
+		var grad_pts := PackedVector2Array([
+			Vector2(x0 + 4.5, y0 + 1.0),
+			Vector2(x0 + 82.0, y0 + 1.0),
+			Vector2(x0 + 82.0, y0 + h - 1.0),
+			Vector2(x0 + 4.5, y0 + h - 1.0),
+		])
+		draw_polygon(grad_pts, PackedColorArray([
+			Color(1.0, 0.65, 0.22, 0.26),
+			Color(1.0, 0.55, 0.15, 0.0),
+			Color(1.0, 0.55, 0.15, 0.0),
+			Color(1.0, 0.65, 0.22, 0.26),
+		]))
+		draw_rect(Rect2(x0 + 1.0, y0 + 4.0, 2.2, h - 8.0), Color(1.0, 0.94, 0.7))
+		# 右端削角提示点：平滑柔光余烬。
+		var tip := Vector2(x0 + w - cham, y0 + h * 0.5)
+		FxParticles.draw_glow(self, tip, 9.0, Color(0.95, 0.52, 0.16, 0.72))
+		FxParticles.draw_spark(self, tip, Vector2(0.4, -1.0), 5.0, 2.2, Color(1.0, 0.90, 0.55, 0.96))
 
 
 func _draw() -> void:
@@ -523,7 +568,7 @@ func _draw() -> void:
 	draw_rect(Rect2(-TICK_LEN, size.y * 0.5 - 2.0, TICK_LEN, 2.0),
 			TICK_LIT if lit else TICK_DIM)
 	draw_rect(Rect2(-TICK_LEN, size.y * 0.5, TICK_LEN, 2.0),
-			Color("#3A2012") if lit else Color("#241C22"))
+			Color("#3A2012") if lit else Color("#241C18"))
 
 
 func _notification(what: int) -> void:
@@ -589,7 +634,7 @@ func _paint_ink() -> void:
 func _draw_ink() -> void:
 	if _label == null or not selected or disabled:
 		return
-	var cy := floorf(size.y * 0.5)
+	var cy := size.y * 0.5
 	# 行首余烬点指示 (Ember pip indicator at x = 16)
 	var pip_center := Vector2(16.0, cy)
 	GlassKit.diamond(self, pip_center, 4.0, Color("#C0392B"))
@@ -601,8 +646,8 @@ func _draw_ink() -> void:
 	var text_w := 120.0
 	if font != null:
 		text_w = font.get_string_size(_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_sz).x
-	var y_line := floorf(cy + 13.0)
-	draw_rect(Rect2(x0, y_line, text_w, 1.0), Color(0.45, 0.28, 0.16, 0.55))
+	var y_line := cy + 13.0
+	draw_line(Vector2(x0, y_line), Vector2(x0 + text_w, y_line), Color(0.45, 0.28, 0.16, 0.55), 1.2, true)
 
 
 ## 灯标：字色跟着灯走。禁用行保持冷灰，灯照过来也不亮。
@@ -628,9 +673,9 @@ func _place_lock_beside_title(ox: float) -> void:
 	var base_x := (LAMP_LABEL_X if lamp else STRIP_LABEL_X) + text_w + 12.0
 	var row_w: float = STRIP_WIDTH.get(kind, 344.0)
 	var note_w := maxf(row_w - base_x - 4.0, 72.0)
-	# 比行身矮一截，和题字同一条中线，缩放取整时也不会贴到下一行。
+	# 比行身矮一截，和题字同一条中线。
 	var note_h := 22.0
-	_lock_tag.position = Vector2(base_x + ox, floorf((HEIGHT - note_h) * 0.5))
+	_lock_tag.position = Vector2(base_x + ox, (HEIGHT - note_h) * 0.5)
 	_lock_tag.size = Vector2(note_w, note_h)
 	_note.position = Vector2.ZERO
 	_note.size = _lock_tag.size
@@ -674,21 +719,21 @@ func _paint_lamp() -> void:
 func _draw_ghost() -> void:
 	if ghost.is_empty() or _label == null:
 		return
-	if _note != null and _note_inline and _note.visible:
+	if (_note != null and _note.visible) or (_lock_tag != null and _lock_tag.visible):
 		return
 	var font := _label.get_theme_font(&"font")
 	if font == null:
 		return
 	var font_size := 10
 	var warm := selected and not disabled
-	var col := Color(0.62, 0.56, 0.52, 0.34)
+	var col := Color(0.70, 0.64, 0.59, 0.50)
 	if disabled:
 		col = Color(0.45, 0.42, 0.42, 0.26)
 	elif warm:
 		col = Color(1.0, 0.72, 0.30, 0.88)
 	var text_w := font.get_string_size(ghost, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
-	var x := size.x - 14.0 - ceilf(text_w) - (2.0 if warm else 0.0)
-	var y := floorf(size.y * 0.5 + 4.0)
+	var x := size.x - 14.0 - text_w - (2.0 if warm else 0.0)
+	var y := size.y * 0.5 + 4.0
 	if warm:
 		# 刻痕里的余烬：先垫一点暗锈底，再写亮字。
 		draw_string(font, Vector2(x + 1.0, y + 1.0), ghost, HORIZONTAL_ALIGNMENT_LEFT, -1,
@@ -700,18 +745,18 @@ func _draw_lamp() -> void:
 	if _label == null or not selected or disabled:
 		return
 	var x := _label.position.x
-	var y := floorf(size.y * 0.5 + 12.0)
+	var y := size.y * 0.5 + 12.0
 	if y > size.y - 2.0:
 		return
 	var span := underline_span()
 	if span < 8.0:
 		return
-	draw_rect(Rect2(x, y, span, 1.0), Color(1.0, 0.45, 0.14, 0.45))
-	draw_rect(Rect2(x, y, minf(span, 22.0), 1.0), Color(1.0, 0.92, 0.7, 0.95))
-	# 行首 3x5px 余烬：下划线从这里"点着"。
-	var cy := floorf(size.y * 0.5)
-	draw_rect(Rect2(x - 9.0, cy - 2.0, 3.0, 5.0), Color(0.55, 0.28, 0.10, 0.9))
-	draw_rect(Rect2(x - 9.0, cy - 2.0, 3.0, 2.0), Color(1.0, 0.78, 0.35, 0.95))
+	draw_line(Vector2(x, y), Vector2(x + span, y), Color(1.0, 0.45, 0.14, 0.45), 1.4, true)
+	draw_line(Vector2(x, y), Vector2(x + minf(span, 22.0), y), Color(1.0, 0.92, 0.7, 0.95), 1.6, true)
+	# 行首柔光余烬：下划线从这里"点着"。
+	var ember_center := Vector2(x - 7.5, size.y * 0.5)
+	FxParticles.draw_glow(self, ember_center, 11.0, Color(1.0, 0.50, 0.16, 0.65))
+	FxParticles.draw_spark(self, ember_center, Vector2(0.35, -1.0), 5.4, 2.3, Color(1.0, 0.90, 0.58, 0.98))
 
 
 ## 选中行下划线的长度：这一行字的实际宽度，不超过行内可用宽（测试可读）。
@@ -724,7 +769,7 @@ func underline_span() -> float:
 		return avail
 	var font_size := _label.get_theme_font_size(&"font_size")
 	var text_w := font.get_string_size(_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
-	return minf(ceilf(text_w), avail)
+	return minf(text_w, avail)
 
 
 func _refresh_default() -> void:
@@ -744,10 +789,15 @@ func _refresh_default() -> void:
 func _refresh_strip() -> void:
 	if disabled:
 		_label.theme_type_variation = &"MenuItemLabelDisabled"
+		_label.add_theme_color_override("font_color", Color("#7C736B"))
 	elif selected:
 		_label.theme_type_variation = &"MenuItemLabelSelected"
+		_label.add_theme_color_override("font_color", Color("#FFE19C"))
 	else:
 		_label.theme_type_variation = &"MenuItemLabel"
+		_label.add_theme_color_override("font_color", Color("#E6DCCB"))
+	_label.add_theme_constant_override("outline_size", 1)
+	_label.add_theme_color_override("font_outline_color", Color(0.035, 0.028, 0.024, 0.92))
 	var lit := selected and not disabled
 	var tx := _cursor_x + (0.0 if lit else -8.0)
 	if _cursor.position.x != tx and is_inside_tree():
@@ -784,13 +834,13 @@ func flash() -> void:
 	var overlay := ColorRect.new()
 	overlay.name = "ConfirmFlash"
 	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var y0 := floorf((HEIGHT - STRIP_H) * 0.5)
+	var y0 := (HEIGHT - STRIP_H) * 0.5
 	var flash_h := STRIP_H
 	var flash_x := 0.0
 	var flash_w := size.x
 	if lamp:
 		# 灯标没有条身：白热只扫过字的那一条，不铺一整块板。
-		y0 = floorf(size.y * 0.5 - 10.0)
+		y0 = size.y * 0.5 - 10.0
 		flash_h = 20.0
 		flash_x = LAMP_LABEL_X
 		flash_w = minf(160.0, size.x - flash_x)

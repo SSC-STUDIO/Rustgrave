@@ -18,18 +18,19 @@ const MODE_RUN := 0
 const MODE_EMPTY := 1
 const MODE_STILL := 2
 
-const RAIL_Y := 66.0
+const RAIL_Y := 109.0
 const X_START := 200.0
-## 竖链所在的 x：在右侧屋架立柱（x≈473–488）的左边，剑垂下来不会被立柱吞掉。
-const X_END := 462.0
-## 竖链垂到这里：炉房外墙顶（y≈170）以下就被墙挡住了。
-const DROP_END := 176.0
+## 竖链所在的 x：紧贴右侧炉房斜肩入料口（x=428），巨剑顺着轨滑下直入炉口，不压住右侧文案。
+const X_END := 428.0
+## 竖链垂到这里：降入右侧炉膛深口内被外墙挡住。
+const DROP_END := 190.0
 const SWORD_COUNT := 3
 ## 剑从导轨左端挂上链时，前 14 像素路程里淡入。
 const FADE_IN := 14.0
 ## 链速（像素/秒，炉温 1.0）：缓缓地，一把剑走完全程要一分钟出头。
 const SPEED := 6.0
 const HANG := 52.0
+const SWORD_SCALE := 0.72
 const STEEL := Color("#8A8F9A")
 const STEEL_LIGHT := Color("#B9BEC8")
 const STEEL_DARK := Color("#555B68")
@@ -47,7 +48,7 @@ var _blade_tex: Texture2D
 
 
 func _setup() -> void:
-	_blade_tex = load("res://assets/title/sword_blade.png") as Texture2D
+	_blade_tex = DensityTextures.load_texture("res://assets/title/sword_blade.png")
 	_prev.resize(SWORD_COUNT)
 	for i in SWORD_COUNT:
 		_prev[i] = sword_s(i)
@@ -105,15 +106,18 @@ func _step(dt: float) -> void:
 
 func _draw() -> void:
 	var horizontal := X_END - X_START
-	# 导轨与竖导槽
-	draw_rect(Rect2(X_START - 22.0, RAIL_Y - 4.0, horizontal + 30.0, 3.0), IRON_DARK)
-	draw_rect(Rect2(X_START - 22.0, RAIL_Y - 4.0, horizontal + 30.0, 1.0), IRON)
-	draw_rect(Rect2(X_END - 1.0, RAIL_Y - 4.0, 3.0, DROP_END - RAIL_Y + 4.0), IRON_DARK)
-	# 滑轮
-	draw_rect(Rect2(X_END - 4.0, RAIL_Y - 7.0, 9.0, 9.0), OUTLINE)
-	draw_rect(Rect2(X_END - 3.0, RAIL_Y - 6.0, 7.0, 7.0), IRON)
-	draw_rect(Rect2(X_END - 1.0, RAIL_Y - 4.0, 3.0, 3.0), IRON_LIGHT)
-	# 链节：随 _roll 前进，走到哪儿画到哪儿（水平段 + 竖直段）
+	# Beveled overhead steel rail & drop chute
+	var rail_y := RAIL_Y - 3.0
+	draw_line(Vector2(X_START - 22.0, rail_y), Vector2(X_END + 6.0, rail_y), IRON_DARK, 3.0, true)
+	draw_line(Vector2(X_START - 22.0, rail_y - 1.0), Vector2(X_END + 6.0, rail_y - 1.0), IRON_LIGHT, 0.8, true)
+	draw_line(Vector2(X_END, RAIL_Y - 2.0), Vector2(X_END, DROP_END), IRON_DARK, 2.4, true)
+	# Round machined iron pulley sheave + rim highlight + axle pin
+	var sheave := Vector2(X_END, RAIL_Y - 2.5)
+	draw_circle(sheave, 5.2, OUTLINE)
+	draw_circle(sheave, 4.0, IRON)
+	draw_arc(sheave, 3.6, -PI * 0.85, -PI * 0.15, 10, IRON_LIGHT, 0.9, true)
+	draw_circle(sheave, 1.5, IRON_LIGHT)
+	# Interlocking conveyor chain links along horizontal rail and vertical drop
 	var offset := fposmod(_roll, 6.0)
 	var s := -offset
 	var length := path_length()
@@ -122,41 +126,41 @@ func _draw() -> void:
 		if s >= 0.0:
 			var at := point_at(s)
 			var flat := s <= horizontal
-			if k % 2 == 0:
-				draw_rect(Rect2(at.x - (1.0 if flat else 0.0), at.y - (0.0 if flat else 1.0),
-						3.0 if flat else 2.0, 2.0 if flat else 3.0), IRON_LIGHT)
+			if flat:
+				if k % 2 == 0:
+					draw_line(Vector2(at.x - 1.4, at.y), Vector2(at.x + 1.4, at.y), IRON_LIGHT, 1.6, true)
+				else:
+					draw_line(Vector2(at.x - 1.1, at.y - 0.5), Vector2(at.x + 1.1, at.y - 0.5), IRON, 1.2, true)
 			else:
-				draw_rect(Rect2(at.x - (0.0 if flat else 1.0), at.y - (1.0 if flat else 0.0),
-						2.0 if flat else 3.0, 3.0 if flat else 2.0), IRON)
+				if k % 2 == 0:
+					draw_line(Vector2(at.x, at.y - 1.4), Vector2(at.x, at.y + 1.4), IRON_LIGHT, 1.6, true)
+				else:
+					draw_line(Vector2(at.x - 0.5, at.y - 1.1), Vector2(at.x - 0.5, at.y + 1.1), IRON, 1.2, true)
 		s += 3.0
 		k += 1
-	# 剑（EMPTY 模式一把不画，只留空着的吊钩）
+	# Greatswords (EMPTY mode leaves sculpted hanging iron crane hooks)
 	for i in SWORD_COUNT:
 		var hook := point_at(sword_s(i))
-		hook = Vector2(roundf(hook.x), roundf(hook.y))
 		if _mode == MODE_EMPTY:
-			draw_rect(Rect2(hook.x - 1.0, hook.y, 2.0, 6.0), IRON_LIGHT)
-			draw_rect(Rect2(hook.x - 2.0, hook.y + 5.0, 4.0, 2.0), IRON_LIGHT)
+			draw_line(hook, hook + Vector2(0.0, 4.5), IRON_LIGHT, 1.3, true)
+			draw_arc(hook + Vector2(0.0, 5.2), 1.8, 0.0, PI * 1.15, 8, IRON_LIGHT, 1.2, true)
 			continue
-		# 从导轨左端「挂上链」时淡入，不是凭空冒出来
 		_draw_sword(hook, clampf(sword_s(i) / FADE_IN, 0.0, 1.0))
 
 
 ## 一把剑：吊环 → 柄 → 护手 → 刻着名字的剑身 → 剑尖（朝下）。
 func _draw_sword(hook: Vector2, alpha: float) -> void:
-	var x := hook.x
-	var y := hook.y
 	var engraving := STEEL_DARK.lerp(WARM_ENGRAVING, heat01()) if _mode == MODE_RUN else STEEL_DARK
-	# 静态几何（吊环 / 柄 / 护手 / 剑身 / 剑尖）是烘焙贴图（tools/gen_title_props.py），
-	# 挂点在贴图的 (8, 0)；刻痕随炉温变色，仍在运行时画。淡入靠 modulate 的 alpha。
+	draw_set_transform(hook, 0.0, Vector2(SWORD_SCALE, SWORD_SCALE))
 	if _blade_tex != null:
-		draw_texture(_blade_tex, Vector2(x - 8.0, y), Color(1.0, 1.0, 1.0, alpha))
+		draw_texture(_blade_tex, Vector2(-8.0, 0.0), Color(1.0, 1.0, 1.0, alpha))
 	else:
-		_draw_sword_flat(x, y, alpha)
+		_draw_sword_flat(0.0, 0.0, alpha)
 	var mark_color := _fade(engraving, alpha * 0.8)
 	for mark_index in 4:
-		var mark_y := y + 23.0 + 7.2 * float(mark_index)
-		draw_line(Vector2(x, mark_y), Vector2(x, mark_y + 3.2), mark_color, 0.9, true)
+		var mark_y := 23.0 + 7.2 * float(mark_index)
+		draw_line(Vector2(0.0, mark_y), Vector2(0.0, mark_y + 3.2), mark_color, 0.9, true)
+	draw_set_transform(Vector2.ZERO)
 
 
 ## 贴图缺失时的兜底：原来的平涂几何，保证素材丢失时剑仍然可见。

@@ -49,78 +49,102 @@ func _step(dt: float) -> void:
 		_walk += speed() * dt
 
 
-## 第 index 个亡魂这一刻的步态（0 / 1），抬脚时身子跟着抬 1px。
-func _stride(index: int) -> int:
-	return int(_t * 1.8 + float(index) * 0.7) % 2
+func _stride_phase(index: float) -> float:
+	return _t * 3.6 + index * 1.15
 
 
 func _lamp_sway(index: int) -> float:
-	return sin(_t * 1.5 + float(index) * 1.3) * 0.9
+	return sin(_t * 1.5 + float(index) * 1.3) * 1.2
 
 
 func _draw() -> void:
 	for i in _count:
-		var gx := roundf(ghost_x(i))
+		var gx := ghost_x(i)
 		var gy := FLOOR_Y
-		var stride := _stride(i)
-		var bob := -float(stride)
-		var sway := roundf(_lamp_sway(i))
-		# 兜帽：尖顶 + 斜肩，帽檐压出阴影
-		draw_rect(Rect2(gx - 3.0, gy - 27.0 + bob, 6.0, 2.0), CLOAK)
-		draw_rect(Rect2(gx - 4.0, gy - 25.0 + bob, 8.0, 5.0), CLOAK)
-		draw_rect(Rect2(gx - 4.0, gy - 25.0 + bob, 8.0, 1.0), CLOAK_RIM)
-		draw_rect(Rect2(gx - 5.0, gy - 21.0 + bob, 10.0, 1.0), CLOAK_RIM)
-		# 肩与袍身：上宽下窄，右侧留一道朝月的冷边
-		draw_rect(Rect2(gx - 6.0, gy - 20.0 + bob, 12.0, 5.0), CLOAK)
-		draw_rect(Rect2(gx - 5.0, gy - 15.0 + bob, 10.0, 9.0), CLOAK)
-		draw_rect(Rect2(gx - 5.0, gy - 20.0 + bob, 1.0, 13.0), CLOAK_RIM)
-		draw_rect(Rect2(gx + 4.0, gy - 20.0 + bob, 1.0, 14.0), Color(CLOAK_RIM.r * 1.3, CLOAK_RIM.g * 1.3, CLOAK_RIM.b * 1.3))
-		# 袍摆：撕开的缺口（三步错落），不是一块平底
-		draw_rect(Rect2(gx - 6.0, gy - 6.0 + bob, 12.0, 2.0), CLOAK)
-		draw_rect(Rect2(gx - 6.0, gy - 4.0, 3.0, 2.0), CLOAK)
-		draw_rect(Rect2(gx - 1.0, gy - 4.0, 4.0, 2.0), CLOAK)
-		draw_rect(Rect2(gx + 4.0, gy - 3.0, 2.0, 1.0), CLOAK)
-		# 兜帽深处：两点幽光 + 帽内阴影
-		draw_rect(Rect2(gx - 3.0, gy - 23.0 + bob, 6.0, 3.0), Color(0.05, 0.07, 0.11))
-		draw_rect(Rect2(gx - 1.0, gy - 22.0 + bob, 1.0, 2.0), em(EYES))
-		draw_rect(Rect2(gx + 2.0, gy - 22.0 + bob, 1.0, 2.0), em(EYES))
-		# 脚：两步轮换
-		if stride == 0:
-			draw_rect(Rect2(gx - 4.0, gy - 2.0, 3.0, 2.0), CLOAK)
-			draw_rect(Rect2(gx + 2.0, gy - 2.0, 3.0, 2.0), CLOAK)
-		else:
-			draw_rect(Rect2(gx - 3.0, gy - 2.0, 3.0, 2.0), CLOAK)
-			draw_rect(Rect2(gx + 3.0, gy - 2.0, 3.0, 2.0), CLOAK)
-		# 提灯：手臂 + 短链 + 灯笼（会轻轻摆）
-		draw_rect(Rect2(gx + 4.0, gy - 19.0 + bob, 3.0, 1.0), CLOAK_RIM)
-		draw_rect(Rect2(gx + 6.0, gy - 18.0 + bob, 1.0, 8.0), CLOAK_RIM)
-		var lx := gx + 5.0 + sway
-		var ly := gy - 10.0 + bob
-		draw_rect(Rect2(lx + 1.0, ly, 1.0, 1.0), CLOAK_RIM)
-		draw_rect(Rect2(lx, ly + 1.0, 4.0, 1.0), CLOAK_RIM)
-		draw_rect(Rect2(lx, ly + 2.0, 4.0, 4.0), em(LAMP))
-		draw_rect(Rect2(lx + 1.0, ly + 3.0, 2.0, 2.0), Color(1.0, 0.93, 0.68))
-		draw_rect(Rect2(lx, ly + 6.0, 4.0, 1.0), CLOAK_RIM)
-		# 帽顶一缕魂丝：随风轻摆、往上淡出
+		var ph := _stride_phase(float(i))
+		var bob := sin(ph) * 0.65 - 0.35
+		var lean := 1.4 + sin(ph * 0.5) * 0.45
+		var sway := _lamp_sway(i) * 0.75
+		var cloak_body := Color(0.075, 0.095, 0.135, 0.84)
+		var cloak_fold := Color(0.14, 0.175, 0.23, 0.68)
+		var moon_rim := Color(0.36, 0.46, 0.60, 0.55)
+		var warm_rim := em(Color(0.92, 0.44, 0.16, 0.24 * clampf(heat, 0.15, 1.0)))
+		# Tall, gaunt stooped gothic penitent wraith silhouette in tattered shroud (dark-fantasy proportions)
+		var robe := PackedVector2Array([
+			Vector2(gx + lean + 0.6, gy - 26.8 + bob),
+			Vector2(gx + lean + 2.8, gy - 24.4 + bob),
+			Vector2(gx + lean + 3.4, gy - 20.8 + bob),
+			Vector2(gx + 4.4, gy - 16.5 + bob),
+			Vector2(gx + 4.2 + sway * 0.12, gy - 7.5 + bob * 0.3),
+			Vector2(gx + 3.8, gy - 0.8),
+			Vector2(gx + 1.4, gy - 3.0),
+			Vector2(gx - 0.8, gy - 0.6),
+			Vector2(gx - 3.6, gy - 2.8),
+			Vector2(gx - 5.2 - sway * 0.15, gy - 1.2),
+			Vector2(gx - 4.4, gy - 10.5 + bob * 0.4),
+			Vector2(gx - 3.6, gy - 18.8 + bob),
+			Vector2(gx - 1.4 + lean * 0.4, gy - 24.0 + bob),
+		])
+		draw_colored_polygon(robe, cloak_body)
+		# Draped vertical mantle folds & weathered shoulder capelet
+		var cape := PackedVector2Array([
+			Vector2(gx + lean * 0.5 - 1.6, gy - 22.8 + bob),
+			Vector2(gx + lean + 2.6, gy - 22.0 + bob),
+			Vector2(gx + 4.0, gy - 14.2 + bob),
+			Vector2(gx + 0.4, gy - 12.6 + bob),
+			Vector2(gx - 3.8, gy - 14.5 + bob),
+		])
+		draw_colored_polygon(cape, cloak_fold)
+		# Crisp cool skylight rim along back of hood & hunched shoulders; subtle warm rim facing furnace
+		draw_polyline(PackedVector2Array([
+			Vector2(gx - 3.6, gy - 18.6 + bob),
+			Vector2(gx - 1.4 + lean * 0.4, gy - 24.0 + bob),
+			Vector2(gx + lean + 0.6, gy - 26.8 + bob),
+			Vector2(gx + lean + 2.8, gy - 24.4 + bob),
+		]), moon_rim, 0.75, true)
+		draw_line(Vector2(gx + 3.8, gy - 16.0 + bob), Vector2(gx + 3.9, gy - 4.0), warm_rim, 0.8, true)
+		# Deep shadowed hood recess + faint pinpoint spectral eye glow (subtle, never cartoonish)
+		var hood_void := PackedVector2Array([
+			Vector2(gx + lean + 0.2, gy - 23.8 + bob),
+			Vector2(gx + lean + 2.5, gy - 22.2 + bob),
+			Vector2(gx + lean + 1.8, gy - 19.8 + bob),
+			Vector2(gx + lean - 0.8, gy - 20.2 + bob),
+		])
+		draw_colored_polygon(hood_void, Color(0.02, 0.025, 0.04, 0.94))
+		FxParticles.draw_glow(self, Vector2(gx + lean + 1.0, gy - 21.6 + bob), 2.1,
+				em(Color(EYES.r, EYES.g, EYES.b, 0.72)))
+		# Thin gnarled staff / outstretched sleeve holding a small iron censer lantern
+		var hand := Vector2(gx + 5.2, gy - 15.8 + bob)
+		var lan := Vector2(gx + 6.0 + sway, gy - 9.8 + bob * 0.5)
+		draw_line(Vector2(gx + 2.4, gy - 17.6 + bob), hand, cloak_fold, 1.1, true)
+		draw_line(hand, lan + Vector2(0.0, -2.0), Color(0.28, 0.32, 0.40, 0.82), 0.65, true)
+		var frame := PackedVector2Array([
+			lan + Vector2(0.0, -2.1), lan + Vector2(1.5, -0.8), lan + Vector2(1.2, 2.2),
+			lan + Vector2(0.0, 2.9), lan + Vector2(-1.2, 2.2), lan + Vector2(-1.5, -0.8),
+		])
+		draw_colored_polygon(frame, Color(0.08, 0.07, 0.08, 0.95))
+		FxParticles.draw_glow(self, lan + Vector2(0.0, 0.5), 4.6, em(Color(LAMP.r, LAMP.g, LAMP.b, 0.82)))
+		FxParticles.draw_glow(self, lan + Vector2(0.0, 0.5), 2.0, Color(1.0, 0.95, 0.78, 0.92))
+		# Trailing tattered mist wisps dissolving off cloak hem
 		for k in 2:
-			var ph := fposmod(_t * 0.6 + float(i) * 0.37 + float(k) * 0.5, 1.0)
-			var wx := gx + sin(_t * 1.1 + float(k) * 2.0) * 1.5
-			var wy := gy - 29.0 + bob - ph * 6.0
-			draw_rect(Rect2(roundf(wx), roundf(wy), 1.0, 1.0),
-					Color(0.55, 0.7, 0.85, 0.45 * (1.0 - ph)))
+			var wph := fposmod(_t * 0.45 + float(i) * 0.37 + float(k) * 0.5, 1.0)
+			var wx := gx - 2.5 - wph * 5.0 + sin(_t * 1.4 + float(k) * 2.1 + float(i)) * 1.2
+			var wy := gy - 5.0 - float(k) * 9.0 - wph * 4.5
+			FxParticles.draw_glow(self, Vector2(wx, wy), 5.5 + wph * 4.0,
+					Color(0.45, 0.60, 0.78, 0.16 * (1.0 - wph)))
 
 
 func _draw_overlay() -> void:
-	var lamp := clampf(0.55 + heat * 0.45, 0.0, 1.0)
+	var lamp := clampf(0.42 + heat * 0.38, 0.0, 0.85)
 	for i in _count:
-		var gx := roundf(ghost_x(i))
-		var bob := -float(_stride(i))
-		var sway := roundf(_lamp_sway(i))
-		var flick := 0.82 + 0.18 * sin(floorf(_t * 10.0) * 2.3 + float(i) * 1.7)
-		var at := Vector2(gx + 7.0 + sway, FLOOR_Y - 7.0 + bob)
-		_glow_at(at, 52.0, Color(LAMP.r, LAMP.g, LAMP.b, 0.66 * lamp * flick))
-		_glow_at(at, 16.0, Color(1.0, 0.9, 0.6, 0.55 * lamp * flick))
-		_glow_rect(Rect2(at.x - 1.0, at.y - 1.0, 4.0, 4.0), Color(1.0, 0.92, 0.65, 0.85 * lamp))
+		var gx := ghost_x(i)
+		var ph := _stride_phase(float(i))
+		var bob := sin(ph) * 0.65 - 0.35
+		var sway := _lamp_sway(i) * 0.75
+		var flick := 0.86 + 0.14 * sin(_t * 21.0 + float(i) * 1.7)
+		var at := Vector2(gx + 6.0 + sway, FLOOR_Y - 9.3 + bob * 0.5)
+		_glow_at(at, 26.0, Color(LAMP.r, LAMP.g, LAMP.b, 0.42 * lamp * flick))
+		_glow_at(at, 10.0, Color(1.0, 0.90, 0.62, 0.44 * lamp * flick))
 
 
 # --- 测试 / 工具用 ------------------------------------------------------------

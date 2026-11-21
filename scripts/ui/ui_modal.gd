@@ -4,7 +4,7 @@ extends RefCounted
 ## object 选项构建铁、纸、皮革实物；未迁移的界面保留旧花边玻璃卡。
 ## 实物后方使用屏幕副本的轻模糊与可透景纱幕，保留炉厅或战场环境。
 ## Content/Header、Body、Footer 路径不变，纸面使用墨色主题。
-## 进退场使用可取消的整像素位移动画，像素文字全程不缩放。
+## 进退场使用可取消的平滑位移动画，矢量文字全程不缩放。
 ##
 ## 本文件不写 class_name：各界面按 preload 取用。
 
@@ -92,7 +92,7 @@ static func build(host: CanvasLayer, opts: Dictionary) -> Dictionary:
 		card.custom_minimum_size = size
 		var sb := ObjectKit.style_box(kind, size)
 		card.set_meta("object_kind", kind)
-		card.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		card.texture_filter = DensityTextures.preferred_canvas_filter()
 		card.add_theme_stylebox_override(&"panel", sb)
 		root.add_child(card)
 

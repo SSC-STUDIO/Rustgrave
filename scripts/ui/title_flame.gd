@@ -25,6 +25,7 @@ var _emit := 0.0
 var _rng := 0x1F123BB5
 var _wind := 0.0
 var _fire: FireStrip
+var _fire_mat: ShaderMaterial
 
 
 func _setup() -> void:
@@ -38,7 +39,11 @@ func _setup() -> void:
 	_age.fill(1.0)
 	_fire = FireStrip.new()
 	_fire.name = "RootedFlame"
-	_fire.size_scale = scale01 * 0.8
+	_fire.size_scale = scale01 * 0.85
+	if ResourceLoader.exists("res://assets/shaders/title_brazier_fire.gdshader"):
+		_fire_mat = ShaderMaterial.new()
+		_fire_mat.shader = load("res://assets/shaders/title_brazier_fire.gdshader") as Shader
+		_fire.material = _fire_mat
 	add_child(_fire)
 
 
@@ -71,8 +76,12 @@ func _step(dt: float) -> void:
 		_px[p] += _vx[p] * dt
 		_py[p] += _vy[p] * dt
 	_fire.time = _t
-	_fire.size_scale = scale01 * 0.8
+	_fire.size_scale = scale01 * 0.85
 	_fire.levels[0] = minf(heat, 1.2) if burning else 0.0
+	if _fire_mat != null:
+		_fire_mat.set_shader_parameter("time_sec", _t)
+		_fire_mat.set_shader_parameter("wind_push", _wind)
+		_fire_mat.set_shader_parameter("heat_boost", clampf(heat, 0.3, 1.6))
 	_fire.queue_redraw()
 
 
@@ -107,13 +116,13 @@ func _draw() -> void:
 		# 巢熄了：炭里一点将熄未熄的红。
 		if heat > 0.1:
 			var glint := 0.45 + 0.35 * sin(_t * 1.7)
-			draw_rect(Rect2(-2.0, 0.0, 2.0, 1.0), em(Color(0.7, 0.18, 0.06, glint)))
+			FxParticles.draw_glow(self, Vector2(-1.0, 0.5), 7.5, em(Color(0.85, 0.24, 0.06, glint * 0.65)))
 		return
-	# 火苗上方散开的烟：一粒，随风飘得比火远。
+	# Wispy drifting smoke curling above active flame
 	var ph := fposmod(_t * 0.16, 1.0)
 	var sx := sin(_t * 0.9) * 2.0 + _wind * ph * 0.9
-	draw_rect(Rect2(roundf(sx), roundf(-18.0 * scale01 - ph * 14.0), 2.0, 2.0),
-			Color(0.16, 0.12, 0.14, 0.28 * sin(PI * ph)))
+	FxParticles.draw_glow(self, Vector2(sx, -18.0 * scale01 - ph * 14.0), 8.0 + ph * 6.0,
+			Color(0.20, 0.16, 0.18, 0.26 * sin(PI * ph)))
 
 
 func _draw_overlay() -> void:
@@ -124,13 +133,12 @@ func _draw_overlay() -> void:
 			continue
 		var t := 1.0 - _age[p] / _span[p]
 		var c := _flame_color(t)
-		# 主火舌已有连贯轮廓；粒子只保留稀疏、细小的飞火。
-		if p % 4 != 0 or t > 0.55:
+		if p % 3 != 0 or t > 0.62:
 			continue
-		var w := 1.0
-		_overlay.draw_rect(Rect2(roundf(_px[p] - w * 0.5), roundf(_py[p]), w, w),
-				Color(c.r * lift.r, c.g * lift.g, c.b * lift.b, 0.32 * t))
-	var flick := 0.88 + 0.12 * sin(floorf(_t * 9.0) * 2.1)
+		var sc := Color(c.r * lift.r, c.g * lift.g, c.b * lift.b, 0.48 * t)
+		FxParticles.draw_spark(_overlay, Vector2(_px[p], _py[p]), Vector2(_vx[p], _vy[p]),
+				5.5 + 3.5 * t, 1.8, sc)
+	var flick := 0.88 + 0.12 * sin(_t * 18.9)
 	_glow_at(Vector2(0.0, -7.0 * scale01), (26.0 + 14.0 * scale01) * flick,
 			Color(1.0, 0.55, 0.2, 0.34 * flick))
 

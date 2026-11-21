@@ -28,6 +28,7 @@ signal replay_started(board_id: String)
 signal replay_finished(board_id: String)
 
 const Modal := preload("res://scripts/ui/ui_modal.gd")
+const ObjectKit := preload("res://scripts/ui/ui_object.gd")
 const Boards := preload("res://scripts/data/storyboards.gd")
 const ReplayScript := preload("res://scripts/ui/board_replay.gd")
 
@@ -40,21 +41,28 @@ const ROW_ENDING := "replay_ending_"
 const ROW_CHAPTER := "chapter_"
 const NO_ENDING_HEADING := "尚无结局"
 const UNKNOWN_ENDING_NAME := "旅程已终"
-const CARD_SIZE := Vector2(900.0, 672.0)
+const CARD_SIZE := Vector2(920.0, 672.0)
 ## 左侧菜单列的最小宽度：要小于正文宽的 DOSSIER_SPLIT 部分，否则会把滚动区撑出卡片左半边。
 const MENU_WIDTH := 400.0
 ## 菜单列占正文宽度的比例；剩下的右侧是旅程档案板。
 const DOSSIER_SPLIT := 0.52
 const DOSSIER_GAP := 16.0
 ## 两列题头距卡片正文顶边的距离：左列「行程入口」与右侧「旅程档案」落在同一行。
-const HEAD_TOP := 36.0
+const HEAD_TOP := 22.0
 const ENDING_KINDS := ["give", "keep", "snuff", "true_break"]
-## 结局印记与结局三格的颜色：还火金、守炉橙、熄火灰紫；没有结局用冷铁。
+## 结局印记与结局三格的颜色：还火金、守炉橙、熄火灰、破真苍。
 const ENDING_COLORS := {
 	"give": Color("#FFC14A"),
 	"keep": Color("#D9743A"),
 	"snuff": Color("#8C8290"),
 	"true_break": Color("#7CE8FF"),
+}
+## 羊皮纸档案卡上使用的深色火漆墨色（在淡羊皮纸上保持高对比可读性）。
+const ENDING_PARCHMENT_COLORS := {
+	"give": Color("#94500B"),
+	"keep": Color("#9E3814"),
+	"snuff": Color("#4F4742"),
+	"true_break": Color("#1A5D6C"),
 }
 
 var _root: Control
@@ -95,7 +103,9 @@ func _exit_tree() -> void:
 
 func _build() -> void:
 	_shell = Modal.build(self, {
+		"kicker": LocaleCatalog.translate("炉 边 纪 事"),
 		"title": LocaleCatalog.translate("回 看 余 烬"),
+		"object": ObjectKit.Kind.BOARD,
 		"size": CARD_SIZE,
 		"hint": LocaleCatalog.translate("↑↓ 选择 · Enter 确认"),
 		"back": LocaleCatalog.translate("Esc 返回"),
@@ -221,29 +231,35 @@ func _rebuild() -> void:
 	_layout_scroll_window.call_deferred()
 
 
-## 右侧的旅程档案板：与标题屏档案卡同一种深色切角卡片，半透明，固定不随菜单滚动。
+## 右侧的旅程档案板：用锈铁钉钉在铁牌匾上的旧羊皮纸档案页，固定不随菜单滚动。
 ## 内容每次打开由 _fill_dossier 重排。
 func _build_dossier(body: Control) -> void:
-	var card := TitleCard.new()
+	var card := PanelContainer.new()
 	card.name = "DossierCard"
-	# 与外壳同一透明度：TitleCard 的填充自带 FILL.a，倍率除回去，填充正好落在 GlassKit.CARD_ALPHA。
-	card.body_alpha = GlassKit.CARD_ALPHA / TitleCard.FILL.a
+	card.theme = ObjectKit.surface_theme(ObjectKit.Kind.JOURNAL)
+	var sheet := ObjectKit.journey_tag_style_box()
+	sheet.content_margin_left = 26.0
+	sheet.content_margin_top = 34.0
+	sheet.content_margin_right = 26.0
+	sheet.content_margin_bottom = 22.0
+	card.add_theme_stylebox_override(&"panel", sheet)
 	card.set_anchors_preset(Control.PRESET_FULL_RECT)
 	card.anchor_left = DOSSIER_SPLIT
 	card.offset_left = DOSSIER_GAP
 	card.offset_right = -6.0
-	card.offset_top = 10.0
-	card.offset_bottom = -10.0
+	card.offset_top = 8.0
+	card.offset_bottom = -8.0
 	body.add_child(card)
 	_dossier_box = VBoxContainer.new()
 	_dossier_box.name = "DossierBox"
-	_dossier_box.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_dossier_box.offset_left = 22.0
-	_dossier_box.offset_right = -22.0
-	_dossier_box.offset_top = HEAD_TOP - card.offset_top
-	_dossier_box.offset_bottom = -22.0
-	_dossier_box.add_theme_constant_override("separation", 12)
+	_dossier_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_dossier_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_dossier_box.add_theme_constant_override("separation", 10)
 	card.add_child(_dossier_box)
+	var pin := ControlsPanel.PaperPin.new()
+	pin.name = "DossierPin"
+	pin.bind_sheet(card)
+	card.add_child(pin)
 
 
 ## 档案板内容（自上而下）：题头「旅程档案」、结局印记、结局标题、前情、章节刻度、已过章数、结局三格。
@@ -253,17 +269,31 @@ func _fill_dossier(ending: String, flags: Variant) -> void:
 	for old in _dossier_box.get_children():
 		_dossier_box.remove_child(old)
 		old.queue_free()
-	_dossier_box.add_child(GlassKit.kicker(LocaleCatalog.translate("旅 程 档 案"), HORIZONTAL_ALIGNMENT_CENTER))
+	var head_kicker := GlassKit.kicker(LocaleCatalog.translate("旅 程 档 案"), HORIZONTAL_ALIGNMENT_CENTER)
+	head_kicker.modulate = Color.WHITE
+	head_kicker.add_theme_color_override("font_color", Color("#7A5226"))
+	head_kicker.add_theme_constant_override("outline_size", 0)
+	_dossier_box.add_child(head_kicker)
 	_dossier_box.add_child(GlassKit.spacer())
 	var seal := GlassKit.SealMark.new()
 	seal.name = "Seal"
-	seal.tint = ENDING_COLORS.get(ending, GlassKit.COLD_IRON)
+	seal.on_parchment = true
+	seal.tint = ENDING_PARCHMENT_COLORS.get(ending, Color("#5A4E44"))
 	_dossier_box.add_child(seal)
 	_heading = UiKit.label(heading_for(ending), &"SubHeadLabel", HORIZONTAL_ALIGNMENT_CENTER)
 	_heading.name = "Heading"
-	_heading.modulate = UiKit.EMBER if ending != "" else UiKit.ASH
+	_heading.modulate = Color.WHITE
+	_heading.add_theme_color_override("font_color",
+			ENDING_PARCHMENT_COLORS.get(ending, Color("#5C4B3B")) if ending != "" else Color("#665645"))
+	_heading.add_theme_constant_override("outline_size", 0)
 	_dossier_box.add_child(_heading)
-	_dossier_box.add_child(GlassKit.rule())
+	var sep := ColorRect.new()
+	sep.name = "Rule"
+	sep.color = Color(0.30, 0.19, 0.11, 0.34)
+	sep.custom_minimum_size = Vector2(140.0, 1.5)
+	sep.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	sep.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_dossier_box.add_child(sep)
 	_summary = UiKit.label(summary_for(ending, flags), &"BodyLabel", HORIZONTAL_ALIGNMENT_CENTER)
 	_summary.name = "Summary"
 	# 不要 max_lines_visible / clip_text：排版前宽度可能还是 0，省略号会把每一行裁成空串，
@@ -275,14 +305,18 @@ func _fill_dossier(ending: String, flags: Variant) -> void:
 	_summary.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	_summary.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_summary.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	_summary.add_theme_constant_override("outline_size", 0)
 	_dossier_box.add_child(_summary)
 	var rail := GlassKit.ChapterRail.new()
 	rail.name = "ChapterRail"
+	rail.on_parchment = true
 	rail.set_journey(GlassKit.done_from_flags(flags))
 	_dossier_box.add_child(rail)
 	_count = UiKit.label(count_line(StoryFlow.cleared_count(flags)), &"BodyLabel", HORIZONTAL_ALIGNMENT_CENTER)
 	_count.name = "Count"
-	_count.modulate = UiKit.EMBER_ASH
+	_count.modulate = Color.WHITE
+	_count.add_theme_color_override("font_color", Color("#6B4E35"))
+	_count.add_theme_constant_override("outline_size", 0)
 	_dossier_box.add_child(_count)
 	_dossier_box.add_child(GlassKit.spacer())
 	_dossier_box.add_child(_endings_row(seen_endings_for(_info)))
@@ -296,12 +330,15 @@ func _endings_row(seen: Array[String]) -> HBoxContainer:
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for kind in ENDING_KINDS:
 		var known := seen.has(kind)
-		# 没见过的结局只写「？？」：三格的数量是摆在明面上的，名字留到看过再说。
+		# 没见过的结局只写「？？」：四格的数量是摆在明面上的，名字留到看过再说。
 		var short_name := ending_short_name(kind) if LocaleCatalog.is_english() else _spaced(ending_short_name(kind))
 		var text := short_name if known else "？？"
 		var cell := UiKit.label(text, &"FootnoteLabel", HORIZONTAL_ALIGNMENT_CENTER)
 		cell.name = "Ending_" + kind
-		cell.modulate = ENDING_COLORS[kind] if known else Color(UiKit.ASH.r, UiKit.ASH.g, UiKit.ASH.b, 0.7)
+		cell.modulate = Color.WHITE
+		cell.add_theme_color_override("font_color",
+				ENDING_PARCHMENT_COLORS[kind] if known else Color("#8E7B64"))
+		cell.add_theme_constant_override("outline_size", 0)
 		row.add_child(cell)
 	return row
 

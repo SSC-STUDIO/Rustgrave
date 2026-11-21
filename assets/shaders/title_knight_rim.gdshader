@@ -31,8 +31,14 @@ void fragment() {
 		float spec = mix(0.55, 1.0, smoothstep(0.15, 0.62, luma));
 
 		vec3 lit = tex.rgb;
-		lit += ember_tint.rgb * rim_furnace * f_energy * 0.31 * spec;
-		lit += ember_tint.rgb * rim_pit * f_energy * 0.13;
+		lit += ember_tint.rgb * rim_furnace * f_energy * 0.36 * spec;
+		lit += ember_tint.rgb * rim_pit * f_energy * 0.18;
+		// 主光（铁水 / 熔池）从右下方漫上甲胄的暖色：下缘与受光面各加一点，
+		// 让骑士读成「站在暖光里」，不是贴在黑桥上的剪影。峰值远低于 bloom 阈值。
+		float body = smoothstep(0.0, 0.80, tex.a);
+		float lower = smoothstep(0.30, 0.96, UV.y);
+		float facing = 0.5 + 0.5 * facing_sign;
+		lit += ember_tint.rgb * body * f_energy * (0.060 + 0.130 * lower) * (0.55 + 0.45 * facing);
 		lit += shaft_tint.rgb * rim_sky * clamp(shaft_level, 0.0, 1.3) * 0.24 * spec;
 
 		COLOR = vec4(lit * item_tint.rgb, tex.a * item_tint.a);

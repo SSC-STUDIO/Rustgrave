@@ -10,7 +10,7 @@ const FRAME_H := 17
 ## Where the glass core sits below the chain end.
 const CORE := Vector2(0.0, 10.0)
 
-var base_energy := 0.48
+var base_energy := 0.42
 var light_radius := 54.0
 var tint := Color(1.0, 0.68, 0.34)
 ## 0 = steady flame (the 'give' ending), 1 = normal flicker.
@@ -39,15 +39,16 @@ func _ready() -> void:
 	_body.texture = DensityTextures.load_texture(SHEET)
 	_body.hframes = 2
 	_body.centered = false
-	_body.offset = Vector2(-FRAME_W * 0.5, 0.0)
-	_body.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_body.offset = Vector2(-FRAME_W * 0.5, -1.6)
+	_body.texture_filter = DensityTextures.preferred_canvas_filter()
 	add_child(_body)
 	_halo = Sprite2D.new()
 	_halo.name = "Halo"
 	_halo.texture = DensityTextures.load_texture(GLOW)
 	_halo.material = Fx.additive_mat()
 	_halo.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	_halo.scale = Vector2.ONE * (light_radius * 0.42 / 64.0)
+	# 灯芯光晕收敛：只给玻璃芯一点暖边，不要在黑顶上糊一个大亮球。
+	_halo.scale = Vector2.ONE * (light_radius * 0.32 / 64.0)
 	_halo.visible = false
 	add_child(_halo)
 	if emits_light:
@@ -127,6 +128,8 @@ func _refresh(force: bool) -> void:
 		return
 	_last_energy = energy
 	_body.frame = 1 if amount > 0.08 else 0
+	# 没点亮的铁笼是厅里的暗铁件：压下去，别让它比周围环境亮一截（老版本里它们几乎只剩剪影）。
+	_body.modulate = Color(0.56, 0.53, 0.55).lerp(Color(0.92, 0.80, 0.68), clampf(amount, 0.0, 1.0))
 	var on := amount > 0.01
 	if _light != null:
 		_light.enabled = on
@@ -134,4 +137,4 @@ func _refresh(force: bool) -> void:
 		_light.color = tint
 	_halo.visible = on
 	if on:
-		_halo.modulate = Color(tint.r, tint.g, tint.b, clampf(0.26 * energy, 0.0, 0.30))
+		_halo.modulate = Color(tint.r, tint.g, tint.b, clampf(0.13 * energy, 0.0, 0.18))

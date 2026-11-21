@@ -16,11 +16,11 @@ const T_REBOUND := 0.18
 const T_END := 3.7
 ## 开屏就在下落的起点，零点几秒后砸第一下，白热闪光能被看见。
 const START_AT := 2.40
-const PIVOT := Vector2(17.0, -38.0)
+const PIVOT := Vector2(15.0, -40.0)
 const HEAD_X := -2.0
 const HEAD_UP_Y := -44.0
-const HEAD_DOWN_Y := -26.0
-const BILLET_AT := Vector2(0.0, -14.0)
+const HEAD_DOWN_Y := -30.5
+const BILLET_AT := Vector2(-2.0, -18.0)
 const BILLET_COLD := Color(0.25, 0.14, 0.12)
 
 var _ct := START_AT
@@ -117,27 +117,37 @@ func _draw() -> void:
 	# 本体（砧 / 垫墩 / 立柱 / 轴承 / 锈痕 / 铆钉）是烘焙贴图：
 	# tools/gen_title_hammer.py 一次性画好，运行时只贴，不再每帧重算做旧。
 	if _body_tex != null:
-		draw_texture(_body_tex, Vector2(-18.0, -44.0))
+		draw_texture(_body_tex, Vector2(-20.0, -54.0))
 	else:
 		# 兜底：素材缺失时退回简化的线条轮廓，别画成一块平涂铁。
-		draw_rect(Rect2(-11.0, -14.0, 22.0, 11.0), OUTLINE)
-		draw_rect(Rect2(-10.0, -13.0, 20.0, 3.0), IRON)
-		draw_rect(Rect2(15.0, -42.0, 4.0, 42.0), IRON_DARK)
-	# 坯料；落砧那一帧整块刷白
-	var billet_color := BILLET_COLD.lerp(HOT_CORE, clampf(_billet, 0.0, 1.0))
-	if _flash > 0.45:
-		billet_color = Color(1.0, 0.98, 0.92)
-	var billet_lit := em(billet_color) if _billet > 0.12 or _flash > 0.2 else billet_color
-	draw_rect(Rect2(-6.0, -15.75, 12.0, 2.5), billet_lit.darkened(0.23))
-	draw_rect(Rect2(-5.75, -16.0, 11.25, 1.75), billet_lit)
-	draw_line(Vector2(-5.25, -15.75), Vector2(4.75, -15.75), billet_lit.lightened(0.13), 0.25)
-	# Broken mill scale stays darker than the hot core, even during a strike.
-	for i in 5:
-		var sx := -4.5 + float(i) * 1.875
-		draw_line(Vector2(sx, -13.75), Vector2(sx + 0.75, -14.0), billet_lit.darkened(0.45), 0.25)
-	# A textured forged link rotates around its end pins. Nearest sampling keeps
-	# the native QHD texels sharp; the source art's two pin centers stay attached.
-	var head_y := roundf(lerpf(HEAD_UP_Y, HEAD_DOWN_Y, _head))
+		draw_rect(Rect2(-11.0, -17.0, 22.0, 13.0), OUTLINE)
+		draw_rect(Rect2(-10.0, -16.0, 20.0, 3.0), IRON)
+		draw_rect(Rect2(14.0, -44.0, 4.0, 44.0), IRON_DARK)
+	# Forged iron billet resting flush on the anvil: dark scale-crusted bar with an elliptical
+	# forge-heated core (no unshaded flat cream polygon slab at 2K/4K).
+	var h_billet := clampf(_billet, 0.0, 1.0)
+	var crust := BILLET_COLD.lerp(Color(0.42, 0.14, 0.06), h_billet * 0.65)
+	var crust_lit := em(crust) if h_billet > 0.12 or _flash > 0.2 else crust
+	crust_lit = Color(minf(crust_lit.r, 0.52), minf(crust_lit.g, 0.24), minf(crust_lit.b, 0.14), 1.0)
+	var slug := PackedVector2Array([
+		Vector2(-7.2, -18.0), Vector2(-6.2, -18.7), Vector2(2.2, -18.7), Vector2(3.2, -18.0),
+		Vector2(3.2, -16.9), Vector2(-7.2, -16.9),
+	])
+	draw_colored_polygon(slug, crust_lit)
+	if h_billet > 0.06 or _flash > 0.04:
+		var glow_tex := FxParticles.soft_glow()
+		var core_col := HOT_DEEP.lerp(HOT, clampf(h_billet * 1.15, 0.0, 1.0))
+		core_col = em(core_col)
+		core_col.a = clampf(h_billet * 0.92 + _flash * 0.45, 0.0, 0.95)
+		draw_set_transform(Vector2(-2.0, -17.8), 0.0, Vector2(1.0, 0.30))
+		draw_texture_rect(glow_tex, Rect2(-5.5, -5.5, 11.0, 11.0), false, core_col)
+		if h_billet > 0.55 or _flash > 0.15:
+			var incan := clampf((h_billet - 0.55) * 2.0 + _flash, 0.0, 1.0)
+			var hot_c := em(HOT.lerp(HOT_CORE, incan))
+			hot_c = Color(minf(hot_c.r, 1.28), minf(hot_c.g, 1.08), minf(hot_c.b, 0.82), 0.92 * incan)
+			draw_texture_rect(glow_tex, Rect2(-3.6, -3.6, 7.2, 7.2), false, hot_c)
+		draw_set_transform(Vector2.ZERO)
+	var head_y := lerpf(HEAD_UP_Y, HEAD_DOWN_Y, _head)
 	var attach := Vector2(HEAD_X, head_y + 2.0)
 	if _arm_tex != null:
 		var link := PIVOT - attach
@@ -161,8 +171,8 @@ func _draw_overlay() -> void:
 	if _billet > 0.04:
 		_glow_at(BILLET_AT, 28.0 + 30.0 * _billet, Color(1.0, 0.6, 0.25, 0.7 * _billet * maxf(h, 0.35)))
 	if _flash > 0.0:
-		_glow_at(BILLET_AT + Vector2(0.0, -4.0), 78.0, Color(1.0, 0.97, 0.88, 0.95 * _flash))
-		_glow_rect(Rect2(-8.0, -18.0, 16.0, 6.0), Color(1.0, 1.0, 1.0, 0.85 * _flash))
+		_glow_at(BILLET_AT + Vector2(0.0, -2.0), 42.0, Color(1.0, 0.72, 0.28, 0.62 * _flash))
+		_glow_at(BILLET_AT + Vector2(0.0, -1.0), 18.0, Color(1.0, 0.94, 0.78, 0.55 * _flash))
 
 
 # --- 测试 / 工具用 ------------------------------------------------------------

@@ -1,12 +1,12 @@
 extends RefCounted
-## ObjectKit: 运行时 2px 栅格实物外壳生成库（挂牌 / 账簿 / 铁板 / 便签 / 手札 / 信笺）。
+## ObjectKit: 运行时实物外壳生成库（挂牌 / 账簿 / 铁板 / 便签 / 手札 / 信笺）。
 ## 本文件不声明 class_name，外部通过 preload 取用：
 ##   const ObjectKit := preload("res://scripts/ui/ui_object.gd")
 ##
 ## 遵循约束：
 ##   1. 实物底面优先使用 assets/ui/objects 下的原创烘焙材质；缺失时回退到运行时现画。
-##   2. 2px 栅格与设计调色板，完全融入游戏工坊场景。
-##   3. 坐标整数对齐，0 几何缩放。
+##   2. 平滑描边、柔和明暗过渡与带 mipmap 的质感纹理，完全融入游戏工坊场景。
+##   3. 非像素字体与平滑亚像素运动，0 硬边像素阶梯。
 
 enum Kind {
 	BOARD,    ## 吊挂铁牌：暂停菜单（两根铁链吊放、锈斑铆钉、削角倒角）
@@ -17,7 +17,13 @@ enum Kind {
 	LETTER,   ## 封蜡信笺：覆盖确认（折痕文书、红封蜡火漆印、确认时白热熔解）
 }
 
-const CELL := 2
+const CELL := 1
+
+
+static func _mip_tex(img: Image) -> ImageTexture:
+	if img != null and not img.is_empty() and not img.has_mipmaps():
+		img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
 
 ## 锈墓实物质感全套调色板（铁 / 皮 / 纸 / 蜡 / 铜）
 const PAL := {
@@ -97,7 +103,7 @@ static func surface_theme(kind: Kind) -> Theme:
 		if "Label" in String(type):
 			var color := Color("#302319")
 			if "Dim" in String(type) or "Tiny" in String(type) or "Foot" in String(type):
-				color = Color("#64503A")
+				color = Color("#52402C")
 			theme.set_color("font_color", type, color)
 			theme.set_color("default_color", type, color)
 			theme.set_color("font_outline_color", type, Color.TRANSPARENT)
@@ -249,13 +255,13 @@ static func _baked_texture(key: Variant, path: String) -> Texture2D:
 	# 优先直接读 PNG：编辑器导入在这台机器上不落盘，load() 会拿回旧 .ctex。
 	if RawTexture.should_use_raw(path):
 		tex = RawTexture.load_png(path)
-	if tex == null and ResourceLoader.exists(path):
+	if tex == null and DensityTextures.image_exists(path):
 		tex = load(path) as Texture2D
 	if tex == null:
 		var image := Image.load_from_file(ProjectSettings.globalize_path(path))
 		if image == null or image.is_empty():
 			return null
-		tex = ImageTexture.create_from_image(image)
+		tex = _mip_tex(image)
 	tex.set_meta(&"source_path", path)
 	_baked_texture_cache[key] = tex
 	return tex
@@ -347,7 +353,7 @@ static func _draw_rivet(img: Image, cx: int, cy: int) -> void:
 
 
 static func _setup_board_stylebox(sb: StyleBoxTexture, img: Image, w: int, h: int) -> void:
-	var tex := ImageTexture.create_from_image(img)
+	var tex := _mip_tex(img)
 	sb.texture = tex
 	sb.texture_margin_left = 28.0
 	sb.texture_margin_top = 28.0
@@ -507,7 +513,7 @@ static func _stain_pages(img: Image, rect: Rect2i, seed: int) -> void:
 
 
 static func _setup_ledger_stylebox(sb: StyleBoxTexture, img: Image, w: int, h: int) -> void:
-	var tex := ImageTexture.create_from_image(img)
+	var tex := _mip_tex(img)
 	sb.texture = tex
 	sb.texture_margin_left = 24.0
 	sb.texture_margin_top = 24.0
@@ -553,7 +559,7 @@ static func _paint_plate(img: Image, w: int, h: int) -> void:
 
 
 static func _setup_plate_stylebox(sb: StyleBoxTexture, img: Image, w: int, h: int) -> void:
-	var tex := ImageTexture.create_from_image(img)
+	var tex := _mip_tex(img)
 	sb.texture = tex
 	sb.texture_margin_left = 24.0
 	sb.texture_margin_top = 24.0
@@ -573,7 +579,7 @@ static func _paint_notes(img: Image, _w: int, _h: int) -> void:
 
 
 static func _setup_notes_stylebox(sb: StyleBoxTexture, img: Image, w: int, h: int) -> void:
-	var tex := ImageTexture.create_from_image(img)
+	var tex := _mip_tex(img)
 	sb.texture = tex
 	sb.texture_margin_left = 24.0
 	sb.texture_margin_top = 24.0
@@ -597,7 +603,7 @@ static func _paint_journal(img: Image, w: int, h: int) -> void:
 
 
 static func _setup_journal_stylebox(sb: StyleBoxTexture, img: Image, w: int, h: int) -> void:
-	var tex := ImageTexture.create_from_image(img)
+	var tex := _mip_tex(img)
 	sb.texture = tex
 	sb.texture_margin_left = 20.0
 	sb.texture_margin_top = 20.0
@@ -631,7 +637,7 @@ static func _paint_letter(img: Image, w: int, h: int) -> void:
 
 
 static func _setup_letter_stylebox(sb: StyleBoxTexture, img: Image, w: int, h: int) -> void:
-	var tex := ImageTexture.create_from_image(img)
+	var tex := _mip_tex(img)
 	sb.texture = tex
 	sb.texture_margin_left = 16.0
 	sb.texture_margin_top = 16.0
@@ -704,9 +710,8 @@ class BoardDressing extends Node2D:
 			_time += delta
 			var phase := maxf(_time - _settle_delay, 0.0)
 			sway_angle = 0.008 * sin(phase * 7.0) * exp(-phase * 2.5)
-			# Move the iron board with its chain ends. Rounded horizontal motion
-			# preserves the engraved font raster; the screen-side anchors stay put.
-			_swing_offset = roundf(sway_angle * 360.0)
+			# Move the iron board with its chain ends smoothly; screen-side anchors stay put.
+			_swing_offset = sway_angle * 360.0
 			if is_instance_valid(_card):
 				_card.position.x = _rest_x + _swing_offset
 			if phase > 1.2:
@@ -745,8 +750,8 @@ class BoardDressing extends Node2D:
 			return Vector2.ZERO
 		var cp := _card.position
 		var cs := _card.size
-		var chain_x := roundf(cp.x + cs.x * (0.22 if index == 0 else 0.78))
-		var anchor_y := roundf(cp.y + 6.0)
+		var chain_x := cp.x + cs.x * (0.22 if index == 0 else 0.78)
+		var anchor_y := cp.y + 6.0
 		return Vector2(chain_x, anchor_y)
 
 	func _draw() -> void:
@@ -757,10 +762,10 @@ class BoardDressing extends Node2D:
 		if cs.x <= 0 or cs.y <= 0:
 			return
 
-		var chain_x1 := roundf(cp.x - _swing_offset + cs.x * 0.22)
-		var chain_x2 := roundf(cp.x - _swing_offset + cs.x * 0.78)
+		var chain_x1 := cp.x - _swing_offset + cs.x * 0.22
+		var chain_x2 := cp.x - _swing_offset + cs.x * 0.78
 		var top_y := 0.0 # 屏幕顶部
-		var anchor_y := roundf(cp.y + 6.0)
+		var anchor_y := cp.y + 6.0
 
 		# 绘制左/右悬挂铁链 (应用 sway_angle 动态摆动)
 		_draw_swaying_chain(chain_x1, top_y, get_anchor_point(0))
@@ -828,22 +833,22 @@ class LedgerDressing extends Node2D:
 	func cover_polygon() -> PackedVector2Array:
 		if not is_instance_valid(_card) or cover_pose() == 3:
 			return PackedVector2Array()
-		var cp := _card.position.round()
-		var cs := _card.size.round()
-		var spine := cp.x + roundf(cs.x * 0.5)
+		var cp := _card.position
+		var cs := _card.size
+		var spine := cp.x + cs.x * 0.5
 		var top := cp.y + 12.0
 		var bottom := cp.y + cs.y - 14.0
 		match cover_pose():
 			0: # Closed front cover lies over the right folio.
-				return PackedVector2Array([Vector2(spine, top), Vector2(cp.x + cs.x - 12, top + 6),
-					Vector2(cp.x + cs.x - 12, bottom), Vector2(spine, bottom - 6)])
+				return PackedVector2Array([Vector2(spine, top), Vector2(cp.x + cs.x - 12.0, top + 6.0),
+					Vector2(cp.x + cs.x - 12.0, bottom), Vector2(spine, bottom - 6.0)])
 			1: # The same rigid cover stands almost upright on its stitched hinge.
-				var edge := spine - roundf(cs.x * 0.10 / 2.0) * 2.0
-				return PackedVector2Array([Vector2(spine, top), Vector2(edge, top - 8),
-					Vector2(edge, bottom + 8), Vector2(spine, bottom)])
+				var edge := spine - cs.x * 0.10
+				return PackedVector2Array([Vector2(spine, top), Vector2(edge, top - 8.0),
+					Vector2(edge, bottom + 8.0), Vector2(spine, bottom)])
 			_: # It lands to the left before the open pages are revealed.
-				return PackedVector2Array([Vector2(spine, top), Vector2(cp.x + 12, top + 8),
-					Vector2(cp.x + 12, bottom - 8), Vector2(spine, bottom)])
+				return PackedVector2Array([Vector2(spine, top), Vector2(cp.x + 12.0, top + 8.0),
+					Vector2(cp.x + 12.0, bottom - 8.0), Vector2(spine, bottom)])
 
 	func _draw_cover() -> void:
 		var polygon := cover_polygon()
@@ -852,16 +857,16 @@ class LedgerDressing extends Node2D:
 		draw_colored_polygon(polygon, PAL["leather_deep"] if cover_pose() == 1 else PAL["leather_mid"])
 		var outline := polygon.duplicate()
 		outline.append(polygon[0])
-		draw_polyline(outline, PAL["outline"], 4.0)
-		draw_line(polygon[0], polygon[3], PAL["stitch_gold"], 2.0)
+		draw_polyline(outline, PAL["outline"], 4.0, true)
+		draw_line(polygon[0], polygon[3], PAL["stitch_gold"], 2.0, true)
 		for edge in [0, 1, 2]:
 			var a := polygon[edge]
 			var b := polygon[edge + 1]
 			var count := maxi(1, int(a.distance_to(b) / 14.0))
 			for i in count:
-				var p := a.lerp(b, (float(i) + 0.25) / float(count)).round()
-				var q := a.lerp(b, (float(i) + 0.65) / float(count)).round()
-				draw_line(p, q, PAL["stitch_gold"], 2.0)
+				var p := a.lerp(b, (float(i) + 0.25) / float(count))
+				var q := a.lerp(b, (float(i) + 0.65) / float(count))
+				draw_line(p, q, PAL["stitch_gold"], 2.0, true)
 
 	const RIBBON_COLORS := [
 		Color("#8C1D24"), # Tab 0: 音频 Crimson
@@ -939,23 +944,23 @@ class PlateDressing extends Node2D:
 			var phase := _time - _settle_delay - float(i) * NAIL_STAGGER
 			if phase < 0.0:
 				continue
-			var seat: Vector2 = corners[i].snapped(Vector2(2, 2))
-			var drive := roundf(10.0 * (1.0 - clampf(phase / NAIL_DRIVE, 0.0, 1.0)))
+			var seat: Vector2 = corners[i]
+			var drive := 10.0 * (1.0 - clampf(phase / NAIL_DRIVE, 0.0, 1.0))
 			var p := seat + Vector2(0.0, -drive)
-			draw_rect(Rect2(seat - Vector2(8, 4), Vector2(18, 14)), PAL["outline"])
-			draw_rect(Rect2(p - Vector2(8, 4), Vector2(16, 8)), Color("#4D5558"))
-			draw_rect(Rect2(p - Vector2(6, 6), Vector2(12, 12)), Color("#4D5558"))
-			draw_line(p + Vector2(-6, -6), p + Vector2(4, -6), Color("#B4B8A4"), 2.0)
-			draw_line(p + Vector2(-8, -4), p + Vector2(-8, 2), Color("#8B9794"), 2.0)
-			draw_line(p + Vector2(-4, 2), p + Vector2(4, -2), Color("#18222C"), 2.0)
+			draw_circle(seat + Vector2(0.0, 2.5), 8.0, PAL["outline"])
+			draw_circle(p, 7.0, Color("#4D5558"))
+			draw_arc(p, 6.2, -PI * 0.85, -PI * 0.15, 10, Color("#B4B8A4"), 1.6, true)
+			draw_circle(p + Vector2(-1.5, -1.5), 2.5, Color("#8B9794"))
+			draw_line(p + Vector2(-3.5, 2.0), p + Vector2(3.5, -2.0), Color("#18222C"), 1.6, true)
 			if phase < SPARK_TIME:
 				var fade := (1.0 - phase / SPARK_TIME) * Settings.flash_scale
 				var color := Color(1.0, 0.72, 0.24, fade)
+				draw_circle(seat, 11.0, Color(1.0, 0.62, 0.2, fade * 0.25))
 				for ray in 5:
 					var direction := Vector2.from_angle(float(ray) * TAU / 5.0 + 0.3 * float(i))
 					var reach := 14.0 + phase * 100.0
-					draw_line((seat + direction * 9.0).round(),
-						(seat + direction * reach).round(), color, 2.0)
+					draw_line(seat + direction * 9.0,
+						seat + direction * reach, color, 1.8, true)
 
 class NotesDressing extends Node2D:
 	func bind_card(_card: Control) -> void:
@@ -966,10 +971,10 @@ class JournalDressing extends LedgerDressing:
 		# Travel-book clasp at the edge, away from either page's text.
 		if not is_instance_valid(_card):
 			return
-		var p := (_card.position + Vector2(_card.size.x - 6.0, _card.size.y * 0.5)).round()
+		var p := _card.position + Vector2(_card.size.x - 6.0, _card.size.y * 0.5)
 		draw_rect(Rect2(p - Vector2(12, 12), Vector2(22, 24)), PAL["leather_mid"])
-		draw_rect(Rect2(p - Vector2(6, 6), Vector2(12, 12)), PAL["brass_base"])
-		draw_rect(Rect2(p - Vector2(2, 2), Vector2(4, 4)), PAL["brass_lit"])
+		draw_circle(p, 6.5, PAL["brass_base"])
+		draw_circle(p - Vector2(1.5, 1.5), 2.5, PAL["brass_lit"])
 		_draw_cover()
 
 class LetterDressing extends Node2D:
@@ -1016,17 +1021,17 @@ class LetterDressing extends Node2D:
 		# Keep the wax at least 12px inside the panel's bottom border: the old
 		# `size.y - 32` put the 22px stamp almost on the edge and made it read
 		# as a decoration instead of an action target.
-		return (_card.position + Vector2(_card.size.x * 0.5, _card.size.y - 52.0)).round()
+		return _card.position + Vector2(_card.size.x * 0.5, _card.size.y - 52.0)
 	func seal_point(point: Vector2) -> Vector2:
 		# Compress only the wax geometry; the card and its lettering never scale.
-		return (seal_center() + Vector2(point.x, point.y * (1.0 - press * 0.24) + press * 4.0)).round()
+		return seal_center() + Vector2(point.x, point.y * (1.0 - press * 0.24) + press * 4.0)
 	func seal_rect() -> Rect2:
 		return Rect2(seal_point(Vector2(-18, -18)), seal_point(Vector2(18, 18)) - seal_point(Vector2(-18, -18)))
 	func fold_pose() -> Dictionary:
 		var rect := _card.get_rect().grow(-4.0)
-		rect.position += Vector2(0.0, roundf(withdraw * 36.0))
+		rect.position += Vector2(0.0, withdraw * 36.0)
 		var stage := mini(2, int(fold_progress * 3.0))
-		var third := roundf(rect.size.y / 3.0)
+		var third := rect.size.y / 3.0
 		var body := rect
 		if stage == 0:
 			body.size.y = third * 2.0
@@ -1048,38 +1053,43 @@ class LetterDressing extends Node2D:
 		var tip_y := body.position.y + body.size.y * (0.42 if stage == 0 else 0.70)
 		var flap := PackedVector2Array([
 			body.position, Vector2(body.end.x, body.position.y),
-			Vector2(body.position.x + body.size.x * 0.5, roundf(tip_y)),
+			Vector2(body.position.x + body.size.x * 0.5, tip_y),
 		])
 		draw_colored_polygon(flap, PAL["parchment_light"])
-		draw_polyline(flap, PAL["parchment_shadow"], 2.0)
+		draw_polyline(flap, PAL["parchment_shadow"], 2.0, true)
 		if stage == 0:
-			var crease_y := roundf(body.position.y + body.size.y * 0.5)
-			draw_line(Vector2(body.position.x, crease_y), Vector2(body.end.x, crease_y), PAL["parchment_dark"], 2.0)
+			var crease_y := body.position.y + body.size.y * 0.5
+			draw_line(Vector2(body.position.x, crease_y), Vector2(body.end.x, crease_y), PAL["parchment_dark"], 2.0, true)
 		elif stage == 2:
-			var center := Vector2(body.get_center().x, roundf(tip_y))
-			draw_rect(Rect2(center - Vector2(12, 8), Vector2(24, 16)), PAL["wax_dark"])
-			draw_rect(Rect2(center - Vector2(8, 6), Vector2(16, 12)), PAL["wax_base"])
-			draw_line(center + Vector2(-4, 2), center + Vector2(4, -2), PAL["wax_lit"], 2.0)
+			var center := Vector2(body.get_center().x, tip_y)
+			draw_circle(center, 11.0, PAL["wax_dark"])
+			draw_circle(center, 8.0, PAL["wax_base"])
+			draw_line(center + Vector2(-4, 2), center + Vector2(4, -2), PAL["wax_lit"], 2.0, true)
 	func _draw() -> void:
 		if not is_instance_valid(_card):
 			return
 		if folding:
 			_draw_folded_letter()
 			return
-		# Chunked wax rim and a stamped furnace rune, never a new texture/light.
-		for y in range(-18, 20, 2):
-			for x in range(-18, 20, 2):
-				var d := Vector2(x, y).length()
-				if d > 18.0 + sin(float(x + y)) * 1.5:
-					continue
-				var color: Color = PAL["wax_dark"] if d > 14.0 else PAL["wax_base"]
-				if y < -6 and d < 14.0:
-					color = PAL["wax_mid"]
-				draw_rect(Rect2(seal_point(Vector2(x, y)), Vector2(2, 2)), color.lerp(PAL["wax_hot"], heat))
+		# Smooth organically contoured wax rim and stamped furnace rune.
+		var outer_pts := PackedVector2Array()
+		var inner_pts := PackedVector2Array()
+		var hi_pts := PackedVector2Array()
+		var steps := 28
+		for s in steps:
+			var ang := TAU * float(s) / float(steps)
+			var dir := Vector2.from_angle(ang)
+			var wobble := 1.0 + 0.08 * sin(ang * 5.0 + 0.7) + 0.05 * cos(ang * 3.0 - 0.4)
+			outer_pts.append(seal_point(dir * 18.0 * wobble))
+			inner_pts.append(seal_point(dir * 13.5))
+			hi_pts.append(seal_point(Vector2(-2.5, -3.5) + dir * 8.0))
+		draw_colored_polygon(outer_pts, PAL["wax_dark"].lerp(PAL["wax_hot"], heat))
+		draw_colored_polygon(inner_pts, PAL["wax_base"].lerp(PAL["wax_hot"], heat))
+		draw_colored_polygon(hi_pts, PAL["wax_mid"].lerp(PAL["wax_hot"], heat))
 		var ink: Color = PAL["wax_lit"].lerp(PAL["wax_hot"], heat)
-		draw_rect(Rect2(seal_point(Vector2(-8, -8)), seal_point(Vector2(8, 8)) - seal_point(Vector2(-8, -8))), ink, false, 2.0)
-		draw_line(seal_point(Vector2(-6, 4)), seal_point(Vector2(0, -5)), ink, 2.0)
-		draw_line(seal_point(Vector2(0, -5)), seal_point(Vector2(6, 4)), ink, 2.0)
+		draw_rect(Rect2(seal_point(Vector2(-8, -8)), seal_point(Vector2(8, 8)) - seal_point(Vector2(-8, -8))), ink, false, 1.8)
+		draw_line(seal_point(Vector2(-6, 4)), seal_point(Vector2(0, -5)), ink, 2.0, true)
+		draw_line(seal_point(Vector2(0, -5)), seal_point(Vector2(6, 4)), ink, 2.0, true)
 
 
 # ==============================================================================
@@ -1087,23 +1097,23 @@ class LetterDressing extends Node2D:
 # ==============================================================================
 
 static func light_wash(kind: Kind, size: Vector2) -> TextureRect:
-	var w := int(ceil(size.x / float(CELL))) * CELL
-	var h := int(ceil(size.y / float(CELL))) * CELL
-	var key := "%d:%dx%d" % [kind, w, h]
+	var gw := clampi(int(ceilf(size.x / 4.0)), 32, 240)
+	var gh := clampi(int(ceilf(size.y / 4.0)), 32, 180)
+	var key := "%d:%dx%d" % [kind, gw, gh]
 
 	var tex: ImageTexture
 	if _wash_cache.has(key):
 		tex = _wash_cache[key]
 	else:
-		var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
-		var cx := float(w) * 0.5
-		var cy := float(h) * 0.08
-		var max_r := float(maxi(w, h)) * 0.72
+		var img := Image.create(gw, gh, false, Image.FORMAT_RGBA8)
+		var cx := size.x * 0.5
+		var cy := size.y * 0.08
+		var max_r := maxf(size.x, size.y) * 0.72
 
-		for b in h / CELL:
-			var y := float(b * CELL)
-			for a in w / CELL:
-				var x := float(a * CELL)
+		for gy in gh:
+			var y := (float(gy) + 0.5) / float(gh) * size.y
+			for gx in gw:
+				var x := (float(gx) + 0.5) / float(gw) * size.x
 				var d := sqrt((x - cx) * (x - cx) + (y - cy) * (y - cy) * 1.4)
 				var norm := clampf(d / max_r, 0.0, 1.0)
 
@@ -1114,8 +1124,8 @@ static func light_wash(kind: Kind, size: Vector2) -> TextureRect:
 				var warm_a := warm * 0.06
 
 				# 边缘暗角 (Edge vignette)
-				var edge_x := absf(x - cx) / (float(w) * 0.5)
-				var edge_y := absf(y - float(h) * 0.5) / (float(h) * 0.5)
+				var edge_x := absf(x - cx) / maxf(size.x * 0.5, 1.0)
+				var edge_y := absf(y - size.y * 0.5) / maxf(size.y * 0.5, 1.0)
 				var vig := clampf(maxf(edge_x, edge_y) - 0.70, 0.0, 1.0) * 3.3
 				var vig_a := clampf(vig * 0.08, 0.0, 0.08)
 
@@ -1123,15 +1133,15 @@ static func light_wash(kind: Kind, size: Vector2) -> TextureRect:
 				if vig_a > 0.01:
 					c = c.blend(Color(0.04, 0.02, 0.06, vig_a))
 
-				img.fill_rect(Rect2i(int(x), int(y), CELL, CELL), c)
+				img.set_pixel(gx, gy, c)
 
-		tex = ImageTexture.create_from_image(img)
+		tex = _mip_tex(img)
 		_wash_cache[key] = tex
 
 	var r := TextureRect.new()
 	r.name = "LightWash"
 	r.texture = tex
-	r.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	r.texture_filter = DensityTextures.preferred_canvas_filter()
 	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	r.custom_minimum_size = Vector2.ZERO
 	r.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -1172,7 +1182,7 @@ static func journey_tag_style_box() -> StyleBoxTexture:
 
 	var tex := _baked_texture(&"journey_tag", BAKED_PAPER_PATH)
 	if tex == null:
-		tex = ImageTexture.create_from_image(img)
+		tex = _mip_tex(img)
 	var sb := StyleBoxTexture.new()
 	sb.texture = tex
 	sb.texture_margin_left = 18.0
@@ -1210,22 +1220,24 @@ static func ribbon_style_box(tab_index: int, active: bool) -> StyleBoxTexture:
 		base_col = base_col.lightened(0.18)
 
 	img.fill(Color.TRANSPARENT)
-	# 织物边缘暗影
-	for y in range(0, h, CELL):
-		for x in range(0, w, CELL):
-			# A cut swallowtail makes this a cloth strip hanging from the binding.
-			var notch := int((1.0 - absf(float(x - w / 2)) / float(w / 2)) * 14.0)
-			if y >= h - notch:
+	# 织物边缘暗影与平滑燕尾斜切
+	for y in h:
+		for x in w:
+			var notch := (1.0 - absf(float(x) + 0.5 - float(w) * 0.5) / (float(w) * 0.5)) * 14.0
+			var edge_aa := clampf((float(h) - notch) - (float(y) + 0.5), 0.0, 1.0)
+			if edge_aa <= 0.0:
 				continue
-			var cloth := base_col.lightened(0.025) if (x / CELL + y / CELL) % 3 == 0 else base_col
-			img.fill_rect(Rect2i(x, y, CELL, CELL), cloth)
-			var dist := mini(mini(x, w - x - CELL), mini(y, h - y - CELL))
+			var sheen := sin(float(x) * 0.35 + float(y) * 0.18) * 0.015
+			var cloth := base_col.lightened(maxf(sheen, 0.0)) if sheen > 0.0 else base_col.darkened(-sheen)
+			var dist := mini(mini(x, w - x - 1), mini(y, h - y - 1))
 			if dist < 2:
-				img.fill_rect(Rect2i(x, y, CELL, CELL), PAL["outline"])
+				cloth = PAL["outline"]
 			elif dist < 4:
-				img.fill_rect(Rect2i(x, y, CELL, CELL), PAL["stitch_gold"] if active else base_col.darkened(0.25))
+				cloth = PAL["stitch_gold"] if active else base_col.darkened(0.25)
+			cloth.a *= edge_aa
+			img.set_pixel(x, y, cloth)
 
-	var tex := ImageTexture.create_from_image(img)
+	var tex := _mip_tex(img)
 	var sb := StyleBoxTexture.new()
 	sb.texture = tex
 	sb.texture_margin_left = 12.0
@@ -1254,7 +1266,7 @@ static func ink_track_style_box() -> StyleBoxTexture:
 	img.fill_rect(Rect2i(0, 6, w, 1), Color("#120E14", 0.5))
 	img.fill_rect(Rect2i(0, 9, w, 1), Color("#5E4A3E", 0.5))
 
-	var tex := ImageTexture.create_from_image(img)
+	var tex := _mip_tex(img)
 	var sb := StyleBoxTexture.new()
 	sb.texture = tex
 	sb.texture_margin_left = 8.0
@@ -1279,7 +1291,7 @@ static func ink_fill_style_box(highlight: bool = false) -> StyleBoxTexture:
 	var fill_col := Color("#C6691A") if highlight else Color("#8B4513")
 	img.fill_rect(Rect2i(0, 7, w, 2), fill_col)
 
-	var tex := ImageTexture.create_from_image(img)
+	var tex := _mip_tex(img)
 	var sb := StyleBoxTexture.new()
 	sb.texture = tex
 	sb.texture_margin_left = 4.0
@@ -1289,7 +1301,7 @@ static func ink_fill_style_box(highlight: bool = false) -> StyleBoxTexture:
 	return sb
 
 
-## 黄铜珠滑块图标 (14x14 px 3D 球体)
+## 黄铜珠滑块图标 (平滑抗锯齿球体)
 static func create_brass_bead_icon(highlight: bool = false) -> ImageTexture:
 	var key := "hi" if highlight else "norm"
 	if _brass_bead_cache.has(key):
@@ -1305,21 +1317,21 @@ static func create_brass_bead_icon(highlight: bool = false) -> ImageTexture:
 		for x in sz:
 			var p := Vector2(x + 0.5, y + 0.5)
 			var d := p.distance_to(c)
-			if d <= r:
-				var col: Color = PAL["brass_base"].lerp(PAL["brass_lit"], 1.0 - d / r)
+			var aa := clampf(r + 0.5 - d, 0.0, 1.0)
+			if aa > 0.0:
+				var col: Color = PAL["brass_lit"].lerp(PAL["brass_base"], clampf(d / r, 0.0, 1.0))
+				if d > r - 1.2:
+					col = col.lerp(PAL["brass_shadow"], clampf((d - (r - 1.2)) / 1.2, 0.0, 1.0))
+				var spec := clampf(1.0 - p.distance_to(Vector2(5.0, 5.0)) / 2.2, 0.0, 1.0)
+				col = col.lerp(PAL["brass_spark"], spec * spec)
 				if highlight:
-					col = col.lightened(0.25)
-				# 高光光斑
-				if p.distance_to(Vector2(5.0, 5.0)) <= 1.8:
-					col = PAL["brass_spark"]
-				# 轮廓暗边
-				if d >= r - 1.0:
-					col = PAL["brass_shadow"]
+					col = col.lightened(0.22)
+				col.a = aa
 				img.set_pixel(x, y, col)
-			elif d <= r + 1.2 and y >= 7:
-				# 投影到纸面
-				img.set_pixel(x, y, Color(0.1, 0.08, 0.06, 0.35))
+			elif d <= r + 1.4 and y >= 7:
+				var shadow_a := clampf((r + 1.4 - d) / 1.4, 0.0, 1.0) * 0.35
+				img.set_pixel(x, y, Color(0.1, 0.08, 0.06, shadow_a))
 
-	var tex := ImageTexture.create_from_image(img)
+	var tex := _mip_tex(img)
 	_brass_bead_cache[key] = tex
 	return tex

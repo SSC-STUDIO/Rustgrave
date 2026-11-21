@@ -13,6 +13,14 @@ static func configure_world(viewport: SubViewport, metrics: Dictionary) -> void:
 	var density := mini(MAX_WORLD_DENSITY, int(metrics["scale"]))
 	var logical_size: Vector2i = metrics["world_size"]
 	var target := logical_size * density
+	if DensityTextures.hd_enabled and DisplayFit.get_fit_mode() != DisplayFit.FitMode.INTEGER:
+		var max_target := WORLD_SIZE * MAX_WORLD_DENSITY
+		var phys_size: Vector2 = metrics.get("physical_rect", Rect2(Vector2.ZERO, Vector2(target))).size
+		var cand := Vector2i(maxi(1, roundi(phys_size.x)), maxi(1, roundi(phys_size.y)))
+		if cand.x > max_target.x or cand.y > max_target.y:
+			var shrink := minf(float(max_target.x) / float(cand.x), float(max_target.y) / float(cand.y))
+			cand = Vector2i(maxi(1, roundi(float(cand.x) * shrink)), maxi(1, roundi(float(cand.y) * shrink)))
+		target = cand
 	viewport.size_2d_override = logical_size
 	viewport.size_2d_override_stretch = true
 	if viewport.size != target:
@@ -27,7 +35,7 @@ static func world_input_transform(logical_size: Vector2i, image_rect: Rect2) -> 
 
 
 
-static func calculate(window_size: Vector2i, mode: int = DisplayFit.FitMode.INTEGER) -> Dictionary:
+static func calculate(window_size: Vector2i, mode: int = DisplayFit.FitMode.ADAPTIVE) -> Dictionary:
 	var physical := Vector2(maxi(window_size.x, 640), maxi(window_size.y, 360))
 	var fit_scale := minf(physical.x / 640.0, physical.y / 360.0)
 	var integer_scale := maxi(1, int(floor(fit_scale)))
@@ -84,7 +92,7 @@ static func safe_layer_insets(win: Window) -> Vector4:
 static func apply_layer(layer: CanvasLayer) -> void:
 	if not is_instance_valid(layer) or not layer.is_inside_tree():
 		return
-	layer.transform = for_window(layer.get_tree().root)["ui_transform"]
+	layer.transform = _ui_transform(layer.get_viewport())
 
 
 static func bind_layer(layer: CanvasLayer) -> void:
@@ -102,8 +110,8 @@ static func bind_layer(layer: CanvasLayer) -> void:
 static func apply_control(control: Control, win: Window = null) -> void:
 	if not is_instance_valid(control):
 		return
-	var root := win if is_instance_valid(win) else _root_window()
-	var transform: Transform2D = for_window(root)["ui_transform"]
+	var viewport := win if is_instance_valid(win) else control.get_viewport()
+	var transform := _ui_transform(viewport)
 	# Control 没有 CanvasItem.transform：把内容矩形的位移 / 缩放拆到
 	# position / scale / rotation（当前变换只有位移与统一缩放）。
 	control.position = transform.origin
@@ -119,14 +127,25 @@ static func bind_control(control: Control) -> void:
 	apply_control(control)
 
 
-static func _root_window() -> Window:
-	var loop := Engine.get_main_loop()
-	return (loop as SceneTree).root if loop is SceneTree else null
+static func _ui_transform(viewport: Viewport) -> Transform2D:
+	if viewport is SubViewport:
+		var metrics := calculate(viewport.size, DisplayFit.get_fit_mode())
+		var transform: Transform2D = metrics["ui_transform"]
+		var logical := Vector2(viewport.size_2d_override if viewport.size_2d_override_stretch else viewport.size)
+		var ratio := logical / Vector2(UI_SIZE)
+		transform.origin *= ratio
+		transform.x *= ratio
+		transform.y *= ratio
+		return transform
+	return for_window(viewport as Window)["ui_transform"]
 
 
 class LayerBinding extends Node:
 	func _ready() -> void:
-		get_tree().root.size_changed.connect(_refresh)
+		var viewport := get_viewport()
+		viewport.size_changed.connect(_refresh)
+		if viewport != get_tree().root:
+			get_tree().root.size_changed.connect(_refresh)
 
 
 	func _refresh() -> void:
@@ -135,7 +154,10 @@ class LayerBinding extends Node:
 
 class ControlBinding extends Node:
 	func _ready() -> void:
-		get_tree().root.size_changed.connect(_refresh)
+		var viewport := get_viewport()
+		viewport.size_changed.connect(_refresh)
+		if viewport != get_tree().root:
+			get_tree().root.size_changed.connect(_refresh)
 
 
 	func _refresh() -> void:

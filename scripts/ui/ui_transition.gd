@@ -82,7 +82,7 @@ static func _home(card: CanvasItem) -> Vector2:
 	if card == null:
 		return Vector2.ZERO
 	if not card.has_meta("_modal_home"):
-		card.set_meta("_modal_home", card.position.round())
+		card.set_meta("_modal_home", card.position)
 	return card.get_meta("_modal_home")
 
 
@@ -98,13 +98,13 @@ static func _tween(root: CanvasItem) -> Tween:
 	return tw
 
 
-## 连中间帧也落整像素；终态直接赋 home，避免反复开关积累位移。
+## 平滑亚像素位移动画；终态直接赋 home，避免反复开关积累位移。
 static func _move(tw: Tween, card: CanvasItem, from: Vector2, to: Vector2,
 		duration: float, delay: float = 0.0, transition: int = Tween.TRANS_QUAD,
 		ease: int = Tween.EASE_OUT) -> void:
 	tw.tween_method(func(p: Vector2) -> void:
 		if is_instance_valid(card):
-			card.position = p.round(), from, to, duration) \
+			card.position = p, from, to, duration) \
 			.set_delay(delay).set_trans(transition).set_ease(ease)
 
 
@@ -140,9 +140,9 @@ static func modal_reset(root: CanvasItem, card: CanvasItem, veil: CanvasItem,
 	if veil != null:
 		veil.modulate.a = veil_alpha
 	if card != null:
-		card.set_meta("_modal_home", card_home.round())
+		card.set_meta("_modal_home", card_home)
 		card.modulate.a = 1.0
-		card.position = card_home.round()
+		card.position = card_home
 
 
 static func object_in(kind: int, root: CanvasItem, card: CanvasItem, veil: CanvasItem,

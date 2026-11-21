@@ -18,7 +18,7 @@ var _pinned: bool = false
 
 func _init() -> void:
 	centered = true
-	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	texture_filter = DensityTextures.preferred_canvas_filter()
 
 
 func register(anim: String, frames: Array[Texture2D], fps: float, loop: bool, pos: Vector2 = Vector2.ZERO) -> void:

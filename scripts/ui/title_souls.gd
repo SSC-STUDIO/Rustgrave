@@ -9,6 +9,7 @@ extends Node2D
 ## 本文件不写 class_name：TitleWorld 按 preload 取用。
 
 const CAP := 22
+const FxParticles := preload("res://scripts/fx/fx_particles.gd")
 const RIVER_X0 := 170.0
 const RIVER_X1 := 520.0
 const RIVER_Y0 := 334.0
@@ -39,7 +40,7 @@ var _rng := RandomNumberGenerator.new()
 
 
 func _ready() -> void:
-	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	texture_filter = DensityTextures.preferred_canvas_filter()
 	material = Fx.additive_mat()
 	_rng.seed = 20261024
 	_pos.resize(CAP)
@@ -174,11 +175,14 @@ func _draw() -> void:
 		var a := minf(pow(maxf(sin(f * PI), 0.0), 0.65) * twinkle * (1.15 + boost * 0.6), 1.0)
 		if a <= 0.02:
 			continue
-		var s := _size[i]
-		var x := floorf(_pos[i].x)
-		var y := floorf(_pos[i].y)
-		draw_rect(Rect2(x - 2.0, y - 2.0, float(s + 4), float(s + 4)), Color(HALO.r, HALO.g, HALO.b, a * 0.28))
-		draw_rect(Rect2(x - 1.0, y - 1.0, float(s + 2), float(s + 2)), Color(HALO.r, HALO.g, HALO.b, a * 0.45))
-		draw_rect(Rect2(x, y, float(s), float(s)), Color(CORE.r, CORE.g, CORE.b, a))
-		draw_rect(Rect2(x, y - 3.0, 2.0, 1.0), Color(HALO.r, HALO.g, HALO.b, a * 0.55))
-		draw_rect(Rect2(x, y + float(s) + 1.0, 2.0, 1.0), Color(HALO.r, HALO.g, HALO.b, a * 0.4))
+		var s := float(_size[i])
+		var center := _pos[i] + Vector2(s * 0.5, s * 0.5)
+		var pulse := 0.88 + 0.18 * sin(_t * 3.4 + _phase[i])
+		# 柔和飘渺的幽蓝魂火球 + 轻盈弯曲尾雾（消除僵直竖条划痕感）
+		FxParticles.draw_glow(self, center, (s * 6.8 + 5.0) * pulse, Color(HALO.r, HALO.g, HALO.b, a * 0.28))
+		FxParticles.draw_glow(self, center, (s * 2.8 + 1.8) * pulse, Color(CORE.r, CORE.g, CORE.b, a * 0.78))
+		for t_idx in 2:
+			var lag := float(t_idx + 1) * 3.2
+			var tail_pos := center + Vector2(sin(_t * 2.2 + _phase[i] - float(t_idx) * 0.9) * 1.6, lag)
+			FxParticles.draw_glow(self, tail_pos, (s * 3.6 + 2.0) * (1.0 - float(t_idx) * 0.28),
+					Color(HALO.r, HALO.g, HALO.b, a * (0.22 - float(t_idx) * 0.08)))

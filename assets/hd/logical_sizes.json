@@ -1,0 +1,2326 @@
+{
+"generated": "2026-11-15",
+"note": "P4 logical sizes for HD-covered base assets (used by DensityTextures when the base pixel PNG is retired).",
+"logical": {
+"characters/ember_doll_knight/air/air_0.png": {
+"w": 64,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/ember_doll_knight/air/air_1.png": {
+"w": 64,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/ember_doll_knight/air/air_2.png": {
+"w": 64,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/ember_doll_knight/air/air_3.png": {
+"w": 64,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/ember_doll_knight/attack/attack_0.png": {
+"w": 64,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/ember_doll_knight/attack/attack_1.png": {
+"w": 64,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/ember_doll_knight/attack/attack_2.png": {
+"w": 64,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/ember_doll_knight/attack/attack_3.png": {
+"w": 64,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/ember_doll_knight/dash/dash_0.png": {
+"w": 64,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/ember_doll_knight/dash/dash_1.png": {
+"w": 64,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/ember_doll_knight/dash/dash_2.png": {
+"w": 64,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/ember_doll_knight/dash/dash_3.png": {
+"w": 64,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/ember_doll_knight/death/death_0.png": {
+"w": 64,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/ember_doll_knight/death/death_1.png": {
+"w": 64,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/ember_doll_knight/death/death_2.png": {
+"w": 64,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/ember_doll_knight/death/death_3.png": {
+"w": 64,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/ember_doll_knight/hurt/hurt_0.png": {
+"w": 64,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/ember_doll_knight/hurt/hurt_1.png": {
+"w": 64,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/ember_doll_knight/hurt/hurt_2.png": {
+"w": 64,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/ember_doll_knight/hurt/hurt_3.png": {
+"w": 64,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/ember_doll_knight/idle/idle_0.png": {
+"w": 64,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/ember_doll_knight/idle/idle_1.png": {
+"w": 64,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/ember_doll_knight/idle/idle_2.png": {
+"w": 64,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/ember_doll_knight/idle/idle_3.png": {
+"w": 64,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/ember_doll_knight/seated/seated_0.png": {
+"w": 64,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/ember_doll_knight/seated/seated_1.png": {
+"w": 64,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/ember_doll_knight/seated/seated_2.png": {
+"w": 64,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/ember_doll_knight/seated/seated_3.png": {
+"w": 64,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/ember_doll_knight/walk/walk_0.png": {
+"w": 64,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/ember_doll_knight/walk/walk_1.png": {
+"w": 64,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/ember_doll_knight/walk/walk_2.png": {
+"w": 64,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/ember_doll_knight/walk/walk_3.png": {
+"w": 64,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/original_executioner/attack/attack_0.png": {
+"w": 100,
+"h": 100,
+"mode": "RGBA"
+},
+"characters/original_executioner/attack/attack_1.png": {
+"w": 100,
+"h": 100,
+"mode": "RGBA"
+},
+"characters/original_executioner/attack/attack_2.png": {
+"w": 100,
+"h": 100,
+"mode": "RGBA"
+},
+"characters/original_executioner/attack/attack_3.png": {
+"w": 100,
+"h": 100,
+"mode": "RGBA"
+},
+"characters/original_executioner/attack/attack_4.png": {
+"w": 100,
+"h": 100,
+"mode": "RGBA"
+},
+"characters/original_executioner/attack/attack_5.png": {
+"w": 100,
+"h": 100,
+"mode": "RGBA"
+},
+"characters/original_executioner/attack/attack_6.png": {
+"w": 100,
+"h": 100,
+"mode": "RGBA"
+},
+"characters/original_executioner/attack/attack_7.png": {
+"w": 100,
+"h": 100,
+"mode": "RGBA"
+},
+"characters/original_executioner/death/death_0.png": {
+"w": 100,
+"h": 100,
+"mode": "RGBA"
+},
+"characters/original_executioner/death/death_1.png": {
+"w": 100,
+"h": 100,
+"mode": "RGBA"
+},
+"characters/original_executioner/death/death_2.png": {
+"w": 100,
+"h": 100,
+"mode": "RGBA"
+},
+"characters/original_executioner/death/death_3.png": {
+"w": 100,
+"h": 100,
+"mode": "RGBA"
+},
+"characters/original_executioner/death/death_4.png": {
+"w": 100,
+"h": 100,
+"mode": "RGBA"
+},
+"characters/original_executioner/death/death_5.png": {
+"w": 100,
+"h": 100,
+"mode": "RGBA"
+},
+"characters/original_executioner/death/death_6.png": {
+"w": 100,
+"h": 100,
+"mode": "RGBA"
+},
+"characters/original_executioner/death/death_7.png": {
+"w": 100,
+"h": 100,
+"mode": "RGBA"
+},
+"characters/original_executioner/idle/idle_0.png": {
+"w": 100,
+"h": 100,
+"mode": "RGBA"
+},
+"characters/original_executioner/idle/idle_1.png": {
+"w": 100,
+"h": 100,
+"mode": "RGBA"
+},
+"characters/original_executioner/idle/idle_2.png": {
+"w": 100,
+"h": 100,
+"mode": "RGBA"
+},
+"characters/original_executioner/idle/idle_3.png": {
+"w": 100,
+"h": 100,
+"mode": "RGBA"
+},
+"characters/original_executioner/idle/idle_4.png": {
+"w": 100,
+"h": 100,
+"mode": "RGBA"
+},
+"characters/original_executioner/idle/idle_5.png": {
+"w": 100,
+"h": 100,
+"mode": "RGBA"
+},
+"characters/original_executioner/idle2/idle2_0.png": {
+"w": 100,
+"h": 100,
+"mode": "RGBA"
+},
+"characters/original_executioner/idle2/idle2_1.png": {
+"w": 100,
+"h": 100,
+"mode": "RGBA"
+},
+"characters/original_executioner/idle2/idle2_2.png": {
+"w": 100,
+"h": 100,
+"mode": "RGBA"
+},
+"characters/original_executioner/idle2/idle2_3.png": {
+"w": 100,
+"h": 100,
+"mode": "RGBA"
+},
+"characters/original_executioner/skill/skill_0.png": {
+"w": 100,
+"h": 100,
+"mode": "RGBA"
+},
+"characters/original_executioner/skill/skill_1.png": {
+"w": 100,
+"h": 100,
+"mode": "RGBA"
+},
+"characters/original_executioner/skill/skill_2.png": {
+"w": 100,
+"h": 100,
+"mode": "RGBA"
+},
+"characters/original_executioner/skill/skill_3.png": {
+"w": 100,
+"h": 100,
+"mode": "RGBA"
+},
+"characters/original_executioner/skill/skill_4.png": {
+"w": 100,
+"h": 100,
+"mode": "RGBA"
+},
+"characters/original_executioner/skill/skill_5.png": {
+"w": 100,
+"h": 100,
+"mode": "RGBA"
+},
+"characters/original_executioner/summon/summon_0.png": {
+"w": 100,
+"h": 100,
+"mode": "RGBA"
+},
+"characters/original_executioner/summon/summon_1.png": {
+"w": 100,
+"h": 100,
+"mode": "RGBA"
+},
+"characters/original_executioner/summon/summon_2.png": {
+"w": 100,
+"h": 100,
+"mode": "RGBA"
+},
+"characters/original_executioner/summon/summon_3.png": {
+"w": 100,
+"h": 100,
+"mode": "RGBA"
+},
+"characters/original_executioner/summon/summon_4.png": {
+"w": 100,
+"h": 100,
+"mode": "RGBA"
+},
+"characters/original_executioner/summon/summon_5.png": {
+"w": 100,
+"h": 100,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/attack1/attack1_0.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/attack1/attack1_1.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/attack1/attack1_2.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/attack1/attack1_3.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/attack1/attack1_4.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/attack1/attack1_5.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/attack1/attack1_6.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/attack1/attack1_7.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/attack2/attack2_0.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/attack2/attack2_1.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/attack2/attack2_10.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/attack2/attack2_11.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/attack2/attack2_2.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/attack2/attack2_3.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/attack2/attack2_4.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/attack2/attack2_5.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/attack2/attack2_6.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/attack2/attack2_7.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/attack2/attack2_8.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/attack2/attack2_9.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/attack_combo/attack_combo_0.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/attack_combo/attack_combo_1.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/attack_combo/attack_combo_10.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/attack_combo/attack_combo_11.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/attack_combo/attack_combo_12.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/attack_combo/attack_combo_13.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/attack_combo/attack_combo_14.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/attack_combo/attack_combo_15.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/attack_combo/attack_combo_16.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/attack_combo/attack_combo_17.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/attack_combo/attack_combo_18.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/attack_combo/attack_combo_19.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/attack_combo/attack_combo_2.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/attack_combo/attack_combo_3.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/attack_combo/attack_combo_4.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/attack_combo/attack_combo_5.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/attack_combo/attack_combo_6.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/attack_combo/attack_combo_7.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/attack_combo/attack_combo_8.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/attack_combo/attack_combo_9.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/dash/dash_0.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/dash/dash_1.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/dash/dash_2.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/dash/dash_3.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/death/death_0.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/death/death_1.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/death/death_10.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/death/death_11.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/death/death_12.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/death/death_13.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/death/death_14.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/death/death_15.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/death/death_16.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/death/death_17.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/death/death_18.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/death/death_19.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/death/death_2.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/death/death_3.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/death/death_4.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/death/death_5.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/death/death_6.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/death/death_7.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/death/death_8.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/death/death_9.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/fall/fall_0.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/fall/fall_1.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/fall/fall_2.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/fall/fall_3.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/fall/fall_4.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/fall/fall_5.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/hurt/hurt_0.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/hurt/hurt_1.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/hurt/hurt_2.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/hurt/hurt_3.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/idle/idle_0.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/idle/idle_1.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/idle/idle_10.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/idle/idle_11.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/idle/idle_12.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/idle/idle_13.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/idle/idle_14.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/idle/idle_15.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/idle/idle_16.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/idle/idle_17.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/idle/idle_18.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/idle/idle_19.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/idle/idle_2.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/idle/idle_3.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/idle/idle_4.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/idle/idle_5.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/idle/idle_6.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/idle/idle_7.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/idle/idle_8.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/idle/idle_9.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/jump/jump_0.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/jump/jump_1.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/jump/jump_2.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/jump/jump_3.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/jump/jump_4.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/jump/jump_5.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/run/run_0.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/run/run_1.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/run/run_10.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/run/run_11.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/run/run_12.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/run/run_13.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/run/run_14.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/run/run_15.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/run/run_16.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/run/run_17.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/run/run_18.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/run/run_19.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/run/run_2.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/run/run_3.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/run/run_4.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/run/run_5.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/run/run_6.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/run/run_7.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/run/run_8.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/run/run_9.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/turn/turn_0.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/turn/turn_1.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/turn/turn_2.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/turn/turn_3.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/turn/turn_4.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/player_ember_knight/turn/turn_5.png": {
+"w": 120,
+"h": 80,
+"mode": "RGBA"
+},
+"characters/scrapper_hell_hound/attack/attack_0.png": {
+"w": 78,
+"h": 48,
+"mode": "RGBA"
+},
+"characters/scrapper_hell_hound/attack/attack_1.png": {
+"w": 78,
+"h": 48,
+"mode": "RGBA"
+},
+"characters/scrapper_hell_hound/attack/attack_2.png": {
+"w": 78,
+"h": 48,
+"mode": "RGBA"
+},
+"characters/scrapper_hell_hound/attack/attack_3.png": {
+"w": 78,
+"h": 48,
+"mode": "RGBA"
+},
+"characters/scrapper_hell_hound/death/death_0.png": {
+"w": 72,
+"h": 42,
+"mode": "RGBA"
+},
+"characters/scrapper_hell_hound/death/death_1.png": {
+"w": 72,
+"h": 42,
+"mode": "RGBA"
+},
+"characters/scrapper_hell_hound/death/death_2.png": {
+"w": 72,
+"h": 42,
+"mode": "RGBA"
+},
+"characters/scrapper_hell_hound/death/death_3.png": {
+"w": 72,
+"h": 42,
+"mode": "RGBA"
+},
+"characters/scrapper_hell_hound/hurt/hurt_0.png": {
+"w": 64,
+"h": 40,
+"mode": "RGBA"
+},
+"characters/scrapper_hell_hound/hurt/hurt_1.png": {
+"w": 64,
+"h": 40,
+"mode": "RGBA"
+},
+"characters/scrapper_hell_hound/hurt/hurt_2.png": {
+"w": 64,
+"h": 40,
+"mode": "RGBA"
+},
+"characters/scrapper_hell_hound/hurt/hurt_3.png": {
+"w": 64,
+"h": 40,
+"mode": "RGBA"
+},
+"characters/scrapper_hell_hound/idle/idle_0.png": {
+"w": 64,
+"h": 32,
+"mode": "RGBA"
+},
+"characters/scrapper_hell_hound/idle/idle_1.png": {
+"w": 64,
+"h": 32,
+"mode": "RGBA"
+},
+"characters/scrapper_hell_hound/idle/idle_2.png": {
+"w": 64,
+"h": 32,
+"mode": "RGBA"
+},
+"characters/scrapper_hell_hound/idle/idle_3.png": {
+"w": 64,
+"h": 32,
+"mode": "RGBA"
+},
+"characters/scrapper_hell_hound/idle/idle_4.png": {
+"w": 64,
+"h": 32,
+"mode": "RGBA"
+},
+"characters/scrapper_hell_hound/idle/idle_5.png": {
+"w": 64,
+"h": 32,
+"mode": "RGBA"
+},
+"characters/scrapper_hell_hound/jump/jump_0.png": {
+"w": 78,
+"h": 48,
+"mode": "RGBA"
+},
+"characters/scrapper_hell_hound/jump/jump_1.png": {
+"w": 78,
+"h": 48,
+"mode": "RGBA"
+},
+"characters/scrapper_hell_hound/jump/jump_2.png": {
+"w": 78,
+"h": 48,
+"mode": "RGBA"
+},
+"characters/scrapper_hell_hound/jump/jump_3.png": {
+"w": 78,
+"h": 48,
+"mode": "RGBA"
+},
+"characters/scrapper_hell_hound/jump/jump_4.png": {
+"w": 78,
+"h": 48,
+"mode": "RGBA"
+},
+"characters/scrapper_hell_hound/run/run_0.png": {
+"w": 67,
+"h": 32,
+"mode": "RGBA"
+},
+"characters/scrapper_hell_hound/run/run_1.png": {
+"w": 67,
+"h": 32,
+"mode": "RGBA"
+},
+"characters/scrapper_hell_hound/run/run_2.png": {
+"w": 67,
+"h": 32,
+"mode": "RGBA"
+},
+"characters/scrapper_hell_hound/run/run_3.png": {
+"w": 67,
+"h": 32,
+"mode": "RGBA"
+},
+"characters/scrapper_hell_hound/run/run_4.png": {
+"w": 67,
+"h": 32,
+"mode": "RGBA"
+},
+"characters/scrapper_hell_hound/walk/walk_0.png": {
+"w": 64,
+"h": 32,
+"mode": "RGBA"
+},
+"characters/scrapper_hell_hound/walk/walk_1.png": {
+"w": 64,
+"h": 32,
+"mode": "RGBA"
+},
+"characters/scrapper_hell_hound/walk/walk_10.png": {
+"w": 64,
+"h": 32,
+"mode": "RGBA"
+},
+"characters/scrapper_hell_hound/walk/walk_11.png": {
+"w": 64,
+"h": 32,
+"mode": "RGBA"
+},
+"characters/scrapper_hell_hound/walk/walk_2.png": {
+"w": 64,
+"h": 32,
+"mode": "RGBA"
+},
+"characters/scrapper_hell_hound/walk/walk_3.png": {
+"w": 64,
+"h": 32,
+"mode": "RGBA"
+},
+"characters/scrapper_hell_hound/walk/walk_4.png": {
+"w": 64,
+"h": 32,
+"mode": "RGBA"
+},
+"characters/scrapper_hell_hound/walk/walk_5.png": {
+"w": 64,
+"h": 32,
+"mode": "RGBA"
+},
+"characters/scrapper_hell_hound/walk/walk_6.png": {
+"w": 64,
+"h": 32,
+"mode": "RGBA"
+},
+"characters/scrapper_hell_hound/walk/walk_7.png": {
+"w": 64,
+"h": 32,
+"mode": "RGBA"
+},
+"characters/scrapper_hell_hound/walk/walk_8.png": {
+"w": 64,
+"h": 32,
+"mode": "RGBA"
+},
+"characters/scrapper_hell_hound/walk/walk_9.png": {
+"w": 64,
+"h": 32,
+"mode": "RGBA"
+},
+"characters/skeleton/attack/attack_0.png": {
+"w": 44,
+"h": 52,
+"mode": "RGBA"
+},
+"characters/skeleton/attack/attack_1.png": {
+"w": 44,
+"h": 52,
+"mode": "RGBA"
+},
+"characters/skeleton/attack/attack_2.png": {
+"w": 44,
+"h": 52,
+"mode": "RGBA"
+},
+"characters/skeleton/attack/attack_3.png": {
+"w": 44,
+"h": 52,
+"mode": "RGBA"
+},
+"characters/skeleton/death/death_0.png": {
+"w": 44,
+"h": 52,
+"mode": "RGBA"
+},
+"characters/skeleton/death/death_1.png": {
+"w": 44,
+"h": 52,
+"mode": "RGBA"
+},
+"characters/skeleton/death/death_2.png": {
+"w": 44,
+"h": 52,
+"mode": "RGBA"
+},
+"characters/skeleton/death/death_3.png": {
+"w": 44,
+"h": 52,
+"mode": "RGBA"
+},
+"characters/skeleton/hurt/hurt_0.png": {
+"w": 44,
+"h": 52,
+"mode": "RGBA"
+},
+"characters/skeleton/hurt/hurt_1.png": {
+"w": 44,
+"h": 52,
+"mode": "RGBA"
+},
+"characters/skeleton/hurt/hurt_2.png": {
+"w": 44,
+"h": 52,
+"mode": "RGBA"
+},
+"characters/skeleton/hurt/hurt_3.png": {
+"w": 44,
+"h": 52,
+"mode": "RGBA"
+},
+"characters/skeleton/idle/idle_0.png": {
+"w": 44,
+"h": 52,
+"mode": "RGBA"
+},
+"characters/skeleton/idle/idle_1.png": {
+"w": 44,
+"h": 52,
+"mode": "RGBA"
+},
+"characters/skeleton/idle/idle_2.png": {
+"w": 44,
+"h": 52,
+"mode": "RGBA"
+},
+"characters/skeleton/idle/idle_3.png": {
+"w": 44,
+"h": 52,
+"mode": "RGBA"
+},
+"characters/skeleton/rise/rise_0.png": {
+"w": 44,
+"h": 52,
+"mode": "RGBA"
+},
+"characters/skeleton/rise/rise_1.png": {
+"w": 44,
+"h": 52,
+"mode": "RGBA"
+},
+"characters/skeleton/rise/rise_2.png": {
+"w": 44,
+"h": 52,
+"mode": "RGBA"
+},
+"characters/skeleton/rise/rise_3.png": {
+"w": 44,
+"h": 52,
+"mode": "RGBA"
+},
+"characters/skeleton/rise/rise_4.png": {
+"w": 44,
+"h": 52,
+"mode": "RGBA"
+},
+"characters/skeleton/rise/rise_5.png": {
+"w": 44,
+"h": 52,
+"mode": "RGBA"
+},
+"characters/skeleton/walk/walk_0.png": {
+"w": 44,
+"h": 52,
+"mode": "RGBA"
+},
+"characters/skeleton/walk/walk_1.png": {
+"w": 44,
+"h": 52,
+"mode": "RGBA"
+},
+"characters/skeleton/walk/walk_2.png": {
+"w": 44,
+"h": 52,
+"mode": "RGBA"
+},
+"characters/skeleton/walk/walk_3.png": {
+"w": 44,
+"h": 52,
+"mode": "RGBA"
+},
+"characters/skeleton/walk/walk_4.png": {
+"w": 44,
+"h": 52,
+"mode": "RGBA"
+},
+"characters/skeleton/walk/walk_5.png": {
+"w": 44,
+"h": 52,
+"mode": "RGBA"
+},
+"characters/skeleton/walk/walk_6.png": {
+"w": 44,
+"h": 52,
+"mode": "RGBA"
+},
+"characters/skeleton/walk/walk_7.png": {
+"w": 44,
+"h": 52,
+"mode": "RGBA"
+},
+"characters/spitter_hell_beast/attack/attack_0.png": {
+"w": 64,
+"h": 64,
+"mode": "RGBA"
+},
+"characters/spitter_hell_beast/attack/attack_1.png": {
+"w": 64,
+"h": 64,
+"mode": "RGBA"
+},
+"characters/spitter_hell_beast/attack/attack_2.png": {
+"w": 64,
+"h": 64,
+"mode": "RGBA"
+},
+"characters/spitter_hell_beast/attack/attack_3.png": {
+"w": 64,
+"h": 64,
+"mode": "RGBA"
+},
+"characters/spitter_hell_beast/death/death_0.png": {
+"w": 74,
+"h": 160,
+"mode": "RGBA"
+},
+"characters/spitter_hell_beast/death/death_1.png": {
+"w": 74,
+"h": 160,
+"mode": "RGBA"
+},
+"characters/spitter_hell_beast/death/death_2.png": {
+"w": 74,
+"h": 160,
+"mode": "RGBA"
+},
+"characters/spitter_hell_beast/death/death_3.png": {
+"w": 74,
+"h": 160,
+"mode": "RGBA"
+},
+"characters/spitter_hell_beast/death/death_4.png": {
+"w": 74,
+"h": 160,
+"mode": "RGBA"
+},
+"characters/spitter_hell_beast/death/death_5.png": {
+"w": 74,
+"h": 160,
+"mode": "RGBA"
+},
+"characters/spitter_hell_beast/hurt/hurt_0.png": {
+"w": 66,
+"h": 67,
+"mode": "RGBA"
+},
+"characters/spitter_hell_beast/hurt/hurt_1.png": {
+"w": 66,
+"h": 67,
+"mode": "RGBA"
+},
+"characters/spitter_hell_beast/hurt/hurt_2.png": {
+"w": 66,
+"h": 67,
+"mode": "RGBA"
+},
+"characters/spitter_hell_beast/hurt/hurt_3.png": {
+"w": 66,
+"h": 67,
+"mode": "RGBA"
+},
+"characters/spitter_hell_beast/idle/idle_0.png": {
+"w": 66,
+"h": 67,
+"mode": "RGBA"
+},
+"characters/spitter_hell_beast/idle/idle_1.png": {
+"w": 66,
+"h": 67,
+"mode": "RGBA"
+},
+"characters/spitter_hell_beast/idle/idle_2.png": {
+"w": 66,
+"h": 67,
+"mode": "RGBA"
+},
+"characters/spitter_hell_beast/idle/idle_3.png": {
+"w": 66,
+"h": 67,
+"mode": "RGBA"
+},
+"characters/spitter_hell_beast/idle/idle_4.png": {
+"w": 66,
+"h": 67,
+"mode": "RGBA"
+},
+"characters/spitter_hell_beast/projectile/projectile_0.png": {
+"w": 19,
+"h": 16,
+"mode": "RGBA"
+},
+"characters/spitter_hell_beast/projectile/projectile_1.png": {
+"w": 19,
+"h": 16,
+"mode": "RGBA"
+},
+"characters/spitter_hell_beast/projectile/projectile_2.png": {
+"w": 19,
+"h": 16,
+"mode": "RGBA"
+},
+"characters/spitter_hell_beast/walk/walk_0.png": {
+"w": 66,
+"h": 67,
+"mode": "RGBA"
+},
+"characters/spitter_hell_beast/walk/walk_1.png": {
+"w": 66,
+"h": 67,
+"mode": "RGBA"
+},
+"characters/spitter_hell_beast/walk/walk_2.png": {
+"w": 66,
+"h": 67,
+"mode": "RGBA"
+},
+"characters/spitter_hell_beast/walk/walk_3.png": {
+"w": 66,
+"h": 67,
+"mode": "RGBA"
+},
+"env/bg_altar_cut.png": {
+"w": 128,
+"h": 192,
+"mode": "RGBA"
+},
+"env/bg_wall_torch_cut.png": {
+"w": 64,
+"h": 192,
+"mode": "RGBA"
+},
+"env/door_arch.png": {
+"w": 32,
+"h": 64,
+"mode": "RGBA"
+},
+"env/ember_nest.png": {
+"w": 48,
+"h": 36,
+"mode": "RGBA"
+},
+"env/ember_nest_coals.png": {
+"w": 48,
+"h": 36,
+"mode": "RGBA"
+},
+"env/fireball_1.png": {
+"w": 26,
+"h": 26,
+"mode": "RGBA"
+},
+"env/float_left.png": {
+"w": 16,
+"h": 14,
+"mode": "RGBA"
+},
+"env/float_mid_a.png": {
+"w": 16,
+"h": 14,
+"mode": "RGBA"
+},
+"env/float_mid_b.png": {
+"w": 16,
+"h": 13,
+"mode": "RGBA"
+},
+"env/float_mid_c.png": {
+"w": 16,
+"h": 14,
+"mode": "RGBA"
+},
+"env/float_mid_d.png": {
+"w": 16,
+"h": 14,
+"mode": "RGBA"
+},
+"env/float_right.png": {
+"w": 16,
+"h": 14,
+"mode": "RGBA"
+},
+"env/float_small.png": {
+"w": 32,
+"h": 14,
+"mode": "RGBA"
+},
+"env/gh_bones.png": {
+"w": 31,
+"h": 11,
+"mode": "RGBA"
+},
+"env/gh_furnace.png": {
+"w": 32,
+"h": 96,
+"mode": "RGBA"
+},
+"env/gh_rock_pile.png": {
+"w": 31,
+"h": 40,
+"mode": "RGBA"
+},
+"env/gh_skull_arch.png": {
+"w": 32,
+"h": 47,
+"mode": "RGBA"
+},
+"env/glow_soft.png": {
+"w": 48,
+"h": 48,
+"mode": "RGBA"
+},
+"env/iron_fill.png": {
+"w": 16,
+"h": 16,
+"mode": "RGBA"
+},
+"env/iron_fill_b.png": {
+"w": 16,
+"h": 16,
+"mode": "RGBA"
+},
+"env/iron_float_left.png": {
+"w": 16,
+"h": 14,
+"mode": "RGBA"
+},
+"env/iron_float_mid_a.png": {
+"w": 16,
+"h": 14,
+"mode": "RGBA"
+},
+"env/iron_float_mid_b.png": {
+"w": 16,
+"h": 13,
+"mode": "RGBA"
+},
+"env/iron_float_mid_c.png": {
+"w": 16,
+"h": 14,
+"mode": "RGBA"
+},
+"env/iron_float_mid_d.png": {
+"w": 16,
+"h": 14,
+"mode": "RGBA"
+},
+"env/iron_float_right.png": {
+"w": 16,
+"h": 14,
+"mode": "RGBA"
+},
+"env/iron_float_small.png": {
+"w": 32,
+"h": 14,
+"mode": "RGBA"
+},
+"env/iron_slab_a.png": {
+"w": 48,
+"h": 48,
+"mode": "RGBA"
+},
+"env/iron_slab_b.png": {
+"w": 48,
+"h": 48,
+"mode": "RGBA"
+},
+"env/iron_slab_c.png": {
+"w": 48,
+"h": 48,
+"mode": "RGBA"
+},
+"env/moss_door.png": {
+"w": 48,
+"h": 64,
+"mode": "RGBA"
+},
+"env/plate_stone.png": {
+"w": 32,
+"h": 10,
+"mode": "RGBA"
+},
+"env/rubble_a.png": {
+"w": 27,
+"h": 39,
+"mode": "RGBA"
+},
+"env/rubble_b.png": {
+"w": 27,
+"h": 40,
+"mode": "RGBA"
+},
+"env/rubble_c.png": {
+"w": 27,
+"h": 33,
+"mode": "RGBA"
+},
+"env/rust_core.png": {
+"w": 12,
+"h": 12,
+"mode": "RGBA"
+},
+"env/slab_a.png": {
+"w": 48,
+"h": 48,
+"mode": "RGBA"
+},
+"env/slab_b.png": {
+"w": 48,
+"h": 48,
+"mode": "RGBA"
+},
+"env/slab_c.png": {
+"w": 48,
+"h": 48,
+"mode": "RGBA"
+},
+"env/socket_altar.png": {
+"w": 32,
+"h": 48,
+"mode": "RGBA"
+},
+"env/statue_keeper.png": {
+"w": 63,
+"h": 75,
+"mode": "RGBA"
+},
+"env/tile_fill_deep.png": {
+"w": 16,
+"h": 16,
+"mode": "RGBA"
+},
+"env/tile_fill_edge_l.png": {
+"w": 16,
+"h": 16,
+"mode": "RGBA"
+},
+"env/tile_fill_edge_r.png": {
+"w": 16,
+"h": 16,
+"mode": "RGBA"
+},
+"env/tile_fill_fade_a.png": {
+"w": 16,
+"h": 16,
+"mode": "RGBA"
+},
+"env/tile_fill_fade_b.png": {
+"w": 16,
+"h": 16,
+"mode": "RGBA"
+},
+"env/tile_fill_plain.png": {
+"w": 16,
+"h": 16,
+"mode": "RGBA"
+},
+"env/tile_fill_plain_b.png": {
+"w": 16,
+"h": 16,
+"mode": "RGBA"
+},
+"env/tile_fill_skull.png": {
+"w": 16,
+"h": 16,
+"mode": "RGBA"
+},
+"env/tile_top_a.png": {
+"w": 16,
+"h": 16,
+"mode": "RGBA"
+},
+"env/tile_top_b.png": {
+"w": 16,
+"h": 16,
+"mode": "RGBA"
+},
+"env/tile_top_left.png": {
+"w": 16,
+"h": 16,
+"mode": "RGBA"
+},
+"env/tile_top_right.png": {
+"w": 16,
+"h": 16,
+"mode": "RGBA"
+},
+"env/toxin_scum.png": {
+"w": 16,
+"h": 5,
+"mode": "RGBA"
+},
+"env/toxin_scum_b.png": {
+"w": 16,
+"h": 5,
+"mode": "RGBA"
+},
+"env/toxin_sludge.png": {
+"w": 16,
+"h": 16,
+"mode": "RGBA"
+},
+"env/local/gate_industrial.png": {
+"w": 160,
+"h": 160,
+"mode": "RGBA"
+},
+"env/normalized/props/waymark_sign.png": {
+"w": 35,
+"h": 35,
+"mode": "RGBA"
+},
+"env/authored/beam.png": {
+"w": 64,
+"h": 48,
+"mode": "RGBA"
+},
+"env/authored/bone_slag.png": {
+"w": 64,
+"h": 48,
+"mode": "RGBA"
+},
+"env/authored/branch01_deep_mist.png": {
+"w": 640,
+"h": 360,
+"mode": "RGBA"
+},
+"env/authored/branch01_far.png": {
+"w": 640,
+"h": 360,
+"mode": "RGBA"
+},
+"env/authored/branch01_fg.png": {
+"w": 640,
+"h": 360,
+"mode": "RGBA"
+},
+"env/authored/branch01_mid.png": {
+"w": 640,
+"h": 360,
+"mode": "RGBA"
+},
+"env/authored/branch01_mid_mist.png": {
+"w": 640,
+"h": 360,
+"mode": "RGBA"
+},
+"env/authored/branch01_near_bg.png": {
+"w": 640,
+"h": 360,
+"mode": "RGBA"
+},
+"env/authored/branch01_sky.png": {
+"w": 640,
+"h": 360,
+"mode": "RGBA"
+},
+"env/authored/bush_ash.png": {
+"w": 64,
+"h": 48,
+"mode": "RGBA"
+},
+"env/authored/chain.png": {
+"w": 64,
+"h": 48,
+"mode": "RGBA"
+},
+"env/authored/coffin_rack.png": {
+"w": 88,
+"h": 64,
+"mode": "RGBA"
+},
+"env/authored/control_stand.png": {
+"w": 64,
+"h": 48,
+"mode": "RGBA"
+},
+"env/authored/drain_pump.png": {
+"w": 64,
+"h": 56,
+"mode": "RGBA"
+},
+"env/authored/factory_deep_mist.png": {
+"w": 640,
+"h": 360,
+"mode": "RGBA"
+},
+"env/authored/factory_far.png": {
+"w": 640,
+"h": 360,
+"mode": "RGBA"
+},
+"env/authored/factory_fg.png": {
+"w": 640,
+"h": 360,
+"mode": "RGBA"
+},
+"env/authored/factory_mid.png": {
+"w": 640,
+"h": 360,
+"mode": "RGBA"
+},
+"env/authored/factory_mid_mist.png": {
+"w": 640,
+"h": 360,
+"mode": "RGBA"
+},
+"env/authored/factory_near_bg.png": {
+"w": 640,
+"h": 360,
+"mode": "RGBA"
+},
+"env/authored/factory_sky.png": {
+"w": 640,
+"h": 360,
+"mode": "RGBA"
+},
+"env/authored/fence.png": {
+"w": 64,
+"h": 48,
+"mode": "RGBA"
+},
+"env/authored/grave_marker.png": {
+"w": 32,
+"h": 48,
+"mode": "RGBA"
+},
+"env/authored/iron_arch.png": {
+"w": 80,
+"h": 96,
+"mode": "RGBA"
+},
+"env/authored/iron_fill.png": {
+"w": 16,
+"h": 16,
+"mode": "RGBA"
+},
+"env/authored/iron_fill_b.png": {
+"w": 16,
+"h": 16,
+"mode": "RGBA"
+},
+"env/authored/iron_float_left.png": {
+"w": 16,
+"h": 14,
+"mode": "RGBA"
+},
+"env/authored/iron_float_mid_a.png": {
+"w": 16,
+"h": 14,
+"mode": "RGBA"
+},
+"env/authored/iron_float_mid_b.png": {
+"w": 16,
+"h": 14,
+"mode": "RGBA"
+},
+"env/authored/iron_float_mid_c.png": {
+"w": 16,
+"h": 14,
+"mode": "RGBA"
+},
+"env/authored/iron_float_mid_d.png": {
+"w": 16,
+"h": 14,
+"mode": "RGBA"
+},
+"env/authored/iron_float_right.png": {
+"w": 16,
+"h": 14,
+"mode": "RGBA"
+},
+"env/authored/iron_slab_a.png": {
+"w": 48,
+"h": 48,
+"mode": "RGBA"
+},
+"env/authored/iron_slab_b.png": {
+"w": 48,
+"h": 48,
+"mode": "RGBA"
+},
+"env/authored/iron_slab_c.png": {
+"w": 48,
+"h": 48,
+"mode": "RGBA"
+},
+"env/authored/keeper_reliquary.png": {
+"w": 64,
+"h": 96,
+"mode": "RGBA"
+},
+"env/authored/metal_panel.png": {
+"w": 64,
+"h": 48,
+"mode": "RGBA"
+},
+"env/authored/ore_cart.png": {
+"w": 64,
+"h": 48,
+"mode": "RGBA"
+},
+"env/authored/pipe_run.png": {
+"w": 64,
+"h": 48,
+"mode": "RGBA"
+},
+"env/authored/press_machine.png": {
+"w": 128,
+"h": 160,
+"mode": "RGBA"
+},
+"env/authored/rubble.png": {
+"w": 64,
+"h": 48,
+"mode": "RGBA"
+},
+"env/authored/smelter.png": {
+"w": 128,
+"h": 128,
+"mode": "RGBA"
+},
+"env/authored/warning_plate.png": {
+"w": 64,
+"h": 48,
+"mode": "RGBA"
+},
+"fx/connected_flame.png": {
+"w": 512,
+"h": 40,
+"mode": "RGBA"
+},
+"fx/shrine_flame.png": {
+"w": 128,
+"h": 24,
+"mode": "RGBA"
+},
+"player/greatsword_back.png": {
+"w": 62,
+"h": 52,
+"mode": "RGBA"
+},
+"player/greatsword_planted.png": {
+"w": 34,
+"h": 70,
+"mode": "RGBA"
+},
+"title/beam.png": {
+"w": 252,
+"h": 330,
+"mode": "RGBA"
+},
+"title/brazier_furnace.png": {
+"w": 32,
+"h": 96,
+"mode": "RGBA"
+},
+"title/bridge.png": {
+"w": 352,
+"h": 76,
+"mode": "RGBA"
+},
+"title/bridge_front.png": {
+"w": 352,
+"h": 76,
+"mode": "RGBA"
+},
+"title/crucible_tilt.png": {
+"w": 200,
+"h": 40,
+"mode": "RGBA"
+},
+"title/far_walkway.png": {
+"w": 384,
+"h": 34,
+"mode": "RGBA"
+},
+"title/forge_mouth.png": {
+"w": 960,
+"h": 66,
+"mode": "RGBA"
+},
+"title/gear_axle.png": {
+"w": 64,
+"h": 64,
+"mode": "RGBA"
+},
+"title/gear_big.png": {
+"w": 1120,
+"h": 560,
+"mode": "RGBA"
+},
+"title/gear_mid.png": {
+"w": 736,
+"h": 368,
+"mode": "RGBA"
+},
+"title/gear_small.png": {
+"w": 360,
+"h": 240,
+"mode": "RGBA"
+},
+"title/hall_far.png": {
+"w": 704,
+"h": 368,
+"mode": "RGBA"
+},
+"title/hall_far_depth.png": {
+"w": 704,
+"h": 368,
+"mode": "RGBA"
+},
+"title/hall_far_sky.png": {
+"w": 704,
+"h": 368,
+"mode": "RGBA"
+},
+"title/hall_far_spires.png": {
+"w": 704,
+"h": 368,
+"mode": "RGBA"
+},
+"title/hall_far_truss.png": {
+"w": 704,
+"h": 368,
+"mode": "RGBA"
+},
+"title/hall_mid.png": {
+"w": 704,
+"h": 368,
+"mode": "RGBA"
+},
+"title/hammer_arm.png": {
+"w": 22,
+"h": 7,
+"mode": "P"
+},
+"title/hammer_body.png": {
+"w": 44,
+"h": 56,
+"mode": "RGBA"
+},
+"title/hammer_head.png": {
+"w": 18,
+"h": 14,
+"mode": "P"
+},
+"title/lantern.png": {
+"w": 24,
+"h": 17,
+"mode": "RGBA"
+},
+"title/mass_left.png": {
+"w": 256,
+"h": 376,
+"mode": "RGBA"
+},
+"title/mass_right.png": {
+"w": 256,
+"h": 376,
+"mode": "RGBA"
+},
+"title/pit_river.png": {
+"w": 704,
+"h": 40,
+"mode": "RGBA"
+},
+"title/river_current.png": {
+"w": 704,
+"h": 40,
+"mode": "RGBA"
+},
+"title/roof.png": {
+"w": 704,
+"h": 132,
+"mode": "RGBA"
+},
+"title/station_bay.png": {
+"w": 18,
+"h": 6,
+"mode": "RGBA"
+},
+"title/station_gauge.png": {
+"w": 10,
+"h": 10,
+"mode": "RGBA"
+},
+"title/station_gear.png": {
+"w": 240,
+"h": 60,
+"mode": "RGBA"
+},
+"title/station_manual.png": {
+"w": 16,
+"h": 16,
+"mode": "RGBA"
+},
+"title/station_mount.png": {
+"w": 20,
+"h": 20,
+"mode": "RGBA"
+},
+"title/station_nameplate.png": {
+"w": 36,
+"h": 10,
+"mode": "RGBA"
+},
+"title/station_valve.png": {
+"w": 240,
+"h": 60,
+"mode": "RGBA"
+},
+"title/steam.png": {
+"w": 168,
+"h": 28,
+"mode": "RGBA"
+},
+"title/sword_blade.png": {
+"w": 16,
+"h": 64,
+"mode": "RGBA"
+},
+"title/title_chain.png": {
+"w": 8,
+"h": 32,
+"mode": "RGBA"
+},
+"title/title_signboard.png": {
+"w": 394,
+"h": 85,
+"mode": "RGBA"
+},
+"title/vignette.png": {
+"w": 640,
+"h": 360,
+"mode": "RGBA"
+},
+"ui/band_edge.png": {
+"w": 28,
+"h": 30,
+"mode": "RGBA"
+},
+"ui/banner.png": {
+"w": 48,
+"h": 42,
+"mode": "RGBA"
+},
+"ui/bar_track.png": {
+"w": 16,
+"h": 16,
+"mode": "RGBA"
+},
+"ui/btn_disabled.png": {
+"w": 20,
+"h": 20,
+"mode": "RGBA"
+},
+"ui/btn_hover.png": {
+"w": 20,
+"h": 20,
+"mode": "RGBA"
+},
+"ui/btn_normal.png": {
+"w": 20,
+"h": 20,
+"mode": "RGBA"
+},
+"ui/btn_pressed.png": {
+"w": 20,
+"h": 20,
+"mode": "RGBA"
+},
+"ui/corner_bracket.png": {
+"w": 40,
+"h": 40,
+"mode": "RGBA"
+},
+"ui/cr_bay.png": {
+"w": 40,
+"h": 40,
+"mode": "RGBA"
+},
+"ui/cr_brass_plaque.png": {
+"w": 40,
+"h": 24,
+"mode": "RGBA"
+},
+"ui/cr_breaker_active.png": {
+"w": 36,
+"h": 36,
+"mode": "RGBA"
+},
+"ui/cr_breaker_idle.png": {
+"w": 36,
+"h": 36,
+"mode": "RGBA"
+},
+"ui/cr_chassis.png": {
+"w": 48,
+"h": 48,
+"mode": "RGBA"
+},
+"ui/cr_crt_frame.png": {
+"w": 48,
+"h": 48,
+"mode": "RGBA"
+},
+"ui/cr_diorama_frame.png": {
+"w": 40,
+"h": 32,
+"mode": "RGBA"
+},
+"ui/cr_keycap.png": {
+"w": 36,
+"h": 24,
+"mode": "RGBA"
+},
+"ui/cr_keycap_lit.png": {
+"w": 36,
+"h": 24,
+"mode": "RGBA"
+},
+"ui/cr_nixie_well.png": {
+"w": 36,
+"h": 24,
+"mode": "RGBA"
+},
+"ui/cr_paper_tape.png": {
+"w": 40,
+"h": 24,
+"mode": "RGBA"
+},
+"ui/cr_rack_unit.png": {
+"w": 40,
+"h": 28,
+"mode": "RGBA"
+},
+"ui/cr_rack_unit_lit.png": {
+"w": 40,
+"h": 28,
+"mode": "RGBA"
+},
+"ui/cursor_spike.png": {
+"w": 18,
+"h": 28,
+"mode": "RGBA"
+},
+"ui/divider.png": {
+"w": 192,
+"h": 14,
+"mode": "RGBA"
+},
+"ui/ember_motes.png": {
+"w": 48,
+"h": 6,
+"mode": "RGBA"
+},
+"ui/forge_tablet.png": {
+"w": 64,
+"h": 64,
+"mode": "RGBA"
+},
+"ui/hud_backing.png": {
+"w": 40,
+"h": 32,
+"mode": "RGBA"
+},
+"ui/panel_hud.png": {
+"w": 20,
+"h": 20,
+"mode": "RGBA"
+},
+"ui/panel_ornate.png": {
+"w": 40,
+"h": 40,
+"mode": "RGBA"
+},
+"ui/title_logo.png": {
+"w": 726,
+"h": 110,
+"mode": "RGBA"
+}
+}
+}

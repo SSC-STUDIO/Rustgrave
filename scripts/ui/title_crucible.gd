@@ -15,19 +15,19 @@ signal splashed(at: Vector2)
 
 enum Phase { LOAD, TO_POUR, TILT, POUR, UNTILT, TO_LOAD }
 
-const RAIL_Y := 60.0
-const RAIL_X0 := 96.0
+const RAIL_Y := 155.0
+const RAIL_X0 := 202.0
 const RAIL_X1 := 604.0
 ## 装料位在右侧塔后面（x>550 被 MassRight 挡住）。
 const LOAD_X := 572.0
-## 倒铁水的位置：骑士右侧（x≈326）、两盏吊灯之间，铁水柱从屋架一直落到熔河。
-const POUR_X := 352.0
+## 倒铁水的位置：主桁梁下方的中央天窗槽（左火盆 272 与骑士 326 之间的明河缺口）。
+const POUR_X := 296.0
 const RIVER_Y := 336.0
-const PIVOT_Y := 77.0
-const STREAM_Y0 := PIVOT_Y + 7.0
+const PIVOT_Y := 171.0
+const STREAM_Y0 := PIVOT_Y + 12.0
 const STREAM_SPEED := 420.0
 const SPLASH_EVERY := 0.55
-## 烘焙的坩埚姿态帧（tools/gen_title_props.py）：5 帧、每帧 40px，吊点在帧内的 (20, 16)。
+## 烘焙的坩埚姿态帧（5 帧、每帧 40px，吊点在帧内的 (20, 16)）。
 const CUP_FRAMES := 5
 const CUP_FRAME := 40
 const CUP_PIVOT := Vector2(20.0, 16.0)
@@ -39,9 +39,9 @@ const T_UNTILT := 1.0
 const T_TO_LOAD := 8.0
 ## 开屏就停在倒铁水的位置：铁水柱正在落下，几秒内就能看见落点和火星。
 const START_AT := 0.0
-## 坩埚口朝上时的四个角（相对吊点）与铁水面；倾转时绕吊点转（整数化后画多边形）。
-const CUP: Array[Vector2] = [Vector2(-11.0, -2.0), Vector2(11.0, -2.0), Vector2(8.0, 16.0), Vector2(-8.0, 16.0)]
-const SURFACE: Array[Vector2] = [Vector2(-9.0, 0.0), Vector2(9.0, 0.0), Vector2(7.0, 5.0), Vector2(-7.0, 5.0)]
+## 坩埚口朝上时的四个角（相对吊点）与铁水面；倾转时顺时针绕吊点转 90°。
+const CUP: Array[Vector2] = [Vector2(-9.8, -8.5), Vector2(9.2, -8.5), Vector2(7.6, 8.8), Vector2(-7.6, 8.8)]
+const SURFACE: Array[Vector2] = [Vector2(-7.5, -7.0), Vector2(8.0, -7.0), Vector2(6.5, -2.5), Vector2(-6.5, -2.5)]
 
 var _phase: int = Phase.POUR
 var _pt := START_AT
@@ -61,7 +61,7 @@ var _cup_tex: Texture2D
 
 
 func _setup() -> void:
-	_cup_tex = load("res://assets/title/crucible_tilt.png") as Texture2D
+	_cup_tex = DensityTextures.load_texture("res://assets/title/crucible_tilt.png")
 	# 第一眼就是倾倒：坩埚已经翻过来，铁水柱从口沿往下长。不在这里发 poured，
 	# 落到河面的那一帧才发，世界那边才会溅火星、让炉光闪一下。
 	_phase = Phase.POUR
@@ -191,15 +191,15 @@ func impact_point() -> Vector2:
 	return Vector2(IMPACT_X, RIVER_Y)
 
 
-## 倾倒时的口沿：坩埚绕吊点转了 90°，铁水从口沿出去，不是从吊点笔直掉下来。
-const LIP_LOCAL := Vector2(5.0, 15.0)
+## 倾倒时的口沿：坩埚绕吊点顺时针转 90°（0→+90°），铁水从右侧倾嘴倾出。
+const LIP_LOCAL := Vector2(12.5, -9.5)
 ## 中段只轻轻鼓一点：上一版弧太鼓，整根铁水读成一条斜着飘的亮线（用户反馈）。
 const ARC_BULGE := 6.0
 
 
 func lip_point() -> Vector2:
 	var pivot := Vector2(POUR_X, PIVOT_Y)
-	return (LIP_LOCAL.rotated(-PI * 0.5) + pivot).round()
+	return LIP_LOCAL.rotated(PI * 0.5) + pivot
 
 
 ## u = 0 在口沿，u = 1 在河面。先往外送出去，再加速落下，中段鼓出一道弧。
@@ -208,7 +208,7 @@ func stream_point(u: float) -> Vector2:
 	var lip := lip_point()
 	var hit := impact_point()
 	var bulge := sin(k * PI) * ARC_BULGE
-	return Vector2(roundf(lerpf(lip.x, hit.x, k) + bulge), roundf(lerpf(lip.y, hit.y, k * k)))
+	return Vector2(lerpf(lip.x, hit.x, k) + bulge, lerpf(lip.y, hit.y, k * k))
 
 
 ## 当前看得见的那一段铁水（测试读形状）。没有铁水时是空的。
@@ -236,16 +236,16 @@ func _moving() -> bool:
 
 ## 行走时吊着的坩埚在链上轻轻晃 ±1px。
 func _swing() -> float:
-	return roundf(sin(_t * 1.3)) if _moving() and speed() > 0.0 else 0.0
+	return sin(_t * 1.3) if _moving() and speed() > 0.0 else 0.0
 
 
 func _cup_points(pad: float, source: Array[Vector2]) -> PackedVector2Array:
 	var out := PackedVector2Array()
-	var pivot := Vector2(roundf(_x) + _swing(), PIVOT_Y)
-	var angle := -_tilt * (PI * 0.5)
+	var pivot := Vector2(_x + _swing(), PIVOT_Y)
+	var angle := _tilt * (PI * 0.5)
 	for p in source:
 		var q := Vector2(p.x + signf(p.x) * pad, p.y + (pad if p.y > 1.0 else -pad))
-		out.append((q.rotated(angle) + pivot).round())
+		out.append(q.rotated(angle) + pivot)
 	return out
 
 
@@ -257,24 +257,37 @@ func _draw() -> void:
 	while tie < RAIL_X1:
 		draw_rect(Rect2(tie, RAIL_Y - 4.0, 2.0, 3.0), IRON_DARK)
 		tie += 44.0
-	var x := roundf(_x)
+	var x := _x
 	# 小车
 	draw_rect(Rect2(x - 6.0, RAIL_Y - 3.0, 12.0, 7.0), OUTLINE)
 	draw_rect(Rect2(x - 5.0, RAIL_Y - 2.0, 10.0, 5.0), IRON)
 	draw_rect(Rect2(x - 5.0, RAIL_Y - 2.0, 10.0, 1.0), IRON_LIGHT)
-	# 吊链：一环一环往下（整数像素，错开半格）
+	# 吊链
 	var cx := x + _swing()
 	for i in 4:
 		draw_rect(Rect2(cx - 1.0 + float(i % 2), RAIL_Y + 4.0 + 3.0 * float(i), 2.0, 2.0), IRON_LIGHT)
-	# 坩埚铁体：烘焙的五帧倾转姿态（tools/gen_title_props.py），按倾角取最近一帧，不旋转贴图。
 	if _cup_tex != null:
 		var frame := clampi(roundi(_tilt * float(CUP_FRAMES - 1)), 0, CUP_FRAMES - 1)
-		var origin := Vector2(roundf(_x) + _swing(), PIVOT_Y) - CUP_PIVOT
+		var origin := Vector2(_x + _swing(), PIVOT_Y) - CUP_PIVOT
 		draw_texture_rect_region(_cup_tex, Rect2(origin, Vector2(CUP_FRAME, CUP_FRAME)),
 				Rect2(float(frame * CUP_FRAME), 0.0, CUP_FRAME, CUP_FRAME))
 	var hot := _pouring_enabled and heat01() > 0.1
-	draw_colored_polygon(_cup_points(0.0, SURFACE), em(HOT) if hot else Color(0.30, 0.11, 0.09))
+	var pts := _cup_points(0.0, SURFACE)
+	var center := (pts[0] + pts[1] + pts[2] + pts[3]) * 0.25
+	if hot:
+		FxParticles.draw_glow(self, center, 18.0, _em_hot(Color(HOT.r, HOT.g * 0.72, HOT.b, 0.42)))
+		FxParticles.draw_glow(self, (pts[0] + pts[1]) * 0.5, 10.0, _em_hot(Color(HOT_CORE.r, HOT_CORE.g, HOT_CORE.b, 0.80)))
+	else:
+		draw_colored_polygon(pts, Color(0.18, 0.08, 0.07, 0.85))
 	_draw_stream()
+
+
+## 铁水是画面主光：颜色要饱和、只让核心轻轻过 bloom。基类 em() 为抵消 CanvasModulate
+## 会把 G/B 放大得比 R 更多（冷厅 lift≈(1.43,1.49,1.33)），铁水会被推成一根白条、
+## 整根柱子都在 bloom 里散开。这里对 lift 做上限、且 G/B 上限更低，保住橙金色。
+func _em_hot(color: Color) -> Color:
+	var m := Color(minf(lift.r, 1.22), minf(lift.g, 1.06), minf(lift.b, 0.90), 1.0)
+	return Color(color.r * m.r, color.g * m.g, color.b * m.b, color.a)
 
 
 ## 白热 → 余烬 → 暗红，越靠近河面越冷、越细。
@@ -288,25 +301,28 @@ func _metal(u: float) -> Color:
 	else:
 		col = HOT_DEEP.lerp(Color(0.42, 0.08, 0.04), (k - 0.62) / 0.38)
 	# 穿过近景桥带时压暗，铁水留在厅的深处，不切断骑士。
-	return em(col)
+	return _em_hot(col)
 
 
 func _stream_depth(y: float) -> float:
-	if y > 228.0 and y < 286.0:
-		return 0.32
+	# 远景栈桥（y≈224..236）与近景主桥实体（y≈256..292）遮挡铁水柱，避免穿模亮线。
+	if y > 224.0 and y < 236.0:
+		return 0.18
+	if y > 256.0 and y < 292.0:
+		return 0.14
 	return 1.0
 
 
-## 铁水是一道**粘稠的铁柱**，不是一根亮线：
-##   暗红结壳外缘 → 橙红铁体（宽 3px 左右、随流缓慢起伏）→ 白热芯；
-##   每隔十几像素鼓出一颗「铁珠」（结壳 + 亮芯），远看是一串往下坠的稠液；
-##   柱身有很慢的横向摆动，越靠近河面越细、越冷。
+## 铁水是一道**粘稠的铁柱**，色温随炉温（heat）真实变化：
+##   冷炉（cold）仅留暗红冷却残流；旺炉（act2..act4 / keep）为耀眼白热熔铁瀑布并带炽热蒸气与火星冠。
 func _draw_stream() -> void:
 	if _stream_bot <= _stream_top:
 		return
 	var pts := stream_polyline(-1)
 	if pts.size() < 2:
 		return
+	var h := clampf((heat - 0.10) / 0.55, 0.0, 1.35)
+	var temp := clampf(0.18 + h * 0.95, 0.16, 1.35)
 	var n_segs := pts.size() - 1
 	for i in n_segs:
 		var p0 := pts[i]
@@ -314,60 +330,61 @@ func _draw_stream() -> void:
 		var mid_y := (p0.y + p1.y) * 0.5
 		var depth := _stream_depth(mid_y)
 		var k := clampf(float(i) / float(n_segs), 0.0, 1.0)
-		# 粘稠：柱身缓慢左右摆，粗细随高度起伏，越往河面越细。
-		var wob := roundf(sin(p0.y * 0.045 + _t * 1.4) * 0.9)
-		var width := (3.4 - 1.0 * k) + 0.8 * sin(p0.y * 0.11 - _t * 2.2)
-		width = clampf(width, 2.0, 4.6)
+		var wob := sin(p0.y * 0.045 + _t * 1.6) * 0.9
+		var width := (3.6 - 1.0 * k) + 0.85 * sin(p0.y * 0.11 - _t * 2.5)
+		width = clampf(width, 2.0, 4.8) * (0.78 + 0.25 * minf(temp, 1.0))
 		var a := Vector2(p0.x + wob, p0.y)
 		var b := Vector2(p1.x + wob, p1.y)
-		var crust := em(Color(HOT_DEEP.r * 0.7, HOT_DEEP.g * 0.7, HOT_DEEP.b * 0.7, 0.55 * depth))
-		var body := em(HOT)
-		body.a *= depth
-		var core := em(HOT_CORE)
-		core.a *= depth
-		draw_line(a, b, crust, width + 2.0)
-		draw_line(a, b, body, width)
-		draw_line(a, b, core, 1.0)
-		# 铁珠：粘稠液体往下坠时鼓出的节，结壳外沿 + 亮芯。
-		if i % 14 == 7:
-			var bx := roundf(p0.x + wob) - 2.0
-			var by := roundf(p0.y) - 1.0
-			var bead := em(Color(HOT_DEEP.r * 0.6, HOT_DEEP.g * 0.55, HOT_DEEP.b * 0.5, 0.7 * depth))
-			draw_rect(Rect2(bx - 1.0, by - 1.0, 6.0, 4.0), bead)
-			draw_rect(Rect2(bx, by, 4.0, 3.0), em(HOT) if depth >= 1.0 else bead)
-			draw_rect(Rect2(bx + 1.0, by + 1.0, 2.0, 1.0), core)
+		var cold_crust := Color(0.28, 0.06, 0.04)
+		var crust_base := cold_crust.lerp(HOT_DEEP * 0.85, clampf(temp, 0.0, 1.0))
+		var body_base := Color(0.54, 0.14, 0.06).lerp(HOT * 1.05, clampf(temp, 0.0, 1.0))
+		var core_base := Color(0.82, 0.30, 0.12).lerp(HOT_CORE * 1.18, clampf(h, 0.0, 1.0))
+		var crust := _em_hot(Color(crust_base.r, crust_base.g, crust_base.b, 0.58 * depth))
+		var body := _em_hot(Color(body_base.r, body_base.g, body_base.b, (0.68 + 0.32 * minf(temp, 1.0)) * depth))
+		var core := _em_hot(Color(core_base.r, core_base.g, core_base.b, (0.45 + 0.55 * minf(h, 1.0)) * depth))
+		draw_line(a, b, crust, width + 2.2, true)
+		draw_line(a, b, body, width, true)
+		draw_line(a, b, core, 1.35, true)
+		if i % 6 == 3 and depth > 0.3 and h > 0.15:
+			var bx := p0.x + wob
+			var by := p0.y
+			var seg_vel := b - a
+			FxParticles.draw_glow(self, Vector2(bx, by), 15.0 * depth * minf(temp, 1.2),
+					_em_hot(Color(HOT.r, HOT.g * 0.82, HOT.b, 0.22 * depth * minf(h, 1.0))))
+			FxParticles.draw_spark(self, Vector2(bx, by), seg_vel, 8.0, 2.8,
+					_em_hot(Color(HOT_CORE.r, HOT_CORE.g, HOT_CORE.b, 0.62 * depth * minf(h, 1.0))))
 	if _landed:
 		_draw_splash(pts[pts.size() - 1])
 
 
 func _draw_splash(at: Vector2) -> void:
-	var step := int(_t * 12.0)
+	var h := clampf((heat - 0.10) / 0.55, 0.0, 1.35)
+	var phase_t := _t * 14.0
 	var hit := impact_point()
-	# 落点处的亮斑（核心白热 + 外圈橙色，短促脉冲）
-	var spot_w := 4.0 + (2.0 if _splash_pulse > 0.3 else 0.0)
-	var spot_h := 3.0 + (1.0 if _splash_pulse > 0.3 else 0.0)
-	draw_rect(Rect2(at.x - spot_w * 0.5, at.y - spot_h * 0.5, spot_w, spot_h), em(HOT))
-	draw_rect(Rect2(at.x - 1.0, at.y - 1.0, 2.0, 2.0), em(HOT_CORE))
-	# 溅起的冠：朝上的半圈，根部白热、外沿转红。冠跟在铁水末端，涟漪留在河面。
-	for k in 9:
-		var ang := float(k) / 8.0 * PI
-		var reach := 4.0 + float(step % 5) + float(k % 3)
-		var px := roundf(at.x + cos(ang) * reach)
-		var py := roundf(at.y - sin(ang) * reach * 0.85)
-		var spark := HOT_CORE.lerp(HOT_DEEP, float(k) / 8.0)
-		draw_rect(Rect2(px, py, 2.0, 2.0), em(spark))
-	var ripple := 8.0 + float(step % 12) * 1.5
-	draw_rect(Rect2(roundf(hit.x - ripple), hit.y, ripple * 2.0, 1.0), em(HOT))
-	draw_rect(Rect2(roundf(hit.x - ripple * 1.35), hit.y + 3.0, ripple * 2.7, 1.0),
-			em(Color(HOT_DEEP.r, HOT_DEEP.g, HOT_DEEP.b, 0.55)))
-	# 汽：从落点往上飘的淡斑，整像素。
-	for s in 4:
-		var age := fmod(_t * 0.35 + float(s) * 0.27, 1.0)
-		var sx := roundf(hit.x + sin(float(s) * 2.1 + _t) * 6.0)
-		var sy := roundf(hit.y - 4.0 - age * 18.0)
-		var steam := Color(0.75, 0.72, 0.68, (1.0 - age) * 0.28)
-		draw_rect(Rect2(sx, sy, 2.0, 2.0), em(steam))
-		draw_rect(Rect2(sx + 2.0, sy - 1.0, 1.0, 1.0), em(steam))
+	var spot_d := (14.0 + 8.0 * minf(h, 1.2)) + (5.5 if _splash_pulse > 0.3 else 0.0)
+	FxParticles.draw_glow(self, at, spot_d, _em_hot(Color(HOT.r, HOT.g * 0.85, HOT.b, (0.24 + 0.40 * minf(h, 1.0)))))
+	if h > 0.12:
+		FxParticles.draw_glow(self, at, spot_d * 0.52, _em_hot(Color(HOT_CORE.r * 1.1, HOT_CORE.g * 1.05, HOT_CORE.b, 0.62 * minf(h, 1.0))))
+	# Erupting molten crown streaks radiating outward along parabolic arcs
+	var rays := 11 if h > 0.3 else 5
+	for k in rays:
+		var ang := float(k) / float(maxi(rays - 1, 1)) * PI
+		var reach := 4.5 + fmod(phase_t + float(k % 3) * 1.7, 8.5) * (0.55 + 0.55 * minf(h, 1.2))
+		var dir := Vector2(cos(ang), -sin(ang) * 0.95)
+		var p_tip := at + dir * reach
+		var spark := HOT_CORE.lerp(HOT_DEEP, float(k) / float(maxi(rays - 1, 1)))
+		spark.a = 0.40 + 0.60 * minf(h, 1.0)
+		FxParticles.draw_spark(self, p_tip, dir, 5.5 + float(k % 2) * 2.4, 2.0, _em_hot(spark))
+	var ripple := 8.0 + fmod(phase_t, 14.0) * 1.7
+	FxParticles.draw_glow(self, hit, ripple * 2.5, _em_hot(Color(HOT.r, HOT.g * 0.65, HOT.b, 0.30 * (0.25 + 0.75 * minf(h, 1.0)))))
+	# Billowing backlit foundry steam column rising above molten splash
+	for s in 6:
+		var age := fmod(_t * 0.38 + float(s) * 0.17, 1.0)
+		var sx := hit.x + sin(float(s) * 2.3 + _t * 1.1) * (5.0 + age * 8.0)
+		var sy := hit.y - 4.0 - age * 28.0
+		var steam_tint := Color(0.68, 0.62, 0.60).lerp(Color(1.0, 0.62, 0.32), (1.0 - age) * 0.65 * minf(h, 1.0))
+		steam_tint.a = sin(age * PI) * (0.22 + 0.24 * minf(h, 1.0))
+		FxParticles.draw_glow(self, Vector2(sx, sy), 11.0 + age * 14.0, em(steam_tint))
 
 
 func _draw_overlay() -> void:
@@ -375,21 +392,21 @@ func _draw_overlay() -> void:
 	if not _pouring_enabled or h < 0.06:
 		return
 	var cup_center := Vector2(_x + _swing(), PIVOT_Y + 6.0)
-	_glow_at(cup_center, 34.0 + 14.0 * _tilt, Color(1.0, 0.57, 0.26, (0.16 + 0.16 * _tilt) * h))
+	_glow_at(cup_center, 30.0 + 12.0 * _tilt, Color(1.0, 0.57, 0.26, (0.12 + 0.13 * _tilt) * h))
 	if _stream_bot > _stream_top:
 		var lip_heat := h * (1.0 - smoothstep(0.0, 6.0, _stream_top))
 		if lip_heat > 0.01:
 			_glow_at(stream_point(0.0), 13.0, Color(1.0, 0.89, 0.67, 0.24 * lip_heat))
 		if _landed:
 			var flick := 0.92 + 0.08 * sin(_t * 8.4)
-			_glow_at(impact_point() + Vector2(0.0, -2.0), 52.0, Color(1.0, 0.57, 0.23, 0.30 * h * flick))
-			_glow_at(impact_point() + Vector2(0.0, -6.0), 18.0, Color(1.0, 0.95, 0.7, 0.23 * h * flick))
+			_glow_at(impact_point() + Vector2(0.0, -2.0), 46.0, Color(1.0, 0.55, 0.22, 0.22 * h * flick))
+			_glow_at(impact_point() + Vector2(0.0, -6.0), 16.0, Color(1.0, 0.92, 0.66, 0.17 * h * flick))
 			if _splash_pulse > 0.01:
 				_glow_at(impact_point() + Vector2(0.0, -2.0), 28.0 + 16.0 * _splash_pulse,
 						Color(1.0, 0.92, 0.70, 0.32 * h * _splash_pulse))
 		if _impact_flash > 0.01:
-			_glow_at(impact_point(), 62.0 + 26.0 * _impact_flash,
-					Color(1.0, 0.82, 0.45, 0.34 * h * _impact_flash))
+			_glow_at(impact_point(), 52.0 + 20.0 * _impact_flash,
+					Color(1.0, 0.82, 0.45, 0.22 * h * _impact_flash))
 
 
 # --- 测试 / 工具用 ------------------------------------------------------------

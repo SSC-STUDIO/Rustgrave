@@ -2,15 +2,17 @@ class_name TitleLampCursor
 extends Control
 ## 标题屏的光标是一盏真的吊灯，不是贴在字上的铁条。
 ##
-## 链子从字标下沿垂到当前选中的那一行，灯笼停在字的左侧，光沿着菜单漫开：
-## 离灯越近的字越暖，选中的那一行被灯芯照亮。灯随选中项用弹簧落下，
-## 垂直速度会把它荡开一点，像厅里其它的链子。
+## 链子是一根竖直铁链：上端在画面顶边，下端接到灯笼顶。整列同一个整数 x，
+## 不斜、不另加一截、顶上不留空。灯笼停在字的左侧，光沿着菜单漫开：
+## 离灯越近的字越暖，选中的那一行被灯芯照亮。灯随选中项用弹簧落下。
 ##
 ## 画在菜单后面（TitleScreen 调整了子节点顺序）：字盖在光上，灯笼落在
 ## 字列左侧的空处，所以灯是看得见的，字仍然清楚。
 
 const LANTERN := "res://assets/title/lantern.png"
+const CHAIN_TEX_PATH := "res://assets/title/title_chain.png"
 const GLOW := "res://assets/title/glow.png"
+const FxParticles := preload("res://scripts/fx/fx_particles.gd")
 const FRAME := Vector2(12.0, 17.0)
 const SCALE := 3.0
 ## 世界里一节链是 6px；标题 UI 把 640 的活景放大到 1280，链节也放大一倍。
@@ -21,14 +23,8 @@ const DAMPING := 16.5
 const FALLOFF := 136.0
 const CORE_DROP := 30.0
 
-## 链子的上端（设计像素）。菜单在它下面。
-var anchor := Vector2(90.0, 176.0)
-
-## 标题屏：灯不再挂在一根"从半空垂下来"的长链上，而是用支臂铆在左侧菜单挂板上。
-## （用户：这个怎么是悬空的）
-var wall_mount := false
-## 挂板右缘的设计 x（TitleScreen 的 MenuMount 是 RAIL_X-26 起、宽 16 → 右缘 62）。
-var wall_x := 62.0
+## 链子的上端（设计像素）。y = 0 是画面顶边，链从这里直着垂到灯笼。
+var anchor := Vector2(90.0, 0.0)
 
 ## 选中项在世界里（机务台）时，TitleScreen 每帧写进来的设计层坐标。
 ## 非 INF 时灯笼不再只沿字列上下走，而是横摆到那个卡座上方。
@@ -53,6 +49,7 @@ var _step := -1
 var _body: TextureRect
 var _halo: TextureRect
 var _atlas: AtlasTexture
+var _chain_tex: Texture2D
 
 
 func _ready() -> void:
@@ -62,14 +59,15 @@ func _ready() -> void:
 	_target_y = _y
 	_x = anchor.x
 	_target_x = anchor.x
-	var sheet := load(LANTERN) as Texture2D
+	_chain_tex = TitleSignboard.load_cached_tex(CHAIN_TEX_PATH)
+	var sheet := DensityTextures.load_texture(LANTERN)
 	_atlas = AtlasTexture.new()
 	_atlas.atlas = sheet
 	_atlas.region = Rect2(FRAME.x, 0.0, FRAME.x, FRAME.y)
 	_halo = TextureRect.new()
 	_halo.name = "Halo"
 	_halo.set_meta(&"allow_viewport_bleed", true)
-	_halo.texture = load(GLOW) as Texture2D
+	_halo.texture = DensityTextures.load_texture(GLOW)
 	_halo.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	_halo.stretch_mode = TextureRect.STRETCH_SCALE
 	_halo.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -80,7 +78,7 @@ func _ready() -> void:
 	_body = TextureRect.new()
 	_body.name = "Lantern"
 	_body.texture = _atlas
-	_body.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_body.texture_filter = DensityTextures.preferred_canvas_filter()
 	_body.stretch_mode = TextureRect.STRETCH_SCALE
 	_body.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_body.custom_minimum_size = FRAME * SCALE
@@ -188,7 +186,7 @@ func _flicker() -> void:
 		return
 	_step = step
 	var n := sin(float(step) * 1.7) * 0.6 + sin(float(step) * 4.3) * 0.4
-	_flick = 1.0 + 0.16 * n
+	_flick = 1.0 + 0.09 * n
 
 
 func _lantern_x() -> float:
@@ -202,7 +200,7 @@ func _place() -> void:
 	var core := lantern_center()
 	var body_size := FRAME * SCALE
 	# 灯芯在帧内 (6, 10)，放大三倍后在灯笼贴图的 (18, 30)。
-	_body.position = (core - Vector2(body_size.x * 0.5, CORE_DROP)).round()
+	_body.position = core - Vector2(body_size.x * 0.5, CORE_DROP)
 	_body.size = body_size
 	var energy := _lit * (_flick + _flare * 0.85)
 	var lit_frame := energy > 0.08
@@ -231,47 +229,50 @@ func _light_rows() -> void:
 		row.set_lamp_light(light * _lit)
 
 
-## 铆在挂板上的支臂 + 两节短链 + 挂钩：灯有了受力点，不再是悬空的一串。
-func _draw_wall_mount(end: Vector2) -> void:
-	var arm_y := end.y - 24.0
-	var span := maxf(end.x - wall_x + 3.0, 10.0)
-	# 支臂
-	draw_rect(Rect2(wall_x, arm_y, span, 3.0), Color("#4A3E44"))
-	draw_rect(Rect2(wall_x, arm_y, span, 1.0), Color("#7A6258"))
-	draw_rect(Rect2(wall_x, arm_y + 2.0, span, 1.0), Color("#241C22"))
-	# 挂板上的固定座与两颗螺栓
-	draw_rect(Rect2(wall_x - 4.0, arm_y - 6.0, 8.0, 15.0), Color("#241C22"))
-	draw_rect(Rect2(wall_x - 3.0, arm_y - 5.0, 1.0, 13.0), Color("#4A3E44"))
-	draw_rect(Rect2(wall_x - 3.0, arm_y - 4.0, 2.0, 2.0), Color("#8A6A46"))
-	draw_rect(Rect2(wall_x - 3.0, arm_y + 6.0, 2.0, 2.0), Color("#8A6A46"))
-	# 短链两节 + 挂钩
-	var cx := roundf(end.x)
-	draw_rect(Rect2(cx - 1.5, arm_y + 3.0, 3.0, 8.0), Color("#4A3E44"))
-	draw_rect(Rect2(cx - 1.5, arm_y + 3.0, 1.0, 8.0), Color("#7A6258"))
-	draw_rect(Rect2(cx - 1.5, arm_y + 11.0, 3.0, 8.0), Color("#7A6258"))
-	draw_rect(Rect2(cx - 1.5, arm_y + 11.0, 1.0, 8.0), Color("#241C22"))
-	draw_rect(Rect2(cx - 2.5, arm_y + 19.0, 5.0, 2.0), Color("#241C22"))
-
-
 func _draw() -> void:
-	var end := lantern_center() - Vector2(0.0, CORE_DROP)
-	if wall_mount:
-		_draw_wall_mount(end)
-		return
-	var drop := end.y - anchor.y
-	if drop < LINK_H:
-		return
-	var n := int(drop / LINK_H)
-	for i in n:
-		var t := float(i) / float(maxi(n - 1, 1))
-		var y := anchor.y + float(i) * LINK_H
-		var x := roundf(lerpf(anchor.x, end.x, t))
-		if i % 2 == 0:
-			draw_rect(Rect2(x - 2.0, y, 6.0, 2.0), Color("#7A6258"))
-			draw_rect(Rect2(x - 4.0, y + 2.0, 2.0, 8.0), Color("#4A3E44"))
-			draw_rect(Rect2(x + 4.0, y + 2.0, 2.0, 8.0), Color("#241C22"))
-			draw_rect(Rect2(x - 2.0, y + 10.0, 6.0, 2.0), Color("#241C22"))
+	var core := lantern_center()
+	var end := core - Vector2(0.0, CORE_DROP)
+	var top := anchor.y
+	# 链端深入哥特吊灯顶部铁环内（+5px），彻底消除链条与挂环间的断缝。
+	var bottom := end.y + 5.0
+	var x := end.x
+	if bottom > top:
+		if _chain_tex != null:
+			var cw := 7.5
+			var seg_h := 30.0
+			var y_tex := top
+			var sz := _chain_tex.get_size()
+			var tint := Color(0.88, 0.78, 0.70, 0.96)
+			while y_tex < bottom:
+				var draw_h := minf(seg_h, bottom - y_tex)
+				var src_h := sz.y * (draw_h / seg_h)
+				draw_texture_rect_region(_chain_tex,
+						Rect2(x - cw * 0.5, y_tex, cw, draw_h),
+						Rect2(0.0, 0.0, sz.x, src_h), tint)
+				y_tex += draw_h
 		else:
-			draw_rect(Rect2(x - 2.0, y, 6.0, LINK_H), Color("#4A3E44"))
-			draw_rect(Rect2(x - 2.0, y, 2.0, LINK_H), Color("#7A6258"))
-			draw_rect(Rect2(x + 2.0, y, 2.0, LINK_H), Color("#241C22"))
+			var y := int(round(top))
+			var bot_i := int(round(bottom))
+			var xi := int(round(x))
+			var i := 0
+			var link := int(LINK_H)
+			while y < bot_i:
+				var h := mini(link, bot_i - y)
+				draw_rect(Rect2(xi - 2, y, 6, h), Color("#4A3E44"))
+				draw_rect(Rect2(xi - 2, y, 2, h), Color("#7A6258"))
+				draw_rect(Rect2(xi + 2, y, 2, h), Color("#241C22"))
+				if i % 2 == 0:
+					draw_rect(Rect2(xi - 2, y, 6, 1), Color("#7A6258"))
+					if h > 1:
+						draw_rect(Rect2(xi - 2, y + h - 1, 6, 1), Color("#241C22"))
+				y += h
+				i += 1
+	# 点亮状态下在哥特灯笼周围逸散几粒温暖微光火星，强化实体火光感。
+	if _lit > 0.1 and halo_scale > 0.2:
+		var energy := _lit * (_flick + _flare * 0.6) * halo_scale
+		for k in 4:
+			var ph := fposmod(_t * 0.48 + float(k) * 0.25, 1.0)
+			var sx := core.x + sin(_t * 2.4 + float(k) * 1.9) * (10.0 + ph * 8.0)
+			var sy := core.y + 4.0 - ph * 34.0
+			var a := sin(ph * PI) * 0.65 * clampf(energy, 0.0, 1.2)
+			FxParticles.draw_glow(self, Vector2(sx, sy), 7.0 - ph * 3.0, Color(1.0, 0.76, 0.30, a))

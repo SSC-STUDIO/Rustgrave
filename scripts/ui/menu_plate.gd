@@ -15,14 +15,14 @@ extends RefCounted
 enum Shape { PRIMARY, SECONDARY, GHOST, TAG, RAIL_PRIMARY, RAIL_SECONDARY, RAIL_GHOST, DOSSIER }
 enum State { NORMAL, SELECTED, DISABLED, GHOST, GHOST_SELECTED, GHOST_DISABLED }
 
-const CELL := 2
+const RING_WIDTH := 2
 
 ## gen_ui_kit.PAL 的子集（锈墓 UI 像素画的调色板）。
 const PAL := {
-	"0": Color("#120E14"), "1": Color("#241C22"), "3": Color("#6B5A5E"),
-	"4": Color("#14101F"), "5": Color("#1E1830"), "6": Color("#2A2140"),
-	"7": Color("#4A2A18"), "8": Color("#8B4513"), "9": Color("#A0522D"),
-	"v": Color("#3A2012"), "c": Color("#FFC14A"),
+	"0": Color("#0E0B0A"), "1": Color("#221A16"), "3": Color("#7A6656"),
+	"4": Color("#120E0D"), "5": Color("#1B1513"), "6": Color("#2C211B"),
+	"7": Color("#4A2A18"), "8": Color("#8B5A2B"), "9": Color("#B87333"),
+	"v": Color("#2E190E"), "c": Color("#FFC14A"),
 }
 
 ## 每一环的 [上/左色, 下/右色]；环序即 btn_* 贴图的四道环（由外向内）。
@@ -83,49 +83,36 @@ static func frame_height(shape: int) -> float:
 
 
 static func _max_grow(h: int, grow_max: int) -> int:
-	var best := 0
-	for b in h / CELL:
-		best = maxi(best, int(_grow(h, b * CELL, grow_max)))
-	return best
+	return maxi(0, grow_max)
 
 
 static func _grow(h: int, y: int, grow_max: int) -> float:
-	var dist := absf(float(y) + float(CELL) * 0.5 - float(h) * 0.5)
-	return _quantize(maxf(0.0, float(grow_max) - dist))
+	var dist := absf(float(y) + 0.5 - float(h) * 0.5)
+	return maxf(0.0, float(grow_max) - dist)
 
 
 static func _notch(h: int, y: int, notch_max: int) -> float:
-	var dist := absf(float(y) + float(CELL) * 0.5 - float(h) * 0.5)
-	return _quantize(maxf(0.0, float(notch_max) - dist * 2.0))
+	var dist := absf(float(y) + 0.5 - float(h) * 0.5)
+	return maxf(0.0, float(notch_max) - dist * 2.0)
 
 
-static func _quantize(value: float) -> float:
-	return float(int(value) / CELL * CELL)
-
-
-## 每一行 2px 带的 [起点, 终点)（未做环内缩）。
+## 每一行的平滑 [起点, 终点] 浮点边界（未做环内缩）。
 static func _spans(w: int, h: int, shape: int) -> Array:
 	var spec: Dictionary = SPECS[shape]
-	var cham := int(spec["cham"])
+	var cham := float(spec["cham"])
 	var grow_max := int(spec["grow"])
 	var notch_max := int(spec["notch"])
 	var out := []
-	for b in h / CELL:
-		var y := b * CELL
-		var top := y
-		var bottom := h - y - CELL
-		var inset := 0
-		if top < cham:
-			inset = maxi(inset, cham - top)
-		if bottom < cham:
-			inset = maxi(inset, cham - bottom)
+	for y in h:
+		var yf := float(y) + 0.5
+		var inset := maxf(0.0, maxf(cham - yf, cham - (float(h) - yf)))
 		var x0 := inset
-		var x1 := w - inset
+		var x1 := float(w) - inset
 		if grow_max > 0:
-			x1 += int(_grow(h, y, grow_max))
+			x1 += _grow(h, y, grow_max)
 		if notch_max > 0:
-			x1 -= int(_notch(h, y, notch_max))
-		out.append(Vector2i(x0, x1))
+			x1 -= _notch(h, y, notch_max)
+		out.append(Vector2(x0, x1))
 	return out
 
 
@@ -133,17 +120,19 @@ static func texture(shape: int, state: int) -> Texture2D:
 	var key := "%d:%d" % [shape, state]
 	if _cache.has(key):
 		return _cache[key]
-	var tex := ImageTexture.create_from_image(_paint(shape, state))
+	var img := _paint(shape, state)
+	if not img.has_mipmaps():
+		img.generate_mipmaps()
+	var tex := ImageTexture.create_from_image(img)
 	_cache[key] = tex
 	return tex
 
 
 ## 把整块板包成 9-slice 样式盒：标签页、对话框这类宽度不固定的控件直接吃它。
-## 左右/上下只切掉"切角 + 四道环"的宽度，中段平铺 —— 抖动内芯按 1:1 重复，
-## 不会被拉成一片纯色（和 theme_rust 里 btn_* 的作法一致）。
+## 左右/上下只切掉"切角 + 四道环"的宽度，平滑纹理可直接拉伸缩放。
 static func style_box(shape: int, state: int) -> StyleBoxTexture:
 	var spec: Dictionary = SPECS[shape]
-	var ring_w := (RINGS[state] as Array).size() * CELL
+	var ring_w := (RINGS[state] as Array).size() * RING_WIDTH
 	var margin := float(int(spec["cham"]) + ring_w)
 	var sb := StyleBoxTexture.new()
 	sb.texture = texture(shape, state)
@@ -155,8 +144,8 @@ static func style_box(shape: int, state: int) -> StyleBoxTexture:
 	sb.content_margin_right = margin + 10.0
 	sb.content_margin_top = 4.0
 	sb.content_margin_bottom = 4.0
-	sb.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_TILE
-	sb.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_TILE
+	sb.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_STRETCH
+	sb.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_STRETCH
 	return sb
 
 
@@ -164,11 +153,10 @@ static func _paint(shape: int, state: int) -> Image:
 	var spec: Dictionary = SPECS[shape]
 	var body_w := int(spec["w"])
 	var h := int(spec["h"])
-	var bands := h / CELL
 	var spans := _spans(body_w, h, shape)
 	var width := body_w
 	for sp in spans:
-		width = maxi(width, int(sp.y))
+		width = maxi(width, int(ceilf((sp as Vector2).y)))
 	var img := Image.create(width, h, false, Image.FORMAT_RGBA8)
 
 	var rings: Array = RINGS[state]
@@ -183,72 +171,73 @@ static func _paint(shape: int, state: int) -> Image:
 	var has_fill := fill.size() == 2
 	var base: Color = PAL[fill[0]] if has_fill else Color(0, 0, 0, 0)
 	var alt: Color = PAL[fill[1]] if has_fill else Color(0, 0, 0, 0)
+	var ring_px := float(ring_count * RING_WIDTH)
+	var diag_factor := 0.70710678 # cos(45 deg) normal factor for chamfer/arrow diagonals
+	var cham := float(spec["cham"])
+	var grow_max := float(spec["grow"])
+	var notch_max := float(spec["notch"])
+	var slope_right := 1.0 if grow_max == 0.0 and notch_max == 0.0 else (
+			diag_factor if grow_max > 0.0 else 0.4472136)
 
-	for b in bands:
-		var sp: Vector2i = spans[b]
-		var y := b * CELL
-		var cell_l := sp.x / CELL
-		var cell_r := sp.y / CELL
-		# 这一带里"纯内芯"的列区间：离四条边都超过环数。
-		var inner_l := cell_l + ring_count
-		var inner_r := cell_r - ring_count
-		var has_inner := has_fill and inner_r > inner_l \
-				and b >= ring_count and bands - 1 - b >= ring_count
-		var scan_r := inner_l if has_inner else cell_r
-		for cx in range(cell_l, scan_r):
-			_fill(img, cx * CELL, y, CELL, CELL, _ring_color(colors, b, bands, cx, cell_l, cell_r))
-		# 右端环带
-		for cx in range(maxi(inner_r, scan_r), cell_r):
-			_fill(img, cx * CELL, y, CELL, CELL, _ring_color(colors, b, bands, cx, cell_l, cell_r))
-		if not has_inner:
-			continue
-		_fill(img, inner_l * CELL, y, (inner_r - inner_l) * CELL, CELL, base)
-		var cx2 := inner_l
-		while cx2 < inner_r:
-			if (cx2 + b) % 2 == 1:
-				_fill(img, cx2 * CELL, y, CELL, CELL, alt)
-			cx2 += 1
+	for y in h:
+		var sp: Vector2 = spans[y]
+		var x0 := sp.x
+		var x1 := sp.y
+		var y_frac := clampf(float(y) / maxf(float(h - 1), 1.0), 0.0, 1.0)
+		var fill_row := base.lerp(alt, y_frac * 0.45) if has_fill else Color(0, 0, 0, 0)
+		var xs := maxi(0, int(floorf(x0)))
+		var xe := mini(width, int(ceilf(x1)))
+		var inner_xs := int(ceilf(x0 + ring_px + 2.0))
+		var inner_xe := int(floorf(x1 - ring_px - 2.0))
+		if has_fill and float(y) >= ring_px + 1.0 and float(h - 1 - y) >= ring_px + 1.0 and inner_xe > inner_xs:
+			_fill(img, inner_xs, y, inner_xe - inner_xs, 1, fill_row)
+		for x in range(xs, xe):
+			if has_fill and x >= inner_xs and x < inner_xe and float(y) >= ring_px + 1.0 and float(h - 1 - y) >= ring_px + 1.0:
+				continue
+			var px := float(x) + 0.5
+			var dl := px - x0
+			var dr := x1 - px
+			var dt := float(y) + 0.5
+			var db := float(h) - dt
+			var in_cham_left := dt < cham or db < cham
+			var dl_perp := dl * diag_factor if in_cham_left else dl
+			var dr_perp := dr * diag_factor if in_cham_left else dr * slope_right
+			var nearest_dist := minf(minf(dt, db), minf(dl_perp, dr_perp))
+			var cov := clampf(nearest_dist + 0.5, 0.0, 1.0)
+			if cov <= 0.0:
+				continue
+			var lit := dt <= nearest_dist + 0.05 or dl_perp <= nearest_dist + 0.05
+			var col := fill_row
+			if nearest_dist < ring_px:
+				var ring_idx := mini(ring_count - 1, int(nearest_dist / float(RING_WIDTH)))
+				var pair: Array = colors[ring_idx]
+				col = pair[0] if lit else pair[1]
+			elif not has_fill:
+				continue
+			col.a *= cov
+			img.set_pixel(x, y, col)
 	return img
 
 
-## 一个 2px 格子落在哪一环：取到上/下/左/右四条边的最小距离。
-## 上、左算受光面，下、右算背光面，平手按受光处理（外环两种颜色常常相同）。
-static func _ring_color(colors: Array, b: int, bands: int, cx: int, cell_l: int, cell_r: int) -> Color:
-	var top := b
-	var bottom := bands - 1 - b
-	var left := cx - cell_l
-	var right := cell_r - 1 - cx
-	var nearest := mini(mini(top, bottom), mini(left, right))
-	if nearest >= colors.size():
-		return Color(0, 0, 0, 0)
-	var pair: Array = colors[nearest]
-	var lit := top == nearest or left == nearest
-	return pair[0] if lit else pair[1]
-
-
-## GHOST 画成四只 L 形角标：上沿、左侧受光，下沿、右侧压暗，
-## 中间完全透空 —— 第三层动作不该和上面两档抢同一只"盒子"的形状。
 static func _paint_brackets(img: Image, body_w: int, h: int, colors: Array) -> void:
 	for k in colors.size():
 		var pair: Array = colors[k]
-		var inset := k * CELL
+		var inset := k * RING_WIDTH
 		var arm := GHOST_ARM - inset
 		if arm <= 0:
 			continue
 		var x0 := inset
-		var x1 := body_w - inset - CELL
+		var x1 := body_w - inset - RING_WIDTH
 		var y0 := inset
-		var y1 := h - inset - CELL
-		# 上沿 / 下沿
-		_fill(img, x0, y0, arm, CELL, pair[0])
-		_fill(img, x1 - arm + CELL, y0, arm, CELL, pair[0])
-		_fill(img, x0, y1, arm, CELL, pair[1])
-		_fill(img, x1 - arm + CELL, y1, arm, CELL, pair[1])
-		# 左右竖臂
-		_fill(img, x0, y0, CELL, arm, pair[0])
-		_fill(img, x0, y1 - arm + CELL, CELL, arm, pair[1])
-		_fill(img, x1, y0, CELL, arm, pair[1])
-		_fill(img, x1, y1 - arm + CELL, CELL, arm, pair[1])
+		var y1 := h - inset - RING_WIDTH
+		_fill(img, x0, y0, arm, RING_WIDTH, pair[0])
+		_fill(img, x1 - arm + RING_WIDTH, y0, arm, RING_WIDTH, pair[0])
+		_fill(img, x0, y1, arm, RING_WIDTH, pair[1])
+		_fill(img, x1 - arm + RING_WIDTH, y1, arm, RING_WIDTH, pair[1])
+		_fill(img, x0, y0, RING_WIDTH, arm, pair[0])
+		_fill(img, x0, y1 - arm + RING_WIDTH, RING_WIDTH, arm, pair[1])
+		_fill(img, x1, y0, RING_WIDTH, arm, pair[1])
+		_fill(img, x1, y1 - arm + RING_WIDTH, RING_WIDTH, arm, pair[1])
 
 
 static func _fill(img: Image, x: int, y: int, w: int, h: int, color: Color) -> void:

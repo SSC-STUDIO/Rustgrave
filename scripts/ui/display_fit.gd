@@ -33,7 +33,7 @@ const PRESET_RESOLUTIONS: Array[Vector2i] = [
 	Vector2i(1280, 1024),  ## 5:4 SXGA: still holds the 1280x720 content rect at 1x
 ]
 
-static var _current_fit_mode: FitMode = FitMode.INTEGER
+static var _current_fit_mode: FitMode = FitMode.ADAPTIVE
 static var _saved_mode_applied := false
 
 
@@ -49,7 +49,7 @@ static func _get_root_window(win: Window = null) -> Window:
 static func apply(win: Window = null) -> void:
 	_apply_saved_window_mode()
 	_apply_min_window_size()
-	apply_fit_mode(int(Settings.value(&"display_fit", FitMode.INTEGER)) as FitMode, win)
+	apply_fit_mode(int(Settings.value(&"display_fit", FitMode.ADAPTIVE)) as FitMode, win)
 
 
 ## Keep real windows at/above the 1280x720 UI design layer. The offscreen title

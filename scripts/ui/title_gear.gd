@@ -13,6 +13,7 @@ var speed_mult := 1.0
 
 var _angle := 0.0
 var _frame_count := 1
+var _axle_tex: Texture2D
 
 
 ## `path` is the grid texture, `columns` x `rows` its layout, `frames` how many
@@ -23,6 +24,7 @@ func setup(path: String, columns: int, rows: int, frames: int, period: float,
 	if tex == null:
 		return false
 	texture = tex
+	_axle_tex = DensityTextures.load_texture("res://assets/title/gear_axle.png")
 	hframes = columns
 	vframes = rows
 	_frame_count = maxi(frames, 1)
@@ -30,9 +32,18 @@ func setup(path: String, columns: int, rows: int, frames: int, period: float,
 	speed = deg_per_second
 	_angle = fposmod(start_degrees, period)
 	centered = true
-	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	texture_filter = DensityTextures.preferred_canvas_filter()
 	_sync_frame()
+	queue_redraw()
 	return true
+
+
+func _draw() -> void:
+	if _axle_tex == null or texture == null or hframes <= 0:
+		return
+	var frame_w := texture.get_width() / float(hframes)
+	var cap_size := maxf(frame_w * 0.19, 9.0)
+	draw_texture_rect(_axle_tex, Rect2(-cap_size * 0.5, -cap_size * 0.5, cap_size, cap_size), false)
 
 
 func frame_count() -> int:

@@ -17,6 +17,7 @@ extends Node2D
 ##           才读得出来（和 _river / _mouth 的做法一样）。
 
 const GLOW := "res://assets/title/glow.png"
+const FxParticles := preload("res://scripts/fx/fx_particles.gd")
 
 ## 暗色剪影的描边 / 铁件的三档灰（各件共用，免得每件各写一套调色板）。
 const OUTLINE := Color("#0B0910")
@@ -42,9 +43,11 @@ var _glow_tex: Texture2D
 
 
 func _ready() -> void:
-	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	texture_filter = DensityTextures.preferred_canvas_filter()
 	if has_glow:
-		_glow_tex = DensityTextures.load_texture(GLOW)
+		_glow_tex = FxParticles.soft_glow()
+		if _glow_tex == null:
+			_glow_tex = DensityTextures.load_texture(GLOW)
 		_overlay = Node2D.new()
 		_overlay.name = "Glow"
 		_overlay.material = Fx.additive_mat()
@@ -111,7 +114,7 @@ func _glow_at(center: Vector2, diameter: float, color: Color) -> void:
 	if _overlay == null or _glow_tex == null or color.a <= 0.003:
 		return
 	var half := Vector2(diameter, diameter) * 0.5
-	_overlay.draw_texture_rect(_glow_tex, Rect2((center - half).round(), Vector2(diameter, diameter)),
+	_overlay.draw_texture_rect(_glow_tex, Rect2(center - half, Vector2(diameter, diameter)),
 			false, Color(color.r * lift.r, color.g * lift.g, color.b * lift.b, color.a))
 
 

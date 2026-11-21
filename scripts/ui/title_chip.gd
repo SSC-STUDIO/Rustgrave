@@ -4,10 +4,10 @@ extends Control
 ## name and a short value (rank, skin, trials, arena). `lit` chips have a record to show.
 
 const CHIP_SIZE := Vector2(98.0, 26.0)
-const FILL := Color(0.055, 0.04, 0.075, 0.66)
-const EDGE := Color("#3A2012")
-const EDGE_LIT := Color("#8B4513")
-const STRIPE := Color("#4A3E44")
+const FILL := Color(0.078, 0.062, 0.052, 0.86)
+const EDGE := Color("#4E311B")
+const EDGE_LIT := Color("#9C622B")
+const STRIPE := Color("#6B5647")
 const STRIPE_LIT := Color("#FFC14A")
 
 var tag_text := ""

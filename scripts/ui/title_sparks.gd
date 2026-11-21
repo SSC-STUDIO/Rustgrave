@@ -10,12 +10,13 @@ extends Node2D
 ## 'game_world' group, which is the wrong viewport on the title.
 
 enum Kind { EMBER, ASH, DUST, SPECK, SPARK }
+const FxParticles := preload("res://scripts/fx/fx_particles.gd")
 
 const STEAM_SHEET := "res://assets/title/steam.png"
 const STEAM_FRAMES := 6
 const STEAM_SIZE := 28
-const MAX_PUFFS := 10
-const CAPS := [64, 28, 28, 10, 48]       # per Kind, same order as the enum
+const MAX_PUFFS := 16
+const CAPS := [96, 36, 40, 14, 72]       # per Kind, same order as the enum
 const EMBER_HOT := Color(1.0, 0.76, 0.29)
 const EMBER_MID := Color(1.0, 0.55, 0.0)
 const EMBER_COLD := Color(0.55, 0.27, 0.07)
@@ -57,7 +58,7 @@ var _seeded := false
 
 
 func _ready() -> void:
-	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	texture_filter = DensityTextures.preferred_canvas_filter()
 	_rng.seed = 20260524
 	var total := 0
 	for k in CAPS.size():
@@ -78,7 +79,7 @@ func _ready() -> void:
 	for i in MAX_PUFFS:
 		_puff_age[i] = 1.0
 		_puff_life[i] = 1.0
-	if ResourceLoader.exists(STEAM_SHEET):
+	if DensityTextures.image_exists(STEAM_SHEET):
 		_steam = DensityTextures.load_texture(STEAM_SHEET)
 
 
@@ -196,9 +197,11 @@ func _spawn_ember(i: int, initial: bool) -> void:
 		_age[i] = _life[i] * _rng.randf()
 		p.y -= (p.y - 30.0) * (_age[i] / _life[i]) * 0.9
 	_pos[i] = p
-	_vel[i] = Vector2(_rng.randf_range(-3.0, 5.0), -_rng.randf_range(11.0, 34.0))
+	_vel[i] = Vector2(_rng.randf_range(-4.0, 6.5), -_rng.randf_range(12.0, 38.0))
 	_phase[i] = _rng.randf() * TAU
-	_size[i] = 2 if _rng.randf() < 0.4 else 1
+	# 约 14% 作为贴近镜头的前景景深虚化大火星（size=3），极大增强画面纵深与电影氛围。
+	var sr := _rng.randf()
+	_size[i] = 3 if sr < 0.14 else (2 if sr < 0.52 else 1)
 	_alive[i] = 1
 
 
@@ -417,35 +420,53 @@ func _draw_pool(kind: int) -> void:
 		if _alive[i] == 0:
 			continue
 		var p := _pos[i]
-		var s := _size[i]
-		var rect := Rect2(floorf(p.x), floorf(p.y), s, s)
+		var v := _vel[i]
+		var s := float(_size[i])
+		var radius := maxf(s * 0.55, 0.75)
 		match kind:
 			Kind.EMBER:
 				var f := _age[i] / _life[i]
 				var c := EMBER_HOT.lerp(EMBER_MID, clampf(f * 2.0, 0.0, 1.0))
 				c = c.lerp(EMBER_COLD, clampf(f * 2.0 - 1.0, 0.0, 1.0))
-				var flick := 0.78 + 0.22 * sin(floorf(_t * 9.0) * 2.1 + _phase[i])
+				var flick := 0.76 + 0.24 * sin(_t * 18.9 + _phase[i])
 				c.a = (1.0 - maxf(f - 0.65, 0.0) / 0.35) * flick
-				draw_rect(rect, c)
-				if s > 1:
-					draw_rect(Rect2(rect.position.x, rect.position.y + 2.0, 1, 1), Color(c.r, c.g * 0.7, c.b, c.a * 0.5))
+				if _size[i] >= 3:
+					# 前景近镜头景深虚化余烬（柔和散景光斑 + 轻微暖色拖尾）
+					FxParticles.draw_glow(self, p, 18.0, Color(c.r * 1.15, c.g * 0.72, c.b * 0.45, c.a * 0.28))
+					FxParticles.draw_glow(self, p, 8.5, Color(1.0, 0.86, 0.50, c.a * 0.44))
+				else:
+					FxParticles.draw_glow(self, p, radius * 8.0, Color(c.r * 1.15, c.g * 0.82, c.b, c.a * 0.36))
+					if v.length_squared() > 36.0:
+						FxParticles.draw_spark(self, p, v, radius * 5.8 + v.length() * 0.11, radius * 2.5,
+								Color(c.r * 1.25, c.g * 1.15, c.b, c.a))
+					else:
+						FxParticles.draw_ash(self, p, _t * 2.1 + _phase[i],
+								Vector2.ONE * (radius * 2.6), i, c)
 			Kind.ASH:
 				var a := _tint[i].a
-				draw_rect(rect, Color(ASH_COLOR.r, ASH_COLOR.g, ASH_COLOR.b, a))
+				var ang := _phase[i] + _t * (1.4 if (i & 1) == 0 else -1.2)
+				var wobble := 0.65 + 0.35 * sin(_t * 3.1 + _phase[i])
+				FxParticles.draw_ash(self, p, ang, Vector2(radius * 2.4, radius * 2.4 * wobble), i,
+						Color(ASH_COLOR.r, ASH_COLOR.g, ASH_COLOR.b, a))
 			Kind.DUST:
 				var f := _age[i] / _life[i]
 				var tw := 0.5 + 0.5 * sin(_t * 1.3 + _phase[i])
 				var a := sin(f * PI) * (0.18 + 0.42 * tw)
-				draw_rect(rect, Color(DUST_COLOR.r, DUST_COLOR.g, DUST_COLOR.b, a))
+				FxParticles.draw_glow(self, p, radius * 4.5, Color(DUST_COLOR.r, DUST_COLOR.g, DUST_COLOR.b, a * 0.75))
 			Kind.SPECK:
 				var f := _age[i] / _life[i]
 				var tw := 0.55 + 0.45 * sin(_t * 1.7 + _phase[i])
 				var c: Color = _tint[i]
 				c.a = sin(f * PI) * tw * 0.9
-				draw_rect(rect, c)
+				FxParticles.draw_glow(self, p, radius * 5.2, Color(c.r, c.g, c.b, c.a * 0.85))
 			Kind.SPARK:
 				var f := _age[i] / _life[i]
 				var c: Color = _tint[i]
-				c = c.lerp(EMBER_MID, clampf(f * 1.5, 0.0, 1.0))
-				c.a = 1.0 - f
-				draw_rect(rect, c)
+				c = c.lerp(EMBER_MID, clampf(f * 1.4, 0.0, 1.0))
+				c = c.lerp(EMBER_COLD, clampf(f * 2.0 - 1.0, 0.0, 1.0))
+				c.a = (1.0 - f) * 1.0
+				var spd := v.length()
+				var streak := clampf(radius * 4.4 + spd * 0.18, 4.0, 18.0)
+				FxParticles.draw_glow(self, p, radius * 7.5, Color(c.r * 1.2, c.g * 0.85, c.b, c.a * 0.36))
+				FxParticles.draw_spark(self, p, v, streak, radius * 2.3,
+						Color(c.r * 1.35, c.g * 1.25, c.b * 1.05, c.a))
