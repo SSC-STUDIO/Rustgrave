@@ -277,6 +277,28 @@ func test_trial_entry_is_gated_by_unlock_flag() -> void:
 	SaveData.save_path = saved_path
 
 
+func test_trial_entry_loads_progress_from_a_cold_save() -> void:
+	var saved := _begin_recap_env()
+	var cfg := ConfigFile.new()
+	cfg.set_value("meta", "version", 3)
+	cfg.set_value("meta", "scene", TitleScreen.LEVEL_PATH)
+	cfg.set_value("story", "flags", ["stage05_done", "boss_dead"])
+	eq(cfg.save(RECAP_SAVE), OK, "写入只在磁盘上存在的试炼进度")
+	SaveData.data = {}
+	SaveData.flags = PackedStringArray()
+	var title: TitleScreen = await _open_title()
+	title.skip_intro()
+	var menu := title.get_node("Menu") as MenuList
+	menu.select(menu.item_ids().find(TitleScreen.ID_TRIAL), false)
+	menu.activate_selected()
+	await get_tree().process_frame
+	eq(Director.last_fade_target, TitleScreen.TRIAL_MENU, "试炼入口可从冷启动存档打开")
+	ok(SaveData.has_flag("boss_dead"), "试炼页收到已通关首领进度")
+	title.queue_free()
+	await get_tree().process_frame
+	_end_recap_env(saved)
+
+
 func test_quit_plays_an_exit_sequence_and_can_be_skipped() -> void:
 	var title: TitleScreen = await _open_title()
 	# 测试里只走动画，不真的退出进程。

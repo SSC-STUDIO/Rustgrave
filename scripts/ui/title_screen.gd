@@ -2386,6 +2386,12 @@ func _on_chosen(id: StringName) -> void:
 			else:
 				_start(true)
 		ID_TRIAL:
+			if not _trial_ready():
+				Sfx.play(&"ui_denied")
+				return
+			if SaveData.data.is_empty() and SaveData.has_save() and not SaveData.load_game():
+				_restore_after_launch_failure(LOAD_FAILED_HINT)
+				return
 			if not _prepare_launch(TRIAL_MENU):
 				return
 			Sfx.play(&"gate")
@@ -2685,8 +2691,8 @@ func _trial_ready() -> bool:
 		return false
 	var flags: PackedStringArray = TitleWorld.peek_save().get("flags", PackedStringArray())
 	return flags.has(TrialCatalogScript.UNLOCK_FLAG) \
-			or flags.has(TrialCatalogScript.chapter_flag(TrialCatalogScript.UNLOCK_CHAPTER)) \
-			or flags.has("game_complete")
+			or NarrativeCatalog.is_node_cleared(TrialCatalogScript.UNLOCK_CHAPTER, flags) \
+			or flags.has("level07_done") or flags.has("game_complete") or flags.has("true_ending_done")
 
 
 ## 总结页要的数据。旗标取「内存 + 磁盘合并」的那份（标题刚启动时 SaveData.flags 还没读档，
