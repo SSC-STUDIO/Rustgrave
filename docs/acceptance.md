@@ -543,12 +543,12 @@ M1R4 已按上一轮 5 条改过：开场补动机/代价、第一章炉座只�
 
 **2026-10-25 更新**：导入已跑（含 assets/story 的 7 张 jpg）。全量套件 **1405/1405 通过，0 engine errors**（`screenshots/acceptance/final-verify/`）。标题活景 12 张（cold/give/keep/snuff × 3 分辨率）已存 `screenshots/acceptance/overhaul-v3/title/`。渲染矩阵已跑（`screenshots/peek/`）。战役输入验收：level01-03 + 空钟通过（`docs/acceptance-2026-10-25.md`）；level04 被第二个齿轮盾卫阻断（bot 战斗技能限制，非游戏 bug）。
 
-Godot 控制台：`C:\Program Files\Godot\Godot_v4.7.1-stable_win64_console.exe`。仓库：`C:\Users\Administrator\OneDrive\Documents\My-Program\Rustgrave`。
+Godot 控制台：`C:\Program Files\Godot\Godot_v4.7.1-stable_win64_console.exe`。仓库：`C:\Users\Administrator\OneDrive\Documents\My-Program\Games\Rustgrave`。
 
 1. **未运行** — 导入（含 `assets/story` 的 7 张 jpg，拷贝命令在 `docs/cinematics.md` 第 6 节）：
 
    ```powershell
-   & "C:\Program Files\Godot\Godot_v4.7.1-stable_win64_console.exe" --headless --path "C:\Users\Administrator\OneDrive\Documents\My-Program\Rustgrave" --import
+   & "C:\Program Files\Godot\Godot_v4.7.1-stable_win64_console.exe" --headless --path "C:\Users\Administrator\OneDrive\Documents\My-Program\Games\Rustgrave" --import
    ```
 
 2. **未运行** — 全量测试。发现方式是 `tests/run_tests.gd` 只扫 `res://tests` 顶层的 `*_test.gd`（不递归，`tests/probes/` 不进套件），没有手写清单。`tools/test_manifest_server.cjs` 只是更新服务的 HTTP 夹具。
@@ -580,7 +580,7 @@ Godot 控制台：`C:\Program Files\Godot\Godot_v4.7.1-stable_win64_console.exe`
 5. **未运行** — UI 夹具截图。没有 `tools/ui_peek.ps1`（脚本头里的那行是过时说明）。窗口模式，自用一次性存档，不是验收门。`--only` 取 `title,hud,menus,cine`。
 
    ```powershell
-   & "C:\Program Files\Godot\Godot_v4.7.1-stable_win64_console.exe" --path "C:\Users\Administrator\OneDrive\Documents\My-Program\Rustgrave" --windowed --resolution 1920x1080 res://scenes/tools/UiPeek.tscn -- --out=res://screenshots/ui_peek --size=1920x1080 --level=level01 --only=title,hud,menus,cine
+   & "C:\Program Files\Godot\Godot_v4.7.1-stable_win64_console.exe" --path "C:\Users\Administrator\OneDrive\Documents\My-Program\Games\Rustgrave" --windowed --resolution 1920x1080 res://scenes/tools/UiPeek.tscn -- --out=res://screenshots/ui_peek --size=1920x1080 --level=level01 --only=title,hud,menus,cine
    ```
 
 6. **未运行** — 切片实拍（标题 → 开场 → 第 1 章 → 战斗 → Boss → 第 2 章）。窗口在桌面上，不是屏外。`-Ending` 仍是脚本里的 `rekindle` 或 `snuff`（旧通关路线名，不是结局 id `give`/`keep`）。默认 600 秒量级的长跑，见脚本内超时。
@@ -593,25 +593,25 @@ Godot 控制台：`C:\Program Files\Godot\Godot_v4.7.1-stable_win64_console.exe`
 7. **未运行** — 剧情渲染夹具（章节卡、章间、开场拍、暂停前情）。窗口模式，屏外；headless 退出码 2。自用临时档。输出 `res://screenshots/acceptance/story`（写不进仓库则 `user://story_acceptance`）。场景 `scenes/tools/StoryAcceptance.tscn`。
 
    ```powershell
-   & "C:\Program Files\Godot\Godot_v4.7.1-stable_win64_console.exe" --path "C:\Users\Administrator\OneDrive\Documents\My-Program\Rustgrave" --windowed --position -12000,-12000 --resolution 1280x720 --rendering-method gl_compatibility res://scenes/tools/StoryAcceptance.tscn
+   & "C:\Program Files\Godot\Godot_v4.7.1-stable_win64_console.exe" --path "C:\Users\Administrator\OneDrive\Documents\My-Program\Games\Rustgrave" --windowed --position -12000,-12000 --resolution 1280x720 --rendering-method gl_compatibility res://scenes/tools/StoryAcceptance.tscn
    ```
 
 8. **未运行** — 开场过场实拍。窗口模式，headless 退出码 2。输出 `res://screenshots/acceptance/cinematics`。可选 `--write-movie file.avi --fixed-fps 30`。场景 `scenes/tools/CinematicAcceptance.tscn`。
 
    ```powershell
-   & "C:\Program Files\Godot\Godot_v4.7.1-stable_win64_console.exe" --path "C:\Users\Administrator\OneDrive\Documents\My-Program\Rustgrave" --windowed --position -12000,-12000 --resolution 1280x720 --rendering-method gl_compatibility res://scenes/tools/CinematicAcceptance.tscn
+   & "C:\Program Files\Godot\Godot_v4.7.1-stable_win64_console.exe" --path "C:\Users\Administrator\OneDrive\Documents\My-Program\Games\Rustgrave" --windowed --position -12000,-12000 --resolution 1280x720 --rendering-method gl_compatibility res://scenes/tools/CinematicAcceptance.tscn
    ```
 
 9. **未运行** — 战役走查。`scenes/tools/CampaignWalkthrough.tscn` 继承 `tools/input_walkthrough.gd`。不加 `--resume` 走父类新游戏（标题 → 第 1–2 章）；加 `--resume` 从标题继续。父类认 `--ending=rekindle` 或 `--ending=snuff`。机器人打不过空钟，14 章全程仍不能靠它证明。
 
    ```powershell
-   & "C:\Program Files\Godot\Godot_v4.7.1-stable_win64_console.exe" --path "C:\Users\Administrator\OneDrive\Documents\My-Program\Rustgrave" --windowed --resolution 1280x720 res://scenes/tools/CampaignWalkthrough.tscn -- --ending=snuff
+   & "C:\Program Files\Godot\Godot_v4.7.1-stable_win64_console.exe" --path "C:\Users\Administrator\OneDrive\Documents\My-Program\Games\Rustgrave" --windowed --resolution 1280x720 res://scenes/tools/CampaignWalkthrough.tscn -- --ending=snuff
    ```
 
 10. **未运行** — 帧耗探针（证据，不是门）。窗口模式。`--level` 换关。输出 `res://screenshots/peek/frame_cost`。场景 `scenes/tools/FrameCostProbe.tscn`。
 
     ```powershell
-    & "C:\Program Files\Godot\Godot_v4.7.1-stable_win64_console.exe" --path "C:\Users\Administrator\OneDrive\Documents\My-Program\Rustgrave" --windowed --resolution 1920x1080 res://scenes/tools/FrameCostProbe.tscn -- --level=level08
+    & "C:\Program Files\Godot\Godot_v4.7.1-stable_win64_console.exe" --path "C:\Users\Administrator\OneDrive\Documents\My-Program\Games\Rustgrave" --windowed --resolution 1920x1080 res://scenes/tools/FrameCostProbe.tscn -- --level=level08
     ```
 
 人工验收（同样未做）：

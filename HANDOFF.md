@@ -38,7 +38,7 @@
 ## 2. 怎么跑
 
 ```powershell
-# 仓库根目录：C:\Users\Administrator\OneDrive\Documents\My-Program\Rustgrave
+# 仓库根目录：C:\Users\Administrator\OneDrive\Documents\My-Program\Games\Rustgrave
 # Godot console: C:\Program Files\Godot\Godot_v4.7.1-stable_win64_console.exe
 
 # 全量测试（约 10~20 分钟，跑前先拿锁，见 §4）
