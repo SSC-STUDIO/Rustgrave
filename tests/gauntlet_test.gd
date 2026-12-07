@@ -1,0 +1,170 @@
+extends TestCase
+
+const GAUNTLET := preload("res://scenes/levels/Gauntlet.tscn")
+const WAVE_ROOMS := [3, 5, 8, 10, 13, 15, 19, 20, 23]
+const BOSS_ROOMS := [6, 11, 16, 21, 24, 25]
+const ENTRY_AND_PREBOSS_ROOMS := [1, 5, 7, 10, 12, 15, 17, 18, 19, 20, 22, 23, 24]
+
+var _original_save_path: String
+
+
+func setup() -> void:
+	_original_save_path = SaveData.save_path
+	SaveData.save_path = "user://gauntlet_test.cfg"
+	SaveData.delete_save()
+
+
+func teardown() -> void:
+	Director.abort()
+	SaveData.delete_save()
+	SaveData.save_path = _original_save_path
+
+
+func _fail(id: String, message: String) -> void:
+	ok(false, "%s: %s" % [id, message])
+
+
+func test_campaign_rooms_and_encounters() -> void:
+	var initialized := SaveData.init_new_game()
+	ok(initialized, "create fixture save")
+	if not initialized:
+		return
+	var stage := GAUNTLET.instantiate() as StageLevel
+	add_child(stage)
+	stage.process_mode = Node.PROCESS_MODE_DISABLED
+	await get_tree().process_frame
+	if stage.layout == null:
+		_fail("setup", "layout did not load")
+		return
+	if stage.layout.room_ids().size() != 25 or GameContext.WORLD_PATH != "res://scenes/levels/Gauntlet.tscn" \
+			or TitleScreen.LEVEL_PATH != GameContext.WORLD_PATH or GameContext.LEVEL_ORDER != ["gauntlet"]:
+		_fail("setup", "campaign registration or room count")
+	for n in range(1, 26):
+		var id := "A%d" % n
+		stage.load_room_immediate(id, "west")
+		await get_tree().process_frame
+		eq(stage.current_room_id, id, "load room " + id)
+		var expected_theme := "industrial" if n <= 6 else ("undercroft" if n <= 11 else ("cathedral" if n <= 16 else ("belltower" if n <= 21 else "forge_core")))
+		var expected_perspective := "forge" if n >= 22 else expected_theme
+		var perspective := stage.get_node_or_null("PerspectiveStage")
+		if stage.layout.theme() != expected_theme or perspective == null or perspective.get("_theme_id") != expected_perspective:
+			_fail(id, "room theme / perspective mismatch")
+		var limits := Rect2(0, stage.layout.camera_top(), stage.layout.east_limit(), 468 - stage.layout.camera_top())
+		for issue in LevelSanity.check(stage, limits):
+			_fail(id, "LevelSanity: " + issue)
+		for spawn_tag in ["west", "east"]:
+			var pt := stage.layout.spawn_for_room(id, spawn_tag)
+			if pt.x < 80.0 or pt.x > stage.layout.east_limit() - 80.0:
+				_fail(id, "spawn too close to wall: " + spawn_tag)
+		var west_spawn := stage.layout.spawn_for_room(id, "west")
+		var east_spawn := stage.layout.spawn_for_room(id, "east")
+		if not LevelSanity.is_reachable(stage, west_spawn, east_spawn, false):
+			_fail(id, "east spawn is not reachable from west without hook")
+		if not LevelSanity.is_reachable(stage, east_spawn, west_spawn, false):
+			_fail(id, "west spawn is not reachable from east without hook")
+			for segment in LevelSanity.reachable_segments(stage, east_spawn, false):
+				print("  reachable ", segment.owner_name, " ", segment.x0, "..", segment.x1, " y=", segment.y)
+		var props := stage.get_node_or_null("Props")
+		var expected_gate_count := 1 if n in [1, 25] else 2
+		var found_gates: Array[RoomGate] = []
+		var nests := 0
+		var pits := 0
+		if props != null:
+			for child in props.get_children():
+				if child is EmberNest: nests += 1
+				if child is RoomGate and (String(child.name).begins_with("GateWest_") or String(child.name).begins_with("GateEast_")):
+					found_gates.append(child)
+				if child is RoomGate and String(child.name).begins_with("GatePit_"):
+					pits += 1
+					if n != 9 or child.target_room != "A10" or child.target_spawn != "west" or child.target_stage != "":
+						_fail(id, "unexpected pit transition")
+		if pits != (1 if n == 9 else 0):
+			_fail(id, "incorrect pit gate count")
+		if found_gates.size() != expected_gate_count:
+			_fail(id, "incorrect edge gate count")
+		for gate in found_gates:
+			var west := String(gate.name).begins_with("GateWest_")
+			var destination := "A%d" % (n - 1 if west else n + 1)
+			if gate.target_room != destination or gate.target_stage != "" or gate.target_spawn != ("east" if west else "west"):
+				_fail(id, "incorrect edge destination")
+		if n in ENTRY_AND_PREBOSS_ROOMS and nests == 0:
+			_fail(id, "checkpoint missing")
+		if n in WAVE_ROOMS:
+			var arenas := stage.get_node_or_null("Arenas")
+			var wave: BattleWaveArena = null
+			if arenas != null:
+				for child in arenas.get_children():
+					if child is BattleWaveArena: wave = child
+			if wave == null:
+				_fail(id, "wave arena missing")
+			elif wave.room_id != id or wave.get("_gates").size() != expected_gate_count:
+				_fail(id, "wave gate registration")
+		if n in BOSS_ROOMS and stage.get_node_or_null("Enemies") == null:
+			_fail(id, "boss missing")
+		var decor := stage.get_node_or_null("Decor")
+		if decor != null:
+			for child in decor.get_children():
+				if child is Sprite2D and child.has_meta("prop_key"):
+					if child.texture == null:
+						_fail(id, "missing decor texture")
+					elif n in BOSS_ROOMS and child.has_meta("feet"):
+						var bounds: Rect2 = child.get_rect()
+						var width := bounds.size.x * absf(child.scale.x)
+						var height := bounds.size.y * absf(child.scale.y)
+						var x0: float = child.position.x + bounds.position.x * child.scale.x
+						var centre: float = stage.layout.east_limit() * 0.5
+						if height >= 64.0 and x0 < centre + 200.0 and x0 + width > centre - 200.0:
+							_fail(id, "tall decor overlaps central boss area: " + String(child.get_meta("prop_key")))
+
+	# Exercise a wave lock/clear/re-entry, then each boss lock and persistent flag.
+	stage.load_room_immediate("A3")
+	var wave := stage.get_node("Arenas/CryptWaveArena") as BattleWaveArena
+	wave.activate()
+	for gate in wave.get("_gates"):
+		if not gate.locked: _fail("wave", "gate did not lock on activation")
+	wave.call("_finish_wave_spawn")
+	if wave.live_enemy_count() != (wave.waves[0] as Array).size():
+		_fail("wave", "first wave did not spawn all configured enemies")
+	for foe in wave.get("_live_enemies"):
+		foe.queue_free()
+	wave.call("_complete_arena")
+	for gate in wave.get("_gates"):
+		if gate.locked: _fail("wave", "gate did not unlock on clear")
+	stage.load_room_immediate("A3")
+	if not (stage.get_node("Arenas/CryptWaveArena") as BattleWaveArena).is_cleared():
+		_fail("wave", "cleared encounter restarted on return")
+
+	var names := ["Executioner", "CapstanWarden", "SilentChoir", "BellFounder", "Nightmare", "FurnaceMother"]
+	for i in BOSS_ROOMS.size():
+		var n: int = BOSS_ROOMS[i]
+		var id := "A%d" % n
+		stage.load_room_immediate(id)
+		await get_tree().process_frame
+		var arena := stage.get_node("Arenas/%sArena" % names[i]) as BossArena
+		var foe := stage.get_node("Enemies/%s" % names[i])
+		arena.activate()
+		for gate in arena.get("_gate_targets"):
+			if not gate.locked: _fail(id, "boss gate did not lock")
+		var completion := stage.get_node_or_null("Props/GauntletCompletionGate") as RoomGate
+		if completion != null and completion.is_gate_open():
+			_fail(id, "completion gate opened before the boss was defeated")
+		foe.emit_signal("slain")
+		for gate in arena.get("_gate_targets"):
+			if gate.locked: _fail(id, "boss gate did not unlock")
+		var flag := "a%d_boss_dead" % n
+		var cfg := ConfigFile.new()
+		if cfg.load(SaveData.save_path) != OK or not (cfg.get_value("story", "flags", []) as Array).has(flag):
+			_fail(id, "boss clear flag was not persisted")
+		if completion != null:
+			if not completion.is_gate_open(): _fail(id, "completion gate remained closed")
+			completion.interact(stage.get("_player"))
+			cfg.load(SaveData.save_path)
+			if not SaveData.has_flag("gauntlet_cleared") or not (cfg.get_value("story", "flags", []) as Array).has("gauntlet_cleared"):
+				_fail(id, "completion flag was not persisted")
+		StageRoomMemory.clear_stage("gauntlet")
+		if not SaveData.load_game(): _fail(id, "could not reload smoke-test save")
+		stage.load_room_immediate(id)
+		if stage.get_node_or_null("Enemies/%s" % names[i]) != null:
+			_fail(id, "defeated boss returned after reload")
+	stage.queue_free()
+	await get_tree().process_frame

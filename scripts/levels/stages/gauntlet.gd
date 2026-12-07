@@ -854,7 +854,6 @@ func _build_a24(host: Node2D) -> void:
 	prop(host, "column", Vector2(240.0, FLOOR_Y), 1.0, FORGE_STONE, -3)
 	prop(host, "rubble_dry", Vector2(312.0, FLOOR_Y), 1.0, FORGE_STONE, -1)
 	prop(host, "skull_column", Vector2(220.0, FLOOR_Y), 1.0, FORGE_STONE, -3)
-	prop(host, "column", Vector2(336.0, FLOOR_Y), 1.0, FORGE_STONE, -3)
 	prop(host, "skull_column", Vector2(740.0, FLOOR_Y), 1.0, FORGE_STONE, -3)
 	prop(host, "rubble_dry", Vector2(648.0, FLOOR_Y), 1.0, FORGE_STONE, -1)
 	prop(host, "column", Vector2(720.0, FLOOR_Y), 1.0, FORGE_STONE, -3)
