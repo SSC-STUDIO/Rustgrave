@@ -247,8 +247,9 @@ static func _ending_line_wants_art(kind: String, line: String) -> bool:
 
 
 static func _credits() -> Array:
-	var lines: Array = []
-	for line in CREDITS_LINES:
-		lines.append(line)
+	if CREDITS_LINES.is_empty():
+		return []
+	var lines := CREDITS_LINES.duplicate()
+	lines.append_array(CreditsRoster.credit_lines())
 	return [{"set": "dark", "actors": [], "cam": "still", "fx": "embers", "lines": [], "art": "",
 			"scroll": lines, "seconds": CREDITS_SECONDS}]
