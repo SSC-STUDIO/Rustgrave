@@ -24,6 +24,33 @@ func _fail(id: String, message: String) -> void:
 	ok(false, "%s: %s" % [id, message])
 
 
+func test_east_gate_crossing_and_continue_from_the_saved_arrival() -> void:
+	var initialized := SaveData.init_new_game()
+	ok(initialized, "create fixture save")
+	if not initialized:
+		return
+	var stage := GAUNTLET.instantiate() as StageLevel
+	add_child(stage)
+	eq(stage.current_room_id, "A1", "start at the entrance")
+	var player: Player = stage.get("_player")
+	player.position = stage.layout.spawn_for_room("A1", "east")
+	await flush(4)
+	Input.action_press(&"move_right")
+	var crossed := await wait_until(func() -> bool: return stage.current_room_id == "A2", 120)
+	Input.action_release(&"move_right")
+	ok(crossed, "ordinary movement enters A2")
+	eq(stage.current_spawn_tag, "west", "the east gate leads to A2 west")
+	ok(SaveData.save_game(stage.scene_file_path, player), "save the room arrival")
+	stage.queue_free()
+	await get_tree().process_frame
+	StageRoomMemory.clear_all()
+
+	var continued := GAUNTLET.instantiate() as StageLevel
+	add_child(continued)
+	eq(continued.current_room_id, "A2", "Continue restores the room from disk")
+	eq(continued.current_spawn_tag, "west", "Continue restores the arrival side")
+
+
 func test_campaign_rooms_and_encounters() -> void:
 	var initialized := SaveData.init_new_game()
 	ok(initialized, "create fixture save")
