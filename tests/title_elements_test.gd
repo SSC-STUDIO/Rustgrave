@@ -316,7 +316,11 @@ func test_the_crucible_walks_pours_and_goes_back() -> void:
 				ok(lip.x > Crucible.POUR_X + 4.0, "铁水从坩埚口沿出去，不是从吊点直着掉 (%.0f)" % lip.x)
 				var poly: PackedVector2Array = crucible.stream_polyline(6)
 				ok(poly.size() >= 2 and poly[0].y < poly[poly.size() - 1].y - 40.0, "铁水沿弧线往下落")
-				ok(poly[0].x > poly[poly.size() - 1].x, "口沿在落点右侧，铁水是一道弧不是直柱")
+				eq(poly[0], lip, "流线起于倾嘴")
+				eq(poly[-1], crucible.impact_point(), "飞溅与流线共用落点")
+				for j in range(1, poly.size()):
+					ok(poly[j].x > poly[j - 1].x and poly[j].y > poly[j - 1].y,
+							"铁水向右离开倾嘴后持续下落")
 	ok(arc_checked, "倒到河面时量过铁水的弧")
 	ok(landed[0] >= 1, "倒过铁水（%d 次）" % landed[0])
 	eq(crucible.pour_count(), landed[0], "poured 信号与计数一致")

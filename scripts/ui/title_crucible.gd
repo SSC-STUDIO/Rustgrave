@@ -16,15 +16,14 @@ signal splashed(at: Vector2)
 enum Phase { LOAD, TO_POUR, TILT, POUR, UNTILT, TO_LOAD }
 
 const RAIL_Y := 155.0
-const RAIL_X0 := 202.0
+const RAIL_X0 := 40.0
 const RAIL_X1 := 604.0
 ## 装料位在右侧塔后面（x>550 被 MassRight 挡住）。
 const LOAD_X := 572.0
 ## 倒铁水的位置：主桁梁下方的中央天窗槽（左火盆 272 与骑士 326 之间的明河缺口）。
 const POUR_X := 296.0
 const RIVER_Y := 336.0
-const PIVOT_Y := 171.0
-const STREAM_Y0 := PIVOT_Y + 12.0
+const PIVOT_Y := 183.0
 const STREAM_SPEED := 420.0
 const SPLASH_EVERY := 0.55
 ## 烘焙的坩埚姿态帧（5 帧、每帧 40px，吊点在帧内的 (20, 16)）。
@@ -179,22 +178,16 @@ func _go(next: int) -> void:
 
 ## 铁水柱的最大长度：从倾转后的坩埚口一直落到熔河面。
 func stream_max() -> float:
-	return RIVER_Y - STREAM_Y0
+	return RIVER_Y - lip_point().y
 
 
 ## 铁水落到河面的位置（本节点坐标）。火星和落点光团都用它。
-## 落点在吊点左侧的熔河上；弧身往右鼓，从口沿送出去再落回来。
-const IMPACT_X := POUR_X - 6.0
-
-
 func impact_point() -> Vector2:
-	return Vector2(IMPACT_X, RIVER_Y)
+	return Vector2(lip_point().x + 8.0, RIVER_Y)
 
 
-## 倾倒时的口沿：坩埚绕吊点顺时针转 90°（0→+90°），铁水从右侧倾嘴倾出。
+## 倾嘴朝右；离开口沿的铁水保留少量水平速度。
 const LIP_LOCAL := Vector2(12.5, -9.5)
-## 中段只轻轻鼓一点：上一版弧太鼓，整根铁水读成一条斜着飘的亮线（用户反馈）。
-const ARC_BULGE := 6.0
 
 
 func lip_point() -> Vector2:
@@ -207,8 +200,7 @@ func stream_point(u: float) -> Vector2:
 	var k := clampf(u, 0.0, 1.0)
 	var lip := lip_point()
 	var hit := impact_point()
-	var bulge := sin(k * PI) * ARC_BULGE
-	return Vector2(lerpf(lip.x, hit.x, k) + bulge, lerpf(lip.y, hit.y, k * k))
+	return Vector2(lerpf(lip.x, hit.x, k), lerpf(lip.y, hit.y, k * (0.2 + 0.8 * k)))
 
 
 ## 当前看得见的那一段铁水（测试读形状）。没有铁水时是空的。
@@ -253,22 +245,23 @@ func _draw() -> void:
 	var rail_w := RAIL_X1 - RAIL_X0
 	draw_rect(Rect2(RAIL_X0, RAIL_Y - 1.0, rail_w, 3.0), IRON_DARK)
 	draw_rect(Rect2(RAIL_X0, RAIL_Y - 1.0, rail_w, 1.0), IRON)
-	var tie := RAIL_X0 + 12.0
-	while tie < RAIL_X1:
-		draw_rect(Rect2(tie, RAIL_Y - 4.0, 2.0, 3.0), IRON_DARK)
-		tie += 44.0
+	# Roof hangers bolt to the top flange, clear of the trolley underneath.
+	for hanger_x: float in [168.0, 344.0, 520.0]:
+		draw_line(Vector2(hanger_x, -32.0), Vector2(hanger_x, RAIL_Y - 1.0), IRON_DARK, 2.0)
+		draw_rect(Rect2(hanger_x - 3.0, RAIL_Y - 3.0, 6.0, 2.0), IRON)
 	var x := _x
 	# 小车
 	draw_rect(Rect2(x - 6.0, RAIL_Y - 3.0, 12.0, 7.0), OUTLINE)
 	draw_rect(Rect2(x - 5.0, RAIL_Y - 2.0, 10.0, 5.0), IRON)
 	draw_rect(Rect2(x - 5.0, RAIL_Y - 2.0, 10.0, 1.0), IRON_LIGHT)
-	# 吊链
-	var cx := x + _swing()
-	for i in 4:
-		draw_rect(Rect2(cx - 1.0 + float(i % 2), RAIL_Y + 4.0 + 3.0 * float(i), 2.0, 2.0), IRON_LIGHT)
+	# The atlas includes the yoke. Its top crossbar is two pixels below the frame edge.
+	var pin := Vector2(x, RAIL_Y + 3.0)
+	var origin := Vector2(x + _swing(), PIVOT_Y) - CUP_PIVOT
+	var yoke := origin + Vector2(CUP_PIVOT.x, 2.0)
+	draw_line(pin, yoke, IRON_DARK, 2.2, true)
+	draw_line(pin, yoke, IRON_LIGHT, 0.8, true)
 	if _cup_tex != null:
 		var frame := clampi(roundi(_tilt * float(CUP_FRAMES - 1)), 0, CUP_FRAMES - 1)
-		var origin := Vector2(_x + _swing(), PIVOT_Y) - CUP_PIVOT
 		draw_texture_rect_region(_cup_tex, Rect2(origin, Vector2(CUP_FRAME, CUP_FRAME)),
 				Rect2(float(frame * CUP_FRAME), 0.0, CUP_FRAME, CUP_FRAME))
 	var hot := _pouring_enabled and heat01() > 0.1
