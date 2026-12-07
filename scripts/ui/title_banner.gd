@@ -6,6 +6,7 @@ extends "res://scripts/ui/title_prop.gd"
 ## 熄火的炉子旗布是软的，几乎不动。gust 是菜单聚焦「操作说明」时的一阵风（0..1，由 TitleWorld 衰减）。
 ## 节点：1 个（旗不需要光晕）。节点原点 = 旗杆正中的下沿。
 
+const SLING_HEIGHT := 42.0
 const WIDTH := 16
 const HALF := 8
 const ROWS := 11
@@ -44,6 +45,11 @@ func shift_of(row: int) -> float:
 
 func _draw() -> void:
 	var left := float(-HALF)
+	# A two-leg sling loads both ends of the crossbar. Its eye sits within the roof ironwork.
+	var eye := Vector2(0.0, -SLING_HEIGHT)
+	for tip_x: float in [-8.0, 8.0]:
+		draw_line(eye, Vector2(tip_x, -1.2), IRON_DARK, 1.6, true)
+		draw_line(eye, Vector2(tip_x, -1.2), IRON_LIGHT, 0.55, true)
 	# Molded iron rod & end caps
 	draw_line(Vector2(left - 2.0, -1.2), Vector2(left + WIDTH + 2.0, -1.2), OUTLINE, 3.2, true)
 	draw_line(Vector2(left - 1.5, -1.2), Vector2(left + WIDTH + 1.5, -1.2), POLE, 2.0, true)

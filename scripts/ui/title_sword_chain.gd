@@ -18,6 +18,8 @@ const MODE_RUN := 0
 const MODE_EMPTY := 1
 const MODE_STILL := 2
 
+const HANGER_XS := [168.0, 354.0, 435.0]
+const ANCHOR_Y := 10.0
 const RAIL_Y := 109.0
 const X_START := 200.0
 ## 竖链所在的 x：紧贴右侧炉房斜肩入料口（x=428），巨剑顺着轨滑下直入炉口，不压住右侧文案。
@@ -104,12 +106,21 @@ func _step(dt: float) -> void:
 		_prev[i] = s
 
 
+## All three sockets lie in opaque roof steel, outside the skylight.
+func _draw_hangers(rail_y: float) -> void:
+	for hx: float in HANGER_XS:
+		draw_rect(Rect2(hx - 1.2, ANCHOR_Y, 2.4, rail_y - ANCHOR_Y), IRON_DARK)
+		draw_line(Vector2(hx - 0.3, ANCHOR_Y), Vector2(hx - 0.3, rail_y), IRON, 0.8, true)
+		draw_rect(Rect2(hx - 2.4, rail_y - 2.5, 4.8, 3.4), IRON)
+
+
 func _draw() -> void:
 	var horizontal := X_END - X_START
 	# Beveled overhead steel rail & drop chute
 	var rail_y := RAIL_Y - 3.0
-	draw_line(Vector2(X_START - 22.0, rail_y), Vector2(X_END + 6.0, rail_y), IRON_DARK, 3.0, true)
-	draw_line(Vector2(X_START - 22.0, rail_y - 1.0), Vector2(X_END + 6.0, rail_y - 1.0), IRON_LIGHT, 0.8, true)
+	_draw_hangers(rail_y)
+	draw_line(Vector2(HANGER_XS[0] - 4.0, rail_y), Vector2(X_END + 6.0, rail_y), IRON_DARK, 3.0, true)
+	draw_line(Vector2(HANGER_XS[0] - 4.0, rail_y - 1.0), Vector2(X_END + 6.0, rail_y - 1.0), IRON_LIGHT, 0.8, true)
 	draw_line(Vector2(X_END, RAIL_Y - 2.0), Vector2(X_END, DROP_END), IRON_DARK, 2.4, true)
 	# Round machined iron pulley sheave + rim highlight + axle pin
 	var sheave := Vector2(X_END, RAIL_Y - 2.5)

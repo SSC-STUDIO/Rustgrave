@@ -89,3 +89,29 @@ func test_bridge_stays_seated_between_both_abutments_as_the_camera_moves() -> vo
 		ok(left.to_local(bridge.global_position).is_equal_approx(left_seat), "左支座贴合底梁")
 		ok(right.to_local(bridge.global_position).is_equal_approx(right_seat), "右支座贴合底梁")
 		ok(bridge.to_local(station.global_position).is_equal_approx(station_mount), "机务台随主梁移动")
+
+
+func test_overhead_hangers_stay_embedded_in_the_roof() -> void:
+	var world := _open_world()
+	var roof := world.get_node("Roof") as Sprite2D
+	var chain = world.sword_chain()
+	var sockets: Array[Vector2] = []
+	for hx: float in chain.HANGER_XS:
+		sockets.append(Vector2(hx, chain.ANCHOR_Y))
+	var image := Image.load_from_file(ProjectSettings.globalize_path("res://assets/hd/title/roof.png"))
+	var texels_per_unit := Vector2(image.get_size()) / roof.texture.get_size()
+	ok(roof.z_index > chain.z_index, "屋架遮住送剑轨吊杆的埋入端")
+	for pointer: Vector2 in [Vector2.ZERO, Vector2(-1, 1), Vector2(1, -1)]:
+		world.set_pointer(pointer)
+		world._process(1.0)
+		world._dolly = TitleWorld.DOLLY_FROM
+		world._push = 8.0
+		world._apply_parallax(true)
+		var points := PackedVector2Array()
+		for socket in sockets:
+			points.append(chain.to_global(socket))
+		for banner in world.banners():
+			points.append(banner.to_global(Vector2(0.0, -banner.SLING_HEIGHT)))
+		for point in points:
+			var pixel := Vector2i(roof.to_local(point) * texels_per_unit)
+			ok(image.get_pixelv(pixel).a > 0.95, "吊点 %s 落在实心屋架上" % point)

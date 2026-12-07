@@ -789,7 +789,7 @@ func _build() -> void:
 	_build_chains()
 	_build_overhead_props()
 
-	var roof := _layer("Roof", "roof.png", Vector2(-32.0, -10.0), 0.5, 30, self)
+	var roof := _layer("Roof", "roof.png", Vector2(-32.0, -10.0), 0.5, 30, self, CENTER)
 	# 头顶桁架不是死黑的：亮起的吊灯给屋架下缘一层暖色加法梯度（与下方吊灯排同一份强度）。
 	if ResourceLoader.exists("res://assets/shaders/title_truss_warmth.gdshader"):
 		_truss_mat = ShaderMaterial.new()
@@ -1047,7 +1047,7 @@ func _build_overhead_props() -> void:
 	_sword_chain = SwordChainScript.new()
 	_sword_chain.name = "SwordChain"
 	# 在屋架前面、炉房墙后面：横着送过去的剑能被看见，垂进炉口的那段仍被墙挡住。
-	_sword_chain.z_index = 32
+	_sword_chain.z_index = 29
 	add_child(_sword_chain)
 	_sword_chain.delivered.connect(_on_sword_delivered)
 	_register(_sword_chain, Vector2.ZERO, 0.5, CENTER)
@@ -1063,7 +1063,7 @@ func _build_overhead_props() -> void:
 		_banner_host.add_child(banner)
 		_banners.append(banner)
 		_heat_props.append(banner)
-	_register(_banner_host, Vector2.ZERO, 0.3, CENTER)
+	_register(_banner_host, Vector2.ZERO, 0.5, CENTER)
 	_heat_props.append(_sword_chain)
 
 
