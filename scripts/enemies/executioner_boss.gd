@@ -235,7 +235,7 @@ func _on_hp_changed(current: int, maximum: int) -> void:
 	if not _final_stand and maximum > 0 and current > 0 \
 			and float(current) / float(maximum) <= FINAL_STAND_RATIO:
 		_enter_final_stand()
-	_sync_boss_framework(current, maximum)
+	BossDirector.sync_health(_boss_director, current, maximum)
 
 
 ## 炉膛终局：<=20% 生命的一次性高潮。演出是可跳过的（不进 Director，只走
@@ -1088,15 +1088,6 @@ func _build_boss_framework() -> void:
 
 
 ## HP -> 框架同步。死亡只通知一次（notify_death 幂等），免得 0 HP 被算成「最高阶段」。
-func _sync_boss_framework(current: int, maximum: int) -> void:
-	if _boss_director == null:
-		return
-	if current <= 0:
-		_boss_director.notify_death()
-	else:
-		_boss_director.set_hp(current, maximum)
-
-
 func _notify_framework_attack(id: StringName) -> void:
 	if _boss_director != null:
 		_boss_director.notify_attack_started(id)

@@ -181,7 +181,7 @@ func yank_count() -> int:
 func _on_hp_changed(current: int, maximum: int) -> void:
 	announce()
 	GameEvents.boss_hp_changed.emit(current, maximum)
-	_sync_boss_framework(current, maximum)
+	BossDirector.sync_health(_boss_director, current, maximum)
 
 
 # ---------------------------------------------------------------------------
@@ -210,15 +210,6 @@ func _build_boss_framework() -> void:
 		_boss_director.attack_requested.connect(_on_attack_requested)
 		_boss_director.phase_entered.connect(_on_phase_entered)
 		_boss_director.set_hp(health.current, health.max_hp)
-
-
-func _sync_boss_framework(current: int, maximum: int) -> void:
-	if _boss_director == null:
-		return
-	if current <= 0:
-		_boss_director.notify_death()
-	else:
-		_boss_director.set_hp(current, maximum)
 
 
 func _on_phase_entered(next_phase: int) -> void:

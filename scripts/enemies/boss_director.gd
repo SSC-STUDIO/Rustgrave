@@ -151,6 +151,16 @@ func reset_fight() -> void:
 ## Boss 报告当前生命：阶段只升不降；current <= 0 时什么都不做（死亡走 notify_death）。
 func set_hp(current: int, maximum: int) -> void:
 	_hp = maxi(0, current)
+## Share health routing across both scripted and automatically driven bosses.
+static func sync_health(director: BossDirector, current: int, maximum: int) -> void:
+	if director == null:
+		return
+	if current <= 0:
+		director.notify_death()
+	else:
+		director.set_hp(current, maximum)
+
+
 	_max_hp = maxi(0, maximum)
 	if _hp <= 0 or _max_hp <= 0 or kit == null:
 		return

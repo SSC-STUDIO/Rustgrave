@@ -185,7 +185,7 @@ func _on_hp_changed(current: int, maximum: int) -> void:
 	announce()
 	GameEvents.boss_hp_changed.emit(current, maximum)
 	if current <= 0 or maximum <= 0:
-		_sync_boss_framework(current, maximum)
+		BossDirector.sync_health(_boss_director, current, maximum)
 		return
 	if _state == State.IDLE and current < maximum:
 		# 远程先手也算开战。
@@ -198,7 +198,7 @@ func _on_hp_changed(current: int, maximum: int) -> void:
 		_enter_phase_two()
 	elif not _phase3_done and ratio <= PHASE3_RATIO:
 		_enter_phase_three()
-	_sync_boss_framework(current, maximum)
+	BossDirector.sync_health(_boss_director, current, maximum)
 
 
 ## 二阶段：相变演出 + 节奏收紧（前摇 0.7→0.58、喘息 1.1→0.9、冲速 x1.12，锁向仍留最后 0.2 秒，
@@ -898,15 +898,6 @@ func _build_boss_framework() -> void:
 
 
 ## HP -> 框架同步；0 HP 只通知一次死亡（notify_death 幂等）。
-func _sync_boss_framework(current: int, maximum: int) -> void:
-	if _boss_director == null:
-		return
-	if current <= 0:
-		_boss_director.notify_death()
-	else:
-		_boss_director.set_hp(current, maximum)
-
-
 func _notify_framework_attack(id: StringName) -> void:
 	if _boss_director != null:
 		_boss_director.notify_attack_started(id)
