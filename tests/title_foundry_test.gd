@@ -16,26 +16,36 @@ func _open_world() -> TitleWorld:
 	return world
 
 
-func test_cold_and_snuffed_forges_do_not_pour() -> void:
+## 从冷炉到旺炉，铁水和砧面保留局部热色。熄火后坩埚停止倾倒。
+func test_cold_pours_slowly_and_a_snuffed_forge_does_not_pour() -> void:
 	var world := _open_world()
 	var crucible := world.crucible() as Crucible
+	ok(crucible.glow_node() == null and world.hammer().glow_node() == null,
+			"坩埚口和锤砧没有独立的加色光团")
 	var walkway := crucible.get_parent().get_node("FarWalkway") as Sprite2D
 	ok(crucible.get_index() < walkway.get_index(), "对岸栈桥在铁水前面，挡住实心桥面处的铁水")
-	crucible.force_pour()
-	crucible.advance(30.0)
-	eq(crucible.phase(), Crucible.Phase.LOAD)
-	almost(crucible.trolley_x(), Crucible.LOAD_X)
-	almost(crucible.tilt(), 0.0)
-	eq(crucible.pour_count(), 0)
-	ok(crucible.stream_polyline().is_empty(), "无存档冷炉不产生铁水")
 
-	world.configure(TitleWorld.build_state({"has_save": true}))
+	# 冷炉：允许低速倾倒（不是满速，但必须有铁水柱 / 落点）
+	var cold_speed := crucible.speed()
+	ok(cold_speed > 0.05, "无存档冷炉仍有低速倾倒 (%.3f)" % cold_speed)
+	ok(crucible.is_pouring() or crucible.phase() == Crucible.Phase.POUR, "冷炉开场就在倒铁水")
+	crucible.advance(4.0)
+	ok(crucible.has_landed(), "冷炉的铁水落到熔池")
+	ok(crucible.pour_count() > 0, "冷炉真的倒过一次 (%d)" % crucible.pour_count())
+	ok(not crucible.stream_polyline().is_empty(), "冷炉也有可见的铁水柱")
+
+	# 热炉比冷炉倒得快；切到留守结局（最旺的炉厅）来比较
+	world.configure(TitleWorld.build_state({"has_save": true, "ending": "keep"}))
+	var hot_speed := crucible.speed()
+	ok(hot_speed > cold_speed, "热炉比冷炉倒得快 (%.2f > %.2f)" % [hot_speed, cold_speed])
 	crucible.advance(1.0)
 	ok(crucible.is_pouring(), "运转中的炉厅仍有开场倾倒")
 	ok(crucible.has_landed(), "热炉保留熔池落点")
 
+	# 熄火：停倒、清空上一个状态的铁水及落点
 	world.configure(TitleWorld.build_state({"has_save": true, "ending": "snuff"}))
 	eq(crucible.phase(), Crucible.Phase.LOAD)
+	almost(crucible.speed(), 0.0, 0.0001, "熄火的炉不再倒铁水")
 	ok(crucible.stream_polyline().is_empty() and not crucible.has_landed(), "停炉清空上一个状态的铁水及落点")
 
 
