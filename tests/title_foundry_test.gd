@@ -69,3 +69,23 @@ func test_idle_forge_lights_stay_steady_between_events() -> void:
 		almost(world._forge_light.energy, forge_base, forge_base * 0.03, "炉墙反光不跳变")
 	eq(world._shaft_light.shadow_filter, PointLight2D.SHADOW_FILTER_PCF13)
 	eq(world._forge_light.shadow_filter, PointLight2D.SHADOW_FILTER_PCF13)
+
+
+func test_bridge_stays_seated_between_both_abutments_as_the_camera_moves() -> void:
+	var world := _open_world()
+	var bridge := world.get_node("Stage/Bridge") as Sprite2D
+	var left := world.get_node("MassLeft") as Sprite2D
+	var right := world.get_node("MassRight") as Sprite2D
+	var station := world.station() as Node2D
+	var left_seat := left.to_local(bridge.global_position)
+	var right_seat := right.to_local(bridge.global_position)
+	var station_mount := bridge.to_local(station.global_position)
+	for pointer: Vector2 in [Vector2(-1, 1), Vector2(1, -1)]:
+		world.set_pointer(pointer)
+		world._process(1.0)
+		world._dolly = TitleWorld.DOLLY_FROM
+		world._push = 5.0
+		world._apply_parallax(true)
+		ok(left.to_local(bridge.global_position).is_equal_approx(left_seat), "左支座贴合底梁")
+		ok(right.to_local(bridge.global_position).is_equal_approx(right_seat), "右支座贴合底梁")
+		ok(bridge.to_local(station.global_position).is_equal_approx(station_mount), "机务台随主梁移动")

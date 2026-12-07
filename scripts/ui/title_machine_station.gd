@@ -347,7 +347,26 @@ func _build_occluders() -> void:
 		_occluders.append(node)
 
 
+## Two uprights bolted to both bridge chords carry the controls and the nameplates.
+## The taller upright also overlaps the underside of the left boiler housing.
+func _draw_mounting_frame() -> void:
+	for stile: Rect2 in [Rect2(7.0, -18.0, 22.0, 98.0), Rect2(48.0, 3.0, 13.0, 74.0)]:
+		draw_set_transform(Vector2(stile.end.x, stile.position.y), PI * 0.5)
+		var face := Rect2(Vector2.ZERO, Vector2(stile.size.y, stile.size.x))
+		if _nameplate_tex != null:
+			draw_texture_rect(_nameplate_tex, face, false, Color(0.54, 0.54, 0.56))
+		else:
+			draw_rect(face, IRON_DARK)
+		draw_set_transform(Vector2.ZERO)
+		# Fasteners sit in the solid upper and lower chords, clear of the truss openings.
+		for chord_y: float in [24.0, 59.0]:
+			var fastener := Vector2(stile.get_center().x, chord_y)
+			draw_circle(fastener, 1.4, INK)
+			draw_circle(fastener - Vector2(0.25, 0.25), 0.9, IRON_LIGHT)
+
+
 func _draw() -> void:
+	_draw_mounting_frame()
 	var warm := clampf(heat, 0.0, 1.2)
 	# 蒸汽管（先画，卡座与铭牌压在它上面）：顶端弯头钻进机务块立面，下端接到阀轮锚臂
 	_draw_pipe()

@@ -722,6 +722,8 @@ func _build() -> void:
 	_stage.name = "Stage"
 	_stage.z_index = 10
 	add_child(_stage)
+	# Both abutments, the bridge and its occupants share the same camera displacement.
+	_register(_stage, Vector2.ZERO, 1.0, CENTER)
 	if ResourceLoader.exists("res://assets/shaders/title_bridge_lit.gdshader"):
 		_bridge_lit_mat = ShaderMaterial.new()
 		_bridge_lit_mat.shader = load("res://assets/shaders/title_bridge_lit.gdshader") as Shader
@@ -804,7 +806,7 @@ func _build() -> void:
 	add_child(_sign)
 	_register(_sign, _sign_base, 0.22, _sign_base + SignboardScript.SIZE * 0.5)
 
-	var mass_left := _layer("MassLeft", "mass_left.png", MASS_LEFT_POS, 1.0, 40, self)
+	var mass_left := _layer("MassLeft", "mass_left.png", MASS_LEFT_POS, 1.0, 40, self, CENTER)
 	# 左菜单背后的暖反光：主光从左/下掠射到铁件上（旧版 warm_frac 11%，不能丢）。
 	if ResourceLoader.exists("res://assets/shaders/title_surface_warmth.gdshader"):
 		_mass_left_mat = ShaderMaterial.new()
@@ -817,7 +819,7 @@ func _build() -> void:
 	_station.name = "ServiceBoard"
 	_station.position = Vector2(176.0, 258.0)
 	mass_left.add_child(_station)
-	var mass_right := _layer("MassRight", "mass_right.png", MASS_RIGHT_POS, 1.0, 40, self)
+	var mass_right := _layer("MassRight", "mass_right.png", MASS_RIGHT_POS, 1.0, 40, self, CENTER)
 	# 右墙同理：炉门在它左侧，暖光从左边/炉门那边掠射过来。
 	if ResourceLoader.exists("res://assets/shaders/title_surface_warmth.gdshader"):
 		_mass_right_mat = ShaderMaterial.new()
@@ -869,7 +871,8 @@ static func _rect_polygon(r: Rect2) -> PackedVector2Array:
 
 
 ## Adds a textured layer and registers it in the parallax list.
-func _layer(node_name: String, file: String, pos: Vector2, depth: float, z: int, parent: Node) -> Sprite2D:
+func _layer(node_name: String, file: String, pos: Vector2, depth: float, z: int, parent: Node,
+		parallax_center := Vector2.INF) -> Sprite2D:
 	var spr := Sprite2D.new()
 	spr.name = node_name
 	spr.texture = _tex(file)
@@ -878,7 +881,9 @@ func _layer(node_name: String, file: String, pos: Vector2, depth: float, z: int,
 	spr.z_index = z
 	spr.texture_filter = DensityTextures.preferred_canvas_filter()
 	parent.add_child(spr)
-	_register(spr, pos, depth, pos + (spr.texture.get_size() * 0.5 if spr.texture != null else Vector2.ZERO))
+	if parallax_center == Vector2.INF:
+		parallax_center = pos + (spr.texture.get_size() * 0.5 if spr.texture != null else Vector2.ZERO)
+	_register(spr, pos, depth, parallax_center)
 	return spr
 
 
