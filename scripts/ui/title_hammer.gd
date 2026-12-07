@@ -5,7 +5,7 @@ extends "res://scripts/ui/title_prop.gd"
 ## 节点原点 = 垫墩顶面中心（TitleWorld 把它摆在 HAMMER_POS）。一轮 3.7 秒（炉温 1.0）：
 ##   0–0.6 抬起 → 保持 → 2.4 起加速下落 → 2.52 落砧（struck）→ 反弹 → 停在砧上等下一轮。
 ## 炉温 ≈ 0（熄火）时锤停在抬起位、坯料是冷的。strike_now() = 聚焦「回火试炼」时敲一下。
-## 节点：本体 + Glow（坯料的光晕与落砧闪光）= 2 个。
+## 坯料的亮面随落锤升温，锤头压下时会遮住它。
 
 signal struck(at: Vector2)
 
@@ -35,6 +35,10 @@ var _force := false
 var _body_tex: Texture2D
 var _head_tex: Texture2D
 var _arm_tex: Texture2D
+
+
+func _init() -> void:
+	has_glow = false
 
 
 func _setup() -> void:
@@ -123,8 +127,7 @@ func _draw() -> void:
 		draw_rect(Rect2(-11.0, -17.0, 22.0, 13.0), OUTLINE)
 		draw_rect(Rect2(-10.0, -16.0, 20.0, 3.0), IRON)
 		draw_rect(Rect2(14.0, -44.0, 4.0, 44.0), IRON_DARK)
-	# Forged iron billet resting flush on the anvil: dark scale-crusted bar with an elliptical
-	# forge-heated core (no unshaded flat cream polygon slab at 2K/4K).
+	# 氧化皮包住铁坯，朝上的热面露在锤头下。
 	var h_billet := clampf(_billet, 0.0, 1.0)
 	var crust := BILLET_COLD.lerp(Color(0.42, 0.14, 0.06), h_billet * 0.65)
 	var crust_lit := em(crust) if h_billet > 0.12 or _flash > 0.2 else crust
@@ -134,19 +137,11 @@ func _draw() -> void:
 		Vector2(3.2, -16.9), Vector2(-7.2, -16.9),
 	])
 	draw_colored_polygon(slug, crust_lit)
-	if h_billet > 0.06 or _flash > 0.04:
-		var glow_tex := FxParticles.soft_glow()
-		var core_col := HOT_DEEP.lerp(HOT, clampf(h_billet * 1.15, 0.0, 1.0))
-		core_col = em(core_col)
-		core_col.a = clampf(h_billet * 0.92 + _flash * 0.45, 0.0, 0.95)
-		draw_set_transform(Vector2(-2.0, -17.8), 0.0, Vector2(1.0, 0.30))
-		draw_texture_rect(glow_tex, Rect2(-5.5, -5.5, 11.0, 11.0), false, core_col)
-		if h_billet > 0.55 or _flash > 0.15:
-			var incan := clampf((h_billet - 0.55) * 2.0 + _flash, 0.0, 1.0)
-			var hot_c := em(HOT.lerp(HOT_CORE, incan))
-			hot_c = Color(minf(hot_c.r, 1.28), minf(hot_c.g, 1.08), minf(hot_c.b, 0.82), 0.92 * incan)
-			draw_texture_rect(glow_tex, Rect2(-3.6, -3.6, 7.2, 7.2), false, hot_c)
-		draw_set_transform(Vector2.ZERO)
+	var intensity := h_billet * heat01()
+	if intensity > 0.0:
+		var face := HOT_DEEP.lerp(HOT_CORE, _flash * heat01())
+		face.a = 0.82 * intensity
+		draw_line(BILLET_AT + Vector2(-3.7, 0.0), BILLET_AT + Vector2(3.7, 0.0), face, 1.0, true)
 	var head_y := lerpf(HEAD_UP_Y, HEAD_DOWN_Y, _head)
 	var attach := Vector2(HEAD_X, head_y + 2.0)
 	if _arm_tex != null:
@@ -164,15 +159,6 @@ func _draw() -> void:
 		draw_rect(Rect2(HEAD_X - 9.0, head_y - 2.0, 18.0, 14.0), OUTLINE)
 		draw_rect(Rect2(HEAD_X - 8.0, head_y - 1.0, 16.0, 12.0), IRON)
 		draw_rect(Rect2(HEAD_X - 8.0, head_y - 1.0, 16.0, 1.0), IRON_LIGHT)
-
-
-func _draw_overlay() -> void:
-	var h := heat01()
-	if _billet > 0.04:
-		_glow_at(BILLET_AT, 28.0 + 30.0 * _billet, Color(1.0, 0.6, 0.25, 0.7 * _billet * maxf(h, 0.35)))
-	if _flash > 0.0:
-		_glow_at(BILLET_AT + Vector2(0.0, -2.0), 42.0, Color(1.0, 0.72, 0.28, 0.62 * _flash))
-		_glow_at(BILLET_AT + Vector2(0.0, -1.0), 18.0, Color(1.0, 0.94, 0.78, 0.55 * _flash))
 
 
 # --- 测试 / 工具用 ------------------------------------------------------------

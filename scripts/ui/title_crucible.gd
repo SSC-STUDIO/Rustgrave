@@ -8,7 +8,7 @@ extends "res://scripts/ui/title_prop.gd"
 ## 铁水落到河面那一刻发 poured（TitleWorld 在那里溅火星、让炉光闪一下），倒的过程中
 ## 每 0.55 秒发一次 splashed（小簇火星）。铁水从倾倒后的口沿沿弧落下，不是从吊点
 ## 直着掉的一根柱子。节点：本体（导轨 / 小车 / 吊链 / 坩埚 / 铁水）
-## + Glow（坩埚口的光晕、弧上的亮边、落点的光团）= 2 个。
+## 光色直接落在铁流和河面。
 
 signal poured(at: Vector2)
 signal splashed(at: Vector2)
@@ -24,6 +24,7 @@ const LOAD_X := 572.0
 const POUR_X := 296.0
 const RIVER_Y := 336.0
 const PIVOT_Y := 183.0
+const STREAM_SECTIONS := 32
 const STREAM_SPEED := 420.0
 const SPLASH_EVERY := 0.55
 ## 烘焙的坩埚姿态帧（5 帧、每帧 40px，吊点在帧内的 (20, 16)）。
@@ -38,10 +39,6 @@ const T_UNTILT := 1.0
 const T_TO_LOAD := 8.0
 ## 开屏就停在倒铁水的位置：铁水柱正在落下，几秒内就能看见落点和火星。
 const START_AT := 0.0
-## 坩埚口朝上时的四个角（相对吊点）与铁水面；倾转时顺时针绕吊点转 90°。
-const CUP: Array[Vector2] = [Vector2(-9.8, -8.5), Vector2(9.2, -8.5), Vector2(7.6, 8.8), Vector2(-7.6, 8.8)]
-const SURFACE: Array[Vector2] = [Vector2(-7.5, -7.0), Vector2(8.0, -7.0), Vector2(6.5, -2.5), Vector2(-6.5, -2.5)]
-
 var _phase: int = Phase.POUR
 var _pt := START_AT
 var _x := LOAD_X
@@ -57,6 +54,20 @@ var _impact_flash := 0.0
 var _splash_pulse := 0.0
 ## 烘焙的坩埚姿态帧（缺图时为 null，_draw 不画铁体）。
 var _cup_tex: Texture2D
+var _stream_vertices := PackedVector2Array()
+var _stream_colors := PackedColorArray()
+var _stream_indices := PackedInt32Array()
+
+
+func _init() -> void:
+	has_glow = false
+	_stream_vertices.resize(STREAM_SECTIONS * 3)
+	_stream_colors.resize(STREAM_SECTIONS * 3)
+	# Two adjoining strips share the bright ridge down the stream.
+	for i in STREAM_SECTIONS - 1:
+		var p := i * 3
+		_stream_indices.append_array(PackedInt32Array([p, p + 1, p + 3, p + 1, p + 4, p + 3,
+				p + 1, p + 2, p + 4, p + 2, p + 5, p + 4]))
 
 
 func _setup() -> void:
@@ -181,13 +192,13 @@ func stream_max() -> float:
 	return RIVER_Y - lip_point().y
 
 
-## 铁水落到河面的位置（本节点坐标）。火星和落点光团都用它。
+## 铁水落到河面的位置（本节点坐标），也是火星和水面反光的起点。
 func impact_point() -> Vector2:
 	return Vector2(lip_point().x + 8.0, RIVER_Y)
 
 
 ## 倾嘴朝右；离开口沿的铁水保留少量水平速度。
-const LIP_LOCAL := Vector2(12.5, -9.5)
+const LIP_LOCAL := Vector2(11.0, -8.4)
 
 
 func lip_point() -> Vector2:
@@ -231,16 +242,6 @@ func _swing() -> float:
 	return sin(_t * 1.3) if _moving() and speed() > 0.0 else 0.0
 
 
-func _cup_points(pad: float, source: Array[Vector2]) -> PackedVector2Array:
-	var out := PackedVector2Array()
-	var pivot := Vector2(_x + _swing(), PIVOT_Y)
-	var angle := _tilt * (PI * 0.5)
-	for p in source:
-		var q := Vector2(p.x + signf(p.x) * pad, p.y + (pad if p.y > 1.0 else -pad))
-		out.append(q.rotated(angle) + pivot)
-	return out
-
-
 func _draw() -> void:
 	var rail_w := RAIL_X1 - RAIL_X0
 	draw_rect(Rect2(RAIL_X0, RAIL_Y - 1.0, rail_w, 3.0), IRON_DARK)
@@ -260,19 +261,11 @@ func _draw() -> void:
 	var yoke := origin + Vector2(CUP_PIVOT.x, 2.0)
 	draw_line(pin, yoke, IRON_DARK, 2.2, true)
 	draw_line(pin, yoke, IRON_LIGHT, 0.8, true)
+	_draw_stream()
 	if _cup_tex != null:
 		var frame := clampi(roundi(_tilt * float(CUP_FRAMES - 1)), 0, CUP_FRAMES - 1)
 		draw_texture_rect_region(_cup_tex, Rect2(origin, Vector2(CUP_FRAME, CUP_FRAME)),
 				Rect2(float(frame * CUP_FRAME), 0.0, CUP_FRAME, CUP_FRAME))
-	var hot := _pouring_enabled and heat01() > 0.1
-	var pts := _cup_points(0.0, SURFACE)
-	var center := (pts[0] + pts[1] + pts[2] + pts[3]) * 0.25
-	if hot:
-		FxParticles.draw_glow(self, center, 18.0, _em_hot(Color(HOT.r, HOT.g * 0.72, HOT.b, 0.42)))
-		FxParticles.draw_glow(self, (pts[0] + pts[1]) * 0.5, 10.0, _em_hot(Color(HOT_CORE.r, HOT_CORE.g, HOT_CORE.b, 0.80)))
-	else:
-		draw_colored_polygon(pts, Color(0.18, 0.08, 0.07, 0.85))
-	_draw_stream()
 
 
 ## 铁水是画面主光：颜色要饱和、只让核心轻轻过 bloom。基类 em() 为抵消 CanvasModulate
@@ -306,55 +299,44 @@ func _stream_depth(y: float) -> float:
 	return 1.0
 
 
-## 铁水是一道**粘稠的铁柱**，色温随炉温（heat）真实变化：
-##   冷炉（cold）仅留暗红冷却残流；旺炉（act2..act4 / keep）为耀眼白热熔铁瀑布并带炽热蒸气与火星冠。
+## 连续的液面从倾嘴下方收细。共用横截面，确保断流时亮芯和外缘仍然连在一起。
 func _draw_stream() -> void:
 	if _stream_bot <= _stream_top:
 		return
-	var pts := stream_polyline(-1)
-	if pts.size() < 2:
-		return
 	var h := clampf((heat - 0.10) / 0.55, 0.0, 1.35)
 	var temp := clampf(0.18 + h * 0.95, 0.16, 1.35)
-	var n_segs := pts.size() - 1
-	for i in n_segs:
-		var p0 := pts[i]
-		var p1 := pts[i + 1]
-		var mid_y := (p0.y + p1.y) * 0.5
-		var depth := _stream_depth(mid_y)
-		var k := clampf(float(i) / float(n_segs), 0.0, 1.0)
-		var wob := sin(p0.y * 0.045 + _t * 1.6) * 0.9
-		var width := (3.6 - 1.0 * k) + 0.85 * sin(p0.y * 0.11 - _t * 2.5)
-		width = clampf(width, 2.0, 4.8) * (0.78 + 0.25 * minf(temp, 1.0))
-		var a := Vector2(p0.x + wob, p0.y)
-		var b := Vector2(p1.x + wob, p1.y)
-		var cold_crust := Color(0.28, 0.06, 0.04)
-		var crust_base := cold_crust.lerp(HOT_DEEP * 0.85, clampf(temp, 0.0, 1.0))
-		var body_base := Color(0.54, 0.14, 0.06).lerp(HOT * 1.05, clampf(temp, 0.0, 1.0))
-		var core_base := Color(0.82, 0.30, 0.12).lerp(HOT_CORE * 1.18, clampf(h, 0.0, 1.0))
-		var crust := _em_hot(Color(crust_base.r, crust_base.g, crust_base.b, 0.58 * depth))
-		var body := _em_hot(Color(body_base.r, body_base.g, body_base.b, (0.68 + 0.32 * minf(temp, 1.0)) * depth))
-		var core := _em_hot(Color(core_base.r, core_base.g, core_base.b, (0.45 + 0.55 * minf(h, 1.0)) * depth))
-		draw_line(a, b, crust, width + 2.2, true)
-		draw_line(a, b, body, width, true)
-		draw_line(a, b, core, 1.35, true)
-		if i % 6 == 3 and depth > 0.3 and h > 0.15:
-			var bx := p0.x + wob
-			var by := p0.y
-			var seg_vel := b - a
-			FxParticles.draw_glow(self, Vector2(bx, by), 15.0 * depth * minf(temp, 1.2),
-					_em_hot(Color(HOT.r, HOT.g * 0.82, HOT.b, 0.22 * depth * minf(h, 1.0))))
-			FxParticles.draw_spark(self, Vector2(bx, by), seg_vel, 8.0, 2.8,
-					_em_hot(Color(HOT_CORE.r, HOT_CORE.g, HOT_CORE.b, 0.62 * depth * minf(h, 1.0))))
+	var span := stream_max()
+	var highlight := _em_hot(HOT_CORE)
+	var highlight_mix := 0.40 * minf(temp, 1.0)
+	for i in STREAM_SECTIONS:
+		var u := lerpf(_stream_top, _stream_bot, float(i) / float(STREAM_SECTIONS - 1)) / span
+		var center := stream_point(u)
+		center.x += 0.34 * sin(PI * u) * sin(center.y * 0.10 - _t * 2.8)
+		var radius := lerpf(1.65, 0.85, sqrt(u))
+		var metal := _metal(u * 0.80)
+		metal.a = _stream_depth(center.y)
+		var edge := metal.darkened(0.45)
+		var core := metal.lerp(highlight, highlight_mix)
+		core.a = metal.a
+		var p := i * 3
+		_stream_vertices[p] = center - Vector2.RIGHT * radius
+		_stream_vertices[p + 1] = center - Vector2.RIGHT * radius * 0.22
+		_stream_vertices[p + 2] = center + Vector2.RIGHT * radius
+		_stream_colors[p] = edge
+		_stream_colors[p + 1] = core
+		_stream_colors[p + 2] = edge
+	RenderingServer.canvas_item_add_triangle_array(
+			get_canvas_item(), _stream_indices, _stream_vertices, _stream_colors)
 	if _landed:
-		_draw_splash(pts[pts.size() - 1])
+		_draw_splash(impact_point())
 
 
 func _draw_splash(at: Vector2) -> void:
 	var strength := clampf(heat01(), 0.0, 1.0)
 	var spread := 10.0 + 9.0 * strength + 3.0 * _splash_pulse
+	var reflection_alpha := (0.40 + 0.18 * _impact_flash) * strength
 	draw_set_transform(at, 0.0, Vector2(1.0, 0.22))
-	FxParticles.draw_glow(self, Vector2.ZERO, spread * 2.0, _em_hot(Color(1.0, 0.47, 0.15, 0.58)))
+	FxParticles.draw_glow(self, Vector2.ZERO, spread * 2.0, _em_hot(Color(1.0, 0.47, 0.15, reflection_alpha)))
 	draw_set_transform(Vector2.ZERO)
 	for i in 7:
 		var phase := fposmod(_t * (1.6 + 0.12 * i) + 0.37 * i, 1.0)
@@ -365,28 +347,6 @@ func _draw_splash(at: Vector2) -> void:
 		var color := HOT_CORE.lerp(HOT, phase)
 		color.a = 0.75 * sin(PI * phase)
 		draw_circle(drop, 0.65 + (1.0 - phase) * 0.4, _em_hot(color), true, -1.0, true)
-
-
-func _draw_overlay() -> void:
-	var h := heat01()
-	if not _pouring_enabled or h < 0.06:
-		return
-	var cup_center := Vector2(_x + _swing(), PIVOT_Y + 6.0)
-	_glow_at(cup_center, 30.0 + 12.0 * _tilt, Color(1.0, 0.57, 0.26, (0.12 + 0.13 * _tilt) * h))
-	if _stream_bot > _stream_top:
-		var lip_heat := h * (1.0 - smoothstep(0.0, 6.0, _stream_top))
-		if lip_heat > 0.01:
-			_glow_at(stream_point(0.0), 13.0, Color(1.0, 0.89, 0.67, 0.24 * lip_heat))
-		if _landed:
-			var flick := 0.92 + 0.08 * sin(_t * 8.4)
-			_glow_at(impact_point() + Vector2(0.0, -2.0), 46.0, Color(1.0, 0.55, 0.22, 0.22 * h * flick))
-			_glow_at(impact_point() + Vector2(0.0, -6.0), 16.0, Color(1.0, 0.92, 0.66, 0.17 * h * flick))
-			if _splash_pulse > 0.01:
-				_glow_at(impact_point() + Vector2(0.0, -2.0), 28.0 + 16.0 * _splash_pulse,
-						Color(1.0, 0.92, 0.70, 0.32 * h * _splash_pulse))
-		if _impact_flash > 0.01:
-			_glow_at(impact_point(), 52.0 + 20.0 * _impact_flash,
-					Color(1.0, 0.82, 0.45, 0.22 * h * _impact_flash))
 
 
 # --- 测试 / 工具用 ------------------------------------------------------------

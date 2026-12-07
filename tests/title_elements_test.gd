@@ -293,6 +293,8 @@ func test_the_crucible_walks_pours_and_goes_back() -> void:
 	await flush(3)
 	world._process(0.05)
 	var crucible = world.crucible()
+	ok(crucible.glow_node() == null and world.hammer().glow_node() == null,
+			"坩埚与锤砧的余热附在铁面上，开场没有独立加色光团")
 	ok(crucible.speed() > 0.9, "第三幕：坩埚按标称速度走 (%.2f)" % crucible.speed())
 	var landed := [0]
 	var flare_at_landing := [0.0]
