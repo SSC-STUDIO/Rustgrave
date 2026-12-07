@@ -319,7 +319,8 @@ func _prev_t(t: float) -> float:
 	return float(times[i - 1]) if i > 0 else 0.0
 
 
-func _hide_ui(title: Control) -> void:
+func _hide_ui(title: TitleScreen) -> void:
+	title._set_title_chrome_visible(false)
 	for child in title.get_children():
 		if child is CanvasItem and String(child.name) not in ["Keyart"]:
 			(child as CanvasItem).visible = false
