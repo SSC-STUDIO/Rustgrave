@@ -662,6 +662,7 @@ func _note_entity_damage(entity: Dictionary) -> void:
 
 
 func _note_outcome(outcome: StringName) -> void:
+	RUN.record_match(outcome, _sim_time_ms())
 	if String(outcome).is_empty() or _outcome == outcome:
 		return
 	_outcome = outcome
