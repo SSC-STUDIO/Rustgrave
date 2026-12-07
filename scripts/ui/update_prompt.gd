@@ -17,7 +17,6 @@ const CHIP_H := 44.0
 
 var _root: Control
 var _shell: Dictionary = {}
-var _closing := false  ## 退场动画进行中：防连按 Esc 起两条 tween
 var _current_version: Label
 var _remote_version: Label
 var _notes_kicker: Label
@@ -145,7 +144,6 @@ func _build_buttons() -> HBoxContainer:
 func open(entry: Dictionary) -> void:
 	if visible:
 		return
-	_closing = false
 	if _current_version != null:
 		_current_version.text = UpdateService.current_version()
 	if _remote_version != null:
@@ -197,19 +195,7 @@ func _fill_notes(raw: String) -> void:
 
 
 func close() -> void:
-	if not visible or _closing:
-		return
-	_closing = true
-	GameContext.suppress_gameplay_input()
-	UiKit.sfx(&"ui_back")
-	# 退场动画播完才隐藏：卡片沉回去、纱幕收掉，然后才 emit closed。
-	(_shell.get("play_outro") as Callable).call(func() -> void:
-		if not is_instance_valid(self):
-			return
-		_closing = false
-		visible = false
-		closed.emit()
-	)
+	Modal.close_panel(self, _shell, closed)
 
 
 func is_open() -> bool:

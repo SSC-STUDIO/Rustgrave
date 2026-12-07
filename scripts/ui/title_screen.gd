@@ -318,6 +318,9 @@ const MENU_GHOSTS := {
 }
 const RECAP_HINT := "回看余烬 · 翻看行程，重温序章与结局"
 const FOOTER_DEFAULT := "↑↓ 选择 · Enter 确认 · Tab/Y 档案"
+## 页脚左端「制作成员」按钮与它的页脚说明。
+const CREDITS_LABEL := "制 作 成 员"
+const CREDITS_HINT := "制作成员 · 认识做这款游戏的人"
 
 ## 页脚左端的完整素材/字体署名（不再为了 35 字删名字）。
 ## 确认信：羊皮纸上用深墨（≈9:1），标题保持深锈，页脚/提示同理。
@@ -384,6 +387,9 @@ var _confirm_hold_active := false
 var _char_select: CharacterSelectScreen
 var _update_prompt: UpdatePrompt
 var _update_notice: Button
+## 页脚左端「制作成员」按钮与它打开的成员页。
+var _credits_button: Button
+var _credits: CreditsPanel
 var _fade: ColorRect
 var _forge_wipe: TitleForgeWipe
 var _corridor_loading: Control
@@ -1611,6 +1617,7 @@ func _build_chrome() -> void:
 	hint.modulate = UiKit.EMBER_ASH
 	band.add_child(hint)
 	_footer_hint = hint
+	_build_credits_button(band)
 	_refresh_footer_typography()
 	Settings.changed.connect(_on_title_setting_changed)
 	if _menu != null:
@@ -1643,6 +1650,72 @@ func _build_chrome() -> void:
 	_update_notice.position = Vector2(FOOTER_RECT.end.x - _update_notice.size.x, 661.0)
 
 
+## 页脚左端「制作成员」：一行小字按钮（不进菜单，菜单七行版式不动），打开 CreditsPanel。
+## 挂在 CreditBand 下，开屏淡入 / 控制室隐藏都跟着页脚带走。
+func _build_credits_button(band: Control) -> void:
+	_credits_button = Button.new()
+	_credits_button.name = "CreditsButton"
+	_credits_button.text = LocaleCatalog.translate(CREDITS_LABEL)
+	_credits_button.theme = UiKit.extras_theme()
+	_credits_button.theme_type_variation = &"SettingsButton"
+	for st in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
+		var sb := _credits_button.get_theme_stylebox(st).duplicate() as StyleBox
+		if sb != null:
+			sb.content_margin_top = 1
+			sb.content_margin_bottom = 1
+			_credits_button.add_theme_stylebox_override(st, sb)
+	_credits_button.add_theme_font_size_override("font_size", 12)
+	_credits_button.focus_mode = Control.FOCUS_ALL
+	_credits_button.pressed.connect(open_credits)
+	_credits_button.mouse_entered.connect(func() -> void: _on_credits_attention(true))
+	_credits_button.mouse_exited.connect(func() -> void: _on_credits_attention(false))
+	_credits_button.focus_entered.connect(func() -> void: _on_credits_attention(true))
+	_credits_button.focus_exited.connect(func() -> void: _on_credits_attention(false))
+	band.add_child(_credits_button)
+	_layout_credits_button()
+
+
+func _layout_credits_button() -> void:
+	if _credits_button == null:
+		return
+	var scale_f := Settings.assist(&"text_scale")
+	_credits_button.add_theme_font_size_override("font_size", mini(roundi(12.0 * scale_f), 14))
+	_credits_button.reset_size()
+	var h := clampf(_credits_button.size.y, 22.0, FOOTER_RECT.size.y)
+	_credits_button.size = Vector2(_credits_button.size.x, h)
+	_credits_button.position = Vector2(0.0, maxf(0.0, (FOOTER_RECT.size.y - _credits_button.size.y) * 0.5))
+
+
+func _on_credits_attention(over: bool) -> void:
+	if _quitting or _started:
+		return
+	if over:
+		_set_footer_hint(LocaleCatalog.translate(CREDITS_HINT))
+	elif _menu != null:
+		_refresh_footer_hint(_menu.selected_id())
+
+
+## 打开制作成员页（页脚按钮 / 测试）。
+func open_credits() -> void:
+	if not _title_menu_available():
+		return
+	if _intro_playing:
+		_skip_intro()
+	get_viewport().gui_release_focus()
+	_menu.active = false
+	if _credits != null:
+		_credits.open()
+	_sync_aux_focus()
+
+
+func credits_open() -> bool:
+	return _credits != null and _credits.is_open()
+
+
+func credits_panel() -> CreditsPanel:
+	return _credits
+
+
 ## 页脚小字：署名 13px（封顶 16）、导航提示 12px（封顶 16），都停在 28px 页脚带内。
 ## 署名宽 700，右端在导航提示（x=736）左侧收住；最后一位署名不省略。
 func _refresh_footer_typography() -> void:
@@ -1655,6 +1728,7 @@ func _refresh_footer_typography() -> void:
 		_footer_hint.reset_size()
 		_footer_hint.position = Vector2(FOOTER_RECT.size.x - 400.0, 4.0)
 		_footer_hint.size = Vector2(400.0, 24.0)
+	_layout_credits_button()
 
 
 ## 辅助字号（85/100/135%）下标题自己的固定版式重排：副题行高、字标列底、
@@ -1752,6 +1826,9 @@ func _refresh_locale() -> void:
 	_ep_index = mini(_ep_index, _ep_lines.size() - 1)
 	_epitaph.text = _ep_lines[_ep_index]
 	_update_notice.text = LocaleCatalog.translate("有 新 版 本 · 查 看")
+	if _credits_button != null:
+		_credits_button.text = LocaleCatalog.translate(CREDITS_LABEL)
+		_layout_credits_button()
 	(_recap_button.get_node("Strip") as Control).queue_redraw()
 	_refresh_dossier()
 	if _menu != null:
@@ -1795,6 +1872,14 @@ func _build_overlays() -> void:
 		_sync_aux_focus()
 	)
 	add_child(_update_prompt)
+	_credits = CreditsPanel.new()
+	_credits.name = "CreditsPanel"
+	_credits.layer = 7
+	_credits.closed.connect(func() -> void:
+		_menu.active = true
+		_sync_aux_focus()
+	)
+	add_child(_credits)
 	var corridor_layer := CanvasLayer.new()
 	corridor_layer.name = "CorridorLoadingLayer"
 	corridor_layer.layer = 8
@@ -2129,7 +2214,8 @@ func _modal_open() -> bool:
 			or (_recap != null and _recap.is_open()) \
 			or (_char_select != null and _char_select.is_open()) \
 			or confirm_open() \
-			or (_update_prompt != null and _update_prompt.is_open())
+			or (_update_prompt != null and _update_prompt.is_open()) \
+			or (_credits != null and _credits.is_open())
 
 
 func _sub_screen_open() -> bool:
@@ -2157,6 +2243,9 @@ func _sync_aux_focus() -> void:
 	if _update_notice != null:
 		_update_notice.focus_mode = Control.FOCUS_NONE if locked else Control.FOCUS_ALL
 		_update_notice.disabled = locked
+	if _credits_button != null:
+		_credits_button.focus_mode = Control.FOCUS_NONE if locked else Control.FOCUS_ALL
+		_credits_button.disabled = locked
 	if _journey_button != null:
 		_journey_button.disabled = locked
 	_dossier_close_button.disabled = locked

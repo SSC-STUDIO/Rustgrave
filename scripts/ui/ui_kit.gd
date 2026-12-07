@@ -30,6 +30,8 @@ const TEX_BTN_PRESSED := "res://assets/ui/btn_pressed.png"
 const TEX_BTN_DISABLED := "res://assets/ui/btn_disabled.png"
 
 ## 触控最小命中尺寸（设计单位）。所有可点的行、按钮不得低于它。
+const FORGED_IVORY := Color("#EFE3CC")
+const FORGED_ASH := Color("#AEA08E")
 const TOUCH_MIN := 52.0
 
 ## 余烬帧表：由 CC0 的 CodeManu 火焰帧生成，配合线性滤波绘制。

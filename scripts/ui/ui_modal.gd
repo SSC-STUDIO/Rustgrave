@@ -215,6 +215,20 @@ static func play_outro(root: CanvasItem, veil: CanvasItem, card: CanvasItem,
 	Transitions.modal_out(root, card, veil, on_done)
 
 
+static func close_panel(host: CanvasLayer, shell: Dictionary, closed: Signal) -> void:
+	if not host.visible or bool(shell.get("closing", false)):
+		return
+	shell["closing"] = true
+	GameContext.suppress_gameplay_input()
+	UiKit.sfx(&"ui_back")
+	(shell["play_outro"] as Callable).call(func() -> void:
+		if is_instance_valid(host):
+			shell["closing"] = false
+			host.hide()
+			closed.emit()
+	)
+
+
 ## 跳过动画直接落位：开屏第一帧、headless 测试、场景切换时的兜底。
 static func finish_instantly(root: CanvasItem, veil: CanvasItem, card: CanvasItem,
 		card_home: Vector2) -> void:
