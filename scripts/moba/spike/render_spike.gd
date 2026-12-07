@@ -662,10 +662,10 @@ func _note_entity_damage(entity: Dictionary) -> void:
 
 
 func _note_outcome(outcome: StringName) -> void:
-	RUN.record_match(outcome, _sim_time_ms())
-	if String(outcome).is_empty() or _outcome == outcome:
+	if outcome == &"" or _outcome != &"":
 		return
 	_outcome = outcome
+	RUN.record_match(outcome, _sim_time_ms())
 	_toast_message("对局结束: %s" % HUD.result_text(outcome))
 	print("ArenaSpike: match over outcome=", outcome, " ticks=", _sim_tick_count(), " seed=", _match_seed)
 	if _args.has("--quit-on-outcome") and _auto_shots.is_empty():

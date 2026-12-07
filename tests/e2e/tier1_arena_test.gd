@@ -4,6 +4,7 @@ extends "res://tests/e2e/e2e_case.gd"
 
 const Spike := preload("res://scripts/moba/spike/render_spike.gd")
 const MobaRunScript := preload("res://scripts/moba/moba_run.gd")
+const ArenaHud := preload("res://scripts/moba/present/moba_hud.gd")
 
 
 func _crystal_x(sim: MobaSim, team: int) -> float:
@@ -110,15 +111,22 @@ func test_render_spike_binds_simulation_hud_and_result_banner() -> void:
 	spike.sync_now(1.0)
 	ok(spike.hero != null, "the knight view exists")
 	ok(spike.hero.global_position.is_finite(), "the knight view has a finite world position")
+	ok(not FileAccess.file_exists(MobaRunScript.records_file()), "live play does not write a match")
 	# The result banner reacts to the real outcome API, not a hardcoded label.
 	spike._note_outcome(&"blue")
 	spike.sync_now(0.0)
 	ok(spike._hud.result_panel.visible, "the result panel appears with an outcome")
-	ok(spike._hud.result_label.text != "", "the result panel shows a verdict")
-	eq(spike._hud.result_label.text, "蓝方攻破锈誓水晶", "the verdict names the winning side")
+	eq(spike._hud.result_label.text, ArenaHud.result_text(&"blue"), "the verdict names the winning side")
+	for _frame in 3:
+		spike._note_outcome(&"blue")
+		spike.sync_now(0.0)
+	var records := MobaRunScript.read_records()
+	eq(records["matches"], 1, "one match is recorded across repeated syncs")
+	eq(records["wins"], 1, "the blue victory records a win")
 	spike.restart_match()
 	eq(spike._hud.result_panel.visible, false, "a rematch clears the result panel")
 	eq(spike.sim.tick_count(), 0, "the rematch resets the simulation clock")
+	eq(MobaRunScript.read_records(), records, "starting a rematch keeps the last finished result")
 
 
 # --------------------------------------------------------------------------
