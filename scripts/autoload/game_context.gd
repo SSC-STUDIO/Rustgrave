@@ -79,6 +79,17 @@ static func scene_for(id: String) -> String:
 		return String(LEGACY_LEVELS[id])
 	return ""
 
+
+## Build an unparented layout for metadata queries. The caller owns its lifetime.
+static func create_stage_layout(id: String) -> Node:
+	var scene := load(LEVELS[id]) as PackedScene if LEVELS.has(id) else null
+	if scene == null:
+		return null
+	var node := scene.instantiate()
+	var layout: Node = node.call("create_layout") if node.has_method("create_layout") else null
+	node.free()
+	return layout
+
 ## Maps legacy chapter ids to their corresponding v4 stage node id.
 const LEGACY_TO_STAGE := {
 	"level01": "stage01",

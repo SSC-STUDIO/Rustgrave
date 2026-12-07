@@ -52,7 +52,7 @@ func _ready() -> void:
 	if SaveData.has_save():
 		restored = SaveData.load_game()
 
-	layout = _instantiate_layout()
+	layout = create_layout()
 	if layout == null:
 		push_error("StageLevel: failed to load stage script '%s'" % stage_script_path)
 		return
@@ -81,7 +81,7 @@ func _ready() -> void:
 	call_deferred("_wake")
 
 
-func _instantiate_layout() -> StageRoomBuilder:
+func create_layout() -> StageRoomBuilder:
 	if stage_script_path == "" or not ResourceLoader.exists(stage_script_path):
 		return null
 	var scr := load(stage_script_path) as GDScript

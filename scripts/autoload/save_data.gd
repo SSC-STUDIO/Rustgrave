@@ -450,12 +450,15 @@ func save_game(scene_path: String, player: Node, spawn_override: Vector2 = Vecto
 	GameEvents.game_saved.emit()
 	return true
 
-func load_game() -> bool:
+## The title opts into scene migration when the player selects Continue.
+func load_game(migrate_retired_scene: bool = false) -> bool:
 	if _trial_active():
 		return false
 	var cfg := _load_cfg()
 	if cfg == null:
 		data = {}
+		return false
+	if migrate_retired_scene and not _migrate_retired_scene(cfg):
 		return false
 	data = {}
 	data["meta"] = {
@@ -520,6 +523,54 @@ func load_game() -> bool:
 	data["atmosphere"] = atmosphere
 	WorldClock.apply_snapshot(atmosphere)
 	return true
+
+
+func _migrate_retired_scene(cfg: ConfigFile) -> bool:
+	var scene := String(cfg.get_value("meta", "scene", ""))
+	if not GameContext.LEGACY_LEVELS.values().has(scene):
+		return true
+	var stage_id := GameContext.level_id(GameContext.WORLD_PATH)
+	var layout := GameContext.create_stage_layout(stage_id)
+	if layout == null:
+		return false
+	var room: String = layout.call("default_room")
+	var spawn: Vector2 = layout.call("spawn_for_room", room, "west")
+	layout.free()
+	if room == "" or not spawn.is_finite():
+		return false
+
+	cfg.set_value("meta", "scene", GameContext.WORLD_PATH)
+	cfg.set_value("player", "pos_x", spawn.x)
+	cfg.set_value("player", "pos_y", spawn.y)
+	var stored_extras: Variant = cfg.get_value("profile", "extras", {})
+	var arrival: Dictionary = stored_extras if stored_extras is Dictionary else {}
+	arrival["saved_stage"] = stage_id
+	arrival["saved_room"] = room
+	arrival["saved_spawn_tag"] = "west"
+	cfg.set_value("profile", "extras", arrival)
+	cfg.set_value("story", "opening_pending", false)
+	if cfg.has_section("world"):
+		for path in cfg.get_section_keys("world"):
+			if not _keep_migrated_world_path(path):
+				cfg.erase_section_key("world", path)
+	for section in ["consumed", "lit_nests"]:
+		var paths: Array[String] = []
+		for path in cfg.get_value(section, "paths", []):
+			if _keep_migrated_world_path(String(path)):
+				paths.append(String(path))
+		cfg.set_value(section, "paths", paths)
+	if not _write_cfg(cfg):
+		return false
+	StageRoomMemory.clear_all()
+	pending_spawn = Vector2.INF
+	entering_from_checkpoint = false
+	checkpoint_notice_pending = false
+	return true
+
+
+func _keep_migrated_world_path(path: String) -> bool:
+	var separator := path.find(":")
+	return separator > 0 and not GameContext.LEGACY_LEVELS.has(path.left(separator))
 
 
 ## Repair only the obsolete pristine identity initializer, never a progressed save.

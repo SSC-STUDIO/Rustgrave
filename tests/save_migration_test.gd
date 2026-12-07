@@ -149,3 +149,60 @@ func test_persist_profile_is_noop_without_a_save() -> void:
 	ok(not SaveData.persist_profile(), "no save yet -> nothing written")
 	ok(not SaveData.has_save(), "still no save on disk")
 	SaveData.set_character("")
+
+
+func test_continue_moves_legacy_saves_to_gauntlet_once() -> void:
+	for version in [1, 2, 3]:
+		_write_v1_save()
+		var cfg := ConfigFile.new()
+		eq(cfg.load(PATH), OK)
+		cfg.set_value("meta", "version", version)
+		cfg.set_value("meta", "ending", "keep")
+		cfg.set_value("profile", "ember_rank", 4)
+		cfg.set_value("profile", "extras", {"note": "keep", "saved_stage": "level03"})
+		cfg.set_value("world", "level03:Props/Door", {"open": true})
+		cfg.set_value("world", "stage03_S1:Props/Door", {"open": true})
+		eq(cfg.save(PATH), OK)
+		var previous := FileAccess.get_file_as_bytes(PATH)
+		ok(SaveData.load_game(), "inspect legacy slot")
+		eq(FileAccess.get_file_as_bytes(PATH), previous, "ordinary loading leaves legacy file intact")
+		StageRoomMemory.set_pending("gauntlet", "A21", "east")
+		SaveData.pending_spawn = Vector2(1000, 200)
+		ok(SaveData.load_game(true), "continue v%d" % version)
+		eq(SaveData.saved_scene(), GameContext.WORLD_PATH)
+		eq(SaveData.get_extra("saved_room"), "A1")
+		eq(SaveData.get_extra("saved_spawn_tag"), "west")
+		eq(SaveData.get_extra("note"), "keep")
+		eq(SaveData.data["player"]["pos"], Vector2(88, 320))
+		eq(SaveData.data["player"]["pouch"], ["ember_core"])
+		eq(SaveData.data["equipment"]["weapon"], "iron_blade")
+		eq(SaveData.ember_rank, 4)
+		eq(SaveData.ending, "keep")
+		ok(SaveData.has_flag("level02_done"))
+		ok(SaveData.consumed.is_empty() and SaveData.lit_nests.is_empty())
+		eq(SaveData.data["world"].keys(), ["stage03_S1:Props/Door"])
+		ok(not SaveData.has_pending_spawn() and not StageRoomMemory.has_pending_for("gauntlet"))
+		eq(FileAccess.get_file_as_bytes(PATH + ".bak"), previous)
+		var migrated := FileAccess.get_file_as_bytes(PATH)
+		ok(SaveData.load_game(true), "continue migrated slot again")
+		eq(FileAccess.get_file_as_bytes(PATH), migrated)
+
+
+func test_continue_recovers_legacy_backup() -> void:
+	_write_v1_save()
+	eq(DirAccess.copy_absolute(PATH, PATH + ".bak"), OK)
+	eq(ConfigFile.new().save(PATH), OK, "replace primary with an unusable slot")
+	ok(SaveData.load_game(true))
+	eq(SaveData.saved_scene(), GameContext.WORLD_PATH)
+	eq(SaveData.get_extra("saved_room"), "A1")
+
+
+func test_continue_preserves_old_file_when_migration_cannot_write() -> void:
+	_write_v1_save()
+	var previous := FileAccess.get_file_as_bytes(PATH)
+	var conflict := PATH + ".tmp"
+	eq(DirAccess.make_dir_absolute(conflict), OK)
+	ok(not SaveData.load_game(true), "writing over a directory fails")
+	eq(FileAccess.get_file_as_bytes(PATH), previous)
+	eq(DirAccess.remove_absolute(conflict), OK)
+	ok(SaveData.load_game(true), "continue can be retried")

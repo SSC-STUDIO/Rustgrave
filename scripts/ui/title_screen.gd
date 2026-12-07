@@ -3269,7 +3269,7 @@ func _start(continue_game: bool) -> void:
 	if continue_game:
 		# 读档失败：不能假装开始（会 fade 进一个空场景，甚至把档删了）。
 		# 菜单留在原地、保留原文件，页脚说清楚，玩家可以改点「点燃余烬」。
-		if not SaveData.load_game():
+		if not SaveData.load_game(true):
 			_restore_after_launch_failure(LOAD_FAILED_HINT)
 			return
 		target = SaveData.saved_scene(LEVEL_PATH)
