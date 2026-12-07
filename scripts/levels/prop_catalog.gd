@@ -158,7 +158,7 @@ const THEME_PROPS := {
 		"plate", "slab", "rubble_dry", "rubble_dry_c",
 		"column", "altar", "skull_column", "vine", "rock_pile", "bones", "skull_arch",
 		"chain", "warning_plate",
-		# 炉心入口回廊的送渣机械（Kenney 派生的 1x 玄武岩族副本）。
+		# 中央区域入口回廊的送渣机械（Kenney 派生的 1x 玄武岩族副本）。
 		"pipe_valve", "broken_machine", "girder_l", "girder_r", "fence", "fire_vent",
 	],
 }
@@ -191,6 +191,43 @@ const HISTORY_KEYS := {
 ## 必须用 hanging() 挂起来、不能 prop() 接地的键（测试会检查它们没有 feet 元数据）。
 const HANGING_KEYS := ["vine", "chain"]
 
+const AUTHORED_ROOT := "res://assets/env/authored/"
+const AUTHORED_HD_ROOT := "res://assets/hd/env/authored/"
+const PAINTERLY_PROPS := [
+	"moss_arch_hd", "cathedral_pillar_hd", "cathedral_altar_hd", "cathedral_window_hd",
+	"bell_suspended_hd", "rampart_balustrade_hd", "rampart_ruin_tower_hd",
+	"grave_cross_hd", "grave_tree_hd", "statue_warden_hd", "forge_brazier_pillar_hd",
+	"pipe_valve_hd", "chain_hd", "moss_vine_hd", "gargoyle_hd", "skull_column_hd",
+	"door_arch_hd", "rubble_stone_hd",
+]
+const LEGACY_PAINTERLY_PROPS := {
+	"arch": "moss_arch_hd",
+	"column": "cathedral_pillar_hd",
+	"skull_column": "skull_column_hd",
+	"window": "cathedral_window_hd",
+	"altar": "cathedral_altar_hd",
+	"gargoyle": "gargoyle_hd",
+	"balustrade_wall": "rampart_balustrade_hd",
+	"balustrade": "rampart_balustrade_hd",
+	"ruin_tower": "rampart_ruin_tower_hd",
+	"grave_cross": "grave_cross_hd",
+	"tree_1": "grave_tree_hd",
+	"tree_2": "grave_tree_hd",
+	"tree_1_px": "grave_tree_hd",
+	"tree_2_px": "grave_tree_hd",
+	"statue": "statue_warden_hd",
+	"pipe_valve": "pipe_valve_hd",
+	"chain": "chain_hd",
+	"vine": "moss_vine_hd",
+	"door_arch": "door_arch_hd",
+	"door_arch_wall": "door_arch_hd",
+	"door_arch_town": "door_arch_hd",
+	"rubble": "rubble_stone_hd",
+	"rubble_dry": "rubble_stone_hd",
+	"rubble_dry_b": "rubble_stone_hd",
+	"rock_pile": "rubble_stone_hd",
+}
+
 const PROPS_DIR := "res://assets/env/props/"
 
 
@@ -205,14 +242,32 @@ static func allowed(theme: String, key: String) -> bool:
 	return key in THEME_PROPS[theme]
 
 
+## Painterly props accept an asset name or a direct path in prop() and hanging().
+## Use the logical path so DensityTextures applies the manifest sizes.
+static func _authored_hd_path(key_or_path: String) -> String:
+	var asset := key_or_path.trim_prefix(AUTHORED_ROOT).trim_prefix(AUTHORED_HD_ROOT).trim_suffix(".png")
+	return AUTHORED_ROOT + asset + ".png" if asset in PAINTERLY_PROPS else ""
+
+
+## Painterly replacement for a legacy placement in a perspective stage.
+static func painterly_path(key_or_path: String, theme: String) -> String:
+	var key := "statue" if key_or_path == DECOR["statue"] else key_or_path
+	if key == "column" and theme in ["forge", "forge_core"]:
+		return _authored_hd_path("forge_brazier_pillar_hd")
+	return _authored_hd_path(String(LEGACY_PAINTERLY_PROPS.get(key, key)))
+
+
 ## Sprite path for `key_or_path` in `theme`: the family recolor when one exists,
-## else the base sprite; raw paths pass through.
+## else the base sprite; other raw paths pass through.
 static func path_for(key_or_path: String, theme: String) -> String:
+	var authored := _authored_hd_path(key_or_path)
+	if authored != "":
+		return authored
 	if not DECOR.has(key_or_path):
 		return key_or_path
 	var family := family_for(theme)
 	if family != "":
 		var variant := "%s%s/%s.png" % [PROPS_DIR, family, key_or_path]
-		if ResourceLoader.exists(variant):
+		if DensityTextures.image_exists(variant):
 			return variant
 	return String(DECOR[key_or_path])

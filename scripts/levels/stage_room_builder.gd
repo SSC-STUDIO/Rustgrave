@@ -7,9 +7,9 @@ extends ChapterLayout
 ##   · `touch_gate_*`      触碰式极速切房边界口（自动避开地面与墙体碰撞盒，符合 LevelSanity）；
 ##   · `arch_gate`         按 E 通行的跨节点/隐藏支线拱门；
 ##   · `wave_arena`        封门多波次高密度战斗场 + 刷怪预警圈 + 清场慢动作与路标联动；
-##   · `guide_arrow`       伊尔发光方向路标；
+##   · `guide_arrow`       引导者发光方向路标；
 ##   · `disobedience_*`    越界/3刀破封/挂机驻足/收剑慈悲四种叛逆检测器；
-##   · `truth_terminal`    禁区支线尽头的【真名残片】终端；
+##   · `truth_terminal`    禁区支线尽头的【收集物】终端；
 ##   · `stage_boss`        Boss 战房封装（联动 RoomGate、GuideArrow、Boss 旗标与单次会话记忆）。
 
 var stage_id_val: String = "stage01"
@@ -232,7 +232,10 @@ func guide_arrow(host: Node2D, arrow_name: String, pos: Vector2,
 	a.direction = dir as GuideArrow.Dir
 	a.label_text = tag
 	a.active_on_start = lit_on_start
-	group(host, "Decor").add_child(a)
+	# 必须走 decor_layer()：直接 group(host, "Decor") 在尚未铺装饰时会把 Decor 层
+	# 建成 z_index=0，之后所有 prop()/hanging() 的有效 z 被抬高 2，SpriteAudit 的
+	# z-order / 叠放 / 穿墙判定全部失真（R2 扩房时在多个房间踩到）。
+	decor_layer(host).add_child(a)
 	return a
 
 

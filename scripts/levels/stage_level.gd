@@ -15,6 +15,7 @@ const PLAYER_SCENE := preload("res://scenes/player/Player.tscn")
 const CAMERA_SCENE := preload("res://scenes/camera/GameCamera.tscn")
 const HUD_SCENE := preload("res://scenes/ui/HUD.tscn")
 const TrialCatalog := preload("res://scripts/data/trial_catalog.gd")
+const PERSPECTIVE := preload("res://scripts/levels/stage_perspective.gd")
 
 @export_file("*.gd") var stage_script_path: String = ""
 
@@ -135,6 +136,7 @@ func _build_room_contents(room_id: String) -> void:
 		preload("res://scripts/levels/factory_equipment.gd").decorate(layout, self, room_id, layout.east_limit())
 	WorldClock.set_zone(WorldClock.Zone.INDOORS if layout.indoors() else WorldClock.Zone.OUTDOORS)
 	layout.finish(self)
+	PERSPECTIVE.apply(self, layout)
 
 
 func _clear_room_children() -> void:
@@ -208,9 +210,10 @@ func _sync_camera_to_room() -> void:
 	_camera.limit_left = 0
 	_camera.limit_right = layout.east_limit()
 	_camera.limit_top = layout.camera_top()
-	_camera.limit_bottom = 400
+	_camera.limit_bottom = PERSPECTIVE.CAMERA_BOTTOM_LIMIT
+	_camera.vertical_offset = PERSPECTIVE.CAMERA_VERTICAL_OFFSET
 	if _player != null and is_instance_valid(_player):
-		_camera.global_position = _player.global_position + Vector2(0.0, -18.0)
+		_camera.global_position = _player.global_position + Vector2(0.0, PERSPECTIVE.CAMERA_VERTICAL_OFFSET)
 		if "_follow_inited" in _camera:
 			_camera.set("_follow_inited", false)
 

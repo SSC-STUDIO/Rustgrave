@@ -1753,49 +1753,49 @@
 "mode": "RGBA"
 },
 "env/authored/beam.png": {
-"w": 64,
 "h": 48,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 64
 },
 "env/authored/bone_slag.png": {
-"w": 64,
 "h": 48,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 64
 },
 "env/authored/branch01_deep_mist.png": {
-"w": 640,
 "h": 360,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 640
 },
 "env/authored/branch01_far.png": {
-"w": 640,
 "h": 360,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 640
 },
 "env/authored/branch01_fg.png": {
-"w": 640,
 "h": 360,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 640
 },
 "env/authored/branch01_mid.png": {
-"w": 640,
 "h": 360,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 640
 },
 "env/authored/branch01_mid_mist.png": {
-"w": 640,
 "h": 360,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 640
 },
 "env/authored/branch01_near_bg.png": {
-"w": 640,
 "h": 360,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 640
 },
 "env/authored/branch01_sky.png": {
-"w": 640,
 "h": 360,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 640
 },
 "env/authored/bush_ash.png": {
 "w": 64,
@@ -1803,169 +1803,169 @@
 "mode": "RGBA"
 },
 "env/authored/chain.png": {
-"w": 64,
 "h": 48,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 64
 },
 "env/authored/coffin_rack.png": {
-"w": 88,
 "h": 64,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 88
 },
 "env/authored/control_stand.png": {
-"w": 64,
 "h": 48,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 64
 },
 "env/authored/drain_pump.png": {
-"w": 64,
 "h": 56,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 64
 },
 "env/authored/factory_deep_mist.png": {
-"w": 640,
 "h": 360,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 640
 },
 "env/authored/factory_far.png": {
-"w": 640,
 "h": 360,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 640
 },
 "env/authored/factory_fg.png": {
-"w": 640,
 "h": 360,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 640
 },
 "env/authored/factory_mid.png": {
-"w": 640,
 "h": 360,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 640
 },
 "env/authored/factory_mid_mist.png": {
-"w": 640,
 "h": 360,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 640
 },
 "env/authored/factory_near_bg.png": {
-"w": 640,
 "h": 360,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 640
 },
 "env/authored/factory_sky.png": {
-"w": 640,
 "h": 360,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 640
 },
 "env/authored/fence.png": {
-"w": 64,
 "h": 48,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 64
 },
 "env/authored/grave_marker.png": {
-"w": 32,
 "h": 48,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 32
 },
 "env/authored/iron_arch.png": {
-"w": 80,
 "h": 96,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 80
 },
 "env/authored/iron_fill.png": {
-"w": 16,
 "h": 16,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 16
 },
 "env/authored/iron_fill_b.png": {
-"w": 16,
 "h": 16,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 16
 },
 "env/authored/iron_float_left.png": {
-"w": 16,
 "h": 14,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 16
 },
 "env/authored/iron_float_mid_a.png": {
-"w": 16,
 "h": 14,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 16
 },
 "env/authored/iron_float_mid_b.png": {
-"w": 16,
 "h": 14,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 16
 },
 "env/authored/iron_float_mid_c.png": {
-"w": 16,
 "h": 14,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 16
 },
 "env/authored/iron_float_mid_d.png": {
-"w": 16,
 "h": 14,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 16
 },
 "env/authored/iron_float_right.png": {
-"w": 16,
 "h": 14,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 16
 },
 "env/authored/iron_slab_a.png": {
-"w": 48,
 "h": 48,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 48
 },
 "env/authored/iron_slab_b.png": {
-"w": 48,
 "h": 48,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 48
 },
 "env/authored/iron_slab_c.png": {
-"w": 48,
 "h": 48,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 48
 },
 "env/authored/keeper_reliquary.png": {
-"w": 64,
 "h": 96,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 64
 },
 "env/authored/metal_panel.png": {
-"w": 64,
 "h": 48,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 64
 },
 "env/authored/ore_cart.png": {
-"w": 64,
 "h": 48,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 64
 },
 "env/authored/pipe_run.png": {
-"w": 64,
 "h": 48,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 64
 },
 "env/authored/press_machine.png": {
-"w": 128,
 "h": 160,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 128
 },
 "env/authored/rubble.png": {
-"w": 64,
 "h": 48,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 64
 },
 "env/authored/smelter.png": {
-"w": 128,
 "h": 128,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 128
 },
 "env/authored/warning_plate.png": {
-"w": 64,
 "h": 48,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 64
 },
 "fx/connected_flame.png": {
 "w": 512,
@@ -2321,6 +2321,1571 @@
 "w": 726,
 "h": 110,
 "mode": "RGBA"
+},
+"env/authored/bell_suspended_hd.png": {
+"h": 104,
+"mode": "RGBA",
+"w": 96
+},
+"env/authored/biome_belltower_sky.png": {
+"h": 360,
+"mode": "RGB",
+"w": 640
+},
+"env/authored/biome_cathedral_sky.png": {
+"h": 360,
+"mode": "RGB",
+"w": 640
+},
+"env/authored/biome_factory_sky.png": {
+"h": 360,
+"mode": "RGB",
+"w": 640
+},
+"env/authored/biome_forge_sky.png": {
+"h": 360,
+"mode": "RGB",
+"w": 640
+},
+"env/authored/biome_graveyard_sky.png": {
+"h": 360,
+"mode": "RGB",
+"w": 640
+},
+"env/authored/biome_ramparts_sky.png": {
+"h": 360,
+"mode": "RGB",
+"w": 640
+},
+"env/authored/biome_undercroft_sky.png": {
+"h": 360,
+"mode": "RGB",
+"w": 640
+},
+"env/authored/branch01_ossuary_sky.png": {
+"h": 360,
+"mode": "RGB",
+"w": 640
+},
+"env/authored/cathedral_altar_hd.png": {
+"h": 66,
+"mode": "RGBA",
+"w": 94
+},
+"env/authored/cathedral_pillar_hd.png": {
+"h": 172,
+"mode": "RGBA",
+"w": 52
+},
+"env/authored/cathedral_window_hd.png": {
+"h": 155,
+"mode": "RGBA",
+"w": 84
+},
+"env/authored/chain_hd.png": {
+"h": 93,
+"mode": "RGBA",
+"w": 14
+},
+"env/authored/door_arch_hd.png": {
+"h": 101,
+"mode": "RGBA",
+"w": 84
+},
+"env/authored/forge_brazier_pillar_hd.png": {
+"h": 144,
+"mode": "RGBA",
+"w": 76
+},
+"env/authored/gargoyle_hd.png": {
+"h": 75,
+"mode": "RGBA",
+"w": 56
+},
+"env/authored/grave_cross_hd.png": {
+"h": 69,
+"mode": "RGBA",
+"w": 40
+},
+"env/authored/grave_tree_hd.png": {
+"h": 117,
+"mode": "RGBA",
+"w": 124
+},
+"env/authored/mat_basalt_forge.png": {
+"h": 128,
+"mode": "RGB",
+"w": 128
+},
+"env/authored/mat_iron_riveted.png": {
+"h": 128,
+"mode": "RGB",
+"w": 128
+},
+"env/authored/mat_moss_masonry.png": {
+"h": 128,
+"mode": "RGB",
+"w": 128
+},
+"env/authored/mat_stone_weathered.png": {
+"h": 128,
+"mode": "RGB",
+"w": 128
+},
+"env/authored/mega/bel_beast_corbelling.png": {
+"h": 73,
+"mode": "RGBA",
+"w": 97
+},
+"env/authored/mega/bel_bell_mold_half.png": {
+"h": 116,
+"mode": "RGBA",
+"w": 123
+},
+"env/authored/mega/bel_broken_clapper.png": {
+"h": 104,
+"mode": "RGBA",
+"w": 46
+},
+"env/authored/mega/bel_bronze_crucible.png": {
+"h": 78,
+"mode": "RGBA",
+"w": 79
+},
+"env/authored/mega/bel_casting_compass.png": {
+"h": 84,
+"mode": "RGBA",
+"w": 111
+},
+"env/authored/mega/bel_casting_core_a.png": {
+"h": 120,
+"mode": "RGBA",
+"w": 102
+},
+"env/authored/mega/bel_casting_core_b.png": {
+"h": 130,
+"mode": "RGBA",
+"w": 89
+},
+"env/authored/mega/bel_chain_counterweight.png": {
+"h": 125,
+"mode": "RGBA",
+"w": 65
+},
+"env/authored/mega/bel_chime_rack.png": {
+"h": 108,
+"mode": "RGBA",
+"w": 129
+},
+"env/authored/mega/bel_cleat_ladder.png": {
+"h": 121,
+"mode": "RGBA",
+"w": 57
+},
+"env/authored/mega/bel_cooling_trivet.png": {
+"h": 59,
+"mode": "RGBA",
+"w": 88
+},
+"env/authored/mega/bel_cracked_bell_a.png": {
+"h": 133,
+"mode": "RGBA",
+"w": 103
+},
+"env/authored/mega/bel_cracked_bell_b.png": {
+"h": 89,
+"mode": "RGBA",
+"w": 116
+},
+"env/authored/mega/bel_cracked_bell_c.png": {
+"h": 113,
+"mode": "RGBA",
+"w": 79
+},
+"env/authored/mega/bel_founders_skim_tool.png": {
+"h": 46,
+"mode": "RGBA",
+"w": 118
+},
+"env/authored/mega/bel_lightning_spire.png": {
+"h": 153,
+"mode": "RGBA",
+"w": 49
+},
+"env/authored/mega/bel_louvered_shutter_a.png": {
+"h": 138,
+"mode": "RGBA",
+"w": 86
+},
+"env/authored/mega/bel_louvered_shutter_b.png": {
+"h": 108,
+"mode": "RGBA",
+"w": 106
+},
+"env/authored/mega/bel_pouring_yoke.png": {
+"h": 70,
+"mode": "RGBA",
+"w": 126
+},
+"env/authored/mega/bel_rope_pulley_a.png": {
+"h": 113,
+"mode": "RGBA",
+"w": 70
+},
+"env/authored/mega/bel_rope_pulley_b.png": {
+"h": 91,
+"mode": "RGBA",
+"w": 92
+},
+"env/authored/mega/bel_rope_tension_drum.png": {
+"h": 76,
+"mode": "RGBA",
+"w": 109
+},
+"env/authored/mega/bel_slide_counterweight.png": {
+"h": 111,
+"mode": "RGBA",
+"w": 62
+},
+"env/authored/mega/bel_sound_horn_a.png": {
+"h": 83,
+"mode": "RGBA",
+"w": 123
+},
+"env/authored/mega/bel_sound_horn_b.png": {
+"h": 137,
+"mode": "RGBA",
+"w": 81
+},
+"env/authored/mega/bel_stone_bat_finial.png": {
+"h": 105,
+"mode": "RGBA",
+"w": 79
+},
+"env/authored/mega/bel_storm_vane.png": {
+"h": 103,
+"mode": "RGBA",
+"w": 89
+},
+"env/authored/mega/bel_tuning_comb.png": {
+"h": 89,
+"mode": "RGBA",
+"w": 118
+},
+"env/authored/mega/bel_winch_wheel_a.png": {
+"h": 139,
+"mode": "RGBA",
+"w": 130
+},
+"env/authored/mega/bel_winch_wheel_b.png": {
+"h": 114,
+"mode": "RGBA",
+"w": 143
+},
+"env/authored/mega/bel_winged_chimera_a.png": {
+"h": 106,
+"mode": "RGBA",
+"w": 119
+},
+"env/authored/mega/bel_winged_chimera_b.png": {
+"h": 118,
+"mode": "RGBA",
+"w": 107
+},
+"env/authored/mega/cat_antiphon_bookstand.png": {
+"h": 97,
+"mode": "RGBA",
+"w": 102
+},
+"env/authored/mega/cat_arm_reliquary.png": {
+"h": 82,
+"mode": "RGBA",
+"w": 56
+},
+"env/authored/mega/cat_bridge_chain_stanchion.png": {
+"h": 94,
+"mode": "RGBA",
+"w": 86
+},
+"env/authored/mega/cat_broken_pillar_base.png": {
+"h": 74,
+"mode": "RGBA",
+"w": 101
+},
+"env/authored/mega/cat_candelabra_a.png": {
+"h": 147,
+"mode": "RGBA",
+"w": 70
+},
+"env/authored/mega/cat_candelabra_b.png": {
+"h": 130,
+"mode": "RGBA",
+"w": 58
+},
+"env/authored/mega/cat_choir_lectern.png": {
+"h": 121,
+"mode": "RGBA",
+"w": 88
+},
+"env/authored/mega/cat_choir_stall_end.png": {
+"h": 127,
+"mode": "RGBA",
+"w": 68
+},
+"env/authored/mega/cat_disc_storage_carousel.png": {
+"h": 126,
+"mode": "RGBA",
+"w": 100
+},
+"env/authored/mega/cat_embroidered_pall.png": {
+"h": 66,
+"mode": "RGBA",
+"w": 143
+},
+"env/authored/mega/cat_etching_lathe.png": {
+"h": 72,
+"mode": "RGBA",
+"w": 123
+},
+"env/authored/mega/cat_gargoyle_plinth.png": {
+"h": 112,
+"mode": "RGBA",
+"w": 97
+},
+"env/authored/mega/cat_glazier_shard_box.png": {
+"h": 62,
+"mode": "RGBA",
+"w": 79
+},
+"env/authored/mega/cat_headless_saint.png": {
+"h": 151,
+"mode": "RGBA",
+"w": 72
+},
+"env/authored/mega/cat_holy_water_stoup.png": {
+"h": 107,
+"mode": "RGBA",
+"w": 62
+},
+"env/authored/mega/cat_incense_rail.png": {
+"h": 72,
+"mode": "RGBA",
+"w": 129
+},
+"env/authored/mega/cat_kneeling_saint.png": {
+"h": 109,
+"mode": "RGBA",
+"w": 105
+},
+"env/authored/mega/cat_leadwork_template.png": {
+"h": 117,
+"mode": "RGBA",
+"w": 107
+},
+"env/authored/mega/cat_liturgical_banner.png": {
+"h": 151,
+"mode": "RGBA",
+"w": 76
+},
+"env/authored/mega/cat_locked_scroll_cabinet.png": {
+"h": 135,
+"mode": "RGBA",
+"w": 95
+},
+"env/authored/mega/cat_nave_kneeler.png": {
+"h": 48,
+"mode": "RGBA",
+"w": 118
+},
+"env/authored/mega/cat_processional_bier.png": {
+"h": 68,
+"mode": "RGBA",
+"w": 145
+},
+"env/authored/mega/cat_processional_standard.png": {
+"h": 155,
+"mode": "RGBA",
+"w": 56
+},
+"env/authored/mega/cat_reliquary_lattice.png": {
+"h": 130,
+"mode": "RGBA",
+"w": 105
+},
+"env/authored/mega/cat_reliquary_shrine.png": {
+"h": 116,
+"mode": "RGBA",
+"w": 115
+},
+"env/authored/mega/cat_rose_tracery_spur.png": {
+"h": 121,
+"mode": "RGBA",
+"w": 104
+},
+"env/authored/mega/cat_saint_ward_fragment.png": {
+"h": 99,
+"mode": "RGBA",
+"w": 57
+},
+"env/authored/mega/cat_scriptorium_desk.png": {
+"h": 90,
+"mode": "RGBA",
+"w": 108
+},
+"env/authored/mega/cat_scroll_sorting_tray.png": {
+"h": 53,
+"mode": "RGBA",
+"w": 124
+},
+"env/authored/mega/cat_shattered_pew.png": {
+"h": 75,
+"mode": "RGBA",
+"w": 142
+},
+"env/authored/mega/cat_stained_glass_fan.png": {
+"h": 101,
+"mode": "RGBA",
+"w": 93
+},
+"env/authored/mega/cat_stained_glass_quatrefoil.png": {
+"h": 90,
+"mode": "RGBA",
+"w": 90
+},
+"env/authored/mega/cat_stone_coffin.png": {
+"h": 62,
+"mode": "RGBA",
+"w": 155
+},
+"env/authored/mega/cat_thurible_censer.png": {
+"h": 103,
+"mode": "RGBA",
+"w": 51
+},
+"env/authored/mega/cat_toppled_bookshelf.png": {
+"h": 101,
+"mode": "RGBA",
+"w": 144
+},
+"env/authored/mega/cat_vestment_press.png": {
+"h": 133,
+"mode": "RGBA",
+"w": 110
+},
+"env/authored/mega/cat_vestment_wall_rack.png": {
+"h": 83,
+"mode": "RGBA",
+"w": 109
+},
+"env/authored/mega/cat_votive_niche.png": {
+"h": 94,
+"mode": "RGBA",
+"w": 86
+},
+"env/authored/mega/cat_wax_disc_case.png": {
+"h": 62,
+"mode": "RGBA",
+"w": 83
+},
+"env/authored/mega/cat_wax_disc_console.png": {
+"h": 99,
+"mode": "RGBA",
+"w": 135
+},
+"env/authored/mega/fac_air_intake_cowl.png": {
+"h": 86,
+"mode": "RGBA",
+"w": 67
+},
+"env/authored/mega/fac_blast_fan.png": {
+"h": 91,
+"mode": "RGBA",
+"w": 94
+},
+"env/authored/mega/fac_boiler_a.png": {
+"h": 126,
+"mode": "RGBA",
+"w": 116
+},
+"env/authored/mega/fac_boiler_horizontal.png": {
+"h": 78,
+"mode": "RGBA",
+"w": 158
+},
+"env/authored/mega/fac_broken_piston.png": {
+"h": 48,
+"mode": "RGBA",
+"w": 109
+},
+"env/authored/mega/fac_casting_shroud.png": {
+"h": 116,
+"mode": "RGBA",
+"w": 59
+},
+"env/authored/mega/fac_chain_oiler.png": {
+"h": 66,
+"mode": "RGBA",
+"w": 63
+},
+"env/authored/mega/fac_chain_winch.png": {
+"h": 83,
+"mode": "RGBA",
+"w": 98
+},
+"env/authored/mega/fac_condensate_trap.png": {
+"h": 58,
+"mode": "RGBA",
+"w": 47
+},
+"env/authored/mega/fac_coolant_drum.png": {
+"h": 78,
+"mode": "RGBA",
+"w": 57
+},
+"env/authored/mega/fac_coolant_pump.png": {
+"h": 71,
+"mode": "RGBA",
+"w": 82
+},
+"env/authored/mega/fac_coolant_radiator.png": {
+"h": 89,
+"mode": "RGBA",
+"w": 106
+},
+"env/authored/mega/fac_door_track.png": {
+"h": 40,
+"mode": "RGBA",
+"w": 162
+},
+"env/authored/mega/fac_expansion_bellows.png": {
+"h": 65,
+"mode": "RGBA",
+"w": 92
+},
+"env/authored/mega/fac_firebox_door.png": {
+"h": 80,
+"mode": "RGBA",
+"w": 76
+},
+"env/authored/mega/fac_floor_vent.png": {
+"h": 43,
+"mode": "RGBA",
+"w": 101
+},
+"env/authored/mega/fac_flow_sightglass.png": {
+"h": 91,
+"mode": "RGBA",
+"w": 48
+},
+"env/authored/mega/fac_furnace_bellows.png": {
+"h": 80,
+"mode": "RGBA",
+"w": 138
+},
+"env/authored/mega/fac_gantry_hoist.png": {
+"h": 104,
+"mode": "RGBA",
+"w": 138
+},
+"env/authored/mega/fac_hatch_ladder.png": {
+"h": 141,
+"mode": "RGBA",
+"w": 52
+},
+"env/authored/mega/fac_hook_swivel.png": {
+"h": 84,
+"mode": "RGBA",
+"w": 43
+},
+"env/authored/mega/fac_hook_triple.png": {
+"h": 68,
+"mode": "RGBA",
+"w": 109
+},
+"env/authored/mega/fac_hot_runner.png": {
+"h": 42,
+"mode": "RGBA",
+"w": 135
+},
+"env/authored/mega/fac_hydraulic_press.png": {
+"h": 152,
+"mode": "RGBA",
+"w": 122
+},
+"env/authored/mega/fac_industrial_lamp.png": {
+"h": 55,
+"mode": "RGBA",
+"w": 58
+},
+"env/authored/mega/fac_ingot_pallet.png": {
+"h": 54,
+"mode": "RGBA",
+"w": 119
+},
+"env/authored/mega/fac_iris_port.png": {
+"h": 92,
+"mode": "RGBA",
+"w": 86
+},
+"env/authored/mega/fac_iron_grate.png": {
+"h": 39,
+"mode": "RGBA",
+"w": 139
+},
+"env/authored/mega/fac_iron_staircase.png": {
+"h": 102,
+"mode": "RGBA",
+"w": 157
+},
+"env/authored/mega/fac_maintenance_cagelight.png": {
+"h": 83,
+"mode": "RGBA",
+"w": 39
+},
+"env/authored/mega/fac_mold_rack.png": {
+"h": 119,
+"mode": "RGBA",
+"w": 127
+},
+"env/authored/mega/fac_mold_tong_cradle.png": {
+"h": 71,
+"mode": "RGBA",
+"w": 66
+},
+"env/authored/mega/fac_oil_barrel.png": {
+"h": 72,
+"mode": "RGBA",
+"w": 67
+},
+"env/authored/mega/fac_patch_plate_cart.png": {
+"h": 65,
+"mode": "RGBA",
+"w": 83
+},
+"env/authored/mega/fac_pedal_control.png": {
+"h": 54,
+"mode": "RGBA",
+"w": 61
+},
+"env/authored/mega/fac_pipe_elbow.png": {
+"h": 100,
+"mode": "RGBA",
+"w": 93
+},
+"env/authored/mega/fac_pipe_tripod.png": {
+"h": 111,
+"mode": "RGBA",
+"w": 79
+},
+"env/authored/mega/fac_press_die_stack.png": {
+"h": 54,
+"mode": "RGBA",
+"w": 80
+},
+"env/authored/mega/fac_pressure_regulator.png": {
+"h": 78,
+"mode": "RGBA",
+"w": 80
+},
+"env/authored/mega/fac_quench_trough.png": {
+"h": 62,
+"mode": "RGBA",
+"w": 151
+},
+"env/authored/mega/fac_rail_buffer.png": {
+"h": 58,
+"mode": "RGBA",
+"w": 86
+},
+"env/authored/mega/fac_rivet_column_jacket.png": {
+"h": 154,
+"mode": "RGBA",
+"w": 57
+},
+"env/authored/mega/fac_riveted_bulkhead.png": {
+"h": 141,
+"mode": "RGBA",
+"w": 139
+},
+"env/authored/mega/fac_sand_flask.png": {
+"h": 45,
+"mode": "RGBA",
+"w": 96
+},
+"env/authored/mega/fac_scrap_bin.png": {
+"h": 76,
+"mode": "RGBA",
+"w": 92
+},
+"env/authored/mega/fac_slag_cart.png": {
+"h": 81,
+"mode": "RGBA",
+"w": 122
+},
+"env/authored/mega/fac_smelt_ladle.png": {
+"h": 90,
+"mode": "RGBA",
+"w": 74
+},
+"env/authored/mega/fac_spanner_shadowboard.png": {
+"h": 82,
+"mode": "RGBA",
+"w": 109
+},
+"env/authored/mega/fac_steam_gauge.png": {
+"h": 55,
+"mode": "RGBA",
+"w": 51
+},
+"env/authored/mega/fac_steam_silencer.png": {
+"h": 109,
+"mode": "RGBA",
+"w": 51
+},
+"env/authored/mega/fac_sword_blank_rack.png": {
+"h": 112,
+"mode": "RGBA",
+"w": 93
+},
+"env/authored/mega/fac_tool_bench.png": {
+"h": 80,
+"mode": "RGBA",
+"w": 143
+},
+"env/authored/mega/fac_tundish_stand.png": {
+"h": 82,
+"mode": "RGBA",
+"w": 109
+},
+"env/authored/mega/fac_valve_bank.png": {
+"h": 83,
+"mode": "RGBA",
+"w": 125
+},
+"env/authored/mega/fac_wall_sconce_hood.png": {
+"h": 68,
+"mode": "RGBA",
+"w": 64
+},
+"env/authored/mega/fac_warning_beacon.png": {
+"h": 52,
+"mode": "RGBA",
+"w": 41
+},
+"env/authored/mega/frg_alignment_wedge.png": {
+"h": 49,
+"mode": "RGBA",
+"w": 79
+},
+"env/authored/mega/frg_annealing_hood.png": {
+"h": 110,
+"mode": "RGBA",
+"w": 113
+},
+"env/authored/mega/frg_anvil_block.png": {
+"h": 86,
+"mode": "RGBA",
+"w": 136
+},
+"env/authored/mega/frg_blast_collar.png": {
+"h": 100,
+"mode": "RGBA",
+"w": 89
+},
+"env/authored/mega/frg_chain_saddle_foot.png": {
+"h": 74,
+"mode": "RGBA",
+"w": 97
+},
+"env/authored/mega/frg_cooldown_vent_monolith.png": {
+"h": 149,
+"mode": "RGBA",
+"w": 109
+},
+"env/authored/mega/frg_core_inspection_iris.png": {
+"h": 109,
+"mode": "RGBA",
+"w": 96
+},
+"env/authored/mega/frg_core_yoke.png": {
+"h": 158,
+"mode": "RGBA",
+"w": 168
+},
+"env/authored/mega/frg_crucible_grapple.png": {
+"h": 112,
+"mode": "RGBA",
+"w": 115
+},
+"env/authored/mega/frg_damper_sector.png": {
+"h": 68,
+"mode": "RGBA",
+"w": 85
+},
+"env/authored/mega/frg_emergency_shutter.png": {
+"h": 142,
+"mode": "RGBA",
+"w": 140
+},
+"env/authored/mega/frg_firebrick_drying_rack.png": {
+"h": 141,
+"mode": "RGBA",
+"w": 136
+},
+"env/authored/mega/frg_fireclay_bin.png": {
+"h": 71,
+"mode": "RGBA",
+"w": 87
+},
+"env/authored/mega/frg_fusible_link_box.png": {
+"h": 85,
+"mode": "RGBA",
+"w": 66
+},
+"env/authored/mega/frg_hammer_guides.png": {
+"h": 168,
+"mode": "RGBA",
+"w": 99
+},
+"env/authored/mega/frg_heart_ash_cup.png": {
+"h": 64,
+"mode": "RGBA",
+"w": 72
+},
+"env/authored/mega/frg_heat_shield_chain.png": {
+"h": 150,
+"mode": "RGBA",
+"w": 92
+},
+"env/authored/mega/frg_kiln_shelf_cart.png": {
+"h": 77,
+"mode": "RGBA",
+"w": 118
+},
+"env/authored/mega/frg_lava_runoff_chute.png": {
+"h": 82,
+"mode": "RGBA",
+"w": 162
+},
+"env/authored/mega/frg_mold_jack_pair.png": {
+"h": 80,
+"mode": "RGBA",
+"w": 105
+},
+"env/authored/mega/frg_mother_mold_lower.png": {
+"h": 100,
+"mode": "RGBA",
+"w": 158
+},
+"env/authored/mega/frg_mother_mold_upper.png": {
+"h": 114,
+"mode": "RGBA",
+"w": 148
+},
+"env/authored/mega/frg_reel_heat_guard.png": {
+"h": 86,
+"mode": "RGBA",
+"w": 138
+},
+"env/authored/mega/frg_refractory_crown.png": {
+"h": 102,
+"mode": "RGBA",
+"w": 132
+},
+"env/authored/mega/frg_shutdown_lever.png": {
+"h": 130,
+"mode": "RGBA",
+"w": 81
+},
+"env/authored/mega/frg_skull_strainer.png": {
+"h": 69,
+"mode": "RGBA",
+"w": 93
+},
+"env/authored/mega/frg_strike_test_coupon.png": {
+"h": 57,
+"mode": "RGBA",
+"w": 76
+},
+"env/authored/mega/frg_tap_plug_rack.png": {
+"h": 79,
+"mode": "RGBA",
+"w": 120
+},
+"env/authored/mega/frg_tap_spout.png": {
+"h": 73,
+"mode": "RGBA",
+"w": 95
+},
+"env/authored/mega/frg_trip_hammer_head.png": {
+"h": 89,
+"mode": "RGBA",
+"w": 120
+},
+"env/authored/mega/frg_tuyere_cluster.png": {
+"h": 125,
+"mode": "RGBA",
+"w": 124
+},
+"env/authored/mega/frg_wind_chest.png": {
+"h": 79,
+"mode": "RGBA",
+"w": 146
+},
+"env/authored/mega/grv_anvil_gravestone.png": {
+"h": 73,
+"mode": "RGBA",
+"w": 91
+},
+"env/authored/mega/grv_broken_street_lantern_a.png": {
+"h": 139,
+"mode": "RGBA",
+"w": 47
+},
+"env/authored/mega/grv_broken_street_lantern_b.png": {
+"h": 133,
+"mode": "RGBA",
+"w": 68
+},
+"env/authored/mega/grv_cemetery_fence_a.png": {
+"h": 78,
+"mode": "RGBA",
+"w": 149
+},
+"env/authored/mega/grv_cemetery_fence_b.png": {
+"h": 93,
+"mode": "RGBA",
+"w": 128
+},
+"env/authored/mega/grv_cemetery_gate_leaf.png": {
+"h": 135,
+"mode": "RGBA",
+"w": 82
+},
+"env/authored/mega/grv_crooked_cross_a.png": {
+"h": 101,
+"mode": "RGBA",
+"w": 57
+},
+"env/authored/mega/grv_crooked_cross_b.png": {
+"h": 93,
+"mode": "RGBA",
+"w": 67
+},
+"env/authored/mega/grv_crooked_cross_c.png": {
+"h": 109,
+"mode": "RGBA",
+"w": 60
+},
+"env/authored/mega/grv_crooked_tombstone_a.png": {
+"h": 83,
+"mode": "RGBA",
+"w": 52
+},
+"env/authored/mega/grv_crooked_tombstone_b.png": {
+"h": 75,
+"mode": "RGBA",
+"w": 57
+},
+"env/authored/mega/grv_crooked_tombstone_c.png": {
+"h": 75,
+"mode": "RGBA",
+"w": 74
+},
+"env/authored/mega/grv_dead_raven_branch_a.png": {
+"h": 87,
+"mode": "RGBA",
+"w": 109
+},
+"env/authored/mega/grv_dead_raven_branch_b.png": {
+"h": 108,
+"mode": "RGBA",
+"w": 96
+},
+"env/authored/mega/grv_fallen_obelisk.png": {
+"h": 50,
+"mode": "RGBA",
+"w": 146
+},
+"env/authored/mega/grv_greatsword_burial.png": {
+"h": 113,
+"mode": "RGBA",
+"w": 121
+},
+"env/authored/mega/grv_memorial_tablet.png": {
+"h": 81,
+"mode": "RGBA",
+"w": 119
+},
+"env/authored/mega/grv_moss_draped_urn.png": {
+"h": 89,
+"mode": "RGBA",
+"w": 63
+},
+"env/authored/mega/grv_mourner_lamp_wall.png": {
+"h": 84,
+"mode": "RGBA",
+"w": 63
+},
+"env/authored/mega/grv_root_upturn.png": {
+"h": 68,
+"mode": "RGBA",
+"w": 124
+},
+"env/authored/mega/grv_spilt_urn.png": {
+"h": 50,
+"mode": "RGBA",
+"w": 101
+},
+"env/authored/mega/grv_vigil_candle_shelter.png": {
+"h": 65,
+"mode": "RGBA",
+"w": 77
+},
+"env/authored/mega/grv_vine_choked_arch.png": {
+"h": 161,
+"mode": "RGBA",
+"w": 130
+},
+"env/authored/mega/grv_wind_torn_yew.png": {
+"h": 158,
+"mode": "RGBA",
+"w": 115
+},
+"env/authored/mega/oss_ash_sifter.png": {
+"h": 54,
+"mode": "RGBA",
+"w": 93
+},
+"env/authored/mega/oss_bone_ash_urn.png": {
+"h": 71,
+"mode": "RGBA",
+"w": 51
+},
+"env/authored/mega/oss_bone_chute.png": {
+"h": 108,
+"mode": "RGBA",
+"w": 117
+},
+"env/authored/mega/oss_bone_scale.png": {
+"h": 98,
+"mode": "RGBA",
+"w": 84
+},
+"env/authored/mega/oss_broken_shackles.png": {
+"h": 43,
+"mode": "RGBA",
+"w": 71
+},
+"env/authored/mega/oss_cage_wall_hook.png": {
+"h": 83,
+"mode": "RGBA",
+"w": 46
+},
+"env/authored/mega/oss_candle_rib_frame.png": {
+"h": 60,
+"mode": "RGBA",
+"w": 102
+},
+"env/authored/mega/oss_cell_gate_leaf.png": {
+"h": 139,
+"mode": "RGBA",
+"w": 91
+},
+"env/authored/mega/oss_censer_bucket.png": {
+"h": 78,
+"mode": "RGBA",
+"w": 67
+},
+"env/authored/mega/oss_corpse_stretcher.png": {
+"h": 52,
+"mode": "RGBA",
+"w": 136
+},
+"env/authored/mega/oss_drain_cleanout.png": {
+"h": 81,
+"mode": "RGBA",
+"w": 74
+},
+"env/authored/mega/oss_drainage_grate.png": {
+"h": 44,
+"mode": "RGBA",
+"w": 112
+},
+"env/authored/mega/oss_femur_brace.png": {
+"h": 109,
+"mode": "RGBA",
+"w": 77
+},
+"env/authored/mega/oss_hanging_iron_cage.png": {
+"h": 121,
+"mode": "RGBA",
+"w": 81
+},
+"env/authored/mega/oss_iron_sarcophagus.png": {
+"h": 70,
+"mode": "RGBA",
+"w": 143
+},
+"env/authored/mega/oss_lantern_hook.png": {
+"h": 64,
+"mode": "RGBA",
+"w": 60
+},
+"env/authored/mega/oss_lantern_pedestal.png": {
+"h": 105,
+"mode": "RGBA",
+"w": 49
+},
+"env/authored/mega/oss_marrow_barrel.png": {
+"h": 75,
+"mode": "RGBA",
+"w": 66
+},
+"env/authored/mega/oss_ossuary_alcove.png": {
+"h": 140,
+"mode": "RGBA",
+"w": 108
+},
+"env/authored/mega/oss_roller_table.png": {
+"h": 67,
+"mode": "RGBA",
+"w": 121
+},
+"env/authored/mega/oss_rusted_sluice_gate.png": {
+"h": 136,
+"mode": "RGBA",
+"w": 128
+},
+"env/authored/mega/oss_silt_strainer.png": {
+"h": 66,
+"mode": "RGBA",
+"w": 64
+},
+"env/authored/mega/oss_skull_pile.png": {
+"h": 48,
+"mode": "RGBA",
+"w": 96
+},
+"env/authored/mega/oss_spine_crate.png": {
+"h": 63,
+"mode": "RGBA",
+"w": 106
+},
+"env/authored/mega/ram_arrow_slit_pier.png": {
+"h": 175,
+"mode": "RGBA",
+"w": 91
+},
+"env/authored/mega/ram_ash_deflector_screen.png": {
+"h": 106,
+"mode": "RGBA",
+"w": 125
+},
+"env/authored/mega/ram_bastion_rubble_fan.png": {
+"h": 52,
+"mode": "RGBA",
+"w": 128
+},
+"env/authored/mega/ram_beacon_tripod.png": {
+"h": 128,
+"mode": "RGBA",
+"w": 87
+},
+"env/authored/mega/ram_bridge_hinge_block.png": {
+"h": 86,
+"mode": "RGBA",
+"w": 104
+},
+"env/authored/mega/ram_bridge_threshold.png": {
+"h": 47,
+"mode": "RGBA",
+"w": 142
+},
+"env/authored/mega/ram_broken_truss_end.png": {
+"h": 89,
+"mode": "RGBA",
+"w": 153
+},
+"env/authored/mega/ram_cinder_catch_pot.png": {
+"h": 76,
+"mode": "RGBA",
+"w": 68
+},
+"env/authored/mega/ram_drawbridge_chain_sheave.png": {
+"h": 120,
+"mode": "RGBA",
+"w": 73
+},
+"env/authored/mega/ram_farrier_box.png": {
+"h": 62,
+"mode": "RGBA",
+"w": 82
+},
+"env/authored/mega/ram_flag_socket.png": {
+"h": 96,
+"mode": "RGBA",
+"w": 54
+},
+"env/authored/mega/ram_gale_brace.png": {
+"h": 98,
+"mode": "RGBA",
+"w": 130
+},
+"env/authored/mega/ram_harness_pegboard.png": {
+"h": 99,
+"mode": "RGBA",
+"w": 114
+},
+"env/authored/mega/ram_hay_net.png": {
+"h": 109,
+"mode": "RGBA",
+"w": 82
+},
+"env/authored/mega/ram_horse_trough.png": {
+"h": 58,
+"mode": "RGBA",
+"w": 156
+},
+"env/authored/mega/ram_mane_brush_stand.png": {
+"h": 82,
+"mode": "RGBA",
+"w": 54
+},
+"env/authored/mega/ram_parapet_end.png": {
+"h": 78,
+"mode": "RGBA",
+"w": 158
+},
+"env/authored/mega/ram_saddle_trestle.png": {
+"h": 102,
+"mode": "RGBA",
+"w": 106
+},
+"env/authored/mega/ram_signal_shutter.png": {
+"h": 109,
+"mode": "RGBA",
+"w": 80
+},
+"env/authored/mega/ram_slag_encrusted_marker.png": {
+"h": 112,
+"mode": "RGBA",
+"w": 66
+},
+"env/authored/mega/ram_slag_spill_apron.png": {
+"h": 69,
+"mode": "RGBA",
+"w": 147
+},
+"env/authored/mega/ram_split_merlon.png": {
+"h": 103,
+"mode": "RGBA",
+"w": 88
+},
+"env/authored/mega/ram_stall_breastgate.png": {
+"h": 100,
+"mode": "RGBA",
+"w": 135
+},
+"env/authored/mega/ram_stall_partition.png": {
+"h": 127,
+"mode": "RGBA",
+"w": 94
+},
+"env/authored/mega/ram_torn_garrison_pennant.png": {
+"h": 112,
+"mode": "RGBA",
+"w": 106
+},
+"env/authored/mega/ram_watch_shelter.png": {
+"h": 138,
+"mode": "RGBA",
+"w": 141
+},
+"env/authored/mega/ram_weighted_windsock.png": {
+"h": 64,
+"mode": "RGBA",
+"w": 105
+},
+"env/authored/mega/ram_wind_bent_bollard.png": {
+"h": 85,
+"mode": "RGBA",
+"w": 60
+},
+"env/authored/mega/und_aqueduct_keystone.png": {
+"h": 57,
+"mode": "RGBA",
+"w": 72
+},
+"env/authored/mega/und_aqueduct_railing.png": {
+"h": 64,
+"mode": "RGBA",
+"w": 153
+},
+"env/authored/mega/und_bell_yoke_fragment.png": {
+"h": 58,
+"mode": "RGBA",
+"w": 119
+},
+"env/authored/mega/und_bronze_conduit_bend.png": {
+"h": 107,
+"mode": "RGBA",
+"w": 104
+},
+"env/authored/mega/und_bronze_conduit_tee.png": {
+"h": 77,
+"mode": "RGBA",
+"w": 120
+},
+"env/authored/mega/und_cave_flowstone.png": {
+"h": 101,
+"mode": "RGBA",
+"w": 78
+},
+"env/authored/mega/und_conduit_saddle.png": {
+"h": 56,
+"mode": "RGBA",
+"w": 83
+},
+"env/authored/mega/und_drowned_anchor.png": {
+"h": 114,
+"mode": "RGBA",
+"w": 80
+},
+"env/authored/mega/und_drowned_lantern.png": {
+"h": 80,
+"mode": "RGBA",
+"w": 47
+},
+"env/authored/mega/und_drowned_tool_chest.png": {
+"h": 64,
+"mode": "RGBA",
+"w": 95
+},
+"env/authored/mega/und_glow_spore_log.png": {
+"h": 46,
+"mode": "RGBA",
+"w": 119
+},
+"env/authored/mega/und_kelp_curtain.png": {
+"h": 146,
+"mode": "RGBA",
+"w": 87
+},
+"env/authored/mega/und_lichen_pillar.png": {
+"h": 158,
+"mode": "RGBA",
+"w": 51
+},
+"env/authored/mega/und_mill_bearing.png": {
+"h": 61,
+"mode": "RGBA",
+"w": 89
+},
+"env/authored/mega/und_moss_mushrooms.png": {
+"h": 58,
+"mode": "RGBA",
+"w": 84
+},
+"env/authored/mega/und_moss_shrine.png": {
+"h": 116,
+"mode": "RGBA",
+"w": 97
+},
+"env/authored/mega/und_mossy_steps.png": {
+"h": 79,
+"mode": "RGBA",
+"w": 131
+},
+"env/authored/mega/und_overflow_skimmer.png": {
+"h": 96,
+"mode": "RGBA",
+"w": 85
+},
+"env/authored/mega/und_reed_votive_cluster.png": {
+"h": 70,
+"mode": "RGBA",
+"w": 75
+},
+"env/authored/mega/und_root_cascade.png": {
+"h": 124,
+"mode": "RGBA",
+"w": 99
+},
+"env/authored/mega/und_shelf_fungi.png": {
+"h": 88,
+"mode": "RGBA",
+"w": 59
+},
+"env/authored/mega/und_silt_bucket_chain.png": {
+"h": 112,
+"mode": "RGBA",
+"w": 75
+},
+"env/authored/mega/und_silt_stop_planks.png": {
+"h": 111,
+"mode": "RGBA",
+"w": 110
+},
+"env/authored/mega/und_sluice_handwheel.png": {
+"h": 96,
+"mode": "RGBA",
+"w": 79
+},
+"env/authored/mega/und_sounder_reel.png": {
+"h": 73,
+"mode": "RGBA",
+"w": 82
+},
+"env/authored/mega/und_spring_spout.png": {
+"h": 96,
+"mode": "RGBA",
+"w": 62
+},
+"env/authored/mega/und_stalactite_cluster.png": {
+"h": 120,
+"mode": "RGBA",
+"w": 113
+},
+"env/authored/mega/und_submerged_bell_a.png": {
+"h": 105,
+"mode": "RGBA",
+"w": 127
+},
+"env/authored/mega/und_submerged_bell_b.png": {
+"h": 115,
+"mode": "RGBA",
+"w": 95
+},
+"env/authored/mega/und_water_altar.png": {
+"h": 78,
+"mode": "RGBA",
+"w": 105
+},
+"env/authored/mega/und_waterwheel_cog.png": {
+"h": 112,
+"mode": "RGBA",
+"w": 118
+},
+"env/authored/mega/und_waterwheel_paddle.png": {
+"h": 55,
+"mode": "RGBA",
+"w": 114
+},
+"env/authored/moss_arch_hd.png": {
+"h": 60,
+"mode": "RGBA",
+"w": 112
+},
+"env/authored/moss_vine_hd.png": {
+"h": 64,
+"mode": "RGBA",
+"w": 32
+},
+"env/authored/pipe_valve_hd.png": {
+"h": 39,
+"mode": "RGBA",
+"w": 64
+},
+"env/authored/plat_basalt_beam.png": {
+"h": 16,
+"mode": "RGBA",
+"w": 96
+},
+"env/authored/plat_iron_beam.png": {
+"h": 16,
+"mode": "RGBA",
+"w": 96
+},
+"env/authored/plat_moss_beam.png": {
+"h": 16,
+"mode": "RGBA",
+"w": 96
+},
+"env/authored/plat_rampart_beam.png": {
+"h": 19,
+"mode": "RGBA",
+"w": 96
+},
+"env/authored/plat_stone_beam.png": {
+"h": 20,
+"mode": "RGBA",
+"w": 96
+},
+"env/authored/rampart_balustrade_hd.png": {
+"h": 31,
+"mode": "RGBA",
+"w": 96
+},
+"env/authored/rampart_ruin_tower_hd.png": {
+"h": 152,
+"mode": "RGBA",
+"w": 96
+},
+"env/authored/rubble_stone_hd.png": {
+"h": 22,
+"mode": "RGBA",
+"w": 76
+},
+"env/authored/skull_column_hd.png": {
+"h": 151,
+"mode": "RGBA",
+"w": 74
+},
+"env/authored/statue_warden_hd.png": {
+"h": 96,
+"mode": "RGBA",
+"w": 56
+},
+"env/authored/vista_belltower_casting_shaft.png": {
+"h": 360,
+"mode": "RGB",
+"w": 640
+},
+"env/authored/vista_cathedral_ruined_nave.png": {
+"h": 360,
+"mode": "RGB",
+"w": 640
+},
+"env/authored/vista_cathedral_wax_archive.png": {
+"h": 360,
+"mode": "RGB",
+"w": 640
+},
+"env/authored/vista_factory_pressworks.png": {
+"h": 360,
+"mode": "RGB",
+"w": 640
+},
+"env/authored/vista_forge_mother_mold.png": {
+"h": 360,
+"mode": "RGB",
+"w": 640
+},
+"env/authored/vista_graveyard_storm_ridge.png": {
+"h": 360,
+"mode": "RGB",
+"w": 640
+},
+"env/authored/vista_ossuary_bone_vault.png": {
+"h": 360,
+"mode": "RGB",
+"w": 640
+},
+"env/authored/vista_ramparts_cliff_stables.png": {
+"h": 360,
+"mode": "RGB",
+"w": 640
+},
+"env/authored/vista_undercroft_drowned_belfry.png": {
+"h": 360,
+"mode": "RGB",
+"w": 640
+},
+"env/authored/vista_undercroft_sluice_basin.png": {
+"h": 360,
+"mode": "RGB",
+"w": 640
 }
 }
 }

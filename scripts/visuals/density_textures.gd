@@ -149,7 +149,7 @@ static func _load_image_from_path(path: String) -> Image:
 				err = img.load_webp_from_buffer(bytes)
 			elif ext in ["jpg", "jpeg"]:
 				err = img.load_jpg_from_buffer(bytes)
-			else:
+			elif not path.begins_with("res://"):
 				return Image.load_from_file(ProjectSettings.globalize_path(path))
 			if err == OK and not img.is_empty():
 				return img

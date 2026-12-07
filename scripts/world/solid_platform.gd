@@ -126,16 +126,77 @@ const FLOAT_SKINS := {
 			"res://assets/env/rampart_float_mid_c.png", "res://assets/env/rampart_float_mid_d.png"]],
 }
 const WORLD := 16.0
+const PAINTERLY_BEAM_DIR := "res://assets/env/authored/"
+const PAINTERLY_BEAM_SKINS := {
+	"moss": "plat_moss_beam.png",
+	"stone": "plat_stone_beam.png",
+	"nave": "plat_stone_beam.png",
+	"castle": "plat_stone_beam.png",
+	"rampart": "plat_rampart_beam.png",
+	"basalt": "plat_basalt_beam.png",
+	"iron": "plat_iron_beam.png",
+	"ground": "plat_ground_beam.png",
+	"floating": "plat_ground_beam.png",
+	"brick": "plat_stone_beam.png",
+}
 ## Row brightness: surface row full, then darken toward DEPTH_FLOOR by row 4.
 const DEPTH_FLOOR := 0.4
 ## Chance for a skull accent in the dirt band (row 1). Rare on purpose.
 const SKULL_CHANCE := 0.12
+var _bridge_deck_mode: bool = false
+var _painterly_beam: Texture2D
+var _painterly_plinth_tex: Texture2D
 
 
 func setup(pos: Vector2, sz: Vector2, col: Color) -> void:
 	position = pos
 	size = sz
 	fill = col
+
+
+## 切换为 2.5D 透视桥面/拱桥视觉模式：隐藏实心砖块贴图并收窄下方遮光器，碰撞体保持不变。
+func set_bridge_deck_mode(enabled: bool) -> void:
+	_bridge_deck_mode = enabled
+	for child in get_children():
+		if child is Sprite2D or child is ColorRect:
+			(child as CanvasItem).visible = not enabled
+	var occ := get_node_or_null("LightOccluder") as LightOccluder2D
+	if occ != null and occ.occluder != null:
+		var h := minf(size.y, 10.0) if enabled else size.y
+		occ.occluder.polygon = PackedVector2Array([
+			Vector2.ZERO,
+			Vector2(size.x, 0.0),
+			Vector2(size.x, h),
+			Vector2(0.0, h),
+		])
+
+
+## The perspective stage applies this after identifying floors and pit beds.
+func has_painterly_beam() -> bool:
+	return _painterly_beam != null
+
+
+func use_painterly_beam() -> void:
+	if not DensityTextures.hd_enabled or _bridge_deck_mode or _painterly_beam != null:
+		return
+	if size.y > 32.0 and skin != "floating" and not skin.ends_with("_float"):
+		return
+	var family := skin.trim_suffix("_float")
+	var filename := String(PAINTERLY_BEAM_SKINS.get(family, PAINTERLY_BEAM_SKINS["stone"]))
+	_painterly_beam = DensityTextures.load_texture(PAINTERLY_BEAM_DIR + filename)
+	if _painterly_beam != null and is_node_ready():
+		apply_tone(tone)
+
+
+## Solid dark masonry/iron foundation plinth underneath a low painterly step (no repeated top lip!).
+func use_painterly_plinth(family: String = "") -> void:
+	if not DensityTextures.hd_enabled or _bridge_deck_mode:
+		return
+	var kit := load("res://scripts/world/structure_kit.gd")
+	var fam := family if family != "" else skin.trim_suffix("_float")
+	_painterly_plinth_tex = kit.masonry(fam)
+	if _painterly_plinth_tex != null and is_node_ready():
+		apply_tone(tone)
 
 
 ## 重新上色并重建贴片视觉（碰撞体与 LightOccluder2D 不动）。
@@ -148,12 +209,16 @@ func apply_tone(new_tone: Color) -> void:
 			remove_child(child)
 			child.free()
 	_build_visual()
+	if _bridge_deck_mode:
+		set_bridge_deck_mode(true)
 
 
 func _ready() -> void:
 	collision_layer = 1
 	collision_mask = 0
 	_build_visual()
+	if _bridge_deck_mode:
+		set_bridge_deck_mode(true)
 	var col := CollisionShape2D.new()
 	var shape := RectangleShape2D.new()
 	shape.size = size
@@ -166,6 +231,12 @@ func _ready() -> void:
 
 
 func _build_visual() -> void:
+	if DensityTextures.hd_enabled and _painterly_plinth_tex != null:
+		_build_painterly_plinth()
+		return
+	if DensityTextures.hd_enabled and _painterly_beam != null:
+		_build_painterly_beam()
+		return
 	var floating := skin == "floating" \
 			or (skin == "auto" and size.y <= WORLD + 0.5 and size.x > WORLD + 0.5)
 	if floating and _build_floating(FLOAT_LEFT, FLOAT_RIGHT, FLOAT_MIDS, FLOAT_TONE):
@@ -272,11 +343,13 @@ func _build_visual() -> void:
 			else:
 				tex = fills[rng.randi_range(0, fills.size() - 1)]
 				flip = rng.randf() < 0.5
+			if DensityTextures.hd_enabled:
+				flip = false
 			var spr := Sprite2D.new()
 			spr.texture = tex
 			spr.centered = false
 			spr.flip_h = flip
-			spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			spr.texture_filter = DensityTextures.preferred_canvas_filter()
 			var src := float(tex.get_width())
 			var s := WORLD / maxf(1.0, src)
 			spr.scale = Vector2(s, s)
@@ -294,6 +367,56 @@ func _build_visual() -> void:
 			spr.z_index = -1
 			spr.modulate = _row_tint(r, rows, use_surface)
 			add_child(spr)
+
+
+func _build_painterly_plinth() -> void:
+	var spr := Sprite2D.new()
+	spr.name = "PlinthFace"
+	spr.texture = _painterly_plinth_tex
+	spr.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+	spr.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	spr.centered = false
+	spr.region_enabled = true
+	var tw := maxf(1.0, float(_painterly_plinth_tex.get_width()))
+	var th := maxf(1.0, float(_painterly_plinth_tex.get_height()))
+	# Tuck 2px inside ends and 2px up under top step lip so it reads as a recessed solid base.
+	var inset := minf(2.0, size.x * 0.12)
+	var draw_w := maxf(4.0, size.x - inset * 2.0)
+	spr.position = Vector2(inset, -2.0)
+	spr.region_rect = Rect2(0.0, 0.0, draw_w, size.y + 2.0)
+	spr.modulate = tone * Color(0.72, 0.74, 0.78)
+	spr.z_index = -2
+	add_child(spr)
+
+
+func _build_painterly_beam() -> void:
+	var source_width := float(_painterly_beam.get_width())
+	var cap := minf(WORLD, size.x / 3.0)
+	var source_center := source_width - 2.0 * cap
+	var center_width := size.x - 2.0 * cap
+	# Preserve the whole painted strip at native width and repeat it on longer ledges.
+	var repeats := maxi(1, floori(center_width / source_center))
+	var tile_width := center_width / repeats
+	_add_beam_piece("BeamLeft", 0.0, cap, 0.0, cap)
+	for i in repeats:
+		_add_beam_piece("BeamCenter%d" % i, cap + i * tile_width, tile_width, cap, source_center)
+	_add_beam_piece("BeamRight", size.x - cap, cap, source_width - cap, cap)
+
+
+func _add_beam_piece(piece_name: String, x: float, width: float, source_x: float, source_width: float) -> void:
+	var piece := Sprite2D.new()
+	piece.name = piece_name
+	piece.texture = _painterly_beam
+	piece.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	piece.centered = false
+	piece.position.x = x
+	piece.region_enabled = true
+	var source_height := float(_painterly_beam.get_height())
+	piece.region_rect = Rect2(source_x, 0.0, source_width, source_height)
+	piece.scale = Vector2(width / source_width, (size.y + 4.0) / source_height)
+	piece.modulate = tone
+	piece.z_index = -1
+	add_child(piece)
 
 
 ## 悬浮石台：左右端头 + 随机中段，顶面与碰撞体顶对齐，薄石板 + 短垂岩（透明）。
@@ -331,7 +454,7 @@ func _add_float_piece(tex: Texture2D, x: float, width: float, float_tone: Color)
 	var spr := Sprite2D.new()
 	spr.texture = tex
 	spr.centered = false
-	spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	spr.texture_filter = DensityTextures.preferred_canvas_filter()
 	spr.position = Vector2(x, 0)
 	if width < float(tex.get_width()) - 0.01:
 		spr.region_enabled = true
@@ -367,20 +490,41 @@ func _build_slabs(slab_paths: Array[String], slab_rows: int, slab_tone: Color,
 	rng.seed = hash(Vector4(position.x, position.y, size.x, size.y)) ^ seed_salt
 	var cols := maxi(1, int(ceil(size.x / WORLD)))
 	var rows := maxi(1, int(ceil(size.y / WORLD)))
-	var slab_cols := int(float(slabs[0].get_width()) / WORLD)
+	var slab_w := float(slabs[0].get_width())
+	var slab_cols := int(slab_w / WORLD)
 	var slab_max_rows := int(float(slabs[0].get_height()) / WORLD)
 	for r in rows:
-		for c in cols:
-			var remain_x := size.x - c * WORLD
-			var remain_y := size.y - r * WORLD
-			var w := minf(WORLD, remain_x)
-			var h := minf(WORLD, remain_y)
-			var spr := Sprite2D.new()
-			spr.centered = false
-			spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-			spr.position = Vector2(c * WORLD, r * WORLD)
-			spr.z_index = -1
-			if r < mini(slab_rows, slab_max_rows):
+		if r < mini(slab_rows, slab_max_rows):
+			if DensityTextures.hd_enabled:
+				var x := 0.0
+				var bay := 0
+				while x < size.x - 0.01:
+					var bw := minf(slab_w, size.x - x)
+					var bh := minf(WORLD, size.y - r * WORLD)
+					var spr := Sprite2D.new()
+					spr.centered = false
+					spr.texture_filter = DensityTextures.preferred_canvas_filter()
+					spr.position = Vector2(x, r * WORLD)
+					spr.z_index = -1
+					spr.texture = slabs[(bay + rng.randi_range(0, slabs.size() - 1)) % slabs.size()]
+					spr.region_enabled = true
+					spr.region_rect = Rect2(0.0, r * WORLD, bw, bh)
+					var k := _row_tint(r, rows, true)
+					spr.modulate = Color(k.r * slab_tone.r, k.g * slab_tone.g, k.b * slab_tone.b, k.a)
+					add_child(spr)
+					x += slab_w
+					bay += 1
+				continue
+			for c in cols:
+				var remain_x := size.x - c * WORLD
+				var remain_y := size.y - r * WORLD
+				var w := minf(WORLD, remain_x)
+				var h := minf(WORLD, remain_y)
+				var spr := Sprite2D.new()
+				spr.centered = false
+				spr.texture_filter = DensityTextures.preferred_canvas_filter()
+				spr.position = Vector2(c * WORLD, r * WORLD)
+				spr.z_index = -1
 				spr.texture = slabs[rng.randi_range(0, slabs.size() - 1)]
 				spr.region_enabled = true
 				var sx := float(rng.randi_range(0, maxi(0, slab_cols - 1))) * WORLD
@@ -388,21 +532,32 @@ func _build_slabs(slab_paths: Array[String], slab_rows: int, slab_tone: Color,
 				spr.flip_h = rng.randf() < 0.5
 				var k := _row_tint(r, rows, true)
 				spr.modulate = Color(k.r * slab_tone.r, k.g * slab_tone.g, k.b * slab_tone.b, k.a)
+				add_child(spr)
+			continue
+		for c in cols:
+			var remain_x := size.x - c * WORLD
+			var remain_y := size.y - r * WORLD
+			var w := minf(WORLD, remain_x)
+			var h := minf(WORLD, remain_y)
+			var spr := Sprite2D.new()
+			spr.centered = false
+			spr.texture_filter = DensityTextures.preferred_canvas_filter()
+			spr.position = Vector2(c * WORLD, r * WORLD)
+			spr.z_index = -1
+			var tex: Texture2D
+			if deep != null and (fills.is_empty() or rng.randf() < 0.72):
+				tex = deep
 			else:
-				var tex: Texture2D
-				if deep != null and (fills.is_empty() or rng.randf() < 0.72):
-					tex = deep
-				else:
-					tex = fills[rng.randi_range(0, fills.size() - 1)]
-				spr.texture = tex
-				spr.flip_h = rng.randf() < 0.5
-				var src := float(tex.get_width())
-				var s := WORLD / maxf(1.0, src)
-				spr.scale = Vector2(s, s)
-				if w < WORLD - 0.01 or h < WORLD - 0.01:
-					spr.region_enabled = true
-					spr.region_rect = Rect2(0, 0, minf(src, w / s), minf(float(tex.get_height()), h / s))
-				spr.modulate = _row_tint(r, rows, true)
+				tex = fills[rng.randi_range(0, fills.size() - 1)]
+			spr.texture = tex
+			spr.flip_h = false if DensityTextures.hd_enabled else (rng.randf() < 0.5)
+			var src := float(tex.get_width())
+			var s := WORLD / maxf(1.0, src)
+			spr.scale = Vector2(s, s)
+			if w < WORLD - 0.01 or h < WORLD - 0.01:
+				spr.region_enabled = true
+				spr.region_rect = Rect2(0, 0, minf(src, w / s), minf(float(tex.get_height()), h / s))
+			spr.modulate = _row_tint(r, rows, true)
 			add_child(spr)
 	return true
 
@@ -421,9 +576,9 @@ func _row_tint(r: int, rows: int, use_surface: bool) -> Color:
 func _load_tex(path: String) -> Texture2D:
 	if texture_source_prefix != "":
 		var authored := texture_source_prefix + path.get_file()
-		if ResourceLoader.exists(authored):
+		if DensityTextures.image_exists(authored):
 			path = authored
-	if ResourceLoader.exists(path):
+	if DensityTextures.image_exists(path):
 		return DensityTextures.load_texture(path)
 	return null
 

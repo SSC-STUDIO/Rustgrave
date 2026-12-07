@@ -3,14 +3,15 @@ extends RefCounted
 ## The authored level owns physics and save paths; presentation owns screen UI.
 
 const PRESENTATION_PATH := "res://scenes/ui/GamePresentation.tscn"
-## First stage of the v4 ICEY-style node-tree campaign; also fallback when a save names an unknown scene.
-const WORLD_PATH := "res://scenes/levels/Stage01_Graveyard.tscn"
+## Starting world and fallback when a save names an unknown scene.
+const WORLD_PATH := "res://scenes/levels/Gauntlet.tscn"
 const LEGACY_WORLD_PATH := "res://scenes/levels/Level01_Static.tscn"
 const LEVEL02_PATH := "res://scenes/levels/Level02_Undercroft.tscn"
 
-## Active 14-node campaign (9 main stages + 5 disobedience truth branches + hidden True Core).
+## The gauntlet is the active campaign; old scenes remain addressable for existing saves.
 const LEVELS := {
-	"stage01": WORLD_PATH,
+	"gauntlet": WORLD_PATH,
+	"stage01": "res://scenes/levels/Stage01_Graveyard.tscn",
 	"branch01": "res://scenes/levels/Branch01_CorpsePit.tscn",
 	"stage02": "res://scenes/levels/Stage02_Conduit.tscn",
 	"branch02": "res://scenes/levels/Branch02_DiscardPit.tscn",
@@ -26,15 +27,11 @@ const LEVELS := {
 	"stage08_true": "res://scenes/levels/Stage08_TrueCore.tscn",
 }
 
-## 14-node campaign order matching NarrativeCatalog.NODE_ORDER.
-const LEVEL_ORDER: Array[String] = [
-	"stage01", "branch01", "stage02", "branch02", "stage03", "branch03",
-	"stage04", "stage04b", "stage05", "branch04", "stage06", "branch05",
-	"stage07", "stage08_true",
-]
+const LEVEL_ORDER: Array[String] = ["gauntlet"]
 
 ## StageRoomBuilder scripts driving each StageLevel scene.
 const STAGE_SCRIPTS := {
+	"gauntlet": "res://scripts/levels/stages/gauntlet.gd",
 	"stage01": "res://scripts/levels/stages/stage01_graveyard.gd",
 	"branch01": "res://scripts/levels/stages/branch01_corpse_pit.gd",
 	"stage02": "res://scripts/levels/stages/stage02_conduit.gd",

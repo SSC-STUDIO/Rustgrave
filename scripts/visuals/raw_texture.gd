@@ -32,6 +32,8 @@ static var _prefer_raw := {}
 
 
 static func should_use_raw(path: String) -> bool:
+	if OS.has_feature("standalone"):
+		return false
 	if _prefer_raw.has(path):
 		return _prefer_raw[path]
 	var png_abs := ProjectSettings.globalize_path(path)
