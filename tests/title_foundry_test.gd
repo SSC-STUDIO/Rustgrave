@@ -115,3 +115,27 @@ func test_overhead_hangers_stay_embedded_in_the_roof() -> void:
 		for point in points:
 			var pixel := Vector2i(roof.to_local(point) * texels_per_unit)
 			ok(image.get_pixelv(pixel).a > 0.95, "吊点 %s 落在实心屋架上" % point)
+
+
+func test_mesh_keeps_axle_spacing_and_tooth_phase() -> void:
+	var world := _open_world()
+	var driver := world.get_node("Gears/GearBig") as TitleGear
+	var driven := world.get_node("Gears/GearSmall") as TitleGear
+	var axis := driven.global_position - driver.global_position
+	var pitch := TAU / 28.0
+	eq(driver.texture, driven.texture, "两轮使用相同齿形")
+	eq(driver.scale, driven.scale, "相邻轮齿的节距相等")
+	var spacing := axis.length() / driver.scale.x
+	ok(spacing > 66.0 + 59.0 and spacing < 2.0 * 66.0, "齿顶进入齿槽，并与槽底留有间隙")
+	for heat in [0.0, 0.12, 1.3]:
+		driver.speed_mult = heat
+		driven.speed_mult = heat
+		var before := driver.rotation
+		driver._process(4.0)
+		driven._process(4.0)
+		almost(angle_difference(before, driver.rotation), deg_to_rad(4.0 * 4.5 * heat), 0.0001)
+		var phase := fposmod(driver.rotation + driven.rotation - 2.0 * axis.angle(), pitch)
+		almost(phase, pitch * 0.5, 0.0001, "反向同步，齿顶对齿槽")
+	world._push = 12.0
+	world._apply_parallax(true)
+	ok((driven.global_position - driver.global_position).is_equal_approx(axis), "两根轴随同一机架移动")

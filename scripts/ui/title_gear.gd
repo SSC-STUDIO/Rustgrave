@@ -1,9 +1,7 @@
 class_name TitleGear
 extends Sprite2D
-## A big slow gear for the title hall. The art is a pre-rendered grid of rotation
-## frames covering exactly one spoke period (tools/gen_title_assets.py), so the
-## loop is seamless and nothing is rotated at runtime: a rotated pixel sprite
-## breaks its pixels, a frame swap never does.
+## Title machinery uses either a baked animation or one rigid wheel cut from its atlas.
+## Rigid wheels retain their tooth phase through a full revolution.
 
 var period_degrees := 45.0
 ## Degrees per second at speed_mult 1.0 (always advances the frame index; each
@@ -62,6 +60,9 @@ func _process(delta: float) -> void:
 
 
 func _sync_frame() -> void:
+	if _frame_count == 1:
+		rotation_degrees = -_angle if flip_h else _angle
+		return
 	var f := int(_angle / period_degrees * float(_frame_count)) % _frame_count
 	if f != frame:
 		frame = f

@@ -900,19 +900,24 @@ func _build_gears() -> void:
 	gears.name = "Gears"
 	gears.z_index = 2
 	add_child(gears)
-	# [name, file, cols, rows, frames, period, deg/s, position, depth, start]
-	for spec in [
-		["GearBig", "gear_big.png", 8, 4, 32, 45.0, 4.5, Vector2(80.0, 98.0), 0.55, 0.0],
-		["GearSmall", "gear_small.png", 6, 4, 24, 60.0, 6.4, Vector2(160.0, 130.0), 0.55, 20.0],
-	]:
+	# Both HD sheets depict 28 teeth. A reduced copy has a different tooth pitch
+	# and cuts into the driver. Use two wheels of the same module on fixed axles.
+	var driver_at := Vector2(80.0, 98.0)
+	var axle_offset := Vector2(97.0, 40.0)
+	_register(gears, Vector2.ZERO, 0.55, driver_at + axle_offset * 0.5)
+	for driven: bool in [false, true]:
 		var gear := TitleGear.new()
-		gear.name = spec[0]
-		gear.setup(DIR + String(spec[1]), int(spec[2]), int(spec[3]), int(spec[4]), float(spec[5]),
-				float(spec[6]), float(spec[9]))
-		gear.position = spec[7]
+		gear.name = "GearSmall" if driven else "GearBig"
+		gear.position = driver_at + axle_offset if driven else driver_at
+		gear.flip_h = driven
+		# Reflect about the contact normal, then turn half a tooth into the gap.
+		var start := -rad_to_deg(2.0 * axle_offset.angle() + PI / 28.0) if driven else 0.0
+		gear.setup(DIR + "gear_big.png", 8, 4, 1, 360.0, 4.5, start)
+		# Tip and root radii are 66 and 59. The broad tooth shoulders need 2.25 px clearance.
+		gear.scale = Vector2.ONE * (axle_offset.length() / 127.25)
 		gears.add_child(gear)
 		_gears.append(gear)
-		_register(gear, spec[7], float(spec[8]), spec[7])
+
 
 
 func _front_gear(mass_right: Node2D) -> void:
