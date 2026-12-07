@@ -58,9 +58,9 @@ func _ready() -> void:
 			var case: TestCase = script.new()
 			case.name = "%s.%s" % [path.get_file().get_basename(), method]
 			add_child(case)
-			case.setup()
+			await case.setup()
 			await case.call(method)
-			case.teardown()
+			await case.teardown()
 			var f: int = case.failure_count() + _errors.errors().size() - errors_before
 			failed += 1 if f > 0 else 0
 			print("[%s] %s (%d asserts)" % ["PASS" if f == 0 else "FAIL", case.name, case._case_passed])

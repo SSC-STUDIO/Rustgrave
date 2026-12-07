@@ -3,8 +3,8 @@ extends TestCase
 ##
 ## Every case isolates the shared autoload state it can touch (save game, trial
 ## records, arena records, settings, room memory, director, pause tree, opening
-## and story statics) and frees every node it spawned in teardown. Cases are
-## driven by tests/e2e/e2e_runner.gd, never by the main suite.
+## and story statics) and frees every node it spawned in teardown. Run these
+## cases with tools/run_tests.py --include-e2e or select them with --cases.
 ##
 ## Helpers are player-visible behaviours: spawn the real scene, move the real
 ## player through Input actions, read the same state the game reads. No test may
@@ -79,6 +79,7 @@ func setup() -> void:
 
 
 func teardown() -> void:
+	leave_all_actions()
 	for node in _tracked:
 		if is_instance_valid(node):
 			node.queue_free()
