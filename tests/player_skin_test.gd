@@ -48,7 +48,7 @@ func test_apply_skin_rebuilds_the_animation() -> void:
 	var before := player._anim
 	ok(player.apply_skin(&"skin_cemetery_hero"))
 	eq(player.skin_id(), &"skin_cemetery_hero")
-	eq(String(player.skin_state()["folder"]), "player_cemetery_hero")
+	eq(String(player.skin_state()["folder"]), "player_ember_knight", "legacy skin uses canonical frames")
 	ok(player._anim != null and player._anim != before, "旧的帧动画被替换")
 	player.free()
 

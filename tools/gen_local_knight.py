@@ -6,7 +6,7 @@ at 79. The body axis is x=60. Twelve joint landmarks and three cape panels are
 posed for each action, rather than rotating a standing sprite. Attack contact
 poses occupy the 45%-of-last-frame position used by Player.attack_frame_index.
 No source image, interpolation filter, random texture or network input is used.
-Run with Python + Pillow; --publish also replaces the canonical gameplay frames.
+Run with Python + Pillow for a preview; --publish replaces the canonical gameplay frames.
 """
 from __future__ import annotations
 
@@ -31,7 +31,7 @@ ACTIONS = {'idle': 20, 'run': 20, 'jump': 6, 'fall': 6, 'dash': 4,
 FPS = {'idle': 10, 'run': 20, 'jump': 10, 'fall': 10, 'dash': 14,
        'hurt': 10, 'death': 14, 'turn': 14, 'attack1': 14, 'attack2': 14,
        'attack_combo': 14}
-OUT = ROOT / 'assets/characters/player_ember_local'
+OUT = ROOT / 'assets/characters/player_ember_knight'
 PREVIEW = ROOT / 'screenshots/asset-gap'
 
 
@@ -368,14 +368,14 @@ def draw(action,frame,count):
     return outline(im)
 
 
-def save_set(folder,rows):
-    for action,frames in rows.items():
-        for root,factor in ((ROOT/'assets',1),(ROOT/'assets/qhd',4),(ROOT/'assets/uhd',6)):
-            dest=root/'characters'/folder/action;dest.mkdir(parents=True,exist_ok=True)
-            for old in dest.glob('*.png'):old.unlink()
-            for i,im in enumerate(frames):
-                image=im if factor==1 else im.resize((W*factor,H*factor),Image.Resampling.NEAREST)
-                image.save(dest/f'{action}_{i}.png',optimize=False)
+def publish_frames(rows):
+    for action, frames in rows.items():
+        folder = OUT / action
+        folder.mkdir(parents=True, exist_ok=True)
+        for old in folder.glob('*.png'):
+            old.unlink()
+        for index, image in enumerate(frames):
+            image.save(folder / f'{action}_{index}.png', optimize=False)
 
 
 def previews(rows):
@@ -415,15 +415,8 @@ def main():
     parser.add_argument('--publish',action='store_true',help='also publish canonical gameplay set')
     args=parser.parse_args()
     rows={a:[draw(a,i,n) for i in range(n)] for a,n in ACTIONS.items()}
-    save_set('player_ember_local',rows)
     if args.publish:
-        save_set('player_ember_knight',rows)
-        # These are old, unsupported variant actions. Canonical logic uses only
-        # the eleven declared actions; deleting their stale frames prevents reuse.
-        import shutil
-        for root in (ROOT/'assets',ROOT/'assets/qhd',ROOT/'assets/uhd'):
-            for action in ('roll','jump_fall'):
-                shutil.rmtree(root/'characters/player_ember_knight'/action,ignore_errors=True)
+        publish_frames(rows)
     previews(rows)
     metadata={'author':'Rustgrave local pixel drawing','canvas':[W,H],'body_axis_x':CX,
               'ground_row':79,'offset':[0,-40],'palette_colors':16,'actions':ACTIONS,

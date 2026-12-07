@@ -20,7 +20,6 @@ func test_original_frames_are_independent_of_the_guard_and_have_binary_alpha() -
 			ok(texture.resource_path.contains("/original_executioner/"))
 			var img := texture.get_image()
 			eq(texture.get_size(), Vector2(100, 100), "logical canvas")
-			eq(img.get_size(), Vector2i(400, 400), "physical QHD pixels")
 			ok(img.get_data() != guard.get_data(), "independent drawing, not the guard")
 			distinct[hash(img.get_data())] = true
 			var alpha_ok := true

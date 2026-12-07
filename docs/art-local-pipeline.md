@@ -15,7 +15,7 @@
 | 程序化像素绘制 | 用代码画形状/明暗/描边，参数化生成帧与变体 | `tools/gen_local_knight.py`、`tools/gen_local_structs.py` |
 | 手工关键帧 | 在生成器里按动作逐帧摆姿势、调剪影（等价手绘关键帧） | 同上 |
 | 本地合成/调色 | 已有项目素材（如旧角色/旧场景）做调色、描边、明暗、贴花 | `tools/paint_*.py`、`tools/gen_theme_tiles.py` |
-| 4×/6× 伴生图 | 1× 源整数放大，保证 1080p/1440p/4K 像素锐利 | 生成器内置 + `tools/gen_uhd_companions.py` |
+| 高密度贴图 | 保留原画布尺寸，使用现有 HD 或 4K 贴图提供细节 | `DensityTextures` |
 | 参考外部图 | 只作为**构图/配色参考**看，不把像素搬进游戏 | 不再下载新的 |
 
 **不再做**：下载 PNG/图集、从外部包里切图拼贴、把外部图重调色后直接入库（包括之前的 Warped City 门）。
@@ -33,7 +33,7 @@
 过大的锯齿巨剑；11 个动作：idle(20) run(20) jump(6) fall(6) dash(4) hurt(2) death(20)
 turn(6) attack1(8) attack2(12) attack_combo(20)。
 
-**当前状态 v0.1**（`assets/characters/player_ember_local/`，`tools/gen_local_knight.py`）：
+**v0.1 预览**可用 `python3 tools/gen_local_knight.py` 生成到 `screenshots/asset-gap/`：
 - ✅ 已能画出完整骑士 + 披风 + 巨剑，动作齐全、帧数对齐 SkinCatalog；
 - ❌ 细节/比例/动作可信度**还没到可替换的线**（腿短、披风偏块、挥砍弧线生硬）；
 - 下一步 v0.2：重做比例（腿 +2px、躯干 +1px）、披风改 3 段摆动、攻击 5 个关键姿势重摆、

@@ -13,7 +13,6 @@ func test_original_mechanical_bird_frames_have_motion_and_transparency() -> void
 			for texture in frames:
 				var im := texture.get_image()
 				eq(texture.get_size(), Vector2(192, 144))
-				eq(im.get_size(), Vector2i(768, 576))
 				almost(im.get_pixel(0, 0).a, 0.0, 0.001)
 				ok(im.get_used_rect().has_area())
 				poses[hash(im.get_data())] = true
