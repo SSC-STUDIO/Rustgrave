@@ -79,8 +79,11 @@ func _audit_nodes(node_ids: Array[String]) -> int:
 					ok(NarrativeCatalog.STAGE_NODES.has(gate.target_stage),
 							"%s/%s gate %s target_stage '%s' exists" % [node_id, room_id, gate.name, gate.target_stage])
 					if gate.target_room != "":
-						var target_rooms: Array = NarrativeCatalog.node_spec(gate.target_stage).get("rooms", [])
-						ok(target_rooms.has(gate.target_room),
+						var builder := GameContext.create_stage_layout(gate.target_stage) as StageRoomBuilder
+						ok(builder != null, "%s target is a stage builder" % gate.target_stage)
+						if builder == null:
+							continue
+						ok(builder.room_ids().has(gate.target_room),
 								"%s/%s gate %s target_room '%s' exists in %s" % [
 									node_id, room_id, gate.name, gate.target_room, gate.target_stage])
 				else:

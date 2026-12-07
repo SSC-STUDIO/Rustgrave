@@ -2754,11 +2754,10 @@ func _reenter_chapter(id: String) -> void:
 	(SaveData.data["meta"] as Dictionary)["scene"] = path
 	if SaveData.data.has("player") and SaveData.data["player"] is Dictionary:
 		(SaveData.data["player"] as Dictionary)["pos"] = spawn
-	if GameContext.STAGE_SCRIPTS.has(id):
-		var rm := MapScreen.default_entry_room(id)
-		StageRoomMemory.clear_stage(id)
-		StageRoomMemory.set_pending(id, rm, "west")
-		SaveData.set_stage_room(id, rm, "west")
+	var room := MapScreen.default_entry_room(id)
+	StageRoomMemory.clear_stage(id)
+	StageRoomMemory.set_pending(id, room, "west")
+	SaveData.set_stage_room(id, room, "west")
 	SaveData.pending_spawn = spawn
 	Sfx.play(&"gate")
 	_confirm_effect()

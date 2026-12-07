@@ -29,25 +29,6 @@ const LEVELS := {
 
 const LEVEL_ORDER: Array[String] = ["gauntlet"]
 
-## StageRoomBuilder scripts driving each StageLevel scene.
-const STAGE_SCRIPTS := {
-	"gauntlet": "res://scripts/levels/stages/gauntlet.gd",
-	"stage01": "res://scripts/levels/stages/stage01_graveyard.gd",
-	"branch01": "res://scripts/levels/stages/branch01_corpse_pit.gd",
-	"stage02": "res://scripts/levels/stages/stage02_conduit.gd",
-	"branch02": "res://scripts/levels/stages/branch02_discard_pit.gd",
-	"stage03": "res://scripts/levels/stages/stage03_cathedral.gd",
-	"branch03": "res://scripts/levels/stages/branch03_archive.gd",
-	"stage04": "res://scripts/levels/stages/stage04_workshop.gd",
-	"stage04b": "res://scripts/levels/stages/stage04b_rain_graveyard.gd",
-	"stage05": "res://scripts/levels/stages/stage05_bellfoundry.gd",
-	"branch04": "res://scripts/levels/stages/branch04_bell_summit.gd",
-	"stage06": "res://scripts/levels/stages/stage06_ramparts.gd",
-	"branch05": "res://scripts/levels/stages/branch05_cliff_stable.gd",
-	"stage07": "res://scripts/levels/stages/stage07_forge_gate.gd",
-	"stage08_true": "res://scripts/levels/stages/stage08_true_core.gd",
-}
-
 ## Legacy linear scenes preserved so standalone smoke/combat tests continue loading cleanly.
 const LEGACY_LEVELS := {
 	"level01": LEGACY_WORLD_PATH,

@@ -644,15 +644,12 @@ func _step_tree_vertical(dir: int) -> void:
 
 
 static func default_entry_room(node_id: String) -> String:
-	var spec := NarrativeCatalog.node_spec(node_id)
-	var rooms: Array = spec.get("rooms", [])
-	if not rooms.is_empty():
-		return String(rooms[0])
-	if node_id == "stage08_true":
-		return "T1"
-	if node_id.begins_with("branch"):
-		return "B1"
-	return "S1"
+	var layout := GameContext.create_stage_layout(node_id)
+	if layout == null:
+		return ""
+	var room: String = layout.call("default_room")
+	layout.free()
+	return room
 
 
 ## 跃迁至当前选中的已解锁节点（清掉该节点临时清房记忆，从首房重新挑战/搜集）。

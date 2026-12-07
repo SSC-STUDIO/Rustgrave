@@ -2,7 +2,7 @@ class_name StageLevel
 extends Node2D
 ## 《ICEY》式多房间拓扑节点控制器。
 ##
-## 每个主线/支线节点是一个 `StageLevel` 场景，通过 `stage_script_path` 挂载 `StageRoomBuilder` 子类，
+## 每个主线/支线场景绑定一个 `StageRoomBuilder` 脚本，
 ## 在单场景内按需热切换紧凑房间（640~1280px），并提供：
 ##   1. 0.16s 极速黑场房间擦除（测试环境下零帧直切）；
 ##   2. 当房满血重生（`room_checkpoint_spawn` + `StageRoomMemory` 零跑尸体验）；
@@ -17,7 +17,7 @@ const HUD_SCENE := preload("res://scenes/ui/HUD.tscn")
 const TrialCatalog := preload("res://scripts/data/trial_catalog.gd")
 const PERSPECTIVE := preload("res://scripts/levels/stage_perspective.gd")
 
-@export_file("*.gd") var stage_script_path: String = ""
+@export var stage_script: Script
 
 var layout: StageRoomBuilder
 var stage_id: String = ""
@@ -54,7 +54,7 @@ func _ready() -> void:
 
 	layout = create_layout()
 	if layout == null:
-		push_error("StageLevel: failed to load stage script '%s'" % stage_script_path)
+		push_error("StageLevel: missing room builder for %s" % scene_file_path)
 		return
 	layout.name = "Layout"
 	add_child(layout)
@@ -72,8 +72,7 @@ func _ready() -> void:
 		ChapterLevel.apply_ambient(layout.ambient())
 
 	_spawn_actors(restored, current_room_id, current_spawn_tag)
-	StageRoomMemory.set_checkpoint(stage_id, current_room_id, current_spawn_tag)
-	SaveData.set_stage_room(stage_id, current_room_id, current_spawn_tag)
+	_remember_room_arrival()
 
 	GameEvents.chapter_started.emit(stage_id)
 	GameEvents.room_entered.emit(stage_id, current_room_id)
@@ -82,12 +81,14 @@ func _ready() -> void:
 
 
 func create_layout() -> StageRoomBuilder:
-	if stage_script_path == "" or not ResourceLoader.exists(stage_script_path):
+	if stage_script == null or not stage_script.can_instantiate():
 		return null
-	var scr := load(stage_script_path) as GDScript
-	if scr == null:
-		return null
-	return scr.new() as StageRoomBuilder
+	var builder: Node = stage_script.new()
+	if builder is StageRoomBuilder:
+		return builder
+	if builder != null:
+		builder.free()
+	return null
 
 
 func _resolve_initial_room(restored: bool) -> Dictionary:
@@ -170,9 +171,7 @@ func _spawn_actors(restored: bool, room_id: String, spawn_tag: String) -> void:
 	_player.position = SpawnSafety.safe_position(self, _player.position, default_pt)
 	if restored:
 		SaveData.apply_player(_player)
-		SaveData.apply_world(self)
-		SaveData.apply_consumed(self)
-	SaveData.apply_lit_nests(self)
+	_restore_room_state(restored)
 	if from_checkpoint:
 		_player.health.heal_full()
 		_player.toxin.purify(1.0)
@@ -185,6 +184,18 @@ func _spawn_actors(restored: bool, room_id: String, spawn_tag: String) -> void:
 	_hud = HUD_SCENE.instantiate() as CanvasLayer
 	GameContext.ui_host(self).add_child(_hud)
 	_build_wipe_overlay()
+
+
+func _restore_room_state(restored: bool) -> void:
+	if restored:
+		SaveData.apply_world(self)
+		SaveData.apply_consumed(self)
+	SaveData.apply_lit_nests(self)
+
+
+func _remember_room_arrival() -> void:
+	StageRoomMemory.set_checkpoint(stage_id, current_room_id, current_spawn_tag)
+	SaveData.set_stage_room(stage_id, current_room_id, current_spawn_tag)
 
 
 func _build_wipe_overlay() -> void:
@@ -256,20 +267,30 @@ func room_checkpoint_spawn() -> Vector2:
 ## RoomGate 调用的统一过渡入口。
 func request_room_transition(target_room: String, target_spawn: String = "west",
 		target_stage: String = "") -> void:
-	if _transitioning:
+	if _transitioning or layout == null:
 		return
 	if target_stage != "" and target_stage != stage_id:
+		var next_path: String = GameContext.LEVELS.get(target_stage, "")
+		var next_layout := GameContext.create_stage_layout(target_stage) as StageRoomBuilder
+		if next_layout == null:
+			return
+		var next_room := target_room if target_room != "" else next_layout.default_room()
+		var entry := next_layout.resolve_arrival(next_room, target_spawn)
+		var target_position := Vector2.INF
+		if not entry.is_empty():
+			target_position = next_layout.spawn_for_room(String(entry["room_id"]), String(entry["spawn_tag"]))
+		next_layout.free()
+		if entry.is_empty():
+			return
 		_transitioning = true
 		SaveData.unlock_node(target_stage)
-		var next_room := target_room
-		StageRoomMemory.set_pending(target_stage, next_room, target_spawn)
-		SaveData.set_stage_room(target_stage, next_room, target_spawn)
-		var next_path := String(GameContext.LEVELS.get(target_stage, GameContext.WORLD_PATH))
+		StageRoomMemory.set_pending(target_stage, String(entry["room_id"]), String(entry["spawn_tag"]))
+		SaveData.set_stage_room(target_stage, String(entry["room_id"]), String(entry["spawn_tag"]))
 		if _player != null and is_instance_valid(_player) and not TrialRun.active():
 			_player.health.heal_full()
 			_player.toxin.purify(1.0)
 			GameEvents.player_health_changed.emit(_player.health.current, _player.health.max_hp)
-			SaveData.save_game(next_path, _player)
+			SaveData.save_game(next_path, _player, target_position)
 		Director.fade_to(next_path, 0.24)
 		return
 
@@ -320,13 +341,10 @@ func load_room_immediate(room_id: String, spawn_tag: String = "west") -> void:
 		_player.velocity = Vector2.ZERO
 		_player.position = SpawnSafety.safe_position(self, spawn_pt, spawn_pt)
 
-	SaveData.apply_world(self)
-	SaveData.apply_consumed(self)
-	SaveData.apply_lit_nests(self)
+	_restore_room_state(true)
 	_sync_camera_to_room()
 
-	StageRoomMemory.set_checkpoint(stage_id, room_id, current_spawn_tag)
-	SaveData.set_stage_room(stage_id, room_id, current_spawn_tag)
+	_remember_room_arrival()
 	if _player != null and is_instance_valid(_player) and not TrialRun.active() and SaveData.has_save():
 		SaveData.persist_progress(_player)
 

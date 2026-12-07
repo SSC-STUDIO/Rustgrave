@@ -352,11 +352,9 @@ func test_title_failure_returns_to_selection_and_success_is_idempotent() -> void
 func test_real_level_reload_heals_checkpoint_but_preserves_wounded_continue() -> void:
 	for level_id in ["stage01", "stage03"]:
 		var path: String = GameContext.LEVELS[level_id]
-		var spawn := Level01Static.DEFAULT_SPAWN
-		if level_id != "stage01":
-			var layout := (load(GameContext.STAGE_SCRIPTS[level_id]) as GDScript).new() as StageRoomBuilder
-			spawn = layout.spawn_for_room(layout.default_room(), "west")
-			layout.free()
+		var layout := GameContext.create_stage_layout(level_id) as StageRoomBuilder
+		var spawn := layout.spawn_for_room(layout.default_room(), "west")
+		layout.free()
 		for origin in OriginCatalog.get_all_origins():
 			ok(SaveData.init_new_game(origin.id, {"weapon": origin.default_weapon,
 					"armor": origin.default_armor, "trinket": &"bone_amulet"}))

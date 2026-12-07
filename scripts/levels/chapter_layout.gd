@@ -375,7 +375,12 @@ func exit_door(host: Node2D, x: float, label: String, captions: PackedStringArra
 
 ## 下一关的落点（读它的 layout）。
 static func entry_spawn_of(next_level_id: String) -> Vector2:
-	var path: String = GameContext.STAGE_SCRIPTS.get(next_level_id, GameContext.LAYOUTS.get(next_level_id, ""))
+	var layout := GameContext.create_stage_layout(next_level_id)
+	if layout != null:
+		var spawn: Vector2 = layout.call("entry_spawn")
+		layout.free()
+		return spawn
+	var path: String = GameContext.LAYOUTS.get(next_level_id, "")
 	if path == "" or not ResourceLoader.exists(path):
 		return Vector2(96, 300)
 	var script := load(path) as GDScript

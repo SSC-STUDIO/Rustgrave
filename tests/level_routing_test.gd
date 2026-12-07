@@ -43,8 +43,11 @@ func test_campaign_registry_is_fourteen_nodes_and_internally_consistent() -> voi
 		seen[id] = true
 		ok(GameContext.LEVELS.has(id), "%s has a scene" % id)
 		ok(ResourceLoader.exists(String(GameContext.LEVELS[id])), "%s scene exists on disk" % id)
-		ok(GameContext.STAGE_SCRIPTS.has(id), "%s has a StageRoomBuilder script" % id)
-		ok(ResourceLoader.exists(String(GameContext.STAGE_SCRIPTS[id])), "%s builder exists" % id)
+		var builder := GameContext.create_stage_layout(id) as StageRoomBuilder
+		ok(builder != null, "%s has an authored builder" % id)
+		if builder != null:
+			eq(builder.level_id(), id)
+			builder.free()
 		eq(GameContext.level_id(String(GameContext.LEVELS[id])), id, "%s save namespace" % id)
 
 	var main_chain := ["stage01", "stage02", "stage03", "stage04", "stage04b", "stage05", "stage06", "stage07"]
