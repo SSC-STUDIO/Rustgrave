@@ -21,7 +21,7 @@ const PIXEL_CAMERA := preload("res://scripts/moba/view/pixel_camera.gd")
 const TOON_PART := preload("res://scripts/moba/view/toon_part.gd")
 const KIT := preload("res://scripts/moba/view/toon_kit.gd")
 const SPIKE_MAP := preload("res://scripts/moba/spike/spike_map.gd")
-const MINION := preload("res://scripts/moba/view/spike_minion.gd")
+const MINION := preload("res://scripts/moba/present/moba_minion_view.gd")
 const RUN := preload("res://scripts/moba/moba_run.gd")
 const VIEW_MAP := preload("res://scripts/moba/present/moba_view_map.gd")
 const HUD := preload("res://scripts/moba/present/moba_hud.gd")
@@ -64,7 +64,7 @@ var _sun: DirectionalLight3D
 ## Player hero plus the optional debug stress batch; untyped because their
 ## script properties are read per unit.
 var _units: Array = []
-var _stress: Array = []
+var _stress: Array[Dictionary] = []
 var _unit_pool: Node3D
 var _hero_pool
 var _impact_pool: Node3D
@@ -316,6 +316,7 @@ func _process(delta: float) -> void:
 		_pan_target.global_position = center + Vector3(sin(_clock * TAU / 20.0) * 6.0, 0.0, sin(_clock * TAU / 13.0) * 4.0)
 	_advance_sim(delta)
 	_sync_world(delta)
+	_advance_stress_walkers(delta)
 	_snap_units()
 	_refresh_player_hint()
 	_update_info(delta)
@@ -398,38 +399,45 @@ func _handle_key(code: Key) -> bool:
 
 func _toggle_stress() -> void:
 	if not _stress.is_empty():
-		for unit in _stress:
+		for walker in _stress:
+			var unit: Node3D = walker["view"]
+			_units.erase(unit)
 			if is_instance_valid(unit):
 				unit.queue_free()
 		_stress.clear()
-		for i in range(_units.size() - 1, -1, -1):
-			if not is_instance_valid(_units[i]):
-				_units.remove_at(i)
 		_toast_message("压力测试: 关")
 		return
 	for i in STRESS_BATCH:
-		var unit := _spawn_minion(i % 2, _rng.randf() < 0.4, _rng.randf_range(0.0, 54.0), _rng.randf_range(-2.0, 2.0))
-		_stress.append(unit)
-		_units.append(unit)
+		_spawn_stress_walker(i % 2, _rng.randf() < 0.4,
+				_rng.randf_range(0.0, 54.0), _rng.randf_range(-2.0, 2.0))
+	_advance_stress_walkers(0.0)
 	_toast_message("压力测试: +%d 小兵" % STRESS_BATCH)
 
 
-## Render-only looping walker for the F3 stress tool. The playable lane minions
-## are pooled sim entities (MobaUnitPool); this batch exists only to push draw
-## call numbers around when validating the render pipeline.
-func _spawn_minion(team: int, caster: bool, progress: float, lateral: float) -> Node3D:
+## Use the gameplay view with synthetic movement for the render stress test.
+func _spawn_stress_walker(team: int, caster: bool, progress: float, lateral: float) -> void:
 	var minion := MINION.new()
 	var blue_end := SPIKE_MAP.lane_to_world(-27.0, 0.0)
 	var red_end := SPIKE_MAP.lane_to_world(27.0, 0.0)
 	minion.team = team
 	minion.caster = caster
-	minion.path_from = blue_end if team == 0 else red_end
-	minion.path_to = red_end if team == 0 else blue_end
-	minion.progress = progress
-	minion.lateral = lateral
 	minion.stepped = _stepped
 	stage.world.add_child(minion)
-	return minion
+	_units.append(minion)
+	var start := blue_end if team == 0 else red_end
+	var span := red_end - blue_end if team == 0 else blue_end - red_end
+	var direction := span.normalized()
+	var side := Vector3(-direction.z, 0.0, direction.x)
+	_stress.append({"view": minion, "start": start + side * lateral, "direction": direction,
+		"length": span.length(), "progress": progress, "yaw": atan2(-direction.x, -direction.z)})
+
+
+func _advance_stress_walkers(delta: float) -> void:
+	for walker in _stress:
+		var view = walker["view"]
+		walker["progress"] = fposmod(walker["progress"] + 2.2 * delta, walker["length"])
+		view.apply(walker["start"] + walker["direction"] * walker["progress"], walker["yaw"], &"run", true)
+		view.advance(delta)
 
 
 func _build_environment() -> void:

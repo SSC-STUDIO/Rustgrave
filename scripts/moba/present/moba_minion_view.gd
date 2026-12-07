@@ -21,6 +21,7 @@ const FLASH_TIME := 0.09
 
 var team := 0
 var caster := false
+var stepped := true
 ## Child that receives the texel-snap offset; the root stays on the sim position.
 var visual: Node3D
 
@@ -101,10 +102,10 @@ func advance(delta: float) -> void:
 	# The 12 fps stepped look of the retired spike walkers: poses only refresh
 	# on a fixed animation tick, never every rendered frame.
 	_pose_clock += delta
-	var stepped := _pose_clock >= 1.0 / POSE_FPS
-	if stepped:
+	var pose_tick := _pose_clock >= 1.0 / POSE_FPS
+	if pose_tick:
 		_pose_clock = fmod(_pose_clock, 1.0 / POSE_FPS)
-	if _pose_dirty or stepped:
+	if _pose_dirty or pose_tick or not stepped:
 		_apply_pose()
 
 
