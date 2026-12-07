@@ -182,3 +182,21 @@ func test_free_running_flicker_never_decays() -> void:
 	light.apply(false)
 	ok(absf(light.energy - 0.3 * 1.08) < 0.002, "retuned base is honoured")
 	host.queue_free()
+
+
+func test_static_authored_light_does_not_tick_every_frame() -> void:
+	var host := Node2D.new()
+	add_child(host)
+	var light := WorldLight.new()
+	light.follow = &"authored"
+	light.lit = true
+	light.authored_radius = 80.0
+	light.set_base_energy(0.4)
+	host.add_child(light)
+	await flush(1)
+	ok(not light.is_processing(), "static authored lights do not schedule a frame callback")
+	almost(light.energy, 0.4, 0.001)
+	almost(light.texture_scale, 2.5, 0.001)
+	light.set_base_energy(0.7)
+	almost(light.energy, 0.7, 0.001, "host retunes still apply immediately")
+	host.queue_free()

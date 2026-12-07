@@ -29,6 +29,10 @@ var _base_energy: float = -1.0
 ## Presentation binding cache: `follow` never changes after _ready, so the blend
 ## mode / height / texture are resolved once instead of on every apply() call.
 var _bound := false
+## Most authored lights keep a fixed radius and brightness for their whole life.
+## They do not need a per-frame script callback. Clock followers and flickering
+## lights opt into processing below.
+var _needs_process := false
 static var _radial_tight: Texture2D
 static var _radial_soft: Texture2D
 
@@ -40,6 +44,8 @@ func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	_bind_presentation()
 	apply(true)
+	_needs_process = flicker or follow == &"nest" or follow == &"indoor" or follow == &"heart"
+	set_process(_needs_process)
 
 
 func _process(_delta: float) -> void:
@@ -51,9 +57,8 @@ func set_flame_frame(frame: int) -> void:
 
 
 ## `follow` never changes after _ready, so the blend mode / height / texture
-## are resolved once. apply() runs for every light every frame; re-running the
-## StringName match plus three property writes per light per frame is
-## measurable across a level's 15-28 lights and can never change at runtime.
+## are resolved once. Dynamic followers call this every frame. Static authored
+## lights are refreshed when their host changes a value through the setters.
 func apply(snap: bool = false) -> void:
 	if not _bound:
 		_bind_presentation()
@@ -122,6 +127,8 @@ func _target_energy() -> float:
 ## Hosts that retune a free-running light after _ready() go through here.
 func set_base_energy(value: float) -> void:
 	_base_energy = maxf(value, 0.0)
+	if is_inside_tree() and not _needs_process:
+		apply()
 
 
 func _present_energy() -> float:
