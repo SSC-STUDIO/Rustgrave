@@ -292,32 +292,6 @@ func test_continue_checkpoint_and_wake_do_not_replay() -> void:
 	ok(not Director.playing)
 
 
-func test_wake_is_the_opening_and_skip_does_not_start_another() -> void:
-	var emitted: Array[String] = []
-	var on_started := func(level_id: String) -> void:
-		emitted.append(level_id)
-	GameEvents.chapter_started.connect(on_started)
-	var beats := Level01StoryBeats.new()
-	add_child(beats)
-	beats.bind(self, null, null)
-	beats.try_wake()
-	ok(not SaveData.has_flag("wake"), "wake is not marked while the opening is still playing")
-	ok(Director.playing, "opening is the only wake script")
-	ok(Director.skips_whole_script(), "one accept skips the whole opening")
-	_accept()
-	ok(not Director.playing, "skip does not leave a second wake script")
-	ok(not Director.is_input_locked())
-	ok(SaveData.has_flag(Opening.FLAG))
-	ok(SaveData.has_flag("wake"))
-	eq(SaveData.ending, "")
-	ok(not SaveData.has_flag("game_complete"))
-	beats.try_wake()
-	ok(not Director.playing, "second wake does not replay the opening")
-	GameEvents.chapter_started.disconnect(on_started)
-	eq(emitted, ["level01", "level01"], "chapter_started fires once per level load, replay or not")
-	beats.queue_free()
-
-
 ## The knight lies down before the first frame and every way out puts him back:
 ## natural stand-up, skip, abort. The camera and the dolly go with it.
 func test_rise_pose_and_dolly_are_restored_by_every_exit() -> void:

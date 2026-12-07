@@ -30,7 +30,6 @@ const FULL_BLEED := {
 }
 ## 镜头上界带：室内远景必须盖住的高度（640×360 视口顶部）。
 ## level02 走自己的 Level02Backdrop；这里只锁 ChapterLayout 的八个章节。
-const TOP_BAND := 96.0
 
 
 func setup() -> void:
@@ -110,40 +109,6 @@ func test_catalog_props_are_transparent_set_dressing() -> void:
 	# 每件被检查的贴图都不能是「整块不透明 + 四角不透明」的贴纸。
 	ok(flagged.is_empty(), "no sticker-square props: %s" % ", ".join(flagged))
 	ok(checked >= 60, "the audit actually covered the catalog (%d textures)" % checked)
-
-
-func _sparse_bottom_rows(tex: Texture2D, rows: int) -> int:
-	var img := DensityTextures.logical_image(tex)
-	if img == null:
-		return 0
-	if img.is_compressed():
-		img.decompress()
-	var w := img.get_width()
-	var h := img.get_height()
-	var count := 0
-	for i in rows:
-		var y := h - 1 - i
-		var opaque := 0
-		for x in w:
-			if img.get_pixel(x, y).a > SPARSE_ALPHA:
-				opaque += 1
-		if opaque < 2:
-			count += 1
-	return count
-
-
-
-func _is_terrain_art(path: String) -> bool:
-	if path == "":
-		return false
-	var file := path.get_file()
-	# slab_a/b/c 是 SolidPlatform 的铺地切块本体；slab.png（族变体，已切碎）不在此列。
-	if file.begins_with("slab_"):
-		return true
-	for marker in TERRAIN_ART_MARKERS:
-		if file.contains(marker):
-			return true
-	return false
 
 
 func test_slab_decor_variants_are_fractured() -> void:

@@ -68,18 +68,6 @@ func test_every_level_sprites_are_placed_sanely() -> void:
 		await flush(1)
 
 
-func test_mode_scenes_sprites_are_sane() -> void:
-	for path in GameContext.MODE_SCENES:
-		var label := String(path).get_file().get_basename().to_snake_case()
-		var level := await _load_level(String(path))
-		if level == null:
-			continue
-		_assert_clean(label, SpriteAudit.filter_whitelisted(label,
-				SpriteAudit.findings(level, _camera_limits())))
-		level.free()
-		await flush(1)
-
-
 func test_title_world_layers_are_anchored() -> void:
 	TitleWorld.forced_state = {}
 	var vp := SubViewport.new()

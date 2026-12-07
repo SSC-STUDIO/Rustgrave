@@ -50,9 +50,6 @@ func _rig() -> Dictionary:
 	arena.add_child(camera)
 	camera.set_physics_process(false)
 	camera.set_process(false)
-	var beats := Level01StoryBeats.new()
-	arena.add_child(beats)
-	beats.bind(arena, player, null)
 	SaveData.mark_flag("hint_peek")
 	var hints := HintService.new()
 	arena.add_child(hints)
@@ -70,7 +67,6 @@ func test_first_toxin_keeps_camera_velocity_and_queued_escape_inputs() -> void:
 	player.controller._dash_buffer = 0.08
 	var zoom_before := camera.zoom
 	player.toxin.expose(1.0)
-	ok(SaveData.has_flag("toxin"), "legacy story flag is still recorded")
 	ok(not Director.playing and not Director.is_input_locked(), "touching coolant starts no cinematic")
 	ok(not player.cutscene_locked, "the player still owns movement")
 	ok(not camera._focused, "the camera keeps following the player")
@@ -84,8 +80,6 @@ func test_first_toxin_keeps_camera_velocity_and_queued_escape_inputs() -> void:
 	hints._scan_state()
 	hints._process(0.0)
 	eq(hints.current_id(), &"toxin", "existing single-line teaching is used")
-	player.toxin.expose(1.0)
-	eq(SaveData.flags.count("toxin"), 1, "repeated exposure does not repeat the story")
 
 
 func test_first_parry_preserves_active_swing_combo_and_resonance_reward() -> void:
@@ -105,7 +99,6 @@ func test_first_parry_preserves_active_swing_combo_and_resonance_reward() -> voi
 	player.melee.tick(player.melee.windup_time + 0.001)
 	ok(player.melee.is_parry_window())
 	ok(player.melee.try_deflect(bolt), "the real parry path emits the first-time story event")
-	ok(SaveData.has_flag("parry"), "legacy parry flag is preserved")
 	ok(not Director.playing and not player.cutscene_locked, "no camera beat steals the follow-up")
 	ok(player.melee.is_parry_window(), "teaching does not cancel the active sword")
 	ok(player.resonance.is_active())

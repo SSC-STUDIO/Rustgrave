@@ -1,9 +1,9 @@
 extends Node
-## 批量贴图放置审计：遍历全部战役关卡 + 竞技场 + 标题活景，跑 LevelSanity（既有
+## 批量贴图放置审计：遍历全部已注册关卡与标题活景，跑 LevelSanity（既有
 ## 几何门禁）和 SpriteAudit（装饰贴图四类问题），把结果写成报告。
-##   godot --headless --path . res://scenes/tools/SpriteAuditProbe.tscn [-- --out=res://reports --only=level04 --gate]
+##   godot --headless --path . res://scenes/tools/SpriteAuditProbe.tscn [-- --out=res://reports --only=gauntlet --gate]
 ## --out  报告输出目录（默认 res://reports）
-## --only 只扫一个场景（level04 / arena_duel / title_world）
+## --only 只扫一个场景（gauntlet / stage04 / title_world）
 ## --gate 有 finding 时退出码为 1（给 CI 用）
 
 const TITLE_SCENE := "res://scenes/ui/TitleWorld.tscn"
@@ -20,7 +20,6 @@ func _ready() -> void:
 	_parse_args()
 	_isolate_save()
 	await _scan_levels()
-	await _scan_modes()
 	await _scan_title()
 	var total := _write_report()
 	print("[SPRITE AUDIT] DONE total=%d report=%s" % [total, _out_dir.path_join(REPORT_TXT)])
@@ -89,18 +88,10 @@ func _audit_scene(label: String, path: String) -> void:
 
 
 func _scan_levels() -> void:
-	for id in GameContext.LEVEL_ORDER:
+	for id in GameContext.LEVELS:
 		if _only != "" and id != _only:
 			continue
 		await _audit_scene(id, String(GameContext.LEVELS[id]))
-
-
-func _scan_modes() -> void:
-	for path in GameContext.MODE_SCENES:
-		var label := String(path).get_file().get_basename().to_snake_case()
-		if _only != "" and label != _only:
-			continue
-		await _audit_scene(label, String(path))
 
 
 func _scan_title() -> void:

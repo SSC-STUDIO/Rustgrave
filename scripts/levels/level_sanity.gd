@@ -730,9 +730,11 @@ static func _same_lift(a: TopSeg, b: TopSeg) -> bool:
 			and (b.owner_name.ends_with("@start") or b.owner_name.ends_with("@end")) and a_lift == b_lift
 
 
-static func is_reachable(host: Node, from_point: Vector2, target: Vector2, allow_hook: bool = true) -> bool:
+static func is_reachable(host: Node, from_point: Vector2, target: Vector2, allow_hook: bool = true, hover_above: float = 0.0) -> bool:
+	var up_slack := FOOT_SLACK_DOWN + maxf(0.0, hover_above)
 	for seg in reachable_segments(host, from_point, allow_hook):
-		if target.x >= seg.x0 - FOOT_X_PAD and target.x <= seg.x1 + FOOT_X_PAD and absf(target.y - seg.y) <= FOOT_SLACK_DOWN:
+		if target.x >= seg.x0 - FOOT_X_PAD and target.x <= seg.x1 + FOOT_X_PAD \
+				and target.y >= seg.y - up_slack and target.y <= seg.y + FOOT_SLACK_DOWN:
 			return true
 	return false
 

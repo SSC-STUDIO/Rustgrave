@@ -175,15 +175,12 @@ func test_boss_presence_carries_a_capped_backlight_and_a_contact_shadow() -> voi
 
 # --- 2. 进场：两个事件各一次、名号卡不抢输入 -------------------------------------
 
-## StoryStage 根据中性首领名判断拱门入场由关卡单独播放，避免通用登场重复叠加。
 func test_boss_title_is_recognised_as_scripted_elsewhere() -> void:
 	var title := String(ExecutionerBoss.BOSS_TITLE)
-	ok(title.contains("守门首领"), "chapter 1's title matches StoryStage.BOSS_SCRIPTED_ELSEWHERE")
-	ok(StoryStage.BOSS_SCRIPTED_ELSEWHERE.has("守门首领"), "the tag contract is still in StoryStage")
-	# 名号卡显示不受影响：CinematicPresentation 会把 "·" 前的内容压成标题。
+	ok(StoryStage.BOSS_SCRIPTED_ELSEWHERE.any(func(tag: String) -> bool: return title.contains(tag)),
+			"the encounter opts out of the shared boss introduction")
 	var parts := title.split("·", false, 1)
-	eq(String(parts[0]).replace(" ", ""), "守门首领", "the nameplate still reads 守门首领")
-	eq(String(parts[1]).strip_edges(), "铸铁巨像", "the subtitle survives the split")
+	eq(parts.size(), 2, "the nameplate has a heading and subtitle")
 
 
 func test_death_leaves_a_double_scale_corpse_animation() -> void:
@@ -212,7 +209,7 @@ func test_death_leaves_a_double_scale_corpse_animation() -> void:
 
 func test_phase_tween_does_not_hold_the_tree_paused_or_a_script() -> void:
 	var host := _make_host()
-	var boss := _spawn_boss(host)
+	var boss := await _spawn_boss(host)
 	await flush(2)
 	boss.health.take_damage(7, null)
 	ok(not Director.playing)

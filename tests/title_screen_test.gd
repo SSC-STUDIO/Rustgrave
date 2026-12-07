@@ -1081,8 +1081,10 @@ func test_lamp_cursor_dimensions_and_halo() -> void:
 				almost(body.custom_minimum_size.y, frame.y * TitleLampCursor.SCALE, 0.5,
 						"灯身高度 = 原生帧 %.0fpx × %.0f 倍放样" % [frame.y, TitleLampCursor.SCALE])
 				# HD 重绘约束：源图集必须是逻辑帧的高密度版本（≥ 8×），不是旧 1x 像素。
-				var hd_path := DensityTextures.hd_path(TitleLantern.ART)
-				ok(hd_path != "", "吊灯有 HD 重绘制图集（%s）" % TitleLantern.ART)
+				var sheet: Texture2D = (body_tex as AtlasTexture).atlas if body_tex is AtlasTexture else body_tex
+				var source := DensityTextures.source_path(sheet)
+				var hd_path := DensityTextures.hd_path(source)
+				ok(hd_path != "", "吊灯有 HD 重绘制图集（%s）" % source)
 				if hd_path != "":
 					var hd_image := Image.load_from_file(ProjectSettings.globalize_path(hd_path))
 					ok(hd_image != null and not hd_image.is_empty()
