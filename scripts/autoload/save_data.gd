@@ -328,10 +328,7 @@ func init_new_game(origin_id: Variant = &"ember_vanguard", loadout: Dictionary =
 	cfg.set_value("player", "pouch", [])
 	cfg.set_value("player", "sockets", [])
 
-	cfg.set_value("equipment", "weapon", w_str)
-	cfg.set_value("equipment", "armor", a_str)
-	cfg.set_value("equipment", "trinket", t_str)
-	cfg.set_value("equipment", "bag", clean_bag)
+	_write_equipment(cfg, next_data["equipment"])
 
 	cfg.set_value("consumed", "paths", [])
 	cfg.set_value("lit_nests", "paths", [])
@@ -419,18 +416,7 @@ func save_game(scene_path: String, player: Node, spawn_override: Vector2 = Vecto
 	for core in ps.get("sockets", []):
 		socket_ids.append(core)
 	cfg.set_value("player", "sockets", socket_ids)
-	var w_val: Variant = equip_state.get("weapon", "broken_sword")
-	cfg.set_value("equipment", "weapon", "" if w_val == null else String(w_val))
-	var a_val: Variant = equip_state.get("armor", "broken_armor")
-	cfg.set_value("equipment", "armor", "" if a_val == null else String(a_val))
-	var t_val: Variant = equip_state.get("trinket", "broken_pendant")
-	cfg.set_value("equipment", "trinket", "" if t_val == null else String(t_val))
-	var bag_ids: Array = []
-	for id_val in equip_state.get("bag", []):
-		var id_str := String(id_val).strip_edges()
-		if id_str != "":
-			bag_ids.append(id_str)
-	cfg.set_value("equipment", "bag", bag_ids)
+	_write_equipment(cfg, equip_state)
 	for key in world:
 		cfg.set_value("world", key, world[key])
 	cfg.set_value("consumed", "paths", Array(consumed))
@@ -773,18 +759,7 @@ func persist_progress(player: Node = null) -> bool:
 			(data["player"] as Dictionary)["pouch"] = inv["pouch"]
 			(data["player"] as Dictionary)["sockets"] = inv["sockets"]
 		var equip_state := _collect_equipment(player)
-		var w_val: Variant = equip_state.get("weapon", "broken_sword")
-		cfg.set_value("equipment", "weapon", "" if w_val == null else String(w_val))
-		var a_val: Variant = equip_state.get("armor", "broken_armor")
-		cfg.set_value("equipment", "armor", "" if a_val == null else String(a_val))
-		var t_val: Variant = equip_state.get("trinket", "broken_pendant")
-		cfg.set_value("equipment", "trinket", "" if t_val == null else String(t_val))
-		var bag_ids: Array = []
-		for id_val in equip_state.get("bag", []):
-			var id_str := String(id_val).strip_edges()
-			if id_str != "":
-				bag_ids.append(id_str)
-		cfg.set_value("equipment", "bag", bag_ids)
+		_write_equipment(cfg, equip_state)
 		if data.has("equipment"):
 			data["equipment"] = equip_state
 		var world := _collect_world()
@@ -925,6 +900,18 @@ func _item_to_id(item: Variant) -> String:
 	return ""
 
 
+func _write_equipment(cfg: ConfigFile, equipment: Dictionary) -> void:
+	for slot in ["weapon", "armor", "trinket"]:
+		var value: Variant = equipment.get(slot, DEFAULT_EQUIPMENT[slot])
+		cfg.set_value("equipment", slot, "" if value == null else String(value))
+	var bag: Array[String] = []
+	for id in equipment.get("bag", []):
+		var item_id := String(id).strip_edges()
+		if item_id != "":
+			bag.append(item_id)
+	cfg.set_value("equipment", "bag", bag)
+
+
 ## Persist player equipment to save file independently.
 func save_equipment(player: Node = null) -> bool:
 	if _trial_active():
@@ -938,29 +925,18 @@ func save_equipment(player: Node = null) -> bool:
 	if player == null:
 		return false
 	var equip_state := _collect_equipment(player)
-	if data == null:
-		data = {}
-	data["equipment"] = equip_state
 	var cfg := _load_cfg()
 	if cfg == null:
 		cfg = ConfigFile.new()
 		cfg.set_value("meta", "version", SAVE_VERSION)
 		cfg.set_value("meta", "saved_at", Time.get_datetime_string_from_system())
-	var w_val: Variant = equip_state.get("weapon", "broken_sword")
-	cfg.set_value("equipment", "weapon", "" if w_val == null else String(w_val))
-	var a_val: Variant = equip_state.get("armor", "broken_armor")
-	cfg.set_value("equipment", "armor", "" if a_val == null else String(a_val))
-	var t_val: Variant = equip_state.get("trinket", "broken_pendant")
-	cfg.set_value("equipment", "trinket", "" if t_val == null else String(t_val))
-	var bag_ids: Array = []
-	for id_val in equip_state.get("bag", []):
-		var id_str := String(id_val).strip_edges()
-		if id_str != "":
-			bag_ids.append(id_str)
-	cfg.set_value("equipment", "bag", bag_ids)
+	_write_equipment(cfg, equip_state)
 	cfg.set_value("consumed", "paths", Array(consumed))
 	cfg.set_value("lit_nests", "paths", Array(lit_nests))
-	return _write_cfg(cfg)
+	if not _write_cfg(cfg):
+		return false
+	data["equipment"] = equip_state
+	return true
 
 
 func _collect_world() -> Dictionary:
