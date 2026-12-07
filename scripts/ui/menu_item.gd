@@ -61,6 +61,9 @@ const NOTE_INLINE_RIGHT := 8.0
 const NOTE_INLINE_SIZE := 10
 ## 灯标行：行内注离字尾的距离。
 const NOTE_INLINE_GAP := 14.0
+## 小字在菜单列内收口，给右侧机务台的吊链留空。
+const GHOST_RIGHT := 246.0
+const GHOST_GAP := 8.0
 
 ## 菜单项 id（MenuList.add_item 写入；标题测试/旧调用按它读行）。
 var id: StringName = &""
@@ -732,7 +735,9 @@ func _draw_ghost() -> void:
 	elif warm:
 		col = Color(1.0, 0.72, 0.30, 0.88)
 	var text_w := font.get_string_size(ghost, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
-	var x := size.x - 14.0 - text_w - (2.0 if warm else 0.0)
+	var x := minf(size.x - 14.0, GHOST_RIGHT) - text_w - (2.0 if warm else 0.0)
+	if x < _label.position.x + underline_span() + GHOST_GAP:
+		return
 	var y := size.y * 0.5 + 4.0
 	if warm:
 		# 刻痕里的余烬：先垫一点暗锈底，再写亮字。

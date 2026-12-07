@@ -91,6 +91,23 @@ func test_bridge_stays_seated_between_both_abutments_as_the_camera_moves() -> vo
 		ok(bridge.to_local(station.global_position).is_equal_approx(station_mount), "机务台随主梁移动")
 
 
+func test_station_controls_clear_the_deck_and_follow_their_plaques() -> void:
+	var world := _open_world()
+	var board := world.station() as TitleMachineStation
+	var bridge := world.get_node("Stage/Bridge") as Sprite2D
+	var deck_y := bridge.to_global(Vector2(0, TitleWorld.DECK_Y - TitleWorld.BRIDGE_POS.y)).y
+	almost(board.to_global(Vector2(0, board.BASE_Y)).y, deck_y, 0.1, "机务台脚座落在桥面")
+	var previous := Rect2()
+	for row: Dictionary in board.hit_rects():
+		var part: Rect2 = row.part
+		var label: Rect2 = row.name
+		ok(part.end.y < deck_y and label.end.y < deck_y, "机件和铭牌都在桥上方")
+		ok(not previous.intersects(part) and not part.intersects(label), "留出操作间隙")
+		ok(part.has_point(board.anchor(row.kind)) and label.has_point(board.name_anchor(row.kind)),
+				"机件和铭牌中心均落在相应命中范围")
+		previous = part
+
+
 func test_overhead_hangers_stay_embedded_in_the_roof() -> void:
 	var world := _open_world()
 	var roof := world.get_node("Roof") as Sprite2D

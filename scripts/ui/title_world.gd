@@ -800,11 +800,10 @@ func _build() -> void:
 		_mass_left_mat.shader = load("res://assets/shaders/title_surface_warmth.gdshader") as Shader
 		_mass_left_mat.set_shader_parameter("light_on_right", 1.0)
 		mass_left.material = _mass_left_mat
-	# The system menu's physical home: a service board bolted across the machinery block
-	# and the bridge-head abutment, plumbed into the existing steam nozzle.
+	# 机务台脚座贴合桥面，随桥头一起视差移动。
 	_station = MachineStationScript.new()
 	_station.name = "ServiceBoard"
-	_station.position = Vector2(176.0, 258.0)
+	_station.position = Vector2(175.0, DECK_Y - MachineStationScript.BASE_Y) - MASS_LEFT_POS
 	mass_left.add_child(_station)
 	var mass_right := _layer("MassRight", "mass_right.png", MASS_RIGHT_POS, 1.0, 40, self, CENTER)
 	# 右墙同理：炉门在它左侧，暖光从左边/炉门那边掠射过来。

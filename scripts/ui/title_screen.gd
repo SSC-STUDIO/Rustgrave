@@ -889,10 +889,12 @@ func _sync_masthead_to_sign() -> void:
 ## 每帧：把铭牌字钉到机务台的铜牌上；同时把吊灯的目标改成选中的卡座。
 func _update_station_labels() -> void:
 	if _station_labels.is_empty() or _station_label_host == null:
+		_sync_lamp_cursor_target(null)
 		return
 	var board = _world.station() if _world != null else null
 	if board == null or not is_instance_valid(board):
 		_station_label_host.hide()
+		_sync_lamp_cursor_target(null)
 		return
 	_station_label_host.visible = _title_chrome_visible
 	if not _quitting and _keyart != null:
@@ -906,6 +908,36 @@ func _update_station_labels() -> void:
 		label.modulate.a = 1.0 if lit else STATION_LABEL_IDLE_ALPHA
 		label.add_theme_color_override("font_color",
 				STATION_LABEL_LIT if lit else STATION_LABEL_IDLE)
+	_sync_lamp_cursor_target(board)
+
+
+func _sync_lamp_cursor_target(board) -> void:
+	if _lamp == null:
+		return
+	var sb := _world.signboard() if _world != null else null
+	if sb != null and is_instance_valid(sb) and sb.visible and sb.board_alpha > 0.05:
+		var tl := _world_to_design(sb.to_global(Vector2.ZERO))
+		var br := _world_to_design(sb.to_global(TitleSignboard.SIZE))
+		if br.x > tl.x and br.y > tl.y:
+			_lamp.set_occluder_rect(Rect2(tl, br - tl))
+		else:
+			_lamp.clear_occluder_rect()
+	else:
+		_lamp.clear_occluder_rect()
+	if board == null or not is_instance_valid(board):
+		_lamp.clear_target_override()
+		_lamp.set_halo_scale(1.0)
+		return
+	var selected := _menu.selected_id() if _menu != null else &""
+	var kind := _station_kind_for(selected)
+	if kind >= 0:
+		var target := _world_to_design(board.lamp_anchor(kind))
+		if target.x > 1.0 and target.y > 1.0:
+			_lamp.set_target_override(target)
+			_lamp.set_halo_scale(0.35)
+			return
+	_lamp.clear_target_override()
+	_lamp.set_halo_scale(1.0)
 
 
 func _design_to_world_transform() -> Transform2D:
@@ -2257,10 +2289,10 @@ func _on_focus_changed(id: StringName) -> void:
 		return
 	var item := items[idx] as MenuItem
 	_refresh_footer_hint(id)
-	if _world != null:
-		var board = _world.station()
-		if board != null and is_instance_valid(board):
-			board.set_focus(_station_kind_for(id))
+	var board = _world.station() if _world != null else null
+	if board != null and is_instance_valid(board):
+		board.set_focus(_station_kind_for(id))
+	_sync_lamp_cursor_target(board)
 	if _world != null and not _intro_playing:
 		_world.nudge(1.0)
 		# 每一行在炉厅里有自己的反应（炉火一涌 / 锻锤敲一下 / 火盆加亮…），见 TitleWorld.react_to
@@ -2271,10 +2303,8 @@ func _on_focus_changed(id: StringName) -> void:
 	if _ui_sparks != null and item != null and not _intro_playing:
 		# 火星打在这一行的落点上：机务行现在在世界里的桥头机务台上，不在旧灯位。
 		var at := Vector2(RAIL_X + 18.0, _local_rect(item).get_center().y)
-		if item.machine_kind >= 0 and _world != null:
-			var board = _world.station()
-			if board != null and is_instance_valid(board):
-				at = _world_to_design(board.anchor(item.machine_kind))
+		if item.machine_kind >= 0 and board != null and is_instance_valid(board):
+			at = _world_to_design(board.anchor(item.machine_kind))
 		_ui_sparks.burst(at * 0.5, 8, 62.0)
 
 
@@ -2445,6 +2475,10 @@ func _restore_title_menu() -> void:
 	_menu.active = true
 	_fade_title_menu(1.0)
 	_set_title_chrome_visible(true)
+	if _world != null:
+		var board = _world.station()
+		if board != null and is_instance_valid(board):
+			board.set_focus(_station_kind_for(_menu.selected_id()))
 	_refresh_footer_hint(_menu.selected_id())
 	_sync_aux_focus()
 

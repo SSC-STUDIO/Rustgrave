@@ -19,7 +19,8 @@ const SCALE := 3.0
 const LINK_H := 12.0
 const STIFFNESS := 72.0
 const DAMPING := 16.5
-## 灯芯到一行中线超过这么多像素，那一行就不再被这盏灯照到。
+const DAMPING_X := 11.2
+## 超过这个距离，吊灯就照不到菜单字列。
 const FALLOFF := 136.0
 const CORE_DROP := 30.0
 
@@ -31,6 +32,8 @@ var anchor := Vector2(90.0, 0.0)
 var target_override := Vector2.INF
 ## 灯到机务台上方时把 UI 光晕压暗，照明交给世界里的工作灯。
 var halo_scale := 1.0
+## 横摆经过 TitleSignboard 下方时由 TitleScreen 写入的招牌矩形（设计像素），遮挡穿过的链段。
+var occluder_rect := Rect2()
 
 var _menu: MenuList
 var _target_y := 280.0
@@ -115,6 +118,14 @@ func set_halo_scale(value: float) -> void:
 	halo_scale = clampf(value, 0.0, 1.0)
 
 
+func set_occluder_rect(rect: Rect2) -> void:
+	occluder_rect = rect
+
+
+func clear_occluder_rect() -> void:
+	occluder_rect = Rect2()
+
+
 ## 测试用：立刻落到当前选中行，不走弹簧。
 func snap() -> void:
 	_pick_target()
@@ -154,10 +165,10 @@ func _integrate(dt: float) -> void:
 	var acc := (_target_y - _y) * STIFFNESS - _vy * DAMPING
 	_vy += acc * dt
 	_y += _vy * dt
-	var acc_x := (_target_x - _x) * STIFFNESS * 0.7 - _vx * DAMPING
+	var acc_x := (_target_x - _x) * STIFFNESS * 0.7 - _vx * DAMPING_X
 	_vx += acc_x * dt
 	_x += _vx * dt
-	var pend := clampf(-_vy * 0.04, -16.0, 16.0)
+	var pend := clampf(-_vy * 0.04 - _vx * 0.025, -16.0, 16.0)
 	_swing = lerpf(_swing, pend, 1.0 - exp(-7.0 * dt))
 
 
@@ -190,7 +201,7 @@ func _flicker() -> void:
 
 
 func _lantern_x() -> float:
-	var idle := sin(_t * TAU / 3.6) * 2.0 * _lit
+	var idle := (sin(_t * TAU / 4.0) * 4.0 + sin(_t * TAU / 2.6 + 0.7) * 0.8) * _lit
 	return _x + _swing + idle
 
 
@@ -217,13 +228,15 @@ func _light_rows() -> void:
 	if _menu == null:
 		return
 	var origin := get_global_transform().affine_inverse()
+	var horizontal_offset := _lantern_x() - anchor.x
 	for item in _menu.items():
 		var row := item as MenuItem
-		if row == null or not row.lamp or row.size.y < 1.0:
+		if row == null or not row.lamp or row.machine_kind >= 0 \
+				or not row.is_visible_in_tree() or row.size.y < 1.0:
 			continue
 		var to_local := origin * row.get_global_transform()
 		var center_y := (to_local * (row.size * 0.5)).y
-		var dist := absf(center_y - _y)
+		var dist := Vector2(horizontal_offset, center_y - _y).length()
 		var light := clampf(1.0 - dist / FALLOFF, 0.0, 1.0)
 		light *= light
 		row.set_lamp_light(light * _lit)
@@ -237,36 +250,14 @@ func _draw() -> void:
 	var bottom := end.y + 5.0
 	var x := end.x
 	if bottom > top:
-		if _chain_tex != null:
-			var cw := 7.5
-			var seg_h := 30.0
-			var y_tex := top
-			var sz := _chain_tex.get_size()
-			var tint := Color(0.88, 0.78, 0.70, 0.96)
-			while y_tex < bottom:
-				var draw_h := minf(seg_h, bottom - y_tex)
-				var src_h := sz.y * (draw_h / seg_h)
-				draw_texture_rect_region(_chain_tex,
-						Rect2(x - cw * 0.5, y_tex, cw, draw_h),
-						Rect2(0.0, 0.0, sz.x, src_h), tint)
-				y_tex += draw_h
+		var occ_active := occluder_rect.size.x > 0.0 and occluder_rect.size.y > 0.0 \
+				and x >= occluder_rect.position.x and x <= occluder_rect.end.x \
+				and top < occluder_rect.end.y and bottom > occluder_rect.position.y
+		if occ_active:
+			_draw_chain_span(x, top, minf(bottom, occluder_rect.position.y))
+			_draw_chain_span(x, maxf(top, occluder_rect.end.y), bottom)
 		else:
-			var y := int(round(top))
-			var bot_i := int(round(bottom))
-			var xi := int(round(x))
-			var i := 0
-			var link := int(LINK_H)
-			while y < bot_i:
-				var h := mini(link, bot_i - y)
-				draw_rect(Rect2(xi - 2, y, 6, h), Color("#4A3E44"))
-				draw_rect(Rect2(xi - 2, y, 2, h), Color("#7A6258"))
-				draw_rect(Rect2(xi + 2, y, 2, h), Color("#241C22"))
-				if i % 2 == 0:
-					draw_rect(Rect2(xi - 2, y, 6, 1), Color("#7A6258"))
-					if h > 1:
-						draw_rect(Rect2(xi - 2, y + h - 1, 6, 1), Color("#241C22"))
-				y += h
-				i += 1
+			_draw_chain_span(x, top, bottom)
 	# 点亮状态下在哥特灯笼周围逸散几粒温暖微光火星，强化实体火光感。
 	if _lit > 0.1 and halo_scale > 0.2:
 		var energy := _lit * (_flick + _flare * 0.6) * halo_scale
@@ -276,3 +267,38 @@ func _draw() -> void:
 			var sy := core.y + 4.0 - ph * 34.0
 			var a := sin(ph * PI) * 0.65 * clampf(energy, 0.0, 1.2)
 			FxParticles.draw_glow(self, Vector2(sx, sy), 7.0 - ph * 3.0, Color(1.0, 0.76, 0.30, a))
+
+
+func _draw_chain_span(x: float, y_from: float, y_to: float) -> void:
+	if y_to <= y_from:
+		return
+	if _chain_tex != null:
+		var cw := 7.5
+		var seg_h := 30.0
+		var y_tex := y_from
+		var sz := _chain_tex.get_size()
+		var tint := Color(0.88, 0.78, 0.70, 0.96)
+		while y_tex < y_to:
+			var draw_h := minf(seg_h, y_to - y_tex)
+			var src_h := sz.y * (draw_h / seg_h)
+			draw_texture_rect_region(_chain_tex,
+					Rect2(x - cw * 0.5, y_tex, cw, draw_h),
+					Rect2(0.0, 0.0, sz.x, src_h), tint)
+			y_tex += draw_h
+		return
+	var y := int(round(y_from))
+	var bot_i := int(round(y_to))
+	var xi := int(round(x))
+	var i := 0
+	var link := int(LINK_H)
+	while y < bot_i:
+		var h := mini(link, bot_i - y)
+		draw_rect(Rect2(xi - 2, y, 6, h), Color("#4A3E44"))
+		draw_rect(Rect2(xi - 2, y, 2, h), Color("#7A6258"))
+		draw_rect(Rect2(xi + 2, y, 2, h), Color("#241C22"))
+		if i % 2 == 0:
+			draw_rect(Rect2(xi - 2, y, 6, 1), Color("#7A6258"))
+			if h > 1:
+				draw_rect(Rect2(xi - 2, y + h - 1, 6, 1), Color("#241C22"))
+		y += h
+		i += 1

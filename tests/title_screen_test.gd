@@ -84,29 +84,34 @@ func test_menu_is_a_left_rail_with_three_tiers() -> void:
 	await get_tree().process_frame
 
 
-## 吊灯跟着选中行走：停在离开行时，那一行被照亮，最上面一行不在光照里。
+## 吊灯在机务台时，同一高度的主菜单也应在光圈之外。
 func test_lamp_cursor_follows_the_selected_row() -> void:
 	var title: TitleScreen = await _open_title()
 	title._skip_intro()
 	var lamp := title.find_child("LampCursor", true, false) as TitleLampCursor
 	var menu := title.get_node("Menu") as MenuList
-	ok(lamp != null, "吊灯存在")
-	if lamp == null:
-		title.queue_free()
-		return
-	menu.select(0, false)
+	var board := title.world().station() as TitleMachineStation
+	var ids := menu.item_ids()
+	var arena := menu.items()[ids.find(TitleScreen.ID_ARENA)] as MenuItem
+
+	menu.select(ids.find(TitleScreen.ID_ARENA), false)
 	lamp.snap()
-	var y_top := lamp.lantern_y()
-	var top_light: float = (_items(title)[0] as MenuItem).lamp_light
-	ok(top_light > 0.8, "灯停在第一行时，第一行被照亮 (%.2f)" % top_light)
-	menu.select(6, false)
+	ok(arena.lamp_light > 0.8, "灯停在主菜单时照亮选中的文字")
+
+	menu.select(ids.find(TitleScreen.ID_CONTROLS), false)
+	title._update_station_labels()
 	lamp.snap()
-	var y_quit := lamp.lantern_y()
-	ok(y_quit > y_top + 80.0, "灯从第一行落到离开行 (%.0f -> %.0f)" % [y_top, y_quit])
-	var quit_light: float = (_items(title)[6] as MenuItem).lamp_light
-	var far_light: float = (_items(title)[0] as MenuItem).lamp_light
-	ok(quit_light > 0.8, "离开行被照亮")
-	ok(far_light < quit_light, "光照不到的行更暗 (%.2f < %.2f)" % [far_light, quit_light])
+	var target := title._world_to_design(board.lamp_anchor(TitleMachineStation.Kind.MANUAL))
+	almost(lamp.lantern_y(), target.y, 1.0, "灯芯落在手册旁")
+	ok(absf(lamp.lantern_y() - title.design_rect(arena).get_center().y) < TitleLampCursor.FALLOFF,
+			"竞技场行的高度仍在光照距离内")
+	almost(arena.lamp_light, 0.0, 0.001, "灯远离字列时，同一高度的文字不受光")
+	almost(title._station_labels[TitleMachineStation.Kind.MANUAL].modulate.a, 1.0, 0.001,
+			"聚焦的是实体铭牌")
+
+	menu.select(ids.find(TitleScreen.ID_ARENA), false)
+	lamp.snap()
+	ok(arena.lamp_light > 0.8, "回到主菜单后恢复照明")
 	title.queue_free()
 	await get_tree().process_frame
 
