@@ -3,7 +3,7 @@ shader_type canvas_item;
 // 熔河表面的流纹高光层：沿着熔河流动并在局部产生热浪脉动。
 render_mode blend_add, unshaded;
 
-uniform float scroll_px = 0.0;
+uniform float scroll_uv = 0.0;
 uniform float flow_time = 0.0;
 uniform vec2 basin_bounds = vec2(0.280, 0.740);
 
@@ -18,7 +18,7 @@ void fragment() {
 	float phi = UV.x * tau;
 	float persp_y = pow(clamp(UV.y, 0.001, 1.0), 1.42);
 	vec2 uv = vec2(UV.x, persp_y);
-	uv.x = fract(uv.x + scroll_px * TEXTURE_PIXEL_SIZE.x + 0.004 * sin(uv.y * 14.0 + flow_time * 1.9));
+	uv.x = fract(uv.x - scroll_uv + 0.004 * sin(uv.y * 14.0 + flow_time * 1.9));
 	uv.y = clamp(uv.y + 0.022 * sin(phi * 6.0 - flow_time * 2.2), 0.005, 0.995);
 	vec4 tex = texture(TEXTURE, uv);
 	float pulse = 0.78 + 0.34 * sin(phi * 8.0 - flow_time * 2.6 + uv.y * 8.0);

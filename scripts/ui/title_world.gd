@@ -242,15 +242,13 @@ var _flash: Polygon2D
 var _beam: Sprite2D
 var _beam_mat: ShaderMaterial
 var _river: Sprite2D
-var _river_mat: ShaderMaterial
 var _far_wall_mat: ShaderMaterial
 var _hall_mid_mat: ShaderMaterial
 var _bridge_lit_mat: ShaderMaterial
 var _supports: Node2D
 var _far_haze: Node2D
-var _current: Sprite2D
+var _river_current: Sprite2D
 var _current_mat: ShaderMaterial
-## 熔河流动层的累计位移（世界像素，喂给 shader 时取整）。
 var _river_scroll := 0.0
 var _magma_time := 0.0
 ## 当前流速（px/s，炉温驱动；0 = 冷死不动）。
@@ -671,26 +669,24 @@ func _build() -> void:
 	add_child(haze)
 	_far_haze = haze
 	_register(haze, Vector2.ZERO, -0.42, CENTER)
-	# the molten river: emissive (unlit) with perspective convection warp shader and pier contact
-	_river = _layer("PitRiver", "pit_river.png", Vector2(-32.0, 310.0), -0.30, 0, self)
+	# 河床与倒料共用视差中心；只有熔面细流横向推进。
+	_river = Sprite2D.new()
+	_river.name = "PitRiver"
+	_river.texture = _tex("pit_river.png")
+	_river.centered = false
+	_river.position = Vector2(-32.0, 310.0)
 	_river.scale = Vector2(1.0, 1.38)
-	_river_mat = ShaderMaterial.new()
-	_river_mat.shader = preload("res://assets/shaders/pit_magma.gdshader")
-	_river.material = _river_mat
-	# 熔河不是静的：一层无缝流纹（tools/gen_river_current.py）用 river_flow.gdshader
-	# 整像素地慢慢卷过去，炉越旺流得越急、越亮。
-	_current = Sprite2D.new()
-	_current.name = "RiverCurrent"
-	_current.texture = _tex("river_current.png")
-	_current.centered = false
-	_current.position = Vector2(-32.0, 310.0)
-	_current.scale = Vector2(1.0, 1.38)
-	_current.texture_filter = DensityTextures.preferred_canvas_filter()
+	_river.texture_filter = DensityTextures.preferred_canvas_filter()
+	add_child(_river)
+	_register(_river, _river.position, -0.30, CENTER)
+	_river_current = Sprite2D.new()
+	_river_current.name = "PitRiverCurrent"
+	_river_current.texture = _tex("river_current.png")
+	_river_current.centered = false
 	_current_mat = ShaderMaterial.new()
 	_current_mat.shader = preload("res://assets/shaders/river_flow.gdshader")
-	_current.material = _current_mat
-	add_child(_current)
-	_register(_current, Vector2(-32.0, 310.0), -0.30, Vector2(-32.0, 310.0) + Vector2(352.0, 28.0))
+	_river_current.material = _current_mat
+	_river.add_child(_river_current)
 	_beam = _layer("Beam", "beam.png", BEAM_POS, -0.20, 0, self)
 	var beam_mat := CanvasItemMaterial.new()
 	beam_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
@@ -1364,11 +1360,12 @@ func _refresh_grade() -> void:
 		heat = Color(0.06, 0.022, 0.015) * level
 	# The unshaded fire already carries its colour; ambient compensation clips it yellow-green.
 	_mouth.modulate = heat
-	var river_heat := Color(0.42, 0.22, 0.18).lerp(Color(0.98, 0.84, 0.70), clampf(furnace * 1.02, 0.0, 1.0))
-	_river.modulate = river_heat
-	if _river_mat != null:
-		_river_mat.set_shader_parameter("heat_level", clampf(furnace * 1.15, 0.26, 1.00))
-		_river_mat.set_shader_parameter("ember_tint", Vector3(fc.r, fc.g, fc.b))
+	var river_heat := clampf(maxf(furnace, main_heat * 0.78), 0.0, 1.0)
+	if variant() == VARIANT_SNUFF:
+		river_heat = 0.0
+	var crust := Color(0.17, 0.12, 0.13).lerp(Color(0.98, 0.88, 0.78), river_heat)
+	_river.self_modulate = Color(crust.r, crust.g, crust.b, level)
+	_river_current.self_modulate = Color(1.0, 0.78, 0.52, 0.55 * river_heat * level)
 	# 主光对远处墙体 / 中景的暖反光（冷厅也有一点，让铁水真的落在空间里）。
 	var wall_heat := maxf(furnace, main_heat * 0.80)
 	if _far_wall_mat != null:
@@ -1385,9 +1382,7 @@ func _refresh_grade() -> void:
 		_bridge_lit_mat.set_shader_parameter("ember_tint", Vector3(fc.r, fc.g, fc.b))
 	if _far_haze != null and _far_haze.has_method("set_grade"):
 		_far_haze.set_grade(maxf(furnace, main_heat * 0.65), fc)
-	# 流纹层：炉温定亮度和流速；冷炉保留微弱暗红流动。峰值收敛到 bloom 阈值以下。
-	_current.modulate = Color(1.0, 0.88, 0.68, clampf(maxf(furnace, 0.18) * 0.85, 0.0, 0.65))
-	_river_flow = (8.5 + 15.0 * clampf(furnace, 0.0, 1.2)) * (1.0 if furnace > 0.03 else 0.35)
+	_river_flow = 11.0 * river_heat
 	_pit_light.color = fc
 	_shaft_light.color = sc
 	_forge_light.color = Color(1.0, 0.5, 0.2)
@@ -1576,14 +1571,10 @@ func _animate_props(delta: float) -> void:
 	_cloud = cloud_shade(_cloud_phase)
 	# 熔河流动：平滑对流推进，流速由 _refresh_grade 按炉温定。
 	if _river_flow > 0.0:
-		var flow_rate := 0.45 + 0.75 * clampf(float(_grade.get("furnace", 0.5)), 0.0, 1.2)
-		_magma_time += delta * flow_rate
+		_magma_time += delta * _river_flow / 11.0
 		_river_scroll = fposmod(_river_scroll + delta * _river_flow, 704.0)
-		if _river_mat != null:
-			_river_mat.set_shader_parameter("flow_time", _magma_time)
-		if _current_mat != null:
-			_current_mat.set_shader_parameter("scroll_px", _river_scroll)
-			_current_mat.set_shader_parameter("flow_time", _magma_time)
+		_current_mat.set_shader_parameter("scroll_uv", _river_scroll / 704.0)
+		_current_mat.set_shader_parameter("flow_time", _magma_time)
 		if not _grade.is_empty():
 			var fc_mag: Color = _grade["furnace_color"]
 			var mag_heat := _main_heat * (1.0 + _surge * 0.35 + _flare * 0.20)
@@ -1732,7 +1723,7 @@ func _mouth_center() -> Vector2:
 
 
 func _on_crucible_poured(at: Vector2) -> void:
-	_sparks.burst(_crucible.to_global(at), 32, 98.0, Color(1.0, 0.92, 0.62))
+	_sparks.burst(_crucible.to_global(at), 4, 22.0, Color(1.0, 0.64, 0.28))
 	_flare = maxf(_flare, 0.92)
 	_surge = maxf(_surge, 0.52)
 	if _knight_anim != null and is_instance_valid(_knight_anim) and _knight_anim.current() != "death":
@@ -1740,7 +1731,7 @@ func _on_crucible_poured(at: Vector2) -> void:
 
 
 func _on_crucible_splash(at: Vector2) -> void:
-	_sparks.burst(_crucible.to_global(at), 14, 72.0, Color(1.0, 0.82, 0.40))
+	_sparks.burst(_crucible.to_global(at), 2, 16.0, Color(1.0, 0.57, 0.24))
 	_flare = maxf(_flare, 0.40)
 
 

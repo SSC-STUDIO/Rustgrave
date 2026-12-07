@@ -351,33 +351,20 @@ func _draw_stream() -> void:
 
 
 func _draw_splash(at: Vector2) -> void:
-	var h := clampf((heat - 0.10) / 0.55, 0.0, 1.35)
-	var phase_t := _t * 14.0
-	var hit := impact_point()
-	var spot_d := (14.0 + 8.0 * minf(h, 1.2)) + (5.5 if _splash_pulse > 0.3 else 0.0)
-	FxParticles.draw_glow(self, at, spot_d, _em_hot(Color(HOT.r, HOT.g * 0.85, HOT.b, (0.24 + 0.40 * minf(h, 1.0)))))
-	if h > 0.12:
-		FxParticles.draw_glow(self, at, spot_d * 0.52, _em_hot(Color(HOT_CORE.r * 1.1, HOT_CORE.g * 1.05, HOT_CORE.b, 0.62 * minf(h, 1.0))))
-	# Erupting molten crown streaks radiating outward along parabolic arcs
-	var rays := 11 if h > 0.3 else 5
-	for k in rays:
-		var ang := float(k) / float(maxi(rays - 1, 1)) * PI
-		var reach := 4.5 + fmod(phase_t + float(k % 3) * 1.7, 8.5) * (0.55 + 0.55 * minf(h, 1.2))
-		var dir := Vector2(cos(ang), -sin(ang) * 0.95)
-		var p_tip := at + dir * reach
-		var spark := HOT_CORE.lerp(HOT_DEEP, float(k) / float(maxi(rays - 1, 1)))
-		spark.a = 0.40 + 0.60 * minf(h, 1.0)
-		FxParticles.draw_spark(self, p_tip, dir, 5.5 + float(k % 2) * 2.4, 2.0, _em_hot(spark))
-	var ripple := 8.0 + fmod(phase_t, 14.0) * 1.7
-	FxParticles.draw_glow(self, hit, ripple * 2.5, _em_hot(Color(HOT.r, HOT.g * 0.65, HOT.b, 0.30 * (0.25 + 0.75 * minf(h, 1.0)))))
-	# Billowing backlit foundry steam column rising above molten splash
-	for s in 6:
-		var age := fmod(_t * 0.38 + float(s) * 0.17, 1.0)
-		var sx := hit.x + sin(float(s) * 2.3 + _t * 1.1) * (5.0 + age * 8.0)
-		var sy := hit.y - 4.0 - age * 28.0
-		var steam_tint := Color(0.68, 0.62, 0.60).lerp(Color(1.0, 0.62, 0.32), (1.0 - age) * 0.65 * minf(h, 1.0))
-		steam_tint.a = sin(age * PI) * (0.22 + 0.24 * minf(h, 1.0))
-		FxParticles.draw_glow(self, Vector2(sx, sy), 11.0 + age * 14.0, em(steam_tint))
+	var strength := clampf(heat01(), 0.0, 1.0)
+	var spread := 10.0 + 9.0 * strength + 3.0 * _splash_pulse
+	draw_set_transform(at, 0.0, Vector2(1.0, 0.22))
+	FxParticles.draw_glow(self, Vector2.ZERO, spread * 2.0, _em_hot(Color(1.0, 0.47, 0.15, 0.58)))
+	draw_set_transform(Vector2.ZERO)
+	for i in 7:
+		var phase := fposmod(_t * (1.6 + 0.12 * i) + 0.37 * i, 1.0)
+		var side := -1.0 if i % 2 == 0 else 1.0
+		var reach := spread * (0.42 + 0.17 * float(i % 4))
+		var height := (2.2 + 1.15 * float(i % 4)) * (0.65 + strength * 0.6)
+		var drop := at + Vector2(side * reach * phase, -4.0 * height * phase * (1.0 - phase))
+		var color := HOT_CORE.lerp(HOT, phase)
+		color.a = 0.75 * sin(PI * phase)
+		draw_circle(drop, 0.65 + (1.0 - phase) * 0.4, _em_hot(color), true, -1.0, true)
 
 
 func _draw_overlay() -> void:

@@ -139,3 +139,19 @@ func test_mesh_keeps_axle_spacing_and_tooth_phase() -> void:
 	world._push = 12.0
 	world._apply_parallax(true)
 	ok((driven.global_position - driver.global_position).is_equal_approx(axis), "两根轴随同一机架移动")
+
+
+func test_river_current_loops_and_stops_in_the_snuffed_hall() -> void:
+	var world := _open_world()
+	var cold := world._river_flow
+	ok(cold > 0.0, "冷炉有细流")
+	world.configure(TitleWorld.build_state({"has_save": true, "ending": "keep"}))
+	ok(world._river_flow > cold, "炉旺时流速加快")
+	world._river_scroll = 703.5
+	world._animate_props(0.25)
+	ok(world._river_scroll < 4.0, "贴图绕回河道起点")
+	world.configure(TitleWorld.build_state({"has_save": true, "ending": "snuff"}))
+	var stopped := world._river_scroll
+	world._animate_props(1.0)
+	eq(world._river_scroll, stopped, "熄火后熔面停止流动")
+	eq(world._river_current.self_modulate.a, 0.0, "暗壳上没有流动高光")
