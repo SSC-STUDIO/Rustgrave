@@ -1026,7 +1026,7 @@ func _build_spill() -> void:
 	# 主光落在桥面的暖反光：对着铁水落点（x≈296）与骑士（x=326）之间铺开，
 	# 恢复老版本的宽度（光斑自己衰减，边缘不切硬边）。
 	_wash.position = Vector2(332.0, DECK_Y - 1.0)
-	_wash.scale = Vector2(2.2, 0.38) * gs
+	_wash.scale = Vector2(1.65, 0.24) * gs
 	_wash.z_index = -4
 	_wash.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	_wash.material = Fx.additive_mat()
@@ -1383,7 +1383,7 @@ func _refresh_grade() -> void:
 	if _far_haze != null and _far_haze.has_method("set_grade"):
 		_far_haze.set_grade(maxf(furnace, main_heat * 0.65), fc)
 	_river_flow = 11.0 * river_heat
-	_pit_light.color = fc
+	_pit_light.color = fc.lerp(Color(0.90, 0.77, 0.64), 0.30)
 	_shaft_light.color = sc
 	_forge_light.color = Color(1.0, 0.5, 0.2)
 	if variant() == VARIANT_SNUFF:
@@ -1408,14 +1408,13 @@ func _apply_spill() -> void:
 	var level := _intro_level * _quit_level
 	var main := _main_heat
 	var snuff := variant() == VARIANT_SNUFF
-	# 桥面暖反光是主光落在桥板上的那一圈：够暖即可，不能把整条桥连栏杆一起染成橙色。
-	# cold ≈0.13、最旺的幕 ≈0.24（round1 的 0.36 会把桥面 warm_frac 冲到 88%）。
-	var wash_a := (0.04 if snuff else clampf(0.07 + main * 0.13 + _flare * 0.18 + _surge * 0.10, 0.0, 0.32)) * level
+	# 只有开口上方的铺板接到少量漫反射；桁架下缘由材质受光。
+	var wash_a := (0.0 if snuff else clampf(main * (0.065 + 0.024 * _flare + 0.018 * _surge), 0.0, 0.10)) * level
 	var amb := _ambient.color
 	var lr := 1.0 / maxf(amb.r, 0.2)
 	var lg := 1.0 / maxf(amb.g, 0.2)
 	var lb := 1.0 / maxf(amb.b, 0.2)
-	var wash_col := Color(0.95, 0.51, 0.26) if not snuff else Color(0.7, 0.16, 0.08)
+	var wash_col := Color(0.90, 0.69, 0.50)
 	_wash.modulate = Color(wash_col.r * lr, wash_col.g * lg, wash_col.b * lb, wash_a)
 
 
@@ -1453,7 +1452,7 @@ func _update_lights(delta: float) -> void:
 	var pulse := 0.028 * sin(_t * TAU / 5.4)
 	var snuff := variant() == VARIANT_SNUFF
 	# 熔池主光：冷厅也有主光（老版本铁水一直在倒），热厅跟随炉温。
-	_pit_light.energy = _main_heat * 0.90 * (1.0 + pulse + _flare * 0.25 + _surge * 0.31)
+	_pit_light.energy = _main_heat * 0.72 * (1.0 + pulse + _flare * 0.25 + _surge * 0.31)
 	_shaft_light.energy = 0.32 * float(_grade["shaft"]) * level * _cloud
 	if snuff:
 		_forge_light.energy = 0.28 * (0.85 + 0.15 * sin(_t * TAU / 3.8)) * level

@@ -20,22 +20,13 @@ void fragment() {
 	if (tex.a <= 0.005) {
 		COLOR = vec4(0.0);
 	} else {
-		// Magma basin sits roughly across SCREEN_UV.x = 0.26..0.68 beneath the central span
-		float basin = smoothstep(0.22, 0.32, SCREEN_UV.x) * (1.0 - smoothstep(0.64, 0.72, SCREEN_UV.x));
-		// Apply ONLY to the lower girder/truss & bottom flange (UV.y = 0.54..1.0)
-		float lower = smoothstep(0.54, 0.96, UV.y);
-		float bottom_rim = smoothstep(0.87, 0.99, UV.y);
-
-		float h = smoothstep(0.06, 1.0, clamp(heat_level, 0.0, 1.35));
-		float wave = 0.80 + 0.20 * sin(SCREEN_UV.x * 34.0 - flow_time * 2.1 + UV.y * 8.0)
-				+ 0.10 * cos(SCREEN_UV.x * 67.0 + flow_time * 2.9);
-
-		float luma = dot(tex.rgb, vec3(0.299, 0.587, 0.114));
-		float metal_catch = 0.45 + 0.65 * smoothstep(0.06, 0.38, luma);
-		vec3 warm_bounce = mix(vec3(0.75, 0.22, 0.06), ember_tint * vec3(1.15, 0.56, 0.20), clamp(heat_level, 0.0, 1.0));
-
-		vec3 col = tex.rgb;
-		col += warm_bounce * (0.18 * lower * lower + 0.20 * bottom_rim) * metal_catch * wave * basin * h;
+		float basin = smoothstep(0.21, 0.33, SCREEN_UV.x) * (1.0 - smoothstep(0.62, 0.74, SCREEN_UV.x));
+		float lower = smoothstep(0.57, 0.97, UV.y);
+		float wave = 0.95 + 0.05 * sin(SCREEN_UV.x * 34.0 - flow_time * 1.8 + UV.y * 8.0);
+		float luma = dot(tex.rgb, vec3(0.2126, 0.7152, 0.0722));
+		float reflectance = 0.15 + 0.60 * smoothstep(0.025, 0.38, luma);
+		vec3 bounce = mix(ember_tint, vec3(0.68, 0.48, 0.32), 0.32);
+		vec3 col = tex.rgb + bounce * (0.16 * lower * lower) * basin * wave * reflectance * clamp(heat_level, 0.0, 1.0);
 		COLOR = vec4(col * v_modulate.rgb, tex.a * v_modulate.a);
 	}
 }
