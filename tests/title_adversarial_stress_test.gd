@@ -42,7 +42,6 @@ func setup() -> void:
 
 func teardown() -> void:
 	TitleWorld.forced_state = {}
-	ArenaRun.use_default_file()
 	SaveData.flags = _saved_flags
 	SaveData.ending = _saved_ending
 	if FileAccess.file_exists(_test_save_path):

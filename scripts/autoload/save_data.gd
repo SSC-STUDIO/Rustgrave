@@ -11,7 +11,6 @@ extends Node
 const CharacterOriginScript := preload("res://scripts/data/character_origin.gd")
 const OriginCatalogScript := preload("res://scripts/data/origin_catalog.gd")
 const TrialRunScript := preload("res://scripts/autoload/trial_run.gd")
-const ArenaRunScript := preload("res://scripts/autoload/arena_run.gd")
 
 ## v1 = 10-chapter campaign (no profile block). v2 adds the profile block
 ## (character_id + extras). v3 adds the progression/appearance block used by the
@@ -114,7 +113,7 @@ func _ready() -> void:
 ## 试炼模式（TrialRun，契约 §2/§5）中战役档案只读：读档拒绝、写入函数 no-op、
 ## 旗标/消耗/余烬巢等内存状态也不改。TrialRun 只写自己的 user://rustgrave_trials.cfg。
 func _trial_active() -> bool:
-	return TrialRunScript.blocks_campaign_save() or ArenaRunScript.blocks_campaign_save()
+	return TrialRunScript.blocks_campaign_save() or MobaRun.active()
 
 
 func set_character(id: String) -> void:

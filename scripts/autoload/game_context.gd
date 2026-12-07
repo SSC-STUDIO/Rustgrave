@@ -43,13 +43,6 @@ static func create_stage_layout(id: String) -> Node:
 	node.free()
 	return layout
 
-## 竞技场等模式场景不是战役关卡（is_world_scene 保持 false，存档不收它们），
-## 但仍要走 640×360 表现层，否则会把窗口当成世界视口。
-const MODE_SCENES: Array[String] = [
-	"res://scenes/levels/Arena_Duel.tscn",
-]
-
-
 ## The main-line stage after `id` in campaign progression, or "" for branch / final nodes.
 static func next_level_id(id: String) -> String:
 	var spec := NarrativeCatalog.node_spec(id)
@@ -99,11 +92,6 @@ static func is_world_scene(path: String) -> bool:
 	return LEVELS.values().has(path)
 
 
-static func is_mode_scene(path: String) -> bool:
-	return MODE_SCENES.has(path)
-
-
-## Save-namespace id for a registered scene path.
 static func level_id(path: String) -> String:
 	for id in LEVELS:
 		if LEVELS[id] == path:
@@ -157,7 +145,7 @@ static func gameplay_input_enabled() -> bool:
 ## Authored levels always load inside the presentation shell (640×360 world
 ## viewport). Remember which level so GamePresentation can instantiate it.
 static func route_scene(path: String) -> String:
-	if is_world_scene(path) or is_mode_scene(path):
+	if is_world_scene(path):
 		pending_world_path = path
 		return PRESENTATION_PATH
 	return path

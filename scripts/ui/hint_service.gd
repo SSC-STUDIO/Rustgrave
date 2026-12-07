@@ -328,8 +328,6 @@ func _can_show_now() -> bool:
 	if tree == null or tree.paused:
 		return false
 	# 竞技场用自己的复活倒计时，不播战役教学（死亡那条会教玩家去余烬巢）。
-	if ArenaRun.active():
-		return false
 	if Director.playing or Director.choice_hold or Director.is_input_locked():
 		return false
 	if Director.letterbox_amount() > 0.02:
@@ -418,10 +416,6 @@ func _on_parried(_bolt: Node, by: Node) -> void:
 
 func _on_died() -> void:
 	_dead = true
-	if ArenaRun.active():
-		_death_pending = false
-		dismiss()
-		return
 	if not has_seen(&"death") and enabled():
 		_death_pending = true
 	dismiss()
@@ -432,9 +426,6 @@ func _on_died() -> void:
 
 func _on_respawned() -> void:
 	_dead = false
-	if ArenaRun.active():
-		_death_pending = false
-		return
 	if _death_pending:
 		_death_pending = false
 		offer(&"death")

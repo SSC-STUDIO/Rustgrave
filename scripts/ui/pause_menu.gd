@@ -37,7 +37,6 @@ const ID_TRIAL_EXIT := &"trial_exit"
 const ID_ARENA_RESTART := &"arena_restart"
 const ID_ARENA_EXIT := &"arena_exit"
 const TrialRunScript := preload("res://scripts/autoload/trial_run.gd")
-const ArenaCatalog := preload("res://scripts/data/arena_catalog.gd")
 
 ## 左列铁架：竖脊贴左缘，板面从 RAIL_X 挂出去；行距由空白节点控，主/次/第三层分开。
 ## 菜单自然高度 = 主行动 60 + 组距 14 + 铆钉线 16 + 组距 10 + 五格次行动 5×52 + 四道间距 4×6 + 第三层 52 = 436，
@@ -630,9 +629,6 @@ func open() -> void:
 		_open_requested = false
 		return
 	# 大厅、倒计时、结算自己有按钮，这里不再叠一层暂停。
-	if _arena_pause_blocked():
-		_open_requested = false
-		return
 	if Director.is_fading():
 		_open_requested = true
 		return
@@ -640,7 +636,7 @@ func open() -> void:
 	_closing = false
 	visible = true
 	# 试炼换成两格；竞技场对局换成三格。普通暂停菜单仍是原来那一列。
-	var arena_mode := _arena_match_open()
+	var arena_mode := MobaRun.active()
 	var trial_mode := not arena_mode and TrialRunScript.active()
 	_menu.visible = not trial_mode and not arena_mode
 	_trial_menu.visible = trial_mode
@@ -764,7 +760,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if _journal != null and _journal.replaying():
 		return
 	if event.is_action_pressed("map") and not event.is_echo():
-		if ArenaRun.active():
+		if MobaRun.active():
 			get_viewport().set_input_as_handled()
 			return
 		if not visible and GameContext.gameplay_input_enabled() and not Director.is_fading():
@@ -783,8 +779,6 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not event.is_action_pressed("ui_cancel"):
 		return
 	# 大厅 / 倒计时 / 结算自己处理 Esc，这里不打开暂停，也不把键吃掉。
-	if not visible and _arena_pause_blocked():
-		return
 	if Director.choice_hold and not visible:
 		return
 	# 分镜在演：Esc 不碰暂停菜单。故事页回放里 Esc = 跳过整段，由播放器自己接（不吃掉这个键）。
@@ -847,15 +841,6 @@ func _on_chosen(id: StringName) -> void:
 			_release_arena_pause(false)
 
 
-func _arena_match_open() -> bool:
-	return ArenaRun.active() and ArenaRun.phase() == ArenaCatalog.PHASE_PLAYING
-
-
-func _arena_pause_blocked() -> bool:
-	return ArenaRun.active() and not _arena_match_open()
-
-
-## 先解开暂停再重开或回标题，避免 ArenaRun 的计时停在 paused 里。
 func _release_arena_pause(restart: bool) -> void:
 	_open_requested = false
 	_closing = false
@@ -879,9 +864,11 @@ func _release_arena_pause(restart: bool) -> void:
 		tree.paused = false
 	Director.resume()
 	if restart:
-		ArenaRun.restart_match()
+		var arena := get_tree().get_first_node_in_group("moba_arena")
+		if arena != null and arena.has_method("restart_match"):
+			arena.call("restart_match")
 	else:
-		ArenaRun.exit_to_title()
+		MobaRun.exit_to_title()
 
 
 ## 故事页开始回放分镜：本层卡片藏起来，让分镜播放器（回放层 24）露出来。

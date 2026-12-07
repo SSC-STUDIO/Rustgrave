@@ -8,7 +8,6 @@ extends TestCase
 
 const TITLE_SCENE := "res://scenes/ui/TitleScreen.tscn"
 const Plate := preload("res://scripts/ui/menu_plate.gd")
-const ArenaCatalog := preload("res://scripts/data/arena_catalog.gd")
 const MobaRunScript := preload("res://scripts/moba/moba_run.gd")
 const TrialRecords := preload("res://scripts/data/trial_records.gd")
 ## 骑士站在 x=640 的光柱下：菜单任何一行都不能越过这条中线。
@@ -29,7 +28,6 @@ func setup() -> void:
 
 func teardown() -> void:
 	TitleWorld.forced_state = {}
-	ArenaRun.use_default_file()
 
 
 func _open_title() -> TitleScreen:
@@ -540,7 +538,6 @@ func test_dossier_has_placeholders_without_a_save() -> void:
 	var arena_path := "user://title_arena_records_test.cfg"
 	if FileAccess.file_exists(arena_path):
 		DirAccess.remove_absolute(arena_path)
-	ArenaRun.use_file(arena_path)
 	var title: TitleScreen = await _open_title()
 	var rank := title.find_child("DossierRank", true, false) as Label
 	ok(rank != null and rank.text.contains("尚无"), "无存档时有占位文案")
@@ -576,7 +573,6 @@ func test_dossier_has_placeholders_without_a_save() -> void:
 	SaveData.save_path = "user://rustgrave_save.cfg"
 	if FileAccess.file_exists(arena_path):
 		DirAccess.remove_absolute(arena_path)
-	ArenaRun.use_default_file()
 	TrialRecords.delete_file()
 	TrialRecords.use_file(saved_trial_path)
 	MobaRunScript.delete_records()
@@ -944,7 +940,7 @@ func test_chapter_entry_spawns_come_from_the_levels() -> void:
 		eq(TitleScreen.chapter_entry_spawn(id), layout.spawn_for_room(layout.default_room(), "west"), id)
 		layout.free()
 
-## ID_ARENA 以前没有分支（按了没反应）：现在走 ArenaRun.start()，和试炼入口同样的待遇。
+## ID_ARENA 以前没有分支（按了没反应）：现在走 MobaRun.start()，和试炼入口同样的待遇。
 func test_arena_entry_dispatches_to_the_arena_run() -> void:
 	var title: TitleScreen = await _open_title()
 	title.quit_on_finish = false
@@ -955,7 +951,7 @@ func test_arena_entry_dispatches_to_the_arena_run() -> void:
 	var menu := title.get_node("Menu") as MenuList
 	title._on_chosen(TitleScreen.ID_ARENA)
 	await get_tree().process_frame
-	eq(started[0], 1, "确认竞技场格会调用 ArenaRun.start 一次")
+	eq(started[0], 1, "确认竞技场格会调用 MobaRun.start 一次")
 	ok(not menu.active, "进场期间菜单不再吃输入")
 	# 再按（进场动画里重复确认）不会重复开局：菜单已不接收
 	title.queue_free()
@@ -978,7 +974,6 @@ func test_arena_entry_default_wiring_starts_a_real_run() -> void:
 	title._on_chosen(TitleScreen.ID_ARENA)
 	await get_tree().process_frame
 	ok(MobaRunScript.active(), "3D竞技场会话已经拉起")
-	ok(not ArenaRun.active(), "旧2.5D会话不启动")
 	eq(GameContext.pending_world_path, saved_world, "3D入口不改战役世界路径")
 	eq(Director.last_fade_target, MobaRunScript.SCENE, "直接进入3D场景")
 	MobaRunScript.abandon()

@@ -62,7 +62,7 @@ func _on_director_finished() -> void:
 ## 章间只在战役里播：回火试炼和余烬竞技场没有「上一章 → 下一章」，这两种模式里不许出现
 ## 章间分镜 / 章节卡 / 几何遮罩（遮罩曾经卡在屏幕上）。测试跑器里默认 inert。
 func live() -> bool:
-	if _autoload_active("TrialRun") or _autoload_active("ArenaRun"):
+	if _autoload_active("TrialRun") or MobaRun.active():
 		return false
 	return test_enabled or not Director.is_test_runner()
 
@@ -76,8 +76,6 @@ func _autoload_active(which: String) -> bool:
 		return false
 	if tree.root.get_node_or_null(which) == null:
 		return false
-	if which == "ArenaRun":
-		return ArenaRun.active()
 	return TrialRun.active()
 
 

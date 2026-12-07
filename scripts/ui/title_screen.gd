@@ -55,7 +55,6 @@ const KnightLightScript := preload("res://scripts/ui/keyart_knight_light.gd")
 const TrialCatalogScript := preload("res://scripts/data/trial_catalog.gd")
 const TrialRecordsScript := preload("res://scripts/data/trial_records.gd")
 const EmberRankScript := preload("res://scripts/data/ember_rank.gd")
-const ArenaRunScript := preload("res://scripts/autoload/arena_run.gd")
 const MobaRunScript := preload("res://scripts/moba/moba_run.gd")
 const SkinCatalogScript := preload("res://scripts/data/skin_catalog.gd")
 ## 「回看余烬」总结页（ember_recap.gd，没有 class_name）。
@@ -336,7 +335,7 @@ const SAVE_FAILED_HINT := "保存失败，请重试；原有旅程已保留。"
 var live_scene_enabled: bool = USE_LIVE_SCENE
 ## 测试开关：置 false 时把退出动画完整走一遍，但不真的结束进程（headless 套件用）。
 var quit_on_finish := true
-## 测试接缝：替换 ArenaRun.start()（返回是否真的开始了一场）。
+## 测试接缝：替换 MobaRun.start()（返回是否真的开始了一场）。
 var arena_start: Callable = Callable()
 ## 退场宽限：选择「离开锈墓」的那次输入（以及同一次按键的 release）不能立刻跳完整段退场。
 ## 测试可调小到 0；只认"按下"的键盘/鼠标/手柄，release 永远不跳过。
@@ -2572,13 +2571,13 @@ func _switch_to_settings_in_control_room() -> void:
 func _start_arena() -> bool:
 	if arena_start.is_valid():
 		return bool(arena_start.call())
-	return ArenaRunScript.start(_change_from_title)
+	return MobaRunScript.start(_change_from_title)
 
 
 func _scene_available(path: String) -> bool:
 	if not ResourceLoader.exists(path, "PackedScene") or not ResourceLoader.load(path) is PackedScene:
 		return false
-	if GameContext.is_world_scene(path) or GameContext.is_mode_scene(path):
+	if GameContext.is_world_scene(path):
 		return ResourceLoader.load(GameContext.PRESENTATION_PATH) is PackedScene
 	return true
 

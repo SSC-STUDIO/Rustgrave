@@ -577,7 +577,7 @@ func can_teleport_selected() -> bool:
 	var id := selected_chapter()
 	if id == "" or not GameContext.LEVELS.has(id):
 		return false
-	if TrialRun.active() or ArenaRun.active():
+	if TrialRun.active() or MobaRun.active():
 		return false
 	return is_selected_unlocked()
 
@@ -778,7 +778,7 @@ func _refresh_dossier() -> void:
 		_do.text = ""
 
 	if _teleport_btn != null:
-		if TrialRun.active() or ArenaRun.active():
+		if TrialRun.active() or MobaRun.active():
 			_teleport_btn.disabled = true
 			_teleport_btn.text = "试 炼 / 竞 技 中 不 可 跃 迁"
 		elif can_teleport_selected():

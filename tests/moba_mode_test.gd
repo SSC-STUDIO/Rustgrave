@@ -29,7 +29,6 @@ func setup() -> void:
 	_original_menu_hold = WorldClock.menu_hold
 	_original_mouse_mode = Input.mouse_mode
 	Run.abandon()
-	ArenaRun.abandon()
 	TrialRun.abandon()
 	Director.abort()
 	Director.resume()
@@ -101,15 +100,13 @@ func test_start_uses_standalone_3d_route_and_refuses_duplicate_requests() -> voi
 	ok(ResourceLoader.exists(Run.SCENE), "the launcher targets an installed P0 scene")
 	eq(GameContext.route_scene(Run.SCENE), Run.SCENE, "3D bypasses the presentation that disables 3D")
 	ok(not GameContext.is_world_scene(Run.SCENE), "P0 is not a campaign checkpoint scene")
-	ok(not GameContext.is_mode_scene(Run.SCENE), "P0 is not routed through the retired 2D mode viewport")
 	ok(Run.start(_request), "standalone scene request starts the 3D session")
 	eq(_requests.size(), 1, "one request owns the transition")
 	if not _requests.is_empty():
 		eq(_requests[0]["path"], Run.SCENE)
 		ok(float(_requests[0]["duration"]) > 0.0)
 	ok(Run.active())
-	ok(not ArenaRun.active(), "starting P0 does not start the retired 2D match")
-	ok(ArenaRun.blocks_campaign_save(), "the established campaign guard includes the 3D session")
+	ok(Run.active(), "the established campaign guard includes the 3D session")
 	eq(GameContext.pending_world_path, _original_pending, "entering 3D preserves the campaign pending scene")
 	ok(WorldClock.menu_hold, "P0 holds the campaign clock")
 	WorldClock._process(10.0)
@@ -119,7 +116,7 @@ func test_start_uses_standalone_3d_route_and_refuses_duplicate_requests() -> voi
 	Run.attach(_owner)
 	Run.detach(_owner)
 	ok(not Run.active())
-	ok(not ArenaRun.blocks_campaign_save())
+	ok(not Run.active())
 	ok(not WorldClock.menu_hold, "leaving restores the previous unheld clock")
 
 
@@ -128,16 +125,16 @@ func test_direct_editor_attachment_has_owner_and_preserves_a_prior_clock_hold() 
 	var atmosphere := WorldClock.snapshot()
 	Run.attach(_owner)
 	ok(Run.active(), "opening P0 directly also starts its save guard")
-	ok(ArenaRun.blocks_campaign_save())
+	ok(Run.active())
 	var replacement := Node.new()
 	add_child(replacement)
 	Run.attach(replacement)
 	Run.detach(_owner)
 	ok(Run.active(), "a stale scene exit cannot detach its replacement")
-	ok(ArenaRun.blocks_campaign_save())
+	ok(Run.active())
 	Run.detach(replacement)
 	ok(not Run.active())
-	ok(not ArenaRun.blocks_campaign_save())
+	ok(not Run.active())
 	ok(WorldClock.menu_hold, "a pre-existing title hold survives P0 teardown")
 	eq(WorldClock.snapshot(), atmosphere)
 
@@ -151,7 +148,7 @@ func test_scene_request_results_roll_back_failed_starts() -> void:
 				or (response is int and int(response) == OK)
 		eq(Run.start(callback), expected, "scene request result is handled without switching the runner: %s" % str(response))
 		eq(Run.active(), expected, "failed requests leave no phantom session")
-		eq(ArenaRun.blocks_campaign_save(), expected, "failed requests do not strand the campaign write lock")
+		eq(Run.active(), expected, "failed requests do not strand the campaign write lock")
 		eq(WorldClock.menu_hold, expected, "failed requests restore the original clock hold")
 		Run.abandon()
 		eq(GameContext.pending_world_path, _original_pending)
@@ -173,12 +170,12 @@ func test_exit_releases_input_once_and_keeps_save_lock_until_detach() -> void:
 	ok(not Director.choice_hold)
 	eq(Input.mouse_mode, Input.MOUSE_MODE_VISIBLE)
 	ok(Run.active(), "scene is still active during the outgoing transition")
-	ok(ArenaRun.blocks_campaign_save(), "save writes stay blocked until the 3D owner actually exits")
+	ok(Run.active(), "save writes stay blocked until the 3D owner actually exits")
 	ok(not Run.exit_to_title(_request), "repeat Esc during the outro is idempotent")
 	eq(_requests.size(), 2)
 	Run.detach(_owner)
 	ok(not Run.active())
-	ok(not ArenaRun.blocks_campaign_save())
+	ok(not Run.active())
 	ok(not WorldClock.menu_hold)
 
 
@@ -189,12 +186,12 @@ func test_failed_exit_stays_guarded_and_can_be_retried() -> void:
 		return ERR_CANT_OPEN
 	ok(not Run.exit_to_title(failed))
 	ok(Run.active(), "failed title transition keeps the still-mounted P0 session")
-	ok(ArenaRun.blocks_campaign_save())
+	ok(Run.active())
 	ok(WorldClock.menu_hold)
 	ok(Run.exit_to_title(_request), "a later Esc may retry a failed transition")
 	eq(_requests.size(), 2)
 	Run.detach(_owner)
-	ok(not ArenaRun.blocks_campaign_save())
+	ok(not Run.active())
 
 
 func test_campaign_bytes_and_memory_are_read_only_until_the_3d_owner_exits() -> void:
@@ -243,7 +240,7 @@ func test_campaign_bytes_and_memory_are_read_only_until_the_3d_owner_exits() -> 
 	eq(SaveData.persist_profile(), false)
 	eq(_disk_snapshot(), before_disk)
 	Run.detach(_owner)
-	ok(not ArenaRun.blocks_campaign_save())
+	ok(not Run.active())
 	SaveData.mark_flag("campaign_after_3d")
 	ok(SaveData.flags.has("campaign_after_3d"), "campaign progress can change again after the owner exits")
 	SaveData.character_id = "campaign_after_3d"

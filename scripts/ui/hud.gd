@@ -161,7 +161,6 @@ var _skill_labels: Array[Label] = []
 var _skill_chips: Array[PanelContainer] = []
 var _skill_keys: Array[Label] = []
 ## 竞技场会话里藏掉战役目标/天气/剑核/横幅，避免和记分条、小地图叠在一起。
-var _arena_chrome := false
 
 
 func _ready() -> void:
@@ -620,7 +619,6 @@ func _process(delta: float) -> void:
 		_vignette.modulate.a = lerpf(VIGNETTE_BREATH_MIN, VIGNETTE_BREATH_MAX,
 				0.5 + 0.5 * sin(TAU * _breath_time / VIGNETTE_BREATH_PERIOD))
 	_update_skill_bar()
-	_apply_arena_chrome()
 
 
 # --- 电影黑边 -----------------------------------------------------------------
@@ -1050,44 +1048,10 @@ func _checkpoint_notice() -> void:
 		GameEvents.announcement.emit("余烬巢已复位 · 生命与毒素已恢复")
 
 
-## 竞技场进行中：目标、天气、剑核、播报横幅和教学条让开；离开后恢复剑核与横幅。
-func _apply_arena_chrome() -> void:
-	var in_arena := ArenaRun.active()
-	if in_arena and not _arena_chrome and _hints != null:
-		_hints.dismiss()
-	if in_arena:
-		_objective_label.visible = false
-		_objective_strip.visible = false
-		_objective_strip.modulate.a = 0.0
-		_atmos_label.visible = false
-		_atmos_label.modulate.a = 0.0
-		_socket_strip.visible = false
-		_socket_label.visible = false
-		_socket_note.visible = false
-		_socket_note.modulate.a = 0.0
-		_banner.visible = false
-		if _death_overlay != null and _death_overlay.visible:
-			_death_overlay.visible = false
-			_death_overlay.modulate.a = 0.0
-		var plate := _root.get_node_or_null("HintPlate") as CanvasItem
-		if plate != null:
-			plate.visible = false
-	elif _arena_chrome:
-		_banner.visible = true
-		_refresh_cores()
-	_arena_chrome = in_arena
-
-
 func _on_player_died() -> void:
 	# 试炼死亡是"快速重试"：战役死亡幕（余烬熄灭 / 最近余烬巢重燃）不出现，
 	# 状态与重试提示由 TrialRun 的试炼条给（scripts/autoload/trial_run.gd）。
 	# 竞技场同理：死亡那几秒用复活倒计时，不盖战役死亡幕。
-	if ArenaRun.active():
-		if _death_overlay != null:
-			_death_overlay.visible = false
-			_death_overlay.modulate.a = 0.0
-		_sync_prompt()
-		return
 	if TrialRun.active():
 		_sync_prompt()
 		return
@@ -1421,4 +1385,3 @@ func _update_skill_bar() -> void:
 		else:
 			label.text = skill_name
 			chip.modulate.a = 0.95
-

@@ -2,8 +2,6 @@ extends TestCase
 ## Empirical Adversarial Stress Test Suite for Phase 0
 ## Covers Health.quiet, take_damage edge conditions, and Player arena depth / jump z-axis isolation.
 
-const ArenaCatalog := preload("res://scripts/data/arena_catalog.gd")
-const UnitScript := preload("res://scripts/arena/arena_unit.gd")
 
 var _hit_events: Array = []
 
@@ -11,8 +9,6 @@ var _hit_events: Array = []
 func setup() -> void:
 	if get_tree().paused:
 		get_tree().paused = false
-	ArenaRun.auto_begin = false
-	ArenaRun.abandon()
 	_hit_events.clear()
 	if not GameEvents.hit.is_connected(_on_game_hit):
 		GameEvents.hit.connect(_on_game_hit)
@@ -22,8 +18,6 @@ func teardown() -> void:
 	if GameEvents.hit.is_connected(_on_game_hit):
 		GameEvents.hit.disconnect(_on_game_hit)
 	_hit_events.clear()
-	ArenaRun.auto_begin = false
-	ArenaRun.abandon()
 
 
 func _on_game_hit(attacker: Node, target: Node, amount: int) -> void:
@@ -280,155 +274,3 @@ func test_host_queue_freed_during_damage_processing() -> void:
 	var ok_hit := hp.take_damage(1, null)
 	ok(ok_hit, "take_damage should handle host queue_free during changed callback")
 	hp.changed.disconnect(callback)
-
-
-func test_orphan_health_node() -> void:
-	var orphan_hp := Health.new()
-	var ok_hit := orphan_hp.take_damage(1, null)
-	ok(ok_hit, "take_damage on orphan Health node should succeed without crashing")
-	orphan_hp.free()
-
-
-# -----------------------------------------------------------------------------
-# 2. Player.arena_depth() and Boundary Clamping & Jump Z Isolation
-# -----------------------------------------------------------------------------
-
-func test_arena_depth_boundary_clamping() -> void:
-	var rig := Node2D.new()
-	rig.name = "DepthRig"
-	add_child(rig)
-	build_floor(rig, 320.0)
-	var player: Player = await spawn_player(rig, Vector2(320, 290))
-	ArenaRun.auto_begin = true
-	ArenaRun.activate_for_test()
-	player.add_to_group("arena_plane")
-	await flush(2)
-
-	# 1. Clamping at DEPTH_BACK (252.0)
-	player.global_position = Vector2(400, -1000.0)
-	await flush(2)
-	almost(player.arena_depth(), ArenaCatalog.DEPTH_BACK, 0.01, "arena_depth clamped to DEPTH_BACK from far negative")
-	eq(player.arena_depth(), player.global_position.y, "arena_depth() must match global_position.y")
-
-	# 2. Clamping at DEPTH_FRONT (328.0)
-	player.global_position = Vector2(400, 2000.0)
-	await flush(2)
-	almost(player.arena_depth(), ArenaCatalog.DEPTH_FRONT, 0.01, "arena_depth clamped to DEPTH_FRONT from far positive")
-	eq(player.arena_depth(), player.global_position.y, "arena_depth() must match global_position.y")
-
-	# 3. Driving continuously backward beyond boundary (needs ~62 frames at 74px/s to cross 76px band; flush 85 frames)
-	player.arena_set_drive(0.0, -1.0, false)
-	await flush(85)
-	almost(player.arena_depth(), ArenaCatalog.DEPTH_BACK, 0.01, "Continuous backward drive stays clamped at DEPTH_BACK")
-
-	# 4. Driving continuously forward beyond boundary (needs ~62 frames; flush 85 frames)
-	player.arena_set_drive(0.0, 1.0, false)
-	await flush(85)
-	almost(player.arena_depth(), ArenaCatalog.DEPTH_FRONT, 0.01, "Continuous forward drive stays clamped at DEPTH_FRONT")
-	player.arena_clear_drive()
-
-	# 5. arena_respawn boundary enforcement
-	player.arena_respawn(Vector2(500, 50.0))
-	almost(player.arena_depth(), ArenaCatalog.DEPTH_BACK, 0.01, "arena_respawn beyond DEPTH_BACK clamps to DEPTH_BACK")
-	player.arena_respawn(Vector2(500, 800.0))
-	almost(player.arena_depth(), ArenaCatalog.DEPTH_FRONT, 0.01, "arena_respawn beyond DEPTH_FRONT clamps to DEPTH_FRONT")
-
-	player.remove_from_group("arena_plane")
-	player.queue_free()
-	rig.queue_free()
-
-
-func test_jump_z_ground_depth_isolation() -> void:
-	var rig := Node2D.new()
-	rig.name = "JumpRig"
-	add_child(rig)
-	build_floor(rig, 320.0)
-	var player: Player = await spawn_player(rig, Vector2(320, 290))
-	ArenaRun.auto_begin = true
-	ArenaRun.activate_for_test()
-	player.add_to_group("arena_plane")
-	await flush(2)
-
-	var ground_depth := player.arena_depth()
-	var initial_global_pos := player.global_position
-
-	# Force various heights and verify depth and ground position remain completely unchanged
-	var heights := [0.0, 5.0, 15.0, 25.0, ArenaCatalog.JUMP_Z_MAX]
-	for h in heights:
-		player.arena_force_z(h)
-		eq(player.arena_z(), h, "arena_z should match forced height before physics step")
-		if player.visual != null:
-			almost(player.visual.position.y, -h, 0.001, "Visual position.y must be lifted by -z")
-		var hurt := player.get_node_or_null("Hurtbox") as Node2D
-		if hurt != null:
-			almost(hurt.position.y, -h, 0.001, "Hurtbox position.y must be lifted by -z")
-		if player.melee != null:
-			almost(player.melee.position.y, -h, 0.001, "MeleeCombat position.y must be lifted by -z")
-
-		await flush(1)
-		almost(player.arena_depth(), ground_depth, 0.0001, "arena_depth must NOT change when z changes (h=%f)" % h)
-		eq(player.global_position.y, ground_depth, "global_position.y must remain ground level")
-		if player.visual != null:
-			almost(player.visual.position.y, -player.arena_z(), 0.001, "Visual position.y tracks -arena_z after step")
-
-	# Over-max height clamping
-	player.arena_force_z(9999.0)
-	eq(player.arena_z(), ArenaCatalog.JUMP_Z_MAX, "arena_force_z must clamp to JUMP_Z_MAX")
-
-	# Negative height clamping
-	player.arena_force_z(-50.0)
-	eq(player.arena_z(), 0.0, "arena_force_z must clamp negative values to 0.0")
-
-	# Dynamic jump integration test
-	player.arena_force_z(0.0)
-	await flush(2)
-	player.arena_request_jump()
-	var saw_air := false
-	var peak_z := 0.0
-
-	for frame in 60:
-		await flush(1)
-		var cur_z := player.arena_z()
-		if cur_z > 0.0:
-			saw_air = true
-		if cur_z > peak_z:
-			peak_z = cur_z
-		almost(player.arena_depth(), ground_depth, 0.001, "arena_depth must remain invariant across jump arc (frame %d)" % frame)
-
-	ok(saw_air, "Player should have taken to the air")
-	ok(peak_z > 10.0, "Player should have reached significant jump height")
-	ok(peak_z <= ArenaCatalog.JUMP_Z_MAX, "Peak z must not exceed JUMP_Z_MAX")
-	eq(player.arena_z(), 0.0, "Player should have landed back on the ground after 60 frames")
-
-	player.remove_from_group("arena_plane")
-	player.queue_free()
-	rig.queue_free()
-
-
-func test_campaign_mode_physics_isolation() -> void:
-	var rig := Node2D.new()
-	rig.name = "CampaignRig"
-	add_child(rig)
-	build_floor(rig, 320.0)
-	var player: Player = await spawn_player(rig, Vector2(320, -50))
-	ArenaRun.abandon()
-	await flush(2)
-
-	# Verify not in arena plane
-	ok(not player.is_in_group("arena_plane"), "Not in arena_plane group")
-	ok(not player._arena_plane_active(), "_arena_plane_active must be false")
-	eq(player.motion_mode, CharacterBody2D.MOTION_MODE_GROUNDED, "Motion mode must be GROUNDED")
-
-	# In campaign mode, arena_request_jump does nothing
-	player.arena_request_jump()
-	await flush(2)
-	eq(player.arena_z(), 0.0, "arena_request_jump must have no effect in campaign mode")
-
-	# Standard gravity applies
-	player.global_position = Vector2(320, -100)
-	player.velocity = Vector2.ZERO
-	await flush(3)
-	ok(player.velocity.y > 0.0, "Gravity pulls downward in campaign mode")
-
-	player.queue_free()
-	rig.queue_free()

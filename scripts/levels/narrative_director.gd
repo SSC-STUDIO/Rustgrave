@@ -30,7 +30,7 @@ func _ready() -> void:
 
 
 func is_live() -> bool:
-	if TrialRunScript.suppresses_cinematics() or ArenaRun.active():
+	if TrialRunScript.suppresses_cinematics() or MobaRun.active():
 		return false
 	return test_enabled or not Director.is_test_runner()
 

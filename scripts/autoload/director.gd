@@ -337,7 +337,7 @@ func play(script: Array, skip_to_end: bool = false) -> void:
 	if TrialRun.suppresses_cinematics():
 		return
 	# 竞技场不播剧情（章节卡 / 间幕会盖住对局）。Boss 横幅不走 play()。
-	if ArenaRun.active():
+	if MobaRun.active():
 		return
 	if playing:
 		if _script_queue.size() >= PLAY_QUEUE_MAX:
@@ -368,7 +368,7 @@ func play(script: Array, skip_to_end: bool = false) -> void:
 func play_when_clear(script: Array, skip_to_end: bool = false, on_start: Callable = Callable()) -> void:
 	if TrialRun.suppresses_cinematics():
 		return
-	if ArenaRun.active():
+	if MobaRun.active():
 		return
 	if _clear_to_start():
 		if on_start.is_valid():
