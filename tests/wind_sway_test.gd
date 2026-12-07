@@ -127,7 +127,7 @@ func test_leaf_falls_with_the_wind_and_dies_on_the_ground() -> void:
 		return
 	ok(leaf.position.y <= -30.0 and leaf.position.y >= -54.0, "leaves start in the upper crown")
 	ok(absf(leaf.position.x) <= 28.0, "leaves start inside the canopy width")
-	eq(leaf.position, leaf.position.round(), "leaf sits on the pixel grid")
+	ok(is_finite(leaf.position.x) and is_finite(leaf.position.y), "leaf spawns at smooth finite coordinates")
 	var start := leaf.position
 	leaf._process(0.5)
 	ok(leaf.position.y > start.y, "leaf falls")
@@ -205,64 +205,6 @@ func test_wind_fx_stays_below_the_play_layer() -> void:
 	eq(pivot.z_index, 0, "the sway pivot never lifts decor above the play layer")
 
 
-func test_play_decor_feet_sit_on_ground() -> void:
-	eq(Level01Static.GROUND_TOP, 320.0)
-	ok(Level01Static.PLAY_DECOR.size() >= 8, "grave props are listed")
-	for item in Level01Static.PLAY_DECOR:
-		var path := String(item[0])
-		var feet: Vector2 = item[1]
-		almost(feet.y, Level01Static.GROUND_TOP, 0.01,
-				"%s feet.y is the ground top" % path.get_file())
-		ok(_on_standable_ground(feet), "%s x=%.0f sits on a standable span" % [path.get_file(), feet.x])
-
-
-func test_play_decor_stays_at_integer_scale_and_off_the_signs() -> void:
-	var spans: Array[Rect2] = []
-	for item in Level01Static.PLAY_DECOR:
-		var path := String(item[0])
-		almost(float(item[2]), 1.0, 0.001, "%s is drawn at 1x" % path.get_file())
-		var tex := load(path) as Texture2D
-		ok(tex != null, path)
-		if tex == null:
-			continue
-		var feet: Vector2 = item[1]
-		spans.append(Rect2(feet.x, feet.y - float(tex.get_height()), float(tex.get_width()), float(tex.get_height())))
-	for i in spans.size():
-		for j in range(i + 1, spans.size()):
-			var overlap: Rect2 = spans[i].intersection(spans[j])
-			ok(overlap.get_area() <= 1.0,
-					"decor %d and %d overlap by %s" % [i, j, str(overlap.size)])
-	for mark in Level01Static.WAYMARKS:
-		var feet: Vector2 = mark[0]
-		var board := Rect2(feet.x - 17.0, feet.y - 35.0, 35.0, 35.0)
-		for i in spans.size():
-			var overlap: Rect2 = spans[i].intersection(board)
-			ok(overlap.get_area() <= 1.0,
-					"%s covers %s" % [String(Level01Static.PLAY_DECOR[i][0]).get_file(), String(mark[1])])
-
-
-func test_play_decor_hard_props_do_not_sway() -> void:
-	var layer := Node2D.new()
-	add_child(layer)
-	var hard_n := 0
-	for item in Level01Static.PLAY_DECOR:
-		var path := String(item[0])
-		if Level01Env.is_foliage(path):
-			continue
-		hard_n += 1
-		almost(float(item[2]), 1.0, 0.001, "%s scale is 1" % path.get_file())
-		almost(Level01Env.sway_amplitude(path), 0.0, 0.001,
-				"%s sway amplitude is 0" % path.get_file())
-		var spr := Level01Env.plant(layer, path, item[1] as Vector2, float(item[2]))
-		if spr == null:
-			continue
-		ok(spr.get_parent() == layer, "%s stays a raw sprite" % path.get_file())
-		ok(Level01Env.find_sway(spr) == null, "%s has no WindSway" % path.get_file())
-		almost(spr.scale.x, 1.0, 0.001, "%s planted scale.x is 1" % path.get_file())
-		almost(spr.rotation, 0.0, 0.0001, "%s rotation stays 0" % path.get_file())
-	ok(hard_n >= 4, "play layer still nails stones / the statue")
-
-
 func test_silhouette_is_background_foliage() -> void:
 	ok(Level01Parallax.SIL_PATTERN.size() >= 3, "near strip still has silhouettes")
 	for item in Level01Parallax.SIL_PATTERN:
@@ -303,14 +245,3 @@ func test_near_silhouette_plants_only_foliage() -> void:
 		ok(Level01Env.find_sway(child) == null or Level01Env.is_foliage(path),
 				"hard silhouette props do not sway")
 	eq(hard, 0, "NearSilhouette planted no stone/statue")
-
-
-func _on_standable_ground(feet: Vector2) -> bool:
-	# GroundLeft 0–400, GroundRight 512–1600, east floor 1600–2240. Pit 400–512 is void.
-	if not is_equal_approx(feet.y, Level01Static.GROUND_TOP):
-		return false
-	if feet.x >= 0.0 and feet.x <= 400.0:
-		return true
-	if feet.x >= 512.0 and feet.x <= 2240.0:
-		return true
-	return false

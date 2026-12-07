@@ -39,24 +39,6 @@ func test_heart_unlocks_when_spawned_after_flag() -> void:
 	ok(heart.visible)
 
 
-func test_east_wing_skips_boss_when_flagged() -> void:
-	ok(Level01Static.should_spawn_executioner(), "fresh save still has the boss")
-	ok(not Level01Static.should_unlock_forge())
-	SaveData.mark_flag("boss_dead")
-	ok(not Level01Static.should_spawn_executioner(), "flagged run skips Executioner")
-	ok(Level01Static.should_unlock_forge(), "flagged run unlocks the heart")
-
-
-func test_east_floor_meets_the_wall() -> void:
-	var r := Level01Static.east_floor_rect()
-	almost(r.position.x, Level01Static.EAST_FLOOR_X, 0.01, "east floor starts at GroundRight end")
-	almost(r.end.x, float(Level01Static.EAST_LIMIT), 0.01, "east floor ends at WallRight")
-	ok(r.size.x > 608.0, "old 608px floor left a 32px pit before the wall")
-	almost(r.size.x, float(Level01Static.EAST_LIMIT) - Level01Static.EAST_FLOOR_X, 0.01)
-
-
-## The ending menu has to live where root-window input arrives. Inside the
-## world SubViewport it opened fine and then never took a key press.
 func test_choice_menu_opens_on_the_ui_host_not_in_the_world_viewport() -> void:
 	var presentation := Node.new()
 	presentation.name = "GamePresentation"
@@ -84,6 +66,9 @@ func test_choice_menu_opens_on_the_ui_host_not_in_the_world_viewport() -> void:
 		ok(not world.is_ancestor_of(heart._layer), "menu is outside the world viewport subtree")
 		ok(heart._layer.get_node_or_null("ChoiceRoot") != null)
 		ok(heart._layer.process_mode == Node.PROCESS_MODE_ALWAYS, "menu keeps processing while the tree is paused")
+		eq(heart._menu.item_ids(), [ForgeHeart.ID_REKINDLE, ForgeHeart.ID_SNUFF], "compatibility IDs are preserved")
+		eq((heart._menu.items()[0] as MenuItem)._text, "继 续", "first option uses a neutral label")
+		eq((heart._menu.items()[1] as MenuItem)._text, "结 束", "second option uses a neutral label")
 	ok(Director.choice_hold and get_tree().paused, "choice pauses the world")
 	# Clean up without running the ending: this test only covers input reachability.
 	if heart._layer != null:

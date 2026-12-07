@@ -10,6 +10,7 @@ const TITLE_SCENE := "res://scenes/ui/TitleScreen.tscn"
 const Plate := preload("res://scripts/ui/menu_plate.gd")
 const ArenaCatalog := preload("res://scripts/data/arena_catalog.gd")
 const MobaRunScript := preload("res://scripts/moba/moba_run.gd")
+const TrialRecords := preload("res://scripts/data/trial_records.gd")
 ## 骑士站在 x=640 的光柱下：菜单任何一行都不能越过这条中线。
 const KEYART_CENTER := 640.0
 const EXPECTED_KINDS := [MenuItem.Kind.PRIMARY, MenuItem.Kind.PRIMARY,
@@ -106,6 +107,35 @@ func test_lamp_cursor_follows_the_selected_row() -> void:
 	var far_light: float = (_items(title)[0] as MenuItem).lamp_light
 	ok(quit_light > 0.8, "离开行被照亮")
 	ok(far_light < quit_light, "光照不到的行更暗 (%.2f < %.2f)" % [far_light, quit_light])
+	title.queue_free()
+	await get_tree().process_frame
+
+
+## 吊灯光标在切到桥头机务台选项（设置 / 操作说明 / 离开锈墓）时必须横向摆到对应卡座旁，
+## 切回左侧菜单列时再横摆回原位，同时经过招牌区时登记招牌遮挡矩形。
+func test_lamp_cursor_moves_horizontally_to_service_station() -> void:
+	var title: TitleScreen = await _open_title()
+	title._skip_intro()
+	var lamp := title.find_child("LampCursor", true, false) as TitleLampCursor
+	var menu := title.get_node("Menu") as MenuList
+	ok(lamp != null and menu != null, "吊灯与菜单存在")
+	if lamp == null or menu == null:
+		title.queue_free()
+		return
+	menu.select(0, false)
+	lamp.snap()
+	var x_left := lamp.lantern_center().x
+	for idx in [4, 5, 6]:
+		menu.select(idx, false)
+		lamp.snap()
+		var x_station := lamp.lantern_center().x
+		ok(x_station > x_left + 150.0,
+				"选中机务台项 %d 时吊灯横移至机务台旁 (%.0f -> %.0f)" % [idx, x_left, x_station])
+		ok(lamp.occluder_rect.size.x > 100.0 and lamp.occluder_rect.has_point(Vector2(x_station, lamp.occluder_rect.get_center().y)),
+				"吊灯横移至机务台时链条穿过招牌后方遮挡区")
+	menu.select(0, false)
+	lamp.snap()
+	almost(lamp.lantern_center().x, x_left, 8.0, "切回主菜单列时吊灯横摆回左侧灯轨")
 	title.queue_free()
 	await get_tree().process_frame
 
@@ -360,11 +390,31 @@ func test_board_focus_spins_and_labels_follow() -> void:
 		title.queue_free()
 		return
 	board.set_focus(-1)
+	var idle_gear := board.gear_frame()
+	var idle_valve := board.valve_frame()
 	board.advance(0.5)
-	var idle_frame := board.gear_frame()
+	eq(board.gear_frame(), idle_gear, "未聚焦时齿轮静止不自转")
+	eq(board.valve_frame(), idle_valve, "未聚焦时阀轮静止不自转")
+	almost(board._manual_sway, 0.0, 0.0001, "未聚焦时操作说明手册静止不晃动")
+
 	board.set_focus(0)
 	board.advance(0.5)
-	ok(board.gear_frame() != idle_frame, "灯照过来后齿轮换到另一帧（转得更快）")
+	ok(board.gear_frame() != idle_gear, "聚焦设置时齿轮转动")
+	eq(board.valve_frame(), idle_valve, "聚焦设置时不带动阀轮")
+	almost(board._manual_sway, 0.0, 0.0001, "聚焦设置时不带动操作说明手册")
+
+	var gear_after_settings := board.gear_frame()
+	board.set_focus(1)
+	board.advance(0.35)
+	ok(absf(board._manual_sway) > 0.05, "聚焦操作说明时手册微晃")
+	eq(board.gear_frame(), gear_after_settings, "聚焦操作说明时不带动齿轮")
+	eq(board.valve_frame(), idle_valve, "聚焦操作说明时不带动阀轮")
+
+	board.set_focus(2)
+	board.advance(0.5)
+	ok(board.valve_frame() != idle_valve, "聚焦离开时阀轮转动")
+	eq(board.gear_frame(), gear_after_settings, "聚焦离开时不带动齿轮")
+	almost(board._manual_sway, 0.0, 0.0001, "离开操作说明焦点后手册回正静止")
 	title._update_station_labels()
 	for i in 3:
 		var centre := title._world_to_design(board.name_anchor(i))
@@ -416,16 +466,17 @@ func test_quit_closes_the_fuel_valve_before_the_exit() -> void:
 
 ## 退场：吊灯一盏盏熄灭，活景自己暗下去（只剩巨剑剪影），而不是被一块黑幕盖掉。
 func test_quit_puts_the_lanterns_out_one_by_one() -> void:
-	# 中期存档：第三幕，四盏吊灯亮着
+	# 以合成进度测试灯效，剧情目录为空时不依赖旧章节。
 	TitleWorld.forced_state = TitleWorld.build_state({"has_save": true,
-			"scene": GameContext.LEVELS["stage05"], "flags": PackedStringArray(), "ending": "",
+			"scene": GameContext.LEVELS["gauntlet"], "flags": PackedStringArray(), "ending": "",
 			"skin": "", "origin": "", "rank": 3})
+	TitleWorld.forced_state["lit"] = 4
 	var title: TitleScreen = await _open_title()
 	title._skip_intro()
 	title.quit_on_finish = false
 	var world := title.world()
 	var before: int = world.lit_lanterns() if world != null else 0
-	ok(before >= 3, "第三幕开着至少三盏灯 (%d)" % before)
+	eq(before, 4, "合成进度点亮四盏灯")
 	title._on_chosen(&"quit")
 	await get_tree().process_frame
 	ok(title.is_quitting(), "进入退场")
@@ -471,6 +522,14 @@ func test_dossier_shows_profile_summary_with_a_save() -> void:
 
 
 func test_dossier_has_placeholders_without_a_save() -> void:
+	var saved_trial_path := TrialRecords.path()
+	var saved_moba_path := MobaRunScript.records_file()
+	var trial_path := "user://title_trials_empty_test.cfg"
+	var moba_path := "user://title_moba_empty_test.cfg"
+	TrialRecords.use_file(trial_path)
+	TrialRecords.delete_file()
+	MobaRunScript.use_records_file(moba_path)
+	MobaRunScript.delete_records()
 	SaveData.save_path = "user://title_dossier_empty.cfg"
 	SaveData.delete_save()
 	var arena_path := "user://title_arena_records_test.cfg"
@@ -513,6 +572,10 @@ func test_dossier_has_placeholders_without_a_save() -> void:
 	if FileAccess.file_exists(arena_path):
 		DirAccess.remove_absolute(arena_path)
 	ArenaRun.use_default_file()
+	TrialRecords.delete_file()
+	TrialRecords.use_file(saved_trial_path)
+	MobaRunScript.delete_records()
+	MobaRunScript.use_records_file(saved_moba_path)
 
 
 ## 右侧是一列：上半短注（计数、章名、横着的 14 格）+ 中段档案摘要 + 底部回看，
@@ -579,10 +642,14 @@ func test_gauge_lights_the_cleared_chapters() -> void:
 	var gauge := title.find_child("JourneyGauge", true, false) as TitleGauge
 	ok(gauge != null, "旅程标尺存在")
 	if gauge != null:
-		eq(gauge.lit_count(), 4, "已通关四章 -> 四个刻度亮")
-		eq(gauge.current_index(), 4, "当前章是第五个刻度")
+		eq(gauge.lit_count(), 0, "空剧情目录不会将旧旗标计为当前章节")
+		eq(gauge.current_index(), -1, "旧场景不在当前关卡顺序中")
+		var example_done: Array[bool] = [true, true, false]
+		gauge.set_journey(example_done, 2)
+		eq(gauge.lit_count(), 2, "标尺仍能显示新目录提供的进度")
+		eq(gauge.current_index(), 2, "标尺仍能显示新目录提供的当前项")
 	var chapter := title.find_child("JourneyChapter", true, false) as Label
-	ok(chapter != null and chapter.text.contains(ChapterText.name_of("stage03")), "章节行写当前章名：%s" % (chapter.text if chapter != null else ""))
+	ok(chapter != null and chapter.text.is_empty(), "没有章节文案时章节行安全留空")
 	title.queue_free()
 	await get_tree().process_frame
 	SaveData.delete_save()
@@ -703,6 +770,7 @@ func test_blocks_do_not_overlap_and_stay_inside_at_three_window_shapes() -> void
 ## 之后每次轮换才逐字打出来。
 func test_epitaph_first_line_is_complete_after_the_intro() -> void:
 	var title: TitleScreen = await _open_title()
+	ok(ChapterText.TITLE_LINES.is_empty(), "剧情墓志列表为空")
 	eq(title.epitaph_line(), TitleScreen.EPITAPH, "第一句是 EPITAPH")
 	var label := title.get_node("Inscription/EpitaphRow/Epitaph") as Label
 	eq(label.text, TitleScreen.EPITAPH, "标签里就是这一句")
@@ -710,6 +778,7 @@ func test_epitaph_first_line_is_complete_after_the_intro() -> void:
 	# A8：跳/播完开屏 = 第一句整句可见 + 进入停留，不再从 0 打字。
 	eq(label.visible_characters, -1, "开屏落位后第一句整句可见")
 	eq(title._ep_phase, 2, "第一句进入停留阶段，不是打字中")
+	title._ep_lines = PackedStringArray([TitleScreen.EPITAPH, "测试轮换文字"])
 	# 停留够久 -> 淡出 -> 换下一句（下一句才从 0 开始逐字打）。
 	title._update_epitaph(TitleScreen.EPITAPH_HOLD + 0.01)
 	title._update_epitaph(TitleScreen.EPITAPH_FADE + 0.01)
@@ -823,12 +892,11 @@ func test_continue_row_with_an_ending_opens_the_recap_page() -> void:
 	ok(not title._started, "没有直接读档进关")
 	ok(not menu.active, "总结页开着：左下菜单不吃输入")
 	var recap = title.recap_page()
-	eq(recap.heading_text(), "结局 · 还火", "标题写结局名")
-	eq(recap.count_text(), "已过 2 / 14 章",
-			"前两章的完成旗标是 boss_dead / undercroft_done：按 DONE_FLAGS 数，冷启动（存档还没读进内存）也数得对")
+	eq(recap.heading_text(), "结局 · 旅程已终", "空结局目录使用中性标题")
+	eq(recap.count_text(), "已过 0 / 0 章", "空目录安全显示零进度")
 	ok(recap.row_ids().has(&"continue"), "总结页里仍有「继续旅程」")
-	ok(recap.row_ids().has(&"chapter_stage01") and recap.row_ids().has(&"chapter_stage02"),
-			"第一、二章能再入")
+	ok(not recap.row_ids().has(&"chapter_stage01") and not recap.row_ids().has(&"chapter_stage02"),
+			"空目录不提供不存在的章节重入入口")
 	ok(not recap.row_ids().has(&"chapter_stage03"), "没通关的章不列")
 	recap.close()
 	await get_tree().process_frame
@@ -855,7 +923,7 @@ func test_without_an_ending_continue_stays_a_load_and_the_button_opens_the_page(
 	ok(title.recap_open(), "按钮打开总结页")
 	var recap = title.recap_page()
 	eq(recap.heading_text(), "尚无结局")
-	eq(recap.count_text(), "已过 1 / 14 章")
+	eq(recap.count_text(), "已过 0 / 0 章")
 	ok(recap.row_ids().has(&"continue"), "有存档就有继续旅程")
 	recap.close()
 	await get_tree().process_frame
@@ -866,21 +934,10 @@ func test_without_an_ending_continue_stays_a_load_and_the_button_opens_the_page(
 
 ## 再入某章的落点是该章入口出生点，不再是写死的 (176, 240)。
 func test_chapter_entry_spawns_come_from_the_levels() -> void:
-	eq(TitleScreen.chapter_entry_spawn("level01"), Level01Static.DEFAULT_SPAWN,
-			"第一章：Level01Static.DEFAULT_SPAWN（表里的数值没漂移）")
-	eq(TitleScreen.chapter_entry_spawn("level02"), Level02Layout.ENTRY_SPAWN,
-			"第二章：Level02Layout.ENTRY_SPAWN")
-	var first_stage := preload("res://scripts/levels/stages/stage01_graveyard.gd").new()
-	eq(TitleScreen.chapter_entry_spawn("stage01"), first_stage.spawn_for_room(first_stage.default_room(), "west"),
-			"首节点入口对齐当前墓园首房间")
-	first_stage.free()
-	for id in GameContext.LEVEL_ORDER:
-		var spawn := TitleScreen.chapter_entry_spawn(id)
-		ok(spawn != Vector2(176, 240), "%s 的落点不再是写死的 (176,240)" % id)
-		if id != "level01":
-			eq(spawn, ChapterLayout.entry_spawn_of(id), "%s：和出口门送人过来的是同一个点" % id)
-			eq(spawn, ChapterLayout.entry_spawn_of(id), "%s：和出口门送人过来的是同一个点" % id)
-
+	for id in GameContext.LEVELS:
+		var layout := GameContext.create_stage_layout(id) as StageRoomBuilder
+		eq(TitleScreen.chapter_entry_spawn(id), layout.spawn_for_room(layout.default_room(), "west"), id)
+		layout.free()
 
 ## ID_ARENA 以前没有分支（按了没反应）：现在走 ArenaRun.start()，和试炼入口同样的待遇。
 func test_arena_entry_dispatches_to_the_arena_run() -> void:
@@ -1012,8 +1069,26 @@ func test_lamp_cursor_dimensions_and_halo() -> void:
 		var body := lamp.get_node_or_null("Lantern") as Control
 		ok(body != null, "Lantern 灯身节点存在")
 		if body != null:
-			almost(body.custom_minimum_size.x, 36.0, 0.5, "灯身宽度为 36px (3x 比例)")
-			almost(body.custom_minimum_size.y, 51.0, 0.5, "灯身高度为 51px (3x 比例)")
+			# 灯身尺寸从真实贴图的逻辑帧推导：HD 重绘后原生帧 12×17 → 17×17，
+			# 标题 UI 按 TitleLampCursor.SCALE 整数放样；不再写死像素时代的老宽度。
+			var body_tex: Texture2D = (body as TextureRect).texture
+			ok(body_tex != null, "灯身持有真实贴图")
+			if body_tex != null:
+				var frame := body_tex.get_size()
+				ok(frame.x > 0.0 and frame.y > 0.0, "灯身贴图有非零逻辑帧")
+				almost(body.custom_minimum_size.x, frame.x * TitleLampCursor.SCALE, 0.5,
+						"灯身宽度 = 原生帧 %.0fpx × %.0f 倍放样" % [frame.x, TitleLampCursor.SCALE])
+				almost(body.custom_minimum_size.y, frame.y * TitleLampCursor.SCALE, 0.5,
+						"灯身高度 = 原生帧 %.0fpx × %.0f 倍放样" % [frame.y, TitleLampCursor.SCALE])
+				# HD 重绘约束：源图集必须是逻辑帧的高密度版本（≥ 8×），不是旧 1x 像素。
+				var hd_path := DensityTextures.hd_path(TitleLantern.ART)
+				ok(hd_path != "", "吊灯有 HD 重绘制图集（%s）" % TitleLantern.ART)
+				if hd_path != "":
+					var hd_image := Image.load_from_file(ProjectSettings.globalize_path(hd_path))
+					ok(hd_image != null and not hd_image.is_empty()
+							and hd_image.get_width() >= int(frame.x) * 8
+							and hd_image.get_height() >= int(frame.y) * 8,
+							"HD 图集是原生帧的 8 倍以上密度（%s）" % 									(str(hd_image.get_size()) if hd_image != null else "<load failed>"))
 		var halo := lamp.get_node_or_null("Halo") as TextureRect
 		ok(halo != null, "Halo 光晕节点存在")
 		if halo != null:
@@ -1190,19 +1265,17 @@ func test_continue_row_note_and_hint_are_honest() -> void:
 	title.queue_free()
 	await get_tree().process_frame
 
-	# 2) 有档无结局：章节 + 进度
+	# 2) 有档无结局，剧情目录为空：使用中性提示
 	_write_recap_save("", [StoryFlow.done_flag("stage01"), StoryFlow.done_flag("stage02")])
 	title = await _open_title()
 	title._skip_intro()
 	item = _continue_row(title)
 	var look := title.look()
 	eq(String(look.get("chapter_id", "")), "stage04", "存档停在第四幕（stage04）")
-	var expected_note := "%s章 · %02d/%02d" % [ChapterText.number_of("stage04"),
-			int(look.get("cleared", 1)), ChapterText.order().size()]
-	eq(TitleScreen.continue_note(look), expected_note, "有档：行内注写章节 + 进度")
+	var expected_note := "继续上次旅程"
+	eq(TitleScreen.continue_note(look), expected_note, "空章节目录：行内注使用中性提示")
 	eq(item._note.text, expected_note, "行内注同步到菜单行")
-	eq(TitleScreen.continue_hint(look), "继续旅程 · %s · %02d/%02d" % [ChapterText.name_of("stage04"),
-			int(look.get("cleared", 1)), ChapterText.order().size()], "有档：页脚写章节 + 进度")
+	eq(TitleScreen.continue_hint(look), TitleScreen.MENU_HINTS[TitleScreen.ID_CONTINUE], "空章节目录：页脚使用通用说明")
 	ok(not item.disabled, "有档：继续可点")
 	ok((title._recap_button as Control).visible, "有档无结局：旅程列的「回看余烬」是唯一回看入口")
 	title.queue_free()
@@ -1214,7 +1287,7 @@ func test_continue_row_note_and_hint_are_honest() -> void:
 	title._skip_intro()
 	item = _continue_row(title)
 	look = title.look()
-	eq(TitleScreen.continue_note(look), "结局 · 还火", "有结局：行内注写结局名")
+	eq(TitleScreen.continue_note(look), "结局 · 旅程已终", "空结局目录：行内注使用中性名称")
 	eq(TitleScreen.continue_hint(look), TitleScreen.RECAP_HINT, "有结局：页脚是回看说明")
 	ok(item._text.contains("回 看 余 烬"), "有结局：行文案是回看余烬")
 	ok(not (title._recap_button as Control).visible, "有结局：旅程列表按钮不再重复出现")
@@ -1665,8 +1738,6 @@ func test_wide_title_raster_and_station_hit_use_the_same_content_rect() -> void:
 	press.pressed = true
 	title._input(press)
 	ok(title._settings.visible, "触屏坐标经过宽窗口留边后能打开设置")
-	eq((title.corridor_loading().get_parent() as CanvasLayer).transform.origin, title.position,
-			"过场与标题从相同的窗口偏移开始")
 	var terminal := title.world().control_room_stage() as TitleControlRoomStage
 	press.position = title.get_global_transform_with_canvas() * title._world_to_design(
 			terminal.to_global(TitleControlRoomStage.BOARD_RECT.get_center()))
@@ -1803,36 +1874,13 @@ func test_settings_and_controls_integrate_into_control_room() -> void:
 	await get_tree().process_frame
 
 
-func test_corridor_loading_and_control_room_run_direction() -> void:
+func test_control_room_run_direction() -> void:
 	var title: TitleScreen = await _open_title()
 	title._skip_intro()
 	var world := title._world
-	var overlay := title._corridor_loading as CorridorLoadingOverlay
-	ok(overlay != null, "通道奔跑过场节点存在")
-	var guide_grid := overlay.find_child("GuideGrid", true, false) as GridContainer
-	ok(guide_grid != null, "通道过场按键速查网格存在")
-	var done := {"count": 0}
-	overlay.play(&"load", 1, "", 0.95, func() -> void:
-		done["count"] = int(done["count"]) + 1
-	)
-	ok(overlay.is_playing(), "播通道载入时进入播放态")
-	eq(overlay.mode(), &"load", "载入通道模式正确")
-	eq(overlay.corridor_dir(), 1, "通道方向记录为向右(+1)")
-	var any_key_filled := false
-	for cell in guide_grid.get_children():
-		for lbl in cell.find_children("*", "Label", true, false):
-			if (lbl as Label).text.begins_with("["):
-				any_key_filled = true
-	ok(any_key_filled, "通道过场实时填入当前键位")
-	overlay.skip()
-	eq(int(done["count"]), 1, "跳过通道过场立即触发回调")
-	ok(not overlay.is_playing() and not overlay.visible, "跳过后通道过场关闭")
 
 	title._on_chosen(TitleScreen.ID_CONTROLS)
 	await get_tree().process_frame
-	if overlay.is_playing():
-		overlay.skip()
-		await get_tree().process_frame
 	ok(world.is_in_control_room(), "点击操作说明同样进入桥头控制室")
 	eq(world.control_room_mode(), &"controls", "从操作说明进入时控制室模式为 controls")
 	ok(world.control_room_stage() != null and world.control_room_stage().visible, "进入控制室时左侧实景大厅显影")
@@ -1860,9 +1908,6 @@ func test_corridor_loading_and_control_room_run_direction() -> void:
 
 	title._on_chosen(TitleScreen.ID_SETTINGS)
 	await get_tree().process_frame
-	if overlay.is_playing():
-		overlay.skip()
-		await get_tree().process_frame
 	ok(world.is_in_control_room(), "点击设置同样进入同一个桥头控制室")
 	eq(world.control_room_mode(), &"settings", "从设置进入时控制室模式为 settings")
 	if title._settings != null and title._settings.diorama() != null:

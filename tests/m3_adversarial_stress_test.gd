@@ -68,7 +68,7 @@ func test_01_full_bag_16_items_roundtrip_order_preservation() -> void:
 	eq(player.equipment.bag.size(), 16, "player bag is at full 16-item capacity")
 
 	# Save game through SaveData
-	var saved: bool = SaveData.save_game("res://scenes/levels/Level01_Static.tscn", player)
+	var saved: bool = SaveData.save_game(GameContext.WORLD_PATH, player)
 	ok(saved, "SaveData.save_game succeeded with full bag")
 
 	# 1. Authoritative verification of ConfigFile on disk
@@ -127,7 +127,7 @@ func test_02_bag_overflow_and_invalid_elements_truncated_to_max_capacity() -> vo
 	# Craft an oversized save file with 24 items, whitespace, and unknown IDs
 	var cfg := ConfigFile.new()
 	cfg.set_value("meta", "version", 1)
-	cfg.set_value("meta", "scene", "res://scenes/levels/Level01_Static.tscn")
+	cfg.set_value("meta", "scene", GameContext.WORLD_PATH)
 	cfg.set_value("player", "hp", 5)
 	cfg.set_value("equipment", "weapon", "broken_sword")
 	cfg.set_value("equipment", "armor", "broken_armor")
@@ -171,7 +171,7 @@ func test_03_missing_keys_in_equipment_section_falls_back_safely() -> void:
 	# Omit "weapon" key and "bag" key intentionally
 	var cfg := ConfigFile.new()
 	cfg.set_value("meta", "version", 1)
-	cfg.set_value("meta", "scene", "res://scenes/levels/Level01_Static.tscn")
+	cfg.set_value("meta", "scene", GameContext.WORLD_PATH)
 	cfg.set_value("player", "hp", 5)
 	cfg.set_value("equipment", "armor", "broken_armor")
 	cfg.set_value("equipment", "trinket", "broken_pendant")
@@ -211,7 +211,7 @@ func test_04_unknown_item_ids_in_equipment_and_bag() -> void:
 
 	var cfg := ConfigFile.new()
 	cfg.set_value("meta", "version", 1)
-	cfg.set_value("meta", "scene", "res://scenes/levels/Level01_Static.tscn")
+	cfg.set_value("meta", "scene", GameContext.WORLD_PATH)
 	cfg.set_value("player", "hp", 5)
 	cfg.set_value("equipment", "weapon", "non_existent_blade_999")
 	cfg.set_value("equipment", "armor", "broken_armor")
@@ -260,7 +260,7 @@ func test_05_unequipped_empty_slots_roundtrip_preservation() -> void:
 	player.equipment.bag.clear()
 	player.equipment.add_to_bag(EquipmentCatalog.iron_blade())
 
-	SaveData.save_game("res://scenes/levels/Level01_Static.tscn", player)
+	SaveData.save_game(GameContext.WORLD_PATH, player)
 
 	# Verify serialized ConfigFile has empty string for unequipped slots
 	var cfg := ConfigFile.new()
@@ -315,7 +315,7 @@ func test_06_multiple_consecutive_save_load_roundtrips_idempotent() -> void:
 
 	# Perform 10 consecutive full save/load/apply cycles
 	for cycle in range(10):
-		var saved: bool = SaveData.save_game("res://scenes/levels/Level01_Static.tscn", player)
+		var saved: bool = SaveData.save_game(GameContext.WORLD_PATH, player)
 		ok(saved, "Cycle %d: save_game succeeded" % cycle)
 
 		var loaded: bool = SaveData.load_game()

@@ -1,5 +1,5 @@
 extends TestCase
-## 1D 刽子手演出（UPGRADE_PLAN「1D Boss 演出」）：
+## 1D 守门首领演出（UPGRADE_PLAN「1D Boss 演出」）：
 ##   · 2× 整数画幅、脚点仍在地面、碰撞 / 受击盒与画幅同步；
 ##   · 背光 + 接地阴影存在且加法亮度有上限；
 ##   · 跨门宣布只发一次 boss_intro_started / boss_appeared，名号卡不锁输入；
@@ -39,11 +39,6 @@ func teardown() -> void:
 		presentation.dismiss(true)
 
 
-## 东翼给火膛按 x 坐标起名（ArenaHearth1790 之类），测试照样从常量取。
-func _hearth_name(x: float) -> String:
-	return "ArenaHearth%d" % int(x)
-
-
 func _spawn_boss(arena: Node2D) -> ExecutionerBoss:
 	var boss := BOSS_SCENE.instantiate() as ExecutionerBoss
 	boss.position = Vector2(320, 0)
@@ -65,18 +60,6 @@ func _make_host() -> Node2D:
 	host.get_node("Platforms").add_child(wall)
 	return host
 
-
-## 建一座真实东翼：返回 [host, wing, boss]。
-func _build_arena() -> Array:
-	var host := _make_host()
-	var wing := Level01EastWing.new()
-	add_child(wing)
-	var boss := wing.build(host)
-	await flush(2)
-	return [host, wing, boss]
-
-
-# --- 1. 可读性：画幅 / 脚点 / 碰撞盒 / 背光 --------------------------------------
 
 func test_boss_silhouette_is_integer_double_scale_pinned_to_the_floor() -> void:
 	eq(ExecutionerBoss.BOSS_SCALE, 2, "boss art uses an integer 2x scale (art-spec)")
@@ -192,133 +175,17 @@ func test_boss_presence_carries_a_capped_backlight_and_a_contact_shadow() -> voi
 
 # --- 2. 进场：两个事件各一次、名号卡不抢输入 -------------------------------------
 
-## StoryStage 用 `boss_name.contains("刽子手")` 判断「第一章的拱门入场自己演」。
-## 旧标题带着字间空格（"炉 约 刽 子 手"），匹配不上，于是通用 Boss 登场会叠在
-## 拱门入场前面变成两段连播。标题不带空格之后，第一章只跑 on_boss_gate 这一段。
+## StoryStage 根据中性首领名判断拱门入场由关卡单独播放，避免通用登场重复叠加。
 func test_boss_title_is_recognised_as_scripted_elsewhere() -> void:
 	var title := String(ExecutionerBoss.BOSS_TITLE)
-	ok(title.contains("刽子手"), "chapter 1's title matches StoryStage.BOSS_SCRIPTED_ELSEWHERE")
-	ok(StoryStage.BOSS_SCRIPTED_ELSEWHERE.has("刽子手"), "the tag contract is still in StoryStage")
+	ok(title.contains("守门首领"), "chapter 1's title matches StoryStage.BOSS_SCRIPTED_ELSEWHERE")
+	ok(StoryStage.BOSS_SCRIPTED_ELSEWHERE.has("守门首领"), "the tag contract is still in StoryStage")
 	# 名号卡显示不受影响：CinematicPresentation 会把 "·" 前的内容压成标题。
 	var parts := title.split("·", false, 1)
-	eq(String(parts[0]).replace(" ", ""), "炉约刽子手", "the nameplate still reads 炉约刽子手")
-	eq(String(parts[1]).strip_edges(), "铸渣残躯", "the subtitle survives the split")
+	eq(String(parts[0]).replace(" ", ""), "守门首领", "the nameplate still reads 守门首领")
+	eq(String(parts[1]).strip_edges(), "铸铁巨像", "the subtitle survives the split")
 
 
-## 守芯者站在拱门后的灯下，不在门前踱步：不靠近就不该移动位置。
-func test_boss_holds_his_post_between_the_hearths() -> void:
-	var arena := Node2D.new()
-	add_child(arena)
-	build_floor(arena)
-	var boss := BOSS_SCENE.instantiate() as ExecutionerBoss
-	boss.position = Vector2(Level01EastWing.ARENA_CENTER_X, 0)
-	arena.add_child(boss)
-	await flush(4)
-	var start := boss.global_position
-	for _i in 60:
-		await get_tree().physics_frame
-	almost(boss.global_position.x, start.x, 0.5, "the executioner does not wander off his post")
-	arena.queue_free()
-	await flush(2)
-
-
-func test_gate_entry_announces_intro_and_nameplate_exactly_once() -> void:
-	var arena := Node2D.new()
-	add_child(arena)
-	build_floor(arena)
-	var boss := await _spawn_boss(arena)
-	var intros: Array = []
-	var appeared: Array = []
-	var on_intro := func(name_: String) -> void: intros.append(name_)
-	var on_appear := func(name_: String, cur: int, _max: int) -> void: appeared.append([name_, cur])
-	GameEvents.boss_intro_started.connect(on_intro)
-	GameEvents.boss_appeared.connect(on_appear)
-	boss.announce()
-	boss.announce()
-	boss.health.take_damage(1, null)  # 伤害也会 announce，但守卫只放行一次
-	eq(intros.size(), 1, "boss_intro_started fires exactly once")
-	eq(appeared.size(), 1, "boss_appeared fires exactly once")
-	eq(intros[0], ExecutionerBoss.BOSS_TITLE)
-	ok(not Director.is_input_locked(), "the nameplate flourish never takes the knight's input")
-	await flush(2)
-	var presentation := Director.get_node_or_null("CinematicPresentation")
-	ok(presentation != null)
-	eq(presentation.active_shot, "boss", "boss_appeared raises the existing boss title tableau")
-	GameEvents.boss_intro_started.disconnect(on_intro)
-	GameEvents.boss_appeared.disconnect(on_appear)
-	presentation.dismiss(true)
-	arena.queue_free()
-	await flush(2)
-
-
-# --- 3. 竞技场灯：火膛 + 暖池、二阶段转炽、倒地熄灭 ------------------------------
-
-func test_arena_hearths_frame_the_boss_and_go_out_when_he_falls() -> void:
-	var built := await _build_arena()
-	var host: Node2D = built[0]
-	var wing: Level01EastWing = built[1]
-	var boss: ExecutionerBoss = built[2]
-	ok(boss != null, "fresh arena builds the executioner")
-	eq(wing.arena_hearth_count(), 2, "two forge hearths frame the duelling spot")
-	var layer := host.get_node_or_null("ArenaPresentation") as Node2D
-	ok(layer != null, "arena lighting lives in its own presentation layer")
-	var left := layer.get_node_or_null(_hearth_name(Level01EastWing.ARENA_HEARTH_LEFT_X)) as TorchLight if layer != null else null
-	var right := layer.get_node_or_null(_hearth_name(Level01EastWing.ARENA_HEARTH_RIGHT_X)) as TorchLight if layer != null else null
-	ok(left != null and right != null, "hearths flank the boss")
-	if left != null and right != null:
-		ok(left.position.x < boss.position.x and right.position.x > boss.position.x)
-		almost(left.position.y + Level01EastWing.HEARTH_ART_H, Level01EastWing.STAGE_Y, 0.01,
-				"hearth art stands on the stage floor")
-		ok(left.is_in_group("grounded") and left.has_meta("feet"))
-		var left_light := left.get_node_or_null("FlameGlow") as WorldLight
-		ok(left_light != null and left_light.lit, "the hearth light is lit")
-		if left_light != null:
-			eq(left_light.blend_mode, Light2D.BLEND_MODE_ADD, "arena light is additive")
-			ok(left_light.authored_radius <= 160.0, "arena light radius is capped")
-	var pool := layer.get_node_or_null("ArenaPool") as WorldLight if layer != null else null
-	ok(pool != null and pool.lit, "the nave floor carries a warm centre pool")
-	ok(wing.arena_light_energy() > 0.3, "the stage is lit before the fight")
-	# 倒地：舞台灯暗下去，残芯成为唯一的光。
-	boss.health.take_damage(99, null)
-	ok(wing.arena_lights_dimmed(), "the stage starts going dark the moment he falls")
-	Engine.time_scale = 1.0
-	await get_tree().create_timer(2.2).timeout
-	ok(wing.arena_light_energy() < 0.02, "hearth lights are off after the death beat")
-	host.queue_free()
-	await flush(2)
-
-
-func test_phase_two_turns_the_arena_hot_without_taking_input() -> void:
-	var built := await _build_arena()
-	var host: Node2D = built[0]
-	var wing: Level01EastWing = built[1]
-	var boss: ExecutionerBoss = built[2]
-	boss._set_blocking(false)
-	boss.health.take_damage(7, null)
-	ok(boss.is_enraged(), "half HP enters phase two")
-	ok(boss.presence_hot(), "the backlight turns ember-red with the phase")
-	ok(not Director.playing, "the phase beat never starts a Director script by itself")
-	ok(not Director.is_input_locked(), "the arena light shift never takes the knight's input")
-	await flush(4)
-	ok(wing.arena_lights_hot(), "the stage shifts to the hot phase")
-	var layer := host.get_node_or_null("ArenaPresentation") as Node2D
-	var left := layer.get_node_or_null(_hearth_name(Level01EastWing.ARENA_HEARTH_LEFT_X)) as TorchLight if layer != null else null
-	ok(left != null)
-	Engine.time_scale = 1.0
-	await get_tree().create_timer(0.7).timeout
-	ok(wing.arena_light_energy() > 0.7, "phase two hearths burn brighter")
-	if left != null:
-		var left_light := left.get_node_or_null("FlameGlow") as WorldLight
-		if left_light != null:
-			ok(left_light.color.r > left_light.color.b + 0.5, "hearth colour goes hot red-orange")
-	ok(Engine.time_scale == 1.0, "Juice's phase slow-motion resolves and never sticks")
-	host.queue_free()
-	await flush(2)
-
-
-# --- 4. 进场剧本 → 跳过 → 死亡 → 残芯交接 --------------------------------------
-
-## 倒地那一拍：Boss 本体立刻消失，但 2× 尸体帧动画留在世界里播完。
 func test_death_leaves_a_double_scale_corpse_animation() -> void:
 	var arena := Node2D.new()
 	add_child(arena)
@@ -343,71 +210,10 @@ func test_death_leaves_a_double_scale_corpse_animation() -> void:
 	await flush(2)
 
 
-func test_arena_entry_is_skippable_and_death_hands_the_heart_over() -> void:
-	var built := await _build_arena()
-	var host: Node2D = built[0]
-	var wing: Level01EastWing = built[1]
-	var boss: ExecutionerBoss = built[2]
-	var arena := Node2D.new()
-	add_child(arena)
-	build_floor(arena)
-	var player := await spawn_player(arena, Vector2(300, -24))
-	var cam := GameCamera.new()
-	arena.add_child(cam)
-	await flush(1)
-	var beats := Level01StoryBeats.new()
-	add_child(beats)
-	beats.bind(host, player, boss)
-	wing.boss_gate_entered.connect(beats.on_boss_gate)
-	wing.boss_slain.connect(beats.on_boss_slain)
-	# 跨进拱门 = 东翼宣布 + 玩家侧演出（和 Level01Static 的接线一致）。
-	wing._on_boss_gate(player)
-	ok(boss.is_announced(), "crossing the gate announces the boss")
-	ok(Director.playing, "the entrance beat runs")
-	ok(Director.is_input_locked(), "the entrance takes the knight's input")
-	ok(player.cutscene_locked, "the knight is locked with the Director")
-	# 铁门砸下 → 炉火涌起 → 镜头才推近竞技场。
-	await get_tree().create_timer(0.35).timeout
-	ok(cam._focused, "the camera is held by the arena shot")
-	ok(wing._arena_surge > 0.0, "the furnace lights surge with the gate slam")
-	Director.skip_step()
-	ok(not Director.playing, "one accept skips the whole entrance")
-	ok(not Director.is_input_locked(), "the input comes back")
-	ok(not cam._focused, "the camera comes back")
-	ok(not player.cutscene_locked, "the knight is released")
-	ok(SaveData.has_flag("boss_intro"), "a skipped entrance still counts as told")
-	var presentation := Director.get_node_or_null("CinematicPresentation")
-	presentation.dismiss(true)
-	# 打空他的血：死亡演出 + 舞台暗场 + 残芯解锁。
-	var heart := host.get_node("Props/ForgeHeart") as ForgeHeart
-	ok(not heart.unlocked, "the heart is locked while the boss lives")
-	boss.health.take_damage(99, null)
-	ok(wing.arena_lights_dimmed(), "the arena dims on the death beat")
-	ok(Director.playing, "the defeat beat stages the hand-off to the heart")
-	Engine.time_scale = 1.0
-	Director.skip_step()
-	ok(not Director.playing)
-	ok(not Director.is_input_locked())
-	ok(not cam._focused, "the camera is released after the defeat beat is skipped")
-	ok(SaveData.has_flag("boss_dead"), "the executioner's death persists")
-	ok(heart.unlocked, "the forge heart is interactable after the boss")
-	ok(heart.can_interact(player), "the knight can claim the heart next")
-	# 存档里的旗标就是章末交接：残芯 → level02 的路由永远由 ForgeHeart 负责，
-	# 这里只验证它已经拿到开启条件（不改 LevelExit / ForgeHeart 逻辑）。
-	ok(Level01EastWing.should_unlock_forge(), "a flagged run now lights the heart")
-	ok(not Level01EastWing.should_spawn_executioner(), "a flagged run never respawns him")
-	beats.queue_free()
-	host.queue_free()
-	cam.queue_free()
-	arena.queue_free()
-	await flush(2)
-
-
-## 演出灯 / 相变只走 signals + tween：暂停时它们不该把 Director 卡在 playing 里。
 func test_phase_tween_does_not_hold_the_tree_paused_or_a_script() -> void:
-	var built := await _build_arena()
-	var host: Node2D = built[0]
-	var boss: ExecutionerBoss = built[2]
+	var host := _make_host()
+	var boss := _spawn_boss(host)
+	await flush(2)
 	boss.health.take_damage(7, null)
 	ok(not Director.playing)
 	ok(not get_tree().paused, "presentation never pauses the tree")

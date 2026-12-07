@@ -135,48 +135,6 @@ func test_walkoff_clears_the_whole_body_before_braking() -> void:
 	driver._release()
 
 
-func test_cathedral_contiguous_bridge_descends_at_the_real_east_stair() -> void:
-	var host := _host()
-	var layout := preload("res://scripts/levels/chapters/level04_layout.gd").new()
-	add_child(layout)
-	layout.build(host)
-	for enemy in get_tree().get_nodes_in_group("enemies"):
-		enemy.queue_free()
-	for hazard in LevelSanity.hazards(host):
-		hazard.queue_free()
-	await flush(2)
-	var player := await spawn_player(host, Vector2(2168, 232))
-	var driver := DRIVER.new()
-	driver.world = host
-	add_child(driver)
-	driver._nv_goal = Vector2(3110, 320)
-	var bridge_west := Rect2(1984, 256, 144, 16)
-	var bridge_east := Rect2(2128, 256, 240, 16)
-	var dry_bed := Rect2(1888, 352, 576, 16)
-	ok(driver._nv_edge_blocked(bridge_west, true), "east join continues onto the next bridge piece")
-	ok(driver._nv_edge_blocked(bridge_east, false), "west join continues onto the previous bridge piece")
-	ok(not driver._nv_link(_segment(bridge_west), _segment(dry_bed)), "neither join invents a drop through the continuous bridge")
-	ok(not driver._nv_link(_segment(bridge_east), _segment(dry_bed)), "east descent must visit the actual intermediate stair")
-	var route := driver._nv_path(driver._nv_segments(), driver._nv_goal)
-	ok(not route.is_empty(), "actual cathedral geometry has a basic-input exit")
-	if route.is_empty(): return
-	var uses_stair := false
-	for edge in route:
-		uses_stair = uses_stair or edge.r.position == Vector2(2368, 288)
-	ok(uses_stair, "route follows BridgeB4 instead of alternating between bridge pieces")
-	for i in range(1, route.size()):
-		var crossed: bool = await driver._nv_cross(route[i - 1], route[i])
-		ok(crossed, "cathedral edge %d uses real movement; feet=%s" % [i, player.position])
-		if not crossed:
-			driver._release()
-			return
-	ok(await driver._nv_flat(3110, 320, false))
-	ok(player.is_on_floor() and player.health.current > 0)
-	ok(not player.controller.extra_jumps_unlocked)
-	ok(not player.inventory.has_ability(AbilityIds.HOOKSHOT_TETHER))
-	driver._release()
-
-
 func test_walkoff_chooses_the_other_edge_when_a_balcony_blocks_the_head() -> void:
 	var host := _host()
 	var layout := ChapterLayout.new()
@@ -255,54 +213,6 @@ func test_full_height_contiguous_riser_is_jumped_before_touching_the_face() -> v
 	ok(await driver._nv_cross(_segment(Rect2(720, 320, 80, 16)),
 			_segment(Rect2(800, 288, 48, 16))), "normal input clears a 32px riser without dashing into its wall")
 	almost(player.position.y, 288.0, 1.0)
-	ok(not player.controller.extra_jumps_unlocked)
-	driver._release()
-
-
-func test_finale_bed_riser_has_real_single_jump_headroom_under_the_return_stair() -> void:
-	var host := _host()
-	var layout := ChapterLayout.new()
-	add_child(layout)
-	var spec: Array = []
-	for step in preload("res://scripts/levels/chapters/level10_layout.gd").STEPS:
-		if step[0] == "ReturnStairMid": spec = step
-	ok(not spec.is_empty())
-	if spec.is_empty(): return
-	layout.step(host, "Bed", Vector2(1472,352),432.0)
-	layout.step(host, "AscendA", Vector2(1904,320),64.0)
-	layout.step(host, "ReturnStairMid", spec[1],spec[2])
-	var player := await spawn_player(host, Vector2(1856,328))
-	var driver := DRIVER.new()
-	driver.world = host
-	add_child(driver)
-	driver._nv_goal = Vector2(1936,320)
-	ok(await driver._nv_cross(_segment(Rect2(1472,352,432,16)),
-			_segment(Rect2(1904,320,64,16))), "authored canopy leaves room for the full jump")
-	almost(player.position.y,320.0,1.0)
-	ok(not player.controller.extra_jumps_unlocked)
-	driver._release()
-
-
-func test_finale_east_stair_has_headroom_on_the_post_boss_exit_route() -> void:
-	var host := _host()
-	var layout := ChapterLayout.new()
-	add_child(layout)
-	var spec: Array=[]
-	for step in preload("res://scripts/levels/chapters/level10_layout.gd").STEPS:
-		if step[0] == "RingStairEastMid": spec=step
-	ok(not spec.is_empty())
-	if spec.is_empty(): return
-	layout.step(host,"ArenaFloor",Vector2(2352,320),1472.0)
-	layout.step(host,"EastMid",spec[1],spec[2])
-	layout.step(host,"EastLow",Vector2(3824,288),64.0)
-	var player := await spawn_player(host,Vector2(3776,296))
-	var driver := DRIVER.new()
-	driver.world=host
-	add_child(driver)
-	driver._nv_goal=Vector2(3850,288)
-	ok(await driver._nv_cross(_segment(Rect2(2352,320,1472,16)),
-			_segment(Rect2(3824,288,64,16))),"single jump clears the authored east stair canopy")
-	almost(player.position.y,288.0,1.0)
 	ok(not player.controller.extra_jumps_unlocked)
 	driver._release()
 

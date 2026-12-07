@@ -850,3 +850,12 @@ func _play_anim(step: Dictionary) -> void:
 		(node as FrameAnimSprite).play(anim, true)
 	elif node.has_method("play"):
 		node.play(anim)
+
+
+func chapter_card(chapter_title: String, seconds: float = 2.6) -> Dictionary:
+	var parts := chapter_title.split("—", false, 1)
+	return {
+		"kind": "tableau", "id": "chapter", "seconds": seconds,
+		"title": String(parts[1]).strip_edges() if parts.size() > 1 else chapter_title,
+		"subtitle": String(parts[0]).strip_edges() if parts.size() > 1 else "锈 墓",
+	}

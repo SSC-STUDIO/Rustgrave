@@ -5,8 +5,6 @@ extends RefCounted
 const PRESENTATION_PATH := "res://scenes/ui/GamePresentation.tscn"
 ## Starting world and fallback when a save names an unknown scene.
 const WORLD_PATH := "res://scenes/levels/Gauntlet.tscn"
-const LEGACY_WORLD_PATH := "res://scenes/levels/Level01_Static.tscn"
-const LEVEL02_PATH := "res://scenes/levels/Level02_Undercroft.tscn"
 
 ## The gauntlet is the active campaign; old scenes remain addressable for existing saves.
 const LEVELS := {
@@ -29,35 +27,9 @@ const LEVELS := {
 
 const LEVEL_ORDER: Array[String] = ["gauntlet"]
 
-## Legacy linear scenes preserved so standalone smoke/combat tests continue loading cleanly.
-const LEGACY_LEVELS := {
-	"level01": LEGACY_WORLD_PATH,
-	"level02": LEVEL02_PATH,
-	"level02b": "res://scenes/levels/Level02b_SlagConduit.tscn",
-	"level03": "res://scenes/levels/Level03_RustTown.tscn",
-	"level04": "res://scenes/levels/Level04_Cathedral.tscn",
-	"level04b": "res://scenes/levels/Level04b_Crypt.tscn",
-	"level05": "res://scenes/levels/Level05_Workshop.tscn",
-	"level06": "res://scenes/levels/Level06_NightGraveyard.tscn",
-	"level07": "res://scenes/levels/Level07_BellTower.tscn",
-	"level07b": "res://scenes/levels/Level07b_BellFoundry.tscn",
-	"level08": "res://scenes/levels/Level08_SlagDepths.tscn",
-	"level09": "res://scenes/levels/Level09_Ramparts.tscn",
-	"level09b": "res://scenes/levels/Level09b_EmberwindCliffs.tscn",
-	"level10": "res://scenes/levels/Level10_ForgeCore.tscn",
-}
-
-const LEGACY_LEVEL_ORDER: Array[String] = [
-	"level01", "level02", "level02b", "level03", "level04", "level04b",
-	"level05", "level06", "level07", "level07b", "level08", "level09",
-	"level09b", "level10",
-]
-
 static func scene_for(id: String) -> String:
 	if LEVELS.has(id):
 		return String(LEVELS[id])
-	if LEGACY_LEVELS.has(id):
-		return String(LEGACY_LEVELS[id])
 	return ""
 
 
@@ -70,40 +42,6 @@ static func create_stage_layout(id: String) -> Node:
 	var layout: Node = node.call("create_layout") if node.has_method("create_layout") else null
 	node.free()
 	return layout
-
-## Maps legacy chapter ids to their corresponding v4 stage node id.
-const LEGACY_TO_STAGE := {
-	"level01": "stage01",
-	"level02": "stage02",
-	"level02b": "stage02",
-	"level03": "stage03",
-	"level04": "stage03",
-	"level04b": "stage03",
-	"level05": "stage04",
-	"level06": "stage04b",
-	"level07": "stage05",
-	"level07b": "stage05",
-	"level08": "stage06",
-	"level09": "stage06",
-	"level09b": "stage06",
-	"level10": "stage07",
-}
-
-## ChapterLayout scripts for legacy data-driven chapters (level02b+).
-const LAYOUTS := {
-	"level02b": "res://scripts/levels/chapters/level02b_layout.gd",
-	"level03": "res://scripts/levels/chapters/level03_layout.gd",
-	"level04": "res://scripts/levels/chapters/level04_layout.gd",
-	"level04b": "res://scripts/levels/chapters/level04b_layout.gd",
-	"level05": "res://scripts/levels/chapters/level05_layout.gd",
-	"level06": "res://scripts/levels/chapters/level06_layout.gd",
-	"level07": "res://scripts/levels/chapters/level07_layout.gd",
-	"level07b": "res://scripts/levels/chapters/level07b_layout.gd",
-	"level08": "res://scripts/levels/chapters/level08_layout.gd",
-	"level09": "res://scripts/levels/chapters/level09_layout.gd",
-	"level09b": "res://scripts/levels/chapters/level09b_layout.gd",
-	"level10": "res://scripts/levels/chapters/level10_layout.gd",
-}
 
 ## 竞技场等模式场景不是战役关卡（is_world_scene 保持 false，存档不收它们），
 ## 但仍要走 640×360 表现层，否则会把窗口当成世界视口。
@@ -121,9 +59,6 @@ static func next_level_id(id: String) -> String:
 			if String(c_spec.get("kind", "")) == "main":
 				return String(child_id)
 		return ""
-	var li := LEGACY_LEVEL_ORDER.find(id)
-	if li >= 0:
-		return "" if li + 1 >= LEGACY_LEVEL_ORDER.size() else LEGACY_LEVEL_ORDER[li + 1]
 	var i := LEVEL_ORDER.find(id)
 	if i < 0 or i + 1 >= LEVEL_ORDER.size():
 		return ""
@@ -161,21 +96,17 @@ static func world_scene_path(node: Node = null) -> String:
 
 
 static func is_world_scene(path: String) -> bool:
-	return LEVELS.values().has(path) or LEGACY_LEVELS.values().has(path)
+	return LEVELS.values().has(path)
 
 
 static func is_mode_scene(path: String) -> bool:
 	return MODE_SCENES.has(path)
 
 
-## Save-namespace id for a level scene path; "" for legacy Level01 and for unknown
-## scenes (unit-test hosts), which keep the legacy bare paths.
+## Save-namespace id for a registered scene path.
 static func level_id(path: String) -> String:
 	for id in LEVELS:
 		if LEVELS[id] == path:
-			return id
-	for id in LEGACY_LEVELS:
-		if LEGACY_LEVELS[id] == path and id != "level01":
 			return id
 	return ""
 

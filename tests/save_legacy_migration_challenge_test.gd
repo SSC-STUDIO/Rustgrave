@@ -310,7 +310,7 @@ func test_legacy_save_migration_roundtrip_resave() -> void:
 	SaveData.apply_player(player)
 
 	# 4. Re-save modern state (e.g. at next checkpoint or level exit)
-	var saved := SaveData.save_game("res://scenes/levels/Level01_Static.tscn", player, Vector2(150, 250))
+	var saved := SaveData.save_game(GameContext.WORLD_PATH, player, Vector2(150, 250))
 	ok(saved, "SaveData.save_game() successfully writes migrated state")
 
 	# 5. Clear all in-memory data

@@ -4,9 +4,9 @@ extends Node
 ##
 ##   & $godot --path <proj> --windowed --position -12000,-12000 \
 ##       --resolution 1280x720 --rendering-method gl_compatibility \
-##       res://scenes/tools/BossFixture.tscn -- --level=level01
-##   & $godot --path <proj> --windowed ... -- --level=level10 --boss=Nightmare
-##   & $godot --path <proj> --headless ... -- --level=level10 --smoke
+##       res://scenes/tools/BossFixture.tscn -- --level=gauntlet --room=A6
+##   & $godot --path <proj> --windowed ... -- --level=gauntlet --room=A24 --boss=Nightmare
+##   & $godot --path <proj> --headless ... -- --level=gauntlet --room=A24 --smoke
 ##
 ## 输出：user://boss_fixture/<level>_<boss>/boss_*.png + report.json
 ##   （report.json 里写的是绝对路径；--out= 可覆盖输出目录，支持 user:// / 绝对路径）。
@@ -20,22 +20,8 @@ const ERRORS := preload("res://tests/error_collector.gd")
 const BOSS_ARENA := preload("res://scripts/world/boss_arena.gd")
 const DEADLINE_MS := 180000
 
-## 每个已知关卡的取景提示：Boss 节点名、竞技场左右界、进场触发点（世界 x）。
-## 新 Boss 的关卡 agent 在这里补一行即可；缺省则按 Boss 自身 arena_left/right 推断。
-const LEVEL_HINTS := {
-	"level01": {
-		"boss": "ExecutionerBoss",
-		"arena": Vector2(3104.0, 3744.0),
-		"intro_trigger": 3112.0,
-	},
-	"level10": {
-		"boss": "Nightmare",
-		"arena": Vector2(1100.0, 2300.0),
-		"intro_trigger": 1150.0,
-	},
-}
-
-var level_id: String = "level01"
+var level_id: String = "gauntlet"
+var room_id: String = ""
 var boss_name: String = ""
 var out_dir: String = OUT_DEFAULT
 var headless: bool = false
@@ -94,14 +80,11 @@ static func empty_report(p_level: String, p_boss: String) -> Dictionary:
 
 
 ## 某个关卡的竞技场左右界（先读关卡 hints，再读 Boss 自身 arena_left/right）。
-static func arena_bounds_for(p_level: String, boss: Node2D) -> Vector2:
+static func arena_bounds_for(_p_level: String, boss: Node2D) -> Vector2:
 	if boss != null and boss.has_method("boss_arena_bounds"):
 		var bounds: Vector2 = boss.call("boss_arena_bounds")
 		if is_finite(bounds.x) and is_finite(bounds.y) and bounds.y > bounds.x:
 			return bounds
-	var hint: Dictionary = LEVEL_HINTS.get(p_level, {})
-	if hint.has("arena"):
-		return hint["arena"] as Vector2
 	if boss is Node2D:
 		var x := (boss as Node2D).global_position.x
 		return Vector2(x - 240.0, x + 240.0)
@@ -157,6 +140,8 @@ func _parse_args() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--level="):
 			level_id = arg.trim_prefix("--level=")
+		elif arg.begins_with("--room="):
+			room_id = arg.trim_prefix("--room=")
 		elif arg.begins_with("--boss="):
 			boss_name = arg.trim_prefix("--boss=")
 		elif arg.begins_with("--out="):
@@ -174,9 +159,24 @@ func _run() -> void:
 		report["error"] = "unknown level id: %s" % level_id
 		_finish()
 		return
+	var layout := GameContext.create_stage_layout(level_id) as StageRoomBuilder
+	if layout == null:
+		report["error"] = "could not load level builder: %s" % level_id
+		_finish()
+		return
+	if room_id == "":
+		room_id = "A6" if level_id == "gauntlet" else layout.boss_room()
+	var valid_room := room_id in layout.room_ids()
+	layout.free()
+	if not valid_room:
+		report["error"] = "unknown boss room: %s/%s" % [level_id, room_id]
+		_finish()
+		return
+	report["room"] = room_id
 	# 跳过开场；只看这一场 Boss。
 	SaveData.mark_flag("wake")
 	SaveData.mark_flag("opening_seen")
+	StageRoomMemory.set_pending(level_id, room_id, "west")
 	GameContext.pending_world_path = world_path
 	get_tree().change_scene_to_file(GameContext.PRESENTATION_PATH)
 	if not await _wait_world(300):
@@ -257,14 +257,8 @@ func _find_world() -> Node2D:
 
 
 func _find_boss() -> Node2D:
-	var wanted := boss_name
-	if wanted == "":
-		var hint: Dictionary = LEVEL_HINTS.get(level_id, {})
-		wanted = String(hint.get("boss", ""))
-	if wanted != "":
-		var found := _world.find_child(wanted, true, false) as Node2D
-		if found != null:
-			return found
+	if boss_name != "":
+		return _world.find_child(boss_name, true, false) as Node2D
 	# 兜底：世界里第一个带 boss_kit() 的敌人（Boss 脚本都用它接框架）。
 	for node in _world.find_children("*", "", true, false):
 		if node is Node2D and node.has_method("boss_kit"):
@@ -289,9 +283,6 @@ func _stage_intro(row: Dictionary) -> void:
 	await _clear_director()
 	# 把骑士摆到门口 / 触发点：能走真实的 boss_intro_started 就走。
 	var trigger_x := _boss.global_position.x - 120.0
-	var hint: Dictionary = LEVEL_HINTS.get(level_id, {})
-	if level_id == "level01" and hint.has("intro_trigger"):
-		trigger_x = float(hint["intro_trigger"])
 	await _place_player(Vector2(trigger_x, _boss.global_position.y - 20.0), true)
 	var announced := await _wait_until(func() -> bool: return _boss_announced(), 240)
 	var path := "trigger"

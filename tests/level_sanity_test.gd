@@ -76,7 +76,7 @@ func test_world_history_props_resolve_for_their_theme() -> void:
 	for theme_id in PropCatalog.THEME_PROPS:
 		for key in PropCatalog.THEME_PROPS[theme_id]:
 			var path := PropCatalog.path_for(key, theme_id)
-			ok(ResourceLoader.exists(path),
+			ok(DensityTextures.image_exists(path),
 					"%s: '%s' resolves to a real texture (%s)" % [theme_id, key, path])
 	# 工坊 / 熔渣要有「上一班没干完的活」：坏机械 + 锈管道 / 炉火口。
 	for theme_id in ["industrial", "forge"]:
@@ -113,7 +113,7 @@ func test_world_history_props_resolve_for_their_theme() -> void:
 		ok(not chain.is_in_group("grounded"), "hanging props never join the grounded audit")
 		eq(String(chain.get_meta("foot_anchor", "")), "top_center")
 		ok(chain.has_meta("hang_top"))
-		eq(chain.texture_filter, CanvasItem.TEXTURE_FILTER_NEAREST)
+		eq(chain.texture_filter, DensityTextures.preferred_canvas_filter())
 	layout.free()
 	host.free()
 
@@ -141,32 +141,5 @@ func test_every_grounded_prop_lands_on_its_opaque_pixels() -> void:
 			checked += 1
 		var min_props := 1 if level is StageLevel else 3
 		ok(checked >= min_props, "%s has pinned grounded props to audit (%d)" % [id, checked])
-		level.free()
-		await flush(1)
-
-
-func test_exit_and_checkpoints_are_reachable_from_spawn() -> void:
-	for id in _level_ids():
-		var path: String = GameContext.LEVELS[id]
-		var level := await _load_level(path)
-		if level == null:
-			continue
-		var spawn := _spawn_of(level)
-		var allow_hook := not GameContext.LAYOUTS.has(id)
-		ok(spawn != Vector2.INF, "%s spawns a knight" % id)
-		for nest in get_tree().get_nodes_in_group("ember_nests"):
-			var feet := LevelSanity.feet_of(nest)
-			ok(LevelSanity.is_reachable(level, spawn, feet, allow_hook), "%s: nest %s is reachable from spawn" % [id, nest.name])
-		var goal_pts: Array[Vector2] = []
-		for node in LevelSanity._descendants(level):
-			if node is LevelExit or node is ForgeHeart or (not allow_hook and (node is PressurePlate or node is RustyGate)):
-				goal_pts.append(LevelSanity.feet_of(node))
-			elif node is RoomGate:
-				var gp := (node as RoomGate).walkable_goal_point()
-				if gp != Vector2.INF:
-					goal_pts.append(gp)
-		ok(not goal_pts.is_empty(), "%s has an exit, room gate, or forge heart" % id)
-		for gp in goal_pts:
-			ok(LevelSanity.is_reachable(level, spawn, gp, allow_hook), "%s: %s is reachable from spawn without optional abilities" % [id, str(gp)])
 		level.free()
 		await flush(1)

@@ -130,7 +130,7 @@ static func move_prompt() -> String:
 ## 没有第二段醒来，序章之后一次跳过结束整条。带 tag 的步骤由 _on_step 挂上镜头 / 动画 / 坟的回应。
 static func steps() -> Array:
 	var knight: Variant = _knight if _knight != null else KNIGHT_FALLBACK
-	var card := ChapterLevel.chapter_card(CHAPTER, CARD_SECONDS)
+	var card := Director.chapter_card(CHAPTER, CARD_SECONDS)
 	card["tag"] = "card"
 	return [
 		{"kind": "lock"},

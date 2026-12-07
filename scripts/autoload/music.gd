@@ -199,8 +199,6 @@ func _init() -> void:
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_headless = DisplayServer.get_name() == "headless"
-	for id in GameContext.LEGACY_LEVELS:
-		_path_level[GameContext.LEGACY_LEVELS[id]] = id
 	for id in GameContext.LEVELS:
 		_path_level[GameContext.LEVELS[id]] = id
 	GameEvents.chapter_started.connect(_on_chapter_started)

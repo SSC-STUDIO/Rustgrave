@@ -47,9 +47,9 @@ func teardown() -> void:
 ## ---------------------------------------------------------------- helpers --
 
 func _texture(path: String) -> Texture2D:
-	if not ResourceLoader.exists(path):
+	if not DensityTextures.image_exists(path):
 		return null
-	return load(path) as Texture2D
+	return DensityTextures.load_texture(path)
 
 
 ## 「贴纸方块」：不透明像素几乎填满画布，而且四个角都不透明。骨渣/告示板原图就是这样。
@@ -76,30 +76,6 @@ func _is_sticker(tex: Texture2D) -> bool:
 	return true
 
 
-func _build_layout(level_id: String) -> Dictionary:
-	var host := Node2D.new()
-	host.name = level_id.capitalize()
-	host.scene_file_path = String(GameContext.LEGACY_LEVELS[level_id])
-	host.add_to_group("game_world")
-	add_child(host)
-	var script := load(String(GameContext.LAYOUTS[level_id])) as GDScript
-	if script == null:
-		return {}
-	var layout := script.new() as ChapterLayout
-	add_child(layout)
-	layout.build(host)
-	return {"host": host, "layout": layout}
-
-
-func _decor_sprites(root: Node) -> Array:
-	var out := []
-	for child in LevelSanity._descendants(root):
-		if child is Sprite2D and child.has_meta("prop_key"):
-			out.append(child)
-	return out
-
-
-## A. 贴图透明底：每个主题白名单键（以及 DECOR 里没有白名单的键）都不是贴纸方块。
 func test_catalog_props_are_transparent_set_dressing() -> void:
 	var checked := 0
 	var flagged: Array[String] = []
@@ -136,95 +112,6 @@ func test_catalog_props_are_transparent_set_dressing() -> void:
 	ok(checked >= 60, "the audit actually covered the catalog (%d textures)" % checked)
 
 
-## B/C. 每章实际种下的装饰：键名合法、贴图解析正确、脚点/挂点不在原点、整数缩放。
-func test_planted_props_are_allowed_grounded_and_integer_scaled() -> void:
-	var planted := 0
-	for level_id in GameContext.LAYOUTS:
-		var built := _build_layout(String(level_id))
-		if built.is_empty():
-			ok(false, "%s builds" % level_id)
-			continue
-		var host: Node2D = built["host"]
-		var layout: ChapterLayout = built["layout"]
-		var theme_id: String = layout.theme()
-		var decor := host.get_node_or_null("Decor")
-		ok(decor != null, "%s has a Decor layer" % level_id)
-		if decor == null:
-			continue
-		var sprites := _decor_sprites(decor)
-		ok(not sprites.is_empty(), "%s plants at least one catalog prop" % level_id)
-		for spr in sprites:
-			var key := String(spr.get_meta("prop_key"))
-			planted += 1
-			ok(PropCatalog.allowed(theme_id, key),
-					"%s: '%s' is allowed by theme '%s'" % [level_id, key, theme_id])
-			var path := PropCatalog.path_for(key, theme_id)
-			ok(spr.texture != null, "%s: '%s' has a texture" % [level_id, key])
-			if spr.texture != null:
-				# 允许键名解析成族变体（贴纸感就是这样清掉的）。
-				ok(DensityTextures.source_path(spr.texture) == path,
-						"%s: '%s' draws its theme variant (%s)" % [level_id, key, DensityTextures.source_path(spr.texture).get_file()])
-			if spr.is_in_group("grounded"):
-				ok(spr.has_meta("feet"), "%s: '%s' records its feet" % [level_id, key])
-				if spr.has_meta("feet"):
-					var feet: Vector2 = spr.get_meta("feet")
-					ok(feet != Vector2.ZERO, "%s: '%s' is not planted at the world origin" % [level_id, key])
-					eq(feet, feet.round(), "%s: '%s' feet are integer pixels" % [level_id, key])
-			elif spr.has_meta("hang_top"):
-				var top: Vector2 = spr.get_meta("hang_top")
-				ok(top != Vector2.ZERO, "%s: '%s' does not hang from the origin" % [level_id, key])
-			# 整数像素缩放：硬装饰 1x；植被用 tools/normalize_art.py 的 1x 裁切。
-			var scale: Vector2 = spr.scale
-			ok(is_equal_approx(scale.x, 1.0) and is_equal_approx(scale.y, 1.0),
-					"%s: '%s' is drawn at 1x (no fractional scale)" % [level_id, key])
-		layout.free()
-		host.free()
-	ok(planted >= 80, "the layout audit covered the chapters (%d planted props)" % planted)
-
-
-## D. 接地装饰的「贴地」检查：摆在地面上的贴图，最后几行像素必须有真实不透明像素，
-## 不能是「画布还有几行、但内容已经空了」的透明/稀疏底边——那种图钉在脚点上会读成
-## 悬空（用户反馈的“完全悬空”一类：炉膛/骷髅炉口曾带着 tileset 底板与稀疏暗边，
-## 脚点踩在台面上、可见部分却离地 5–17px）。墙板类（window/gargoyle/…/column）是
-## z=-3 的背景浮雕，底边被 RuinPlate 削出残破轮廓，允许稀疏底边。
-const WALL_PLATE_KEYS := ["window", "gargoyle", "altar", "skull_column", "column",
-		"brick_house", "ruin_tower"]
-const SPARSE_ROWS_MAX := 1
-const SPARSE_ALPHA := 0.5
-
-
-func test_grounded_set_dressing_reaches_the_ground() -> void:
-	var checked := 0
-	var flagged: Array[String] = []
-	for level_id in GameContext.LAYOUTS:
-		var built := _build_layout(String(level_id))
-		if built.is_empty():
-			continue
-		var host: Node2D = built["host"]
-		var layout: ChapterLayout = built["layout"]
-		var theme_id: String = layout.theme()
-		var decor := host.get_node_or_null("Decor")
-		if decor != null:
-			for spr in _decor_sprites(decor):
-				if not spr.is_in_group("grounded"):
-					continue
-				var key := String(spr.get_meta("prop_key"))
-				if WALL_PLATE_KEYS.has(key) or FULL_BLEED.has(key):
-					continue
-				if spr.texture == null:
-					continue
-				checked += 1
-				var sparse := _sparse_bottom_rows(spr.texture, 3)
-				if sparse > SPARSE_ROWS_MAX:
-					flagged.append("%s/%s → %s (%d sparse bottom rows)" % [
-							level_id, key, DensityTextures.source_path(spr.texture).get_file(), sparse])
-		layout.free()
-		host.free()
-	ok(flagged.is_empty(), "grounded props visibly touch the ground: %s" % ", ".join(flagged))
-	ok(checked >= 40, "the grounding audit covered the chapters (%d props)" % checked)
-
-
-## 底部 `rows` 行里有几行「不透明像素 < 2」（= 内容已经空了的透明/稀疏底边）。
 func _sparse_bottom_rows(tex: Texture2D, rows: int) -> int:
 	var img := DensityTextures.logical_image(tex)
 	if img == null:
@@ -246,48 +133,6 @@ func _sparse_bottom_rows(tex: Texture2D, rows: int) -> int:
 
 
 
-## E. 室内远景：merge contract — the interior wall/truss/machinery kit
-## (assets/env/backdrop/wall_*, truss_*, machinery_*) stays on disk but is not wired: the
-## user approved the phase-3 backdrops for every chapter. Each indoor chapter still builds
-## a non-empty backdrop behind the play canvas with its phase-3 haze glow.
-func test_indoor_backdrops_cover_the_camera_top_band() -> void:
-	var seen := {}
-	for level_id in GameContext.LAYOUTS:
-		var built := _build_layout(String(level_id))
-		if built.is_empty():
-			continue
-		var host: Node2D = built["host"]
-		var layout: ChapterLayout = built["layout"]
-		var theme_id: String = layout.theme()
-		if not layout.indoors():
-			layout.free()
-			host.free()
-			continue
-		seen[theme_id] = true
-		var backdrop := host.get_node_or_null("ParallaxBackdrop") as CanvasLayer
-		ok(backdrop != null, "%s builds a backdrop" % level_id)
-		var plates := 0
-		if backdrop != null:
-			ok(backdrop.layer < 0, "%s backdrop sits behind the play canvas" % level_id)
-			for child in backdrop.get_children():
-				if child is Parallax2D:
-					plates += 1
-		ok(plates >= 1, "%s (%s) has backdrop plates" % [level_id, theme_id])
-		layout.free()
-		host.free()
-	for required in ["industrial", "forge", "forge_core"]:
-		ok(seen.has(required), "indoor theme '%s' was audited" % required)
-	ok(seen.size() >= 3, "at least the three interiors were audited (%d)" % seen.size())
-
-
-## F. 地形贴图不得当装饰。
-## `SolidPlatform` 的切块（`*_slab_*.png` / `*_fill*.png` / `float_*`）是"平顶 + 断裂
-## 底边"的地台素材：单独种在墓地行里就是一块读不懂的方块（用户原话：「为什么总是有
-## 意义不明的方块摆在这里」）。需要塌落的石/锈结构时，用 `rubble_*`、`broken_machine`、
-## `girder_*` 这类有轮廓的道具，或让 `gen_theme_tiles.py` 把铺石板切碎成碎片变体。
-const TERRAIN_ART_MARKERS := ["_slab_", "float_", "_fill", "tile_"]
-
-
 func _is_terrain_art(path: String) -> bool:
 	if path == "":
 		return false
@@ -301,38 +146,6 @@ func _is_terrain_art(path: String) -> bool:
 	return false
 
 
-func test_decor_never_uses_terrain_slab_tiles() -> void:
-	# 1) 第一章手工装饰表（此前 iron_slab_a.png 就混在这里）。
-	for item in Level01Static.PLAY_DECOR:
-		var path := String(item[0])
-		var tex := _texture(path)
-		ok(tex != null, "PLAY_DECOR entry resolves (%s)" % path.get_file())
-		ok(not _is_terrain_art(path),
-				"PLAY_DECOR must not plant terrain slab art: %s" % path.get_file())
-	# 2) 每章 layout 实际种下的每件装饰。
-	var checked := 0
-	for level_id in GameContext.LAYOUTS:
-		var built := _build_layout(String(level_id))
-		if built.is_empty():
-			continue
-		var host: Node2D = built["host"]
-		var decor := host.get_node_or_null("Decor")
-		if decor != null:
-			for spr in _decor_sprites(decor):
-				if spr.texture == null:
-					continue
-				var path: String = DensityTextures.source_path(spr.texture)
-				checked += 1
-				ok(not _is_terrain_art(path),
-						"%s: '%s' draws a prop, not terrain (%s)" % [
-								level_id, String(spr.get_meta("prop_key")), path.get_file()])
-		built["layout"].free()
-		host.free()
-	ok(checked >= 80, "the terrain-art audit covered the chapters (%d props)" % checked)
-
-
-## G. 剩下的「整块石板」类装饰（catalog 键 `slab`）必须是切碎后的碎片变体：
-## 不透明占比明显低于原铺石板（0.821），而且不再是「平顶贴图」。
 func test_slab_decor_variants_are_fractured() -> void:
 	var checked := 0
 	for theme_id in PropCatalog.THEME_PROPS:

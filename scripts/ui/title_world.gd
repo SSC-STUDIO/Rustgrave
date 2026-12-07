@@ -384,16 +384,7 @@ func _ready() -> void:
 static func build_state(peek: Dictionary) -> Dictionary:
 	var order := GameContext.LEVEL_ORDER
 	var scene := String(peek.get("scene", ""))
-	var chapter_id := ""
-	for id in GameContext.LEVELS:
-		if String(GameContext.LEVELS[id]) == scene:
-			chapter_id = String(id)
-			break
-	if chapter_id == "":
-		for leg_id in GameContext.LEGACY_LEVELS:
-			if String(GameContext.LEGACY_LEVELS[leg_id]) == scene:
-				chapter_id = String(GameContext.LEGACY_TO_STAGE.get(leg_id, ""))
-				break
+	var chapter_id := GameContext.level_id(scene)
 	var chapter_index := order.find(chapter_id)
 	var flags: PackedStringArray = peek.get("flags", PackedStringArray())
 	var ending := String(peek.get("ending", ""))

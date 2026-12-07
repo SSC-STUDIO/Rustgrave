@@ -1176,3 +1176,13 @@ func _clamp_weather(w: int) -> int:
 	if w < 0 or w > Weather.CLEAR:
 		return Weather.HAZE
 	return w
+
+
+func apply_ambient(ambient: Dictionary) -> void:
+	if ambient.is_empty():
+		return
+	if ambient.has("time"):
+		set_time(float(ambient["time"]))
+	if ambient.has("weather"):
+		set_weather(weather_from_id(String(ambient["weather"])), true)
+	set_weather_hold(float(ambient.get("hold", 240.0)))

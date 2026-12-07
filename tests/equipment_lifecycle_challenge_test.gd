@@ -54,7 +54,7 @@ func test_checkpoint_respawn_retains_equipment_and_bag_without_reset_or_duplicat
 	ok(player.equipment.get_equipped(EquipmentInventory.SLOT_TRINKET) == null, "trinket slot is empty")
 
 	# 2. Checkpoint save (simulating lighting an Ember Nest)
-	var saved: bool = SaveData.save_game("res://scenes/levels/Level01_Static.tscn", player, Vector2(120, 240))
+	var saved: bool = SaveData.save_game(GameContext.WORLD_PATH, player, Vector2(120, 240))
 	ok(saved, "checkpoint save succeeded")
 
 	# 3. Kill player
@@ -118,7 +118,7 @@ func test_repeated_death_respawns_zero_item_duplication_or_drift() -> void:
 	player.equipment.equipment_changed.emit()
 	player.equipment.bag_changed.emit()
 
-	SaveData.save_game("res://scenes/levels/Level01_Static.tscn", player, Vector2(100, 100))
+	SaveData.save_game(GameContext.WORLD_PATH, player, Vector2(100, 100))
 	player.queue_free()
 	await flush(2)
 
@@ -162,7 +162,7 @@ func test_fully_unequipped_player_death_respawn_not_overwritten_by_starter_gear(
 	eq(player.equipment.bag.size(), 1, "1 item in bag")
 
 	# Save checkpoint
-	SaveData.save_game("res://scenes/levels/Level01_Static.tscn", player, Vector2(200, 200))
+	SaveData.save_game(GameContext.WORLD_PATH, player, Vector2(200, 200))
 	player.queue_free()
 	await flush(2)
 
@@ -202,7 +202,7 @@ func test_max_bag_capacity_full_retention_on_death_respawn() -> void:
 		player.equipment.bag.append(item)
 	eq(player.equipment.bag.size(), 16, "bag filled to exact capacity 16")
 
-	SaveData.save_game("res://scenes/levels/Level01_Static.tscn", player, Vector2(300, 300))
+	SaveData.save_game(GameContext.WORLD_PATH, player, Vector2(300, 300))
 	player.queue_free()
 	await flush(2)
 
@@ -242,7 +242,7 @@ func test_cross_level_scene_transition_persists_and_restores_equipment_seamlessl
 	player_a.equipment.bag_changed.emit()
 
 	# Cross-level travel to Level 2
-	var destination: String = "res://scenes/levels/Level02_Undercroft.tscn"
+	var destination: String = GameContext.LEVELS["stage02"]
 	var arrival_spawn: Vector2 = Vector2(480, 220)
 	LevelExit.travel(destination, arrival_spawn, player_a)
 
@@ -306,7 +306,7 @@ func test_multi_level_consecutive_travel_with_equipment_mutations() -> void:
 	# Stage 1: Level 1 (Starter set)
 	var p1: Player = await spawn_player(arena)
 	p1.initialize_starter_equipment(true)
-	LevelExit.travel("res://scenes/levels/Level02_Undercroft.tscn", Vector2(100, 100), p1)
+	LevelExit.travel(GameContext.LEVELS["stage02"], Vector2(100, 100), p1)
 	p1.queue_free()
 	await flush(2)
 
@@ -323,7 +323,7 @@ func test_multi_level_consecutive_travel_with_equipment_mutations() -> void:
 	eq(p2.equipment.bag[0].id, &"broken_sword")
 
 	# Travel from Level 2 to Level 3
-	LevelExit.travel("res://scenes/levels/Level03_Catacombs.tscn", Vector2(200, 200), p2)
+	LevelExit.travel(GameContext.LEVELS["stage03"], Vector2(200, 200), p2)
 	p2.queue_free()
 	await flush(2)
 
@@ -343,7 +343,7 @@ func test_multi_level_consecutive_travel_with_equipment_mutations() -> void:
 	eq(p3.equipment.bag.size(), 2, "Level 3: bag now has 2 items")
 
 	# Save in Level 3
-	SaveData.save_game("res://scenes/levels/Level03_Catacombs.tscn", p3)
+	SaveData.save_game(GameContext.LEVELS["stage03"], p3)
 	p3.queue_free()
 	await flush(2)
 
@@ -376,7 +376,7 @@ func test_death_after_level_transition_reloads_level_arrival_state() -> void:
 
 	# 2. Travel to Level 2
 	var spawn_l2 := Vector2(500, 150)
-	LevelExit.travel("res://scenes/levels/Level02_Undercroft.tscn", spawn_l2, p1)
+	LevelExit.travel(GameContext.LEVELS["stage02"], spawn_l2, p1)
 	p1.queue_free()
 	await flush(2)
 

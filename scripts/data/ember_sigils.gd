@@ -139,14 +139,7 @@ func _current_level_id() -> String:
 	var tree := get_tree()
 	if tree == null or tree.current_scene == null:
 		return ""
-	var path := String(tree.current_scene.scene_file_path)
-	for id in GameContext.LEVELS:
-		if String(GameContext.LEVELS[id]) == path:
-			return String(id)
-	for id in GameContext.LEGACY_LEVELS:
-		if String(GameContext.LEGACY_LEVELS[id]) == path:
-			return String(id)
-	return ""
+	return GameContext.level_id_of(scene_tree.get_first_node_in_group("player"))
 
 
 ## 关卡 id → 短章名（墓志 / 档案 / 印记环悬停共用）。认不出给空串，由调用方兜底。

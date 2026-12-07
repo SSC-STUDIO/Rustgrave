@@ -118,7 +118,7 @@ func test_save_roundtrip_time_and_weather() -> void:
 	var player := await spawn_player(arena)
 	WorldClock.set_time(0.73)
 	WorldClock.set_weather(WorldClock.Weather.FOG, true)
-	ok(SaveData.save_game("res://scenes/levels/Level01_Static.tscn", player))
+	ok(SaveData.save_game(GameContext.WORLD_PATH, player))
 	WorldClock.reset()
 	almost(WorldClock.time_of_day, WorldClock.DEFAULT_TIME, 0.0001)
 	eq(WorldClock.weather, WorldClock.Weather.HAZE)
@@ -237,8 +237,9 @@ func test_rust_rain_exposes_outdoors_only() -> void:
 	WorldClock.set_weather(WorldClock.Weather.RUST_RAIN, true)
 	WorldClock.set_zone(WorldClock.Zone.OUTDOORS)
 	ok(WorldClock.is_rust_raining())
+	var expected_expose := WorldClock.RUST_RAIN_EXPOSE * (1.0 - player.stats.get_toxin_resistance())
 	ok(WorldClock.apply_rust_rain_expose(player), "outdoor rust rain soaks")
-	almost(player.toxin.toxin, WorldClock.RUST_RAIN_EXPOSE, 0.05)
+	almost(player.toxin.toxin, expected_expose, 0.05)
 	ok(player.toxin.toxin < 36.0, "weaker than a toxin-pool second")
 	player.toxin.toxin = 0.0
 	WorldClock.set_zone(WorldClock.Zone.INDOORS)
@@ -449,7 +450,7 @@ func test_save_roundtrip_zone_and_heading() -> void:
 	WorldClock.set_zone(WorldClock.Zone.INDOORS)
 	WorldClock.wind_heading = 1.0
 	WorldClock._heading_target = 1.0
-	ok(SaveData.save_game("res://scenes/levels/Level01_Static.tscn", player))
+	ok(SaveData.save_game(GameContext.WORLD_PATH, player))
 	WorldClock.reset()
 	eq(WorldClock.zone, WorldClock.Zone.OUTDOORS)
 	ok(SaveData.load_game())

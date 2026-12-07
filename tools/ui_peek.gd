@@ -259,7 +259,7 @@ func _world() -> void:
 		Director.abort()
 		Director.set_letterbox(false, true)
 
-		Director.play([ChapterLevel.chapter_card("锈墓・肆 — 圣殿中庭")])
+		Director.play([Director.chapter_card("锈墓・肆 — 圣殿中庭")])
 		await get_tree().create_timer(1.3).timeout
 		await _shot("chapter_card")
 		Director.abort()

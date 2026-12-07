@@ -35,7 +35,7 @@ func test_core_pickup_writes_pouch_and_consumed_together() -> void:
 	add_child(arena)
 	build_floor(arena)
 	var player := await spawn_player(arena)
-	ok(SaveData.save_game("res://scenes/levels/Level01_Static.tscn", player), "nest save")
+	ok(SaveData.save_game(GameContext.WORLD_PATH, player), "nest save")
 	var pick := _pickup(arena, "TetherCoreTest", AbilityCatalog.tether_core())
 	await flush(1)
 	pick.interact(player)
@@ -51,7 +51,7 @@ func test_hint_story_flush_carries_the_pouch() -> void:
 	add_child(arena)
 	build_floor(arena)
 	var player := await spawn_player(arena)
-	ok(SaveData.save_game("res://scenes/levels/Level01_Static.tscn", player))
+	ok(SaveData.save_game(GameContext.WORLD_PATH, player))
 	# Old bug: consumed was flushed by a tutorial-hint write while the pouch was not.
 	player.inventory.add_to_pouch(AbilityCatalog.tether_core())
 	SaveData.mark_consumed("Enemies/TetherDrop_Spitter")
@@ -65,7 +65,7 @@ func test_old_save_with_lost_core_releases_the_pickup() -> void:
 	add_child(arena)
 	build_floor(arena)
 	var player := await spawn_player(arena)
-	ok(SaveData.save_game("res://scenes/levels/Level01_Static.tscn", player))
+	ok(SaveData.save_game(GameContext.WORLD_PATH, player))
 	SaveData.mark_consumed("Pickups/LostCore")
 	SaveData.mark_consumed("Pickups/OwnedCore")
 	var not_player := Node.new()
@@ -91,11 +91,6 @@ func test_old_save_with_lost_core_releases_the_pickup() -> void:
 func test_no_save_means_no_progress_write() -> void:
 	ok(not SaveData.persist_progress(), "before the first nest nothing is written")
 	ok(not SaveData.has_save())
-
-
-func test_level01_has_no_duplicate_kiln_pickups() -> void:
-	var text := FileAccess.get_file_as_string("res://scenes/levels/Level01_Static.tscn")
-	ok(text != "" and not text.contains("Kiln_"), "the scrap pile is the only chapter-1 kiln core")
 
 
 func test_flash_layer_is_bound_to_the_game_picture() -> void:

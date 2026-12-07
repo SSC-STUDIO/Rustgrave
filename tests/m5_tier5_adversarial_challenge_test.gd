@@ -55,6 +55,16 @@ func teardown() -> void:
 		get_tree().paused = false
 
 
+func _spawn_bare_player(parent: Node2D) -> Player:
+	var player := preload("res://scenes/player/Player.tscn").instantiate() as Player
+	player.auto_equip_starter = false
+	player.position = Vector2(320, -24)
+	parent.add_child(player)
+	player.velocity.y = 10.0
+	await flush(24)
+	return player
+
+
 # ===========================================================================
 # 1. Cross-Feature Integration: Ember Vanguard
 # ===========================================================================
@@ -99,7 +109,7 @@ func test_cross_feature_integration_ember_vanguard() -> void:
 	panel.queue_free()
 
 	# 4. Level Transition to Level02
-	var level2_path := "res://scenes/levels/Level02_Undercroft.tscn"
+	var level2_path := GameContext.LEVELS["stage02"]
 	var lvl_saved := SaveData.save_game(level2_path, player, Vector2(120, 240))
 	ok(lvl_saved, "Level transition save succeeded")
 
@@ -213,7 +223,7 @@ func test_cross_feature_integration_scrap_scavenger() -> void:
 
 	# Save state at checkpoint
 	SaveData.register_lit_nest("Props/EmberNest_02")
-	SaveData.save_game("res://scenes/levels/Level01_Static.tscn", player, Vector2(100, 100))
+	SaveData.save_game(GameContext.WORLD_PATH, player, Vector2(100, 100))
 
 	# 5. Roundtrip wipe and respawn
 	SaveData.data = {}
@@ -298,7 +308,7 @@ func test_cross_feature_integration_rust_automaton() -> void:
 
 	# Save state at checkpoint
 	SaveData.register_lit_nest("Props/EmberNest_03")
-	SaveData.save_game("res://scenes/levels/Level01_Static.tscn", player, Vector2(100, 100))
+	SaveData.save_game(GameContext.WORLD_PATH, player, Vector2(100, 100))
 
 	# 5. Roundtrip wipe and respawn
 	SaveData.data = {}
@@ -400,7 +410,11 @@ func test_boundary_damage_floor_at_one() -> void:
 	var arena := Node2D.new()
 	add_child(arena)
 	build_floor(arena)
-	var player: Player = await spawn_player(arena)
+	var player: Player = await _spawn_bare_player(arena)
+	ok(player.equipment.is_completely_unequipped(), "Defense fixture starts without equipment")
+	var had_assist: bool = Settings._extra.has(&"assist_incoming")
+	var previous_assist: Variant = Settings.value(&"assist_incoming", 1.0)
+	Settings.set_value(&"assist_incoming", 1.0, false)
 
 	# Give player extreme defense (+100 defense)
 	player.stats.base_defense = 100
@@ -428,12 +442,19 @@ func test_boundary_damage_floor_at_one() -> void:
 	ok(not dealt_zero, "0 incoming damage is rejected (returns false)")
 	eq(player.health.current, 3, "Health unchanged on 0 damage")
 
-	# Attacker deals 105 damage: (105 - 100 = 5)
+	# Attacker deals 105 damage: (105 - 100 = 5). Give enough health that
+	# clamping at zero cannot hide an incorrect damage amount.
 	player.health._hit_iframe = 0.0
+	player.health.max_hp = 10
+	player.health.current = 10
 	var dealt_higher := player.health.take_damage(105, null)
 	ok(dealt_higher, "Damage exceeding defense penetrates")
-	eq(player.health.current, 0, "Player health dropped by 5 to 0")
+	eq(player.health.current, 5, "Player health dropped by exactly 5")
 
+	if had_assist:
+		Settings.set_value(&"assist_incoming", previous_assist, false)
+	else:
+		Settings._extra.erase(&"assist_incoming")
 	arena.queue_free()
 
 
@@ -479,8 +500,9 @@ func test_boundary_unassigned_bare_player_defaults() -> void:
 	var arena := Node2D.new()
 	add_child(arena)
 	build_floor(arena)
-	var bare_player: Player = await spawn_player(arena)
+	var bare_player: Player = await _spawn_bare_player(arena)
 
+	ok(bare_player.equipment.is_completely_unequipped(), "Bare player has no equipped or bag items")
 	eq(bare_player.origin, &"", "Bare player origin is empty StringName")
 	eq(bare_player.health.max_hp, 5, "Bare player health max_hp is 5")
 	eq(bare_player.health.current, 5, "Bare player health current is 5")

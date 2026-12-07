@@ -66,7 +66,7 @@ func test_abort_clears_both_canvases_and_does_not_mark_opening_seen() -> void:
 	SaveData.flags.erase(opening.FLAG)
 	Director.play([{"kind": "tableau", "id": "chapter", "title": "腐液回廊"}, {"kind": "wait", "seconds": 2.0}])
 	await flush(2)
-	presentation.show_shot("boss", "炉约刽子手", "守 芯 者")
+	presentation.show_shot("boss", "守门首领", "守 芯 者")
 	ok(presentation.back.visible)
 	Director.abort()
 	ok(not presentation.front.visible)
@@ -78,7 +78,7 @@ func test_abort_clears_both_canvases_and_does_not_mark_opening_seen() -> void:
 
 func test_queued_cutscene_replaces_the_opening_without_leaking_a_tableau() -> void:
 	Director.play([{"kind": "lock"}, {"kind": "tableau", "id": "chapter", "title": "腐液回廊"}, {"kind": "wait", "seconds": 5.0}], true)
-	Director.play([{"kind": "lock"}, {"kind": "tableau", "id": "boss", "title": "炉约刽子手"}, {"kind": "wait", "seconds": 5.0}], true)
+	Director.play([{"kind": "lock"}, {"kind": "tableau", "id": "boss", "title": "守门首领"}, {"kind": "wait", "seconds": 5.0}], true)
 	Director.skip_step()
 	ok(Director.playing, "next script is still playing")
 	ok(Director.is_input_locked(), "no input gap between scripts")
@@ -97,7 +97,7 @@ func test_timed_chapter_card_holds_input_then_yields_to_story() -> void:
 		if step.get("kind", "") == "caption":
 			lines.append(String(step.get("text", "")))
 	Director.step_started.connect(on_step)
-	var card := ChapterLevel.chapter_card("锈墓・贰 — 沉钟地窟")
+	var card := Director.chapter_card("锈墓・贰 — 沉钟地窟")
 	Director.play([{"kind": "lock"}, card, {"kind": "caption", "text": "钟在数人。", "hold": 0.1}, {"kind": "unlock"}])
 	eq(presentation.front.heading, "沉钟地窟")
 	eq(presentation.front.subheading, "锈墓・贰")
@@ -111,20 +111,20 @@ func test_timed_chapter_card_holds_input_then_yields_to_story() -> void:
 
 
 func test_boss_flourish_never_locks_live_combat_and_abort_clears_it() -> void:
-	GameEvents.boss_appeared.emit("锈 墓 梦 魇 · 无 主 之 马", 16, 16)
+	GameEvents.boss_appeared.emit("战马首领", 16, 16)
 	eq(presentation.active_shot, "boss")
-	eq(presentation.front.heading, "锈墓梦魇")
+	eq(presentation.front.heading, "战马首领")
 	ok(not Director.is_input_locked(), "boss title cannot steal combat controls")
 	ok(not Director.playing, "boss title does not enqueue a story")
 	Director.abort()
 	ok(not presentation.front.visible, "abort also cleans standalone boss titles")
-	GameEvents.boss_appeared.emit("炉约刽子手 · 铸渣残躯", 13, 13)
+	GameEvents.boss_appeared.emit("守门首领 · 铸铁巨像", 13, 13)
 	GameEvents.boss_defeated.emit()
 	eq(presentation.active_shot, "", "defeat immediately dismisses the name card")
 
 
 func test_boss_title_times_out_without_a_director_sequence() -> void:
-	GameEvents.boss_appeared.emit("锈墓梦魇", 16, 16)
+	GameEvents.boss_appeared.emit("战马首领", 16, 16)
 	var hidden := await wait_until(func() -> bool: return not presentation.front.visible, 250)
 	ok(hidden, "standalone title expires and dissolves without needing finished")
 	ok(not presentation.back.visible)
@@ -134,18 +134,18 @@ func test_boss_title_times_out_without_a_director_sequence() -> void:
 ## The phase ticks on the boss name card follow boss_phase_changed without a new
 ## Director sequence: the words stay the same, only the marker under the title climbs.
 func test_boss_phase_ticks_follow_the_signal() -> void:
-	GameEvents.boss_appeared.emit("炉约刽子手 · 铸渣残躯", 13, 13)
+	GameEvents.boss_appeared.emit("守门首领 · 铸铁巨像", 13, 13)
 	eq(presentation.active_shot, "boss")
 	eq(presentation.front.phase_marks, 1, "a fresh encounter starts at phase one")
-	GameEvents.boss_phase_changed.emit("炉约刽子手 · 铸渣残躯", 2)
+	GameEvents.boss_phase_changed.emit("守门首领 · 铸铁巨像", 2)
 	eq(presentation.front.phase_marks, 2, "the tick climbs on phase two")
 	eq(presentation.back.phase_marks, 2, "the back canvas mirrors it")
-	GameEvents.boss_phase_changed.emit("炉约刽子手 · 铸渣残躯", 3)
+	GameEvents.boss_phase_changed.emit("守门首领 · 铸铁巨像", 3)
 	eq(presentation.front.phase_marks, 3, "and keeps climbing")
 	# A phase signal with no live boss card is ignored, not stored.
 	GameEvents.boss_defeated.emit()
 	eq(presentation.active_shot, "", "defeat dismisses the card")
-	GameEvents.boss_phase_changed.emit("炉约刽子手 · 铸渣残躯", 2)
+	GameEvents.boss_phase_changed.emit("守门首领 · 铸铁巨像", 2)
 	eq(presentation.front.phase_marks, 3, "no card means the tick is not moved")
 	Director.abort()
 
@@ -154,14 +154,14 @@ func test_boss_phase_ticks_follow_the_signal() -> void:
 ## that. When the signal arrives after the card has gone, the card must come back with
 ## the new tick — the phase cinematic depends on the player seeing that mark climb.
 func test_boss_phase_re_raises_the_nameplate_after_it_timed_out() -> void:
-	GameEvents.boss_appeared.emit("炉约刽子手 · 铸渣残躯", 13, 13)
+	GameEvents.boss_appeared.emit("守门首领 · 铸铁巨像", 13, 13)
 	eq(presentation.active_shot, "boss")
 	var gone := await wait_until(func() -> bool: return not presentation.front.visible, 220)
 	ok(gone, "the standalone nameplate expires on its own")
 	eq(presentation.active_shot, "", "no shot is active after the timeout")
-	GameEvents.boss_phase_changed.emit("炉约刽子手 · 铸渣残躯", 2)
+	GameEvents.boss_phase_changed.emit("守门首领 · 铸铁巨像", 2)
 	eq(presentation.active_shot, "boss", "phase two re-raises the same name")
-	eq(presentation.front.heading, "炉约刽子手", "the name is preserved")
+	eq(presentation.front.heading, "守门首领", "the name is preserved")
 	eq(presentation.front.phase_marks, 2, "with the new phase tick")
 	ok(presentation.front.visible, "and it is visible during the phase beat")
 	ok(not Director.is_input_locked(), "the reminder card never locks combat")
@@ -186,7 +186,7 @@ func test_ability_card_names_the_new_verb_without_locking_combat() -> void:
 
 	# The stage's insert script uses the same shot id, so a live ability insert shows it.
 	var card := {}
-	for step in StoryStage.core_steps(null, "窑匠：把火留在刃上。", "热锻"):
+	for step in StoryStage.core_steps(null, "引导者：测试字幕。", "热锻"):
 		if step.get("id", "") == "ability":
 			card = step
 	eq(String(card.get("title", "")), "热锻", "core_steps carries the ability name")
@@ -199,9 +199,9 @@ func test_nonopening_skip_copy_and_caption_first_frame() -> void:
 	eq(presentation.skip_button.text, "点此跳过" if TouchInput.wants_overlay() else "Enter · 跳过")
 	var caption := Caption.new()
 	add_child(caption)
-	caption.enqueue("炉心仍在跳。")
+	caption.enqueue("测试字幕。")
 	ok(caption._panel.visible)
-	eq(caption._label.text, "炉", "caption panel and first glyph appear together")
+	eq(caption._label.text, "测", "caption panel and first glyph appear together")
 	caption.clear()
 	ok(not caption._panel.visible)
 	caption.queue_free()

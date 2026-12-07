@@ -223,7 +223,7 @@ func test_save_load_roundtrip_preserves_origin_and_mutated_loadout() -> void:
 	eq(player.stats.get_attack_bonus(), 3, "Scrap Scavenger (1) + Iron Blade (2) = 3 Attack")
 
 	# Save game
-	var saved := SaveData.save_game("res://scenes/levels/Level01_Static.tscn", player, Vector2(250, 320))
+	var saved := SaveData.save_game(GameContext.WORLD_PATH, player, Vector2(250, 320))
 	ok(saved, "save_game succeeded")
 
 	# Completely wipe in-memory state to simulate clean game restart
@@ -267,7 +267,7 @@ func test_checkpoint_respawn_retains_origin_and_restores_full_health() -> void:
 
 	# Register lit nest checkpoint and save
 	SaveData.register_lit_nest("Props/EmberNest_01")
-	var saved := SaveData.save_game("res://scenes/levels/Level01_Static.tscn", player, Vector2(150, 320))
+	var saved := SaveData.save_game(GameContext.WORLD_PATH, player, Vector2(150, 320))
 	ok(saved, "Checkpoint saved")
 
 	# Player takes fatal damage
@@ -308,7 +308,7 @@ func test_cross_level_scene_transition_retains_origin() -> void:
 	SaveData.apply_player(player_lvl1)
 
 	# Simulate LevelExit transition to Level 2
-	var level2_path := "res://scenes/levels/Level02_Undercroft.tscn"
+	var level2_path: String = GameContext.scene_for("stage02")
 	var arrival_spawn := Vector2(80, 200)
 	var saved := SaveData.save_game(level2_path, player_lvl1, arrival_spawn)
 	ok(saved, "Level transition save succeeded")
@@ -441,7 +441,7 @@ func test_full_bag_16_items_combined_with_origin_persistence() -> void:
 	eq(player.equipment.bag.size(), 16, "Player bag is at full 16 capacity")
 
 	# Save game
-	ok(SaveData.save_game("res://scenes/levels/Level01_Static.tscn", player), "Save game succeeded")
+	ok(SaveData.save_game(GameContext.WORLD_PATH, player), "Save game succeeded")
 
 	player.queue_free()
 	await flush(2)

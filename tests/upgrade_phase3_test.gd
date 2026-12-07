@@ -2,7 +2,7 @@ extends TestCase
 ## Phase-3 regressions: chapter-1 grade brightened with clear value separation (phase-2
 ## feedback: too dark / muddy), lit platform tops, light pools around fires, horizon glow.
 
-const LEVEL := "res://scenes/levels/Level01_Static.tscn"
+const LEVEL := GameContext.WORLD_PATH
 
 
 func _lum(c: Color) -> float:
@@ -179,33 +179,6 @@ func test_chapter_backdrop_gets_glow_lips_and_pools() -> void:
 	ok(host.get_node("ParallaxBackdrop").get_node_or_null("HorizonGlow") != null, "slag glow planted")
 	ok(ledge.get_node_or_null("TopLight") != null, "ledge lip lit")
 	host.queue_free()
-
-
-func test_slag_pool_uses_a_warm_ramp_and_maps_its_visible_sprites() -> void:
-	# The rebuilt cathedral teaches bell waves and has no coolant pool. Keep
-	# the original shader/color contract on an authored slag pool that exists.
-	var L8 := load("res://scripts/levels/chapters/level08_layout.gd")
-	var ramp: Array = L8.SLAG_RAMP
-	eq(ramp.size(), 5)
-	for c in ramp:
-		var col := c as Color
-		ok(col.r > col.g and col.g > col.b, "orange coolant, not acid green: %s" % col)
-	var pool := ToxinPool.new()
-	add_child(pool)
-	await flush(1)
-	pool.set_sludge_ramp(ramp)
-	var graded := 0
-	for child in pool.get_children():
-		if child is Sprite2D and (child as Sprite2D).material is ShaderMaterial:
-			graded += 1
-	ok(graded > 0, "sludge sprites are ramp-mapped")
-	pool.queue_free()
-
-
-func test_level06_has_a_checkpoint_past_the_mausoleum() -> void:
-	var L6 := load("res://scripts/levels/chapters/level06_layout.gd")
-	ok(L6.NEST_CRYPT_X > L6.DOOR_POS.x and L6.NEST_CRYPT_X < L6.NEST_GROVE_X, "between the door and the grove")
-	ok(L6.NEST_CRYPT_X - L6.NEST_START_X < 1400.0 and L6.NEST_GROVE_X - L6.NEST_CRYPT_X < 1400.0, "no 1944 px run any more")
 
 
 func test_touch_sessions_name_pad_buttons_not_keys() -> void:

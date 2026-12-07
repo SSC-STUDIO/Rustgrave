@@ -97,32 +97,18 @@ func test_recycles_motes_that_leave_the_view() -> void:
 
 
 func test_chapter_layouts_declare_valid_flavours() -> void:
-	for id in ["level04", "level05", "level07", "level08", "level10"]:
-		var layout := (load(GameContext.LAYOUTS[id]) as GDScript).new() as ChapterLayout
-		ok(ThemeMotes.has_flavor(layout.motes()), "%s names a real flavour (%s)" % [id, layout.motes()])
+	for id in GameContext.LEVELS:
+		var layout := GameContext.create_stage_layout(id) as StageRoomBuilder
+		ok(layout.motes() == "" or ThemeMotes.FLAVORS.has(layout.motes()), id)
 		layout.free()
-
-
-func test_outdoor_chapters_set_their_signature_sky() -> void:
-	for id in ["level03", "level06", "level09"]:
-		var layout := (load(GameContext.LAYOUTS[id]) as GDScript).new() as ChapterLayout
-		var amb := layout.ambient()
-		ok(amb.has("time") and amb.has("weather"), "%s sets a time and weather" % id)
-		ok(["haze", "rain", "fog", "ember_wind", "rust_rain", "clear"].has(String(amb["weather"])),
-				"%s weather id is real (%s)" % [id, amb["weather"]])
-		layout.free()
-	var night := (load(GameContext.LAYOUTS["level06"]) as GDScript).new() as ChapterLayout
-	eq(WorldClock.phase_at(float(night.ambient()["time"])), WorldClock.Phase.NIGHT, "墓园夜雨 opens at night")
-	eq(night.ambient()["weather"], "rain")
-	night.free()
 
 
 func test_apply_ambient_moves_the_clock_once() -> void:
 	WorldClock.reset()
-	ChapterLevel.apply_ambient({"time": 0.82, "weather": "rain", "hold": 500.0})
+	WorldClock.apply_ambient({"time": 0.82, "weather": "rain", "hold": 500.0})
 	eq(WorldClock.phase, WorldClock.Phase.NIGHT)
 	eq(WorldClock.weather, WorldClock.Weather.RAIN)
-	ChapterLevel.apply_ambient({})
+	WorldClock.apply_ambient({})
 	eq(WorldClock.weather, WorldClock.Weather.RAIN, "an empty ambient leaves the clock alone")
 	WorldClock.reset()
 

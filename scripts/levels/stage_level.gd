@@ -69,7 +69,7 @@ func _ready() -> void:
 
 	_build_room_contents(current_room_id)
 	if not layout.indoors() and not SaveData.has_flag("%s_wake" % stage_id):
-		ChapterLevel.apply_ambient(layout.ambient())
+		WorldClock.apply_ambient(layout.ambient())
 
 	_spawn_actors(restored, current_room_id, current_spawn_tag)
 	_remember_room_arrival()

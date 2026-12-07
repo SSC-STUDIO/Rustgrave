@@ -1,13 +1,13 @@
 class_name ForgeHeart
 extends Interactable
-## 锻炉炉座（第一章的终点）：熄火写入 ending 并播结局分镜后回标题；续火不写结局，
-## 只是把火种续上、带它往下走。ID 保持 rekindle / snuff（存档、音乐和测试都认这两个）。
+## 锻炉炉座提供继续或结束的选择。
+## ID 保持 rekindle / snuff（存档、音乐和测试都认这两个）。
 
 const TITLE_PATH := "res://scenes/ui/TitleScreen.tscn"
 const ID_REKINDLE := &"rekindle"
 const ID_SNUFF := &"snuff"
 const CHOICE_TITLE := "炉 座 前"
-const CHOICE_HINT := "续火：带它下去。熄火：名字没路走，你也散成铁。"
+const CHOICE_HINT := "选择继续前进或结束旅程。"
 
 var unlocked: bool = false
 var _choosing := false
@@ -18,7 +18,7 @@ var _glow: WorldLight
 
 func _ready() -> void:
 	super._ready()
-	prompt = "E 把火种放上炉座"
+	prompt = "E 把光源放上炉座"
 	ensure_sprite("res://assets/env/bg_altar_cut.png", Vector2(36, 40), Vector2(-10, -8), Palette.EMBER)
 	_ensure_light()
 	if SaveData.has_flag("boss_dead"):
@@ -70,7 +70,7 @@ func _ensure_light() -> void:
 func interact(actor: Node) -> void:
 	if _choosing or not actor is Player or not can_interact(actor):
 		return
-	# 回火试炼：炉心结局不属于试炼流程（会写战役结局/旗标），试炼里不触发。
+	# 回火试炼：中央区域结局不属于试炼流程（会写战役结局/旗标），试炼里不触发。
 	if TrialRun.active():
 		TrialRun.reach_goal()
 		return
@@ -84,7 +84,7 @@ func _open_choice() -> void:
 	_layer = CanvasLayer.new()
 	_layer.layer = 25
 	_layer.process_mode = Node.PROCESS_MODE_ALWAYS
-	# 菜单必须住在根视口的 UI 宿主（和 HUD / 暂停菜单一层）。挂在炉心自己底下就是
+	# 菜单必须住在根视口的 UI 宿主（和 HUD / 暂停菜单一层）。挂在中央区域自己底下就是
 	# 挂进 640×360 的世界子视口，而 GamePresentation 在 choice_hold + 暂停时不再向
 	# 子视口转发输入——结局菜单会打开却永远按不动。
 	GameContext.ui_host(self).add_child(_layer)
@@ -107,9 +107,9 @@ func _open_choice() -> void:
 	_menu = MenuList.new()
 	_menu.add_theme_constant_override("separation", 12)
 	column.add_child(_menu)
-	# 续火是默认项（燕尾板），熄火是不可逆的第三层（只剩四只角标）。
-	_menu.compact(_menu.add_item(ID_REKINDLE, "续 火", false, MenuItem.Kind.SECONDARY))
-	_menu.compact(_menu.add_item(ID_SNUFF, "熄 火", false, MenuItem.Kind.GHOST))
+	# 默认项与结束项沿用原有样式及兼容 ID。
+	_menu.compact(_menu.add_item(ID_REKINDLE, "继 续", false, MenuItem.Kind.SECONDARY))
+	_menu.compact(_menu.add_item(ID_SNUFF, "结 束", false, MenuItem.Kind.GHOST))
 	_menu.chosen.connect(_on_chosen)
 	get_tree().paused = true
 
@@ -135,7 +135,7 @@ func _on_chosen(id: StringName) -> void:
 	await Director.finished
 	if kind == "snuff":
 		# 结局分镜 / 滚动字幕的「看过」旗标是播完才点上的，上面那次存档里还没有；补写一次，
-		# 故事页才回放得出这个结局（续火那条路由 LevelExit.travel 自己会存）。
+		# 故事页才回放得出这个结局（继续前进的路由由 LevelExit.travel 自己存档）。
 		SaveData.persist_story(player if is_instance_valid(player) else null)
 	if kind == "rekindle":
 		SaveData.mark_node_cleared("stage01")
@@ -144,16 +144,17 @@ func _on_chosen(id: StringName) -> void:
 		if world != null and world.has_method("request_room_transition"):
 			world.call("request_room_transition", "S1", "west", "stage02")
 			return
+		var target := GameContext.scene_for("stage02")
 		if player is Player:
-			LevelExit.travel(GameContext.LEVEL02_PATH, Level02Undercroft.ENTRY_SPAWN, player as Player)
+			LevelExit.travel(target, ChapterLayout.entry_spawn_of("stage02"), player as Player)
 		else:
-			Director.fade_to(GameContext.LEVEL02_PATH)
+			Director.fade_to(target)
 		return
 	Director.fade_to(TITLE_PATH)
 
 
 ## 选完后的 Director 步骤（纯构造，测试直接读）。
-## 续火 = 一句两行字幕，不是结局；熄火 = 结局分镜 + 滚动字幕。
+## 继续前进使用可选字幕；结束分支使用结局分镜与滚动字幕接口。
 static func choice_steps(kind: String) -> Array:
 	if kind == "rekindle":
 		var steps: Array = [

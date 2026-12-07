@@ -60,7 +60,7 @@ func _ready() -> void:
 	# 2) 章节卡：第十四章的卡（14 章重编后的「拾肆」）。
 	Director.play([
 		{"kind": "lock"},
-		ChapterLevel.chapter_card(ChapterText.title_of("level03")),
+		Director.chapter_card(ChapterText.title_of("level03")),
 		{"kind": "unlock"},
 	])
 	await get_tree().create_timer(1.4).timeout

@@ -61,19 +61,6 @@ const SkinCatalogScript := preload("res://scripts/data/skin_catalog.gd")
 ## 「回看余烬」总结页（ember_recap.gd，没有 class_name）。
 const RecapScript := preload("res://scripts/ui/ember_recap.gd")
 const TRIAL_MENU := "res://scenes/ui/TrialMenu.tscn"
-## 再入某章的落点：数据驱动章节（level02b 起）读各自 layout 的 entry_spawn()，
-## 走 ChapterLayout.entry_spawn_of（出口门送人过去用的也是它）；用 load() 取而不是类名，
-## 标题不因这条依赖在类缓存没刷新时黑屏。
-const CHAPTER_LAYOUT_PATH := "res://scripts/levels/chapter_layout.gd"
-## 前两章是手写关卡，没有 layout.entry_spawn()：这张表是它们的入口出生点，
-## 数值来自 Level01Static.DEFAULT_SPAWN（第一章起点）与 Level02Layout.ENTRY_SPAWN
-## （从第一章掉进地窟的落点）；tests/title_screen_test.gd 会逐项对照源常量，防止漂移。
-const ENTRY_SPAWN_OVERRIDES := {
-	"level01": Vector2(96.0, 320.0),
-	"level02": Vector2(96.0, 40.0),
-}
-const ENTRY_SPAWN_FALLBACK := Vector2(96.0, 300.0)
-
 ## 「回看余烬」条：与 TitleChip 同一套深底、锈边、左侧色条与阶梯切角。
 ## 常态暗锈；焦点 / 悬停时边与色条烧成余烬色，右侧箭头旁亮一粒火星。
 class RecapStrip:
@@ -2729,14 +2716,7 @@ func _recap_trial() -> void:
 
 ## 再入某章的落点：该章的入口出生点（出口门把人送进这一章时用的同一个点）。
 static func chapter_entry_spawn(id: String) -> Vector2:
-	if ENTRY_SPAWN_OVERRIDES.has(id):
-		return ENTRY_SPAWN_OVERRIDES[id]
-	if ResourceLoader.exists(CHAPTER_LAYOUT_PATH):
-		var script := load(CHAPTER_LAYOUT_PATH) as GDScript
-		if script != null:
-			var spawn: Vector2 = script.call(&"entry_spawn_of", id)
-			return spawn
-	return ENTRY_SPAWN_FALLBACK
+	return ChapterLayout.entry_spawn_of(id)
 
 
 func _reenter_chapter(id: String) -> void:

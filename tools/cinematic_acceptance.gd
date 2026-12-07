@@ -73,7 +73,7 @@ func _ready() -> void:
 	# Chapter and boss cards over the live cemetery. No drawn furnace slide.
 	Director.play([
 		{"kind": "lock"},
-		ChapterLevel.chapter_card("锈墓・贰 — 沉钟地窟"),
+		Director.chapter_card("锈墓・贰 — 沉钟地窟"),
 		{"kind": "unlock"},
 	])
 	await Director.finished
@@ -89,7 +89,7 @@ func _ready() -> void:
 	await get_tree().process_frame
 	Director.play([
 		{"kind": "lock"},
-		ChapterLevel.chapter_card("锈墓・壹 — 腐液回廊"),
+		Director.chapter_card("锈墓・壹 — 腐液回廊"),
 		{"kind": "unlock"},
 	])
 	await Director.finished

@@ -81,22 +81,6 @@ func test_lit_nest_night_is_stronger_than_day() -> void:
 	ok(halo != null and halo.visible, "lit nest shows an additive halo")
 
 
-func test_forge_shelter_has_warm_pool() -> void:
-	var host := Node2D.new()
-	add_child(host)
-	var shelter := Level01EastWing.place_forge_shelter(host)
-	ok(shelter != null)
-	var pool := shelter.get_node_or_null("WarmPool") as WorldLight
-	ok(pool != null, "shelter carries an indoor WorldLight")
-	if pool == null:
-		return
-	eq(pool.follow, &"indoor")
-	ok(pool.lit)
-	await flush(1)
-	ok(pool.enabled)
-	almost(pool.energy, WorldClock.indoor_fill_energy(), 0.02)
-
-
 func test_heart_light_follows_lock() -> void:
 	var heart := ForgeHeart.new()
 	add_child(heart)

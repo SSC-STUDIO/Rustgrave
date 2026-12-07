@@ -29,9 +29,11 @@ class RefusingTitle extends "res://scripts/ui/title_screen.gd":
 		return false
 
 var _old_path := ""
+var _old_lines: Array[String] = []
 
 func setup() -> void:
 	_old_path = SaveData.save_path
+	_old_lines = Opening.LINES.duplicate()
 	SaveData.save_path = TEST_SAVE
 	SaveData.delete_save()
 	Director.abort()
@@ -48,6 +50,7 @@ func teardown() -> void:
 	Director.hide_hint()
 	Director.choice_hold = false
 	Opening.reset()
+	Opening.LINES = _old_lines
 	StoryStage.forget()
 	SaveData.delete_save()
 	SaveData.save_path = _old_path
@@ -80,7 +83,7 @@ func _legacy_cfg() -> ConfigFile:
 	return cfg
 
 func test_all_identities_start_at_authored_spawn_and_keep_loadout() -> void:
-	eq(SaveScript.NEW_GAME_SPAWN, Level01Static.DEFAULT_SPAWN,
+	eq(SaveScript.NEW_GAME_SPAWN, SaveData.NEW_GAME_SPAWN,
 			"initializer agrees with the authored level foot point")
 	var recording := RecordingSave.new()
 	recording.save_path = TEST_SAVE
@@ -97,7 +100,7 @@ func test_all_identities_start_at_authored_spawn_and_keep_loadout() -> void:
 				"the first write already contains the selected appearance")
 		var cfg := _cfg()
 		eq(Vector2(cfg.get_value("player", "pos_x"), cfg.get_value("player", "pos_y")),
-				Level01Static.DEFAULT_SPAWN, "fresh save never starts at world zero")
+				SaveData.NEW_GAME_SPAWN, "fresh save never starts at world zero")
 		ok(bool(cfg.get_value("story", "opening_pending", false)))
 		eq(String(cfg.get_value("player", "origin")), String(origin.id))
 		eq(String(cfg.get_value("equipment", "weapon")), String(origin.default_weapon))
@@ -111,24 +114,29 @@ func test_all_identities_start_at_authored_spawn_and_keep_loadout() -> void:
 		ok(SaveData.load_game(), "the committed identity can be restored")
 		eq(SaveData.skin_id, String(skin))
 		eq(SaveData.skin_rune, String(rune))
-		ok(Opening.should_play(), "a saved selection still receives its opening")
+		eq(Opening.should_play(), Opening.LINES.size() >= 7,
+				"saved selection plays only when an opening is available")
 	recording.free()
 
 func test_real_first_level_restores_safe_spawn_and_skip_survives_continue() -> void:
 	var origin := OriginCatalog.rust_automaton()
 	ok(SaveData.init_new_game(origin.id, {"weapon": origin.default_weapon,
 			"armor": origin.default_armor, "trinket": &"toxic_filter_talisman"}))
+	var opening_available := Opening.should_play()
 	var level := (load(GameContext.WORLD_PATH) as PackedScene).instantiate() as StageLevel
 	add_child(level)
 	await get_tree().process_frame
 	await get_tree().process_frame
 	var player := level._player
-	almost(player.global_position.x, Level01Static.DEFAULT_SPAWN.x, 0.01)
-	almost(player.global_position.y, Level01Static.DEFAULT_SPAWN.y, 0.5)
+	almost(player.global_position.x, SaveData.NEW_GAME_SPAWN.x, 0.01)
+	almost(player.global_position.y, SaveData.NEW_GAME_SPAWN.y, 0.5)
 	eq(player.stats.get_origin_id(), origin.id, "actual player retains selected identity")
-	ok(Opening.is_active(), "real level starts opening after loading selected identity")
-	ok(player.cutscene_locked)
-	_accept()
+	var started_opening := Opening.is_active()
+	if not opening_available:
+		ok(not started_opening, "real level cannot start an unavailable opening")
+	if started_opening:
+		ok(player.cutscene_locked)
+		_accept()
 	ok(not Opening.is_active())
 	ok(not Director.is_input_locked(), "skip returns gameplay input")
 	ok(not player.cutscene_locked)
@@ -136,16 +144,22 @@ func test_real_first_level_restores_safe_spawn_and_skip_survives_continue() -> v
 	await get_tree().process_frame
 	_forget_session()
 	ok(SaveData.load_game())
-	ok(SaveData.has_flag(Opening.FLAG), "skip completion was flushed before the first nest")
-	ok(SaveData.has_flag(Opening.WAKE_FLAG))
-	ok(not SaveData.opening_pending)
-	ok(not Opening.should_play(), "Continue does not repeat the opening")
+	eq(SaveData.has_flag(Opening.FLAG), started_opening, "only a played opening is marked seen")
+	eq(SaveData.has_flag(Opening.WAKE_FLAG), started_opening)
+	eq(SaveData.opening_pending, not started_opening, "unplayed opening remains pending")
+	if Opening.LINES.size() < 7:
+		ok(not Opening.should_play(), "empty opening is still unavailable after Continue")
+	elif started_opening:
+		ok(not Opening.should_play(), "Continue does not repeat the opening")
 	SaveData.entering_from_checkpoint = true
-	SaveData.pending_spawn = Level01Static.DEFAULT_SPAWN
+	SaveData.pending_spawn = SaveData.NEW_GAME_SPAWN
 	ok(not Opening.should_play(), "checkpoint respawn does not repeat it either")
 
 func test_saved_identity_natural_completion_is_persisted() -> void:
 	ok(SaveData.init_new_game(&"scrap_scavenger"))
+	if Opening.LINES.size() < 7:
+		ok(not Opening.try_start(), "an empty opening does not start")
+		Opening.LINES = ["", "", "", "", "", "", ""]
 	ok(Opening.try_start())
 	ok(await wait_until(func() -> bool: return not Director.playing, 1500),
 			"the existing beat sheet reaches its natural handoff")
@@ -159,6 +173,9 @@ func test_saved_identity_natural_completion_is_persisted() -> void:
 
 func test_aborted_saved_opening_remains_pending_after_reload() -> void:
 	ok(SaveData.init_new_game())
+	if Opening.LINES.size() < 7:
+		ok(not Opening.try_start(), "an empty opening does not start")
+		Opening.LINES = ["", "", "", "", "", "", ""]
 	ok(Opening.try_start())
 	Director.abort()
 	ok(not Opening.is_active())
@@ -177,12 +194,12 @@ func test_only_pristine_legacy_zero_spawn_is_repaired() -> void:
 	eq(cfg.save(TEST_SAVE), OK)
 	_forget_session()
 	ok(SaveData.load_game())
-	eq(SaveData.data["player"]["pos"], Level01Static.DEFAULT_SPAWN)
+	eq(SaveData.data["player"]["pos"], SaveData.NEW_GAME_SPAWN)
 	ok(SaveData.opening_pending)
-	ok(Opening.should_play())
+	eq(Opening.should_play(), Opening.LINES.size() >= 7, "repaired save waits for opening content")
 	var repaired := _cfg()
-	eq(float(repaired.get_value("player", "pos_x")), Level01Static.DEFAULT_SPAWN.x)
-	eq(float(repaired.get_value("player", "pos_y")), Level01Static.DEFAULT_SPAWN.y)
+	eq(float(repaired.get_value("player", "pos_x")), SaveData.NEW_GAME_SPAWN.x)
+	eq(float(repaired.get_value("player", "pos_y")), SaveData.NEW_GAME_SPAWN.y)
 	ok(bool(repaired.get_value("story", "opening_pending", false)), "repair persists once")
 
 func test_legacy_repair_never_rewinds_progress_or_an_explicit_continue() -> void:

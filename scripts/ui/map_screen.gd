@@ -444,13 +444,7 @@ static func current_chapter_id(world: Node) -> String:
 		return (world as StageLevel).stage_id
 	if world.scene_file_path == "":
 		return ""
-	for id in GameContext.LEVELS:
-		if String(GameContext.LEVELS[id]) == world.scene_file_path:
-			return String(id)
-	for leg_id in GameContext.LEGACY_LEVELS:
-		if String(GameContext.LEGACY_LEVELS[leg_id]) == world.scene_file_path:
-			return String(GameContext.LEGACY_TO_STAGE.get(leg_id, ""))
-	return ""
+	return GameContext.level_id(world.scene_file_path)
 
 
 static func room_facts(snap: Dictionary) -> String:

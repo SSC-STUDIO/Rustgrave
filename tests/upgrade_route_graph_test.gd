@@ -50,29 +50,6 @@ func test_a_step_standing_on_the_floor_does_not_split_it() -> void:
 			"the street under a step pair stays walkable, so the route runs through")
 
 
-## The tutorial pit's lip→crossing jump must not be sealed by an overhead
-## platform: level01 has no hook anchor near the pit, so the east half of the
-## graveyard is only reachable on foot. Plat_440_236 was at x=420 and its
-## underside sat right on the jump arc's apex.
-func test_the_tutorial_pit_crossing_is_not_sealed_by_an_overhead_platform() -> void:
-	var packed := load("res://scenes/levels/Level01_Static.tscn") as PackedScene
-	var level := packed.instantiate()
-	add_child(level)
-	await flush(2)
-	var tops := LevelSanity.top_segments(level)
-	var lip: LevelSanity.TopSeg = null
-	var cross: LevelSanity.TopSeg = null
-	for seg: LevelSanity.TopSeg in tops:
-		if seg.owner_name == "PitLipLeft": lip = seg
-		if seg.owner_name == "PitCross": cross = seg
-	ok(lip != null and cross != null, "level01 still authors the pit lip and its crossing")
-	if lip != null and cross != null:
-		ok(TraversalModel.can_hop(lip, cross, LevelSanity._route_blockers(level)),
-				"you can hop from the west lip onto the pit crossing without bonking")
-	level.free()
-	await flush(1)
-
-
 func test_route_uses_real_gap_and_collision_envelope() -> void:
 	var a := LevelSanity.TopSeg.new(0, 64, 320, "A")
 	var b := LevelSanity.TopSeg.new(136, 200, 320, "B")
@@ -82,32 +59,20 @@ func test_route_uses_real_gap_and_collision_envelope() -> void:
 	ok(not LevelSanity._can_hop(a, near, walls), "route graph checks body clearance along the arc")
 
 
-func test_every_checkpoint_can_reach_its_chapter_exit_without_optional_abilities() -> void:
-	for id in GameContext.LEVELS:
-		var packed := load(String(GameContext.LEVELS[id])) as PackedScene
-		var level := packed.instantiate()
-		add_child(level)
-		await flush(2)
-		Director.abort()
-		var goals: Array[Vector2] = []
-		for node in LevelSanity._descendants(level):
-			if node is LevelExit or node is ForgeHeart:
-				goals.append(LevelSanity.feet_of(node))
-			elif node is RoomGate:
-				var gp := (node as RoomGate).walkable_goal_point()
-				if gp != Vector2.INF:
-					goals.append(gp)
-		for nest in get_tree().get_nodes_in_group("ember_nests"):
-			var from := LevelSanity.feet_of(nest)
-			var reached := LevelSanity.reachable_segments(level, from, false)
-			var furthest := -INF
-			for seg in reached:
-				furthest = maxf(furthest, seg.x1)
-			for goal in goals:
-				var found := false
-				for seg in reached:
-					if goal.x >= seg.x0 - 4 and goal.x <= seg.x1 + 4 and absf(goal.y - seg.y) <= 8:
-						found = true
-				ok(found, "%s/%s can reach exit %s; frontier %.0f" % [id, nest.name, goal, furthest])
-		level.free()
-		await flush(1)
+func test_is_reachable_rejects_unreachable_elevated_platforms_unless_hover_opted_in() -> void:
+	var host := Node2D.new()
+	add_child(host)
+	_solid(host, Vector2(0, 320), Vector2(640, 80))
+	_solid(host, Vector2(200, 264), Vector2(96, 16))  # 56px above floor
+	_solid(host, Vector2(360, 283), Vector2(96, 16))  # 37px above floor
+	await flush(1)
+	ok(not LevelSanity.is_reachable(host, Vector2(64, 320), Vector2(248, 264), false),
+			"56px elevated platform must not pass default is_reachable()")
+	ok(not LevelSanity.is_reachable(host, Vector2(64, 320), Vector2(408, 283), false),
+			"37px elevated platform must not pass default is_reachable()")
+	ok(not LevelSanity.is_reachable(host, Vector2(64, 320), Vector2(120, 288), false),
+			"32px hovering pickup over floor requires explicit hover opt-in")
+	ok(LevelSanity.is_reachable(host, Vector2(64, 320), Vector2(120, 288), false, LevelSanity.PICKUP_HOVER_MAX),
+			"32px hovering pickup over floor passes with PICKUP_HOVER_MAX")
+	host.free()
+	await flush(1)

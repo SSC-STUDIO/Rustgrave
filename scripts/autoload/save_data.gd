@@ -20,8 +20,24 @@ const ArenaRunScript := preload("res://scripts/autoload/arena_run.gd")
 ## loading. Loading an older save keeps
 ## every old field and fills the new ones with defaults — no migration step needed.
 const SAVE_VERSION := 3
-## Fresh campaign foot point. Matches Level01Static.DEFAULT_SPAWN so a new
-## save never starts at world zero, which the opening reads as "not yet placed".
+
+const RETIRED_LEVEL_SCENES := {
+	"level01": "res://scenes/levels/Level01_Static.tscn",
+	"level02": "res://scenes/levels/Level02_Undercroft.tscn",
+	"level02b": "res://scenes/levels/Level02b_SlagConduit.tscn",
+	"level03": "res://scenes/levels/Level03_RustTown.tscn",
+	"level04": "res://scenes/levels/Level04_Cathedral.tscn",
+	"level04b": "res://scenes/levels/Level04b_Crypt.tscn",
+	"level05": "res://scenes/levels/Level05_Workshop.tscn",
+	"level06": "res://scenes/levels/Level06_NightGraveyard.tscn",
+	"level07": "res://scenes/levels/Level07_BellTower.tscn",
+	"level07b": "res://scenes/levels/Level07b_BellFoundry.tscn",
+	"level08": "res://scenes/levels/Level08_SlagDepths.tscn",
+	"level09": "res://scenes/levels/Level09_Ramparts.tscn",
+	"level09b": "res://scenes/levels/Level09b_EmberwindCliffs.tscn",
+	"level10": "res://scenes/levels/Level10_ForgeCore.tscn",
+}
+## Fallback foot point for save fixtures without an authored stage.
 const NEW_GAME_SPAWN := Vector2(96, 320)
 
 const DEFAULT_EQUIPMENT := {
@@ -513,7 +529,7 @@ func load_game(migrate_retired_scene: bool = false) -> bool:
 
 func _migrate_retired_scene(cfg: ConfigFile) -> bool:
 	var scene := String(cfg.get_value("meta", "scene", ""))
-	if not GameContext.LEGACY_LEVELS.values().has(scene):
+	if not RETIRED_LEVEL_SCENES.values().has(scene):
 		return true
 	var stage_id := GameContext.level_id(GameContext.WORLD_PATH)
 	var layout := GameContext.create_stage_layout(stage_id)
@@ -556,7 +572,7 @@ func _migrate_retired_scene(cfg: ConfigFile) -> bool:
 
 func _keep_migrated_world_path(path: String) -> bool:
 	var separator := path.find(":")
-	return separator > 0 and not GameContext.LEGACY_LEVELS.has(path.left(separator))
+	return separator > 0 and not RETIRED_LEVEL_SCENES.has(path.left(separator))
 
 
 ## Repair only the obsolete pristine identity initializer, never a progressed save.

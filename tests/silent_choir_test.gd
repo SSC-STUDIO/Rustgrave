@@ -1,5 +1,5 @@
 extends TestCase
-## 无声唱诗班（level04b Boss）验收：攻击表可读性、3 壳 + 1 指挥结构、驾驶出招、
+## 无声浮空首领（level04b Boss）验收：攻击表可读性、3 壳 + 1 指挥结构、驾驶出招、
 ## 静默区「听不见」、二阶段合声光束可弹反破防、阶段/清场/死亡旗标。
 
 const SCENE := preload("res://scenes/enemies/SilentChoir.tscn")
@@ -257,7 +257,7 @@ func test_death_flag_survives_a_save_round_trip() -> void:
 	var host: Node2D = built[0]
 	var boss: Node2D = built[1]
 	var player := await spawn_player(host)
-	ok(SaveData.save_game(GameContext.LEGACY_LEVELS["level04b"], player), "chapter save exists")
+	ok(SaveData.save_game(GameContext.LEVELS["stage03"], player), "chapter save exists")
 	boss.call("announce")
 	(boss.get_node("Health") as Health).take_damage(99, null)
 	await flush(2)

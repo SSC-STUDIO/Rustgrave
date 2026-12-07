@@ -25,7 +25,7 @@ func test_roundtrip_persists_player_and_inventory() -> void:
 	inv.add_to_pouch(AbilityCatalog.tether_core())
 	inv.insert_into_socket(0)  # kiln into socket 0; pouch = [tether]
 
-	ok(SaveData.save_game("res://scenes/levels/Level01_Static.tscn", player))
+	ok(SaveData.save_game(GameContext.WORLD_PATH, player))
 	ok(SaveData.has_save())
 	ok(SaveData.load_game())
 
@@ -48,7 +48,7 @@ func test_apply_player_restores_live_state() -> void:
 	player.toxin.toxin = 60.0
 	player.inventory.add_to_pouch(AbilityCatalog.tether_core())
 	player.inventory.insert_into_socket(0)
-	SaveData.save_game("res://scenes/levels/Level01_Static.tscn", player)
+	SaveData.save_game(GameContext.WORLD_PATH, player)
 
 	# Wipe the live instance back to defaults, then restore from the save.
 	player.health.current = 5
@@ -84,7 +84,7 @@ func test_ember_core_survives_roundtrip() -> void:
 	var player := await spawn_player(arena)
 	player.inventory.add_to_pouch(AbilityCatalog.ember_core())
 	player.inventory.insert_into_socket(0)
-	ok(SaveData.save_game("res://scenes/levels/Level01_Static.tscn", player))
+	ok(SaveData.save_game(GameContext.WORLD_PATH, player))
 	ok(SaveData.load_game())
 	eq(SaveData.data["player"]["sockets"], ["ember_core", ""])
 	player.inventory.sockets[0] = null
@@ -97,16 +97,13 @@ func test_boss_dead_flag_survives_load_when_persisted() -> void:
 	add_child(arena)
 	build_floor(arena)
 	var player := await spawn_player(arena)
-	ok(SaveData.save_game("res://scenes/levels/Level01_Static.tscn", player))
-	ok(Level01Static.should_spawn_executioner(), "fresh save still has the boss")
-	Level01Static.mark_executioner_slain()
+	ok(SaveData.save_game(GameContext.WORLD_PATH, player))
+	SaveData.mark_flag("executioner_dead")
 	ok(SaveData.has_flag("boss_dead"))
 	SaveData.flags.clear()
 	ok(not SaveData.has_flag("boss_dead"), "memory wiped")
 	ok(SaveData.load_game())
 	ok(SaveData.has_flag("boss_dead"), "persist_story wrote boss_dead")
-	ok(not Level01Static.should_spawn_executioner(), "reload skips Executioner")
-	ok(Level01Static.should_unlock_forge())
 
 
 func test_ember_nest_restore_is_silent() -> void:
@@ -195,10 +192,10 @@ func test_corrupt_save_falls_back_to_bak() -> void:
 	build_floor(arena)
 	var player := await spawn_player(arena)
 	player.health.current = 3
-	ok(SaveData.save_game("res://scenes/levels/Level01_Static.tscn", player))
+	ok(SaveData.save_game(GameContext.WORLD_PATH, player))
 	ok(FileAccess.file_exists(SaveData.save_path + ".bak") or FileAccess.file_exists(SaveData.save_path))
 	# Second save creates .bak from the first file; then smash the main file.
-	ok(SaveData.save_game("res://scenes/levels/Level01_Static.tscn", player))
+	ok(SaveData.save_game(GameContext.WORLD_PATH, player))
 	var smash := FileAccess.open(SaveData.save_path, FileAccess.WRITE)
 	ok(smash != null)
 	if smash:
@@ -213,7 +210,7 @@ func test_persist_story_keeps_consumed() -> void:
 	add_child(arena)
 	build_floor(arena)
 	var player := await spawn_player(arena)
-	ok(SaveData.save_game("res://scenes/levels/Level01_Static.tscn", player))
+	ok(SaveData.save_game(GameContext.WORLD_PATH, player))
 	SaveData.mark_consumed("Pickups/EmberCore")
 	SaveData.mark_flag("boss_dead")
 	SaveData.persist_story()
@@ -229,9 +226,8 @@ func test_boss_dead_flag_lost_on_load_without_persist() -> void:
 	add_child(arena)
 	build_floor(arena)
 	var player := await spawn_player(arena)
-	ok(SaveData.save_game("res://scenes/levels/Level01_Static.tscn", player))
+	ok(SaveData.save_game(GameContext.WORLD_PATH, player))
 	SaveData.mark_flag("boss_dead")
 	ok(SaveData.has_flag("boss_dead"))
 	ok(SaveData.load_game())
 	ok(not SaveData.has_flag("boss_dead"), "in-memory flag is not on disk")
-	ok(Level01Static.should_spawn_executioner(), "unpersisted kill respawns the boss")

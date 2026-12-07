@@ -87,7 +87,7 @@ func test_campaign_save_is_read_only_during_a_trial() -> void:
 	var flags_before := SaveData.flags.duplicate()
 	var consumed_before := SaveData.consumed.size()
 	var nests_before := SaveData.lit_nests.size()
-	eq(SaveData.save_game("res://scenes/levels/Level03_RustTown.tscn", null), false,
+	eq(SaveData.save_game(GameContext.LEVELS["stage03"], null), false,
 			"试炼中 save_game 拒绝写档")
 	eq(SaveData.persist_progress(null), false, "试炼中 persist_progress 拒绝")
 	SaveData.persist_story()  # void：守卫让它什么都不做，下一行断言旗标/文件未动
@@ -229,3 +229,181 @@ func test_pause_menu_offers_trial_restart_and_exit() -> void:
 	ok(not FileAccess.file_exists(SAVE_TEST_PATH), "全程没有战役存档写入")
 	pause.queue_free()
 	await get_tree().process_frame
+
+
+func test_room_gate_branch_portals_never_trigger_trial_goal() -> void:
+	var room_gate_script := preload("res://scripts/interactables/room_gate.gd")
+	var mock_world_script := GDScript.new()
+	mock_world_script.source_code = "extends Node2D\nvar stage_id: String = \"stage02\"\nfunc request_room_transition(_r: String, _s: String, _st: String) -> void:\n\tpass\n"
+	mock_world_script.reload()
+
+	SaveData.mark_flag("trial_unlocked")
+	SaveData.mark_flag("stage02_done")
+	ok(RunScript.start(Catalog.Track.TIME_ATTACK, "stage02"), "start stage02 trial")
+
+	var world: Node2D = mock_world_script.new()
+	add_child(world)
+	build_floor(world)
+	var player := await spawn_player(world)
+	var flags_before := SaveData.flags.duplicate()
+
+	var entry_gate: Area2D = room_gate_script.new()
+	entry_gate.mode = room_gate_script.Mode.INTERACT
+	entry_gate.target_stage = "branch02"
+	entry_gate.target_room = "B1"
+	world.add_child(entry_gate)
+	entry_gate.interact(player)
+	await flush(1)
+	ok(not RunScript.finished(), "branch entry portal never finishes trial")
+	ok(RunScript.running(), "trial remains running after branch entry")
+	eq(SaveData.flags, flags_before, "branch entry portal does not mutate campaign flags")
+
+	world.set("stage_id", "branch02")
+	var return_gate: Area2D = room_gate_script.new()
+	return_gate.mode = room_gate_script.Mode.INTERACT
+	return_gate.target_stage = "stage02"
+	return_gate.target_room = "S4"
+	world.add_child(return_gate)
+	return_gate.interact(player)
+	await flush(1)
+	ok(not RunScript.finished(), "branch return portal never finishes trial")
+	ok(RunScript.running(), "trial remains running after branch return")
+
+	world.set("stage_id", "branch02")
+	var branch_exit_during_main: Area2D = room_gate_script.new()
+	branch_exit_during_main.mode = room_gate_script.Mode.INTERACT
+	branch_exit_during_main.target_stage = "stage02"
+	branch_exit_during_main.target_room = "S5"
+	branch_exit_during_main.done_node_id = "branch02"
+	world.add_child(branch_exit_during_main)
+	branch_exit_during_main.interact(player)
+	await flush(1)
+	ok(not RunScript.finished(), "branch exit gate never finishes a main-stage trial")
+	ok(RunScript.running(), "main-stage trial remains running after branch exit")
+
+	world.set("stage_id", "stage02")
+	var exit_gate: Area2D = room_gate_script.new()
+	exit_gate.mode = room_gate_script.Mode.INTERACT
+	exit_gate.target_stage = "stage03"
+	exit_gate.target_room = "S1"
+	world.add_child(exit_gate)
+	exit_gate.interact(player)
+	await flush(1)
+	ok(RunScript.finished(), "main chapter exit gate still finishes trial")
+
+	# World without stage_id property must not coerce null to "<null>"
+	Results.close_all()
+	RunScript.abandon()
+	var no_stage_script := GDScript.new()
+	no_stage_script.source_code = "extends Node2D\nfunc request_room_transition(_r: String, _s: String, _st: String) -> void:\n\tpass\n"
+	no_stage_script.reload()
+	var bare_world: Node2D = no_stage_script.new()
+	add_child(bare_world)
+	build_floor(bare_world)
+	var bare_player := await spawn_player(bare_world)
+	ok(RunScript.start(Catalog.Track.TIME_ATTACK, "stage02"), "restart stage02 trial for bare world check")
+	var bare_branch_gate: Area2D = room_gate_script.new()
+	bare_branch_gate.mode = room_gate_script.Mode.INTERACT
+	bare_branch_gate.target_stage = "branch02"
+	bare_branch_gate.target_room = "B1"
+	bare_world.add_child(bare_branch_gate)
+	bare_branch_gate.interact(bare_player)
+	await flush(1)
+	ok(not RunScript.finished(), "bare world branch portal never finishes trial")
+
+	Results.close_all()
+	RunScript.abandon()
+	bare_player.queue_free()
+	bare_world.queue_free()
+	player.queue_free()
+	world.queue_free()
+	await flush(1)
+
+
+func test_direct_branch_trial_completes_only_at_branch_exit_gate() -> void:
+	var branches := [
+		{"id": "branch01", "backtrack": "ReturnStage01", "final_room": "B5", "exit": "ExitToStage01"},
+		{"id": "branch02", "backtrack": "BackToConduit", "final_room": "B3", "exit": "ExitToConduit"},
+		{"id": "branch03", "backtrack": "BackToNave", "final_room": "B3", "exit": "ExitToCathedral"},
+		{"id": "branch04", "backtrack": "BackToShaft", "final_room": "B3", "exit": "ExitToFoundry"},
+		{"id": "branch05", "backtrack": "BackToCliff", "final_room": "B2", "exit": "ExitToRamparts"},
+	]
+	for track in [Catalog.Track.TIME_ATTACK, Catalog.Track.BARE_STEEL]:
+		for spec in branches:
+			var bid: String = spec["id"]
+			var backtrack_name: String = spec["backtrack"]
+			var final_room: String = spec["final_room"]
+			var exit_name: String = spec["exit"]
+			SaveData.mark_flag("trial_unlocked")
+			SaveData.mark_flag("%s_done" % bid)
+			ok(RunScript.start(track, bid), "start %s trial on track %d" % [bid, track])
+			var packed := load(String(GameContext.LEVELS[bid])) as PackedScene
+			ok(packed != null, "load %s scene" % bid)
+			var stage := packed.instantiate() as StageLevel
+			stage.instant_room_transitions = true
+			add_child(stage)
+			await flush(2)
+			Director.abort()
+			var player := get_tree().get_first_node_in_group("player") as Player
+			ok(player != null, "%s spawned player" % bid)
+
+			var backtrack_gate := stage.get_node_or_null("Props/" + backtrack_name) as RoomGate
+			ok(backtrack_gate != null, "%s B1 backtrack gate exists" % bid)
+			if backtrack_gate != null:
+				eq(backtrack_gate.done_node_id, "", "%s B1 backtrack gate has empty done_node_id" % bid)
+				backtrack_gate.interact(player)
+				await flush(1)
+				ok(not RunScript.finished(), "%s B1 backtrack gate never finishes trial" % bid)
+				ok(RunScript.running(), "%s trial still running after B1 backtrack" % bid)
+
+			stage.load_room_immediate(final_room, "west")
+			await flush(1)
+			Director.abort()
+			var exit_gate := stage.get_node_or_null("Props/" + exit_name) as RoomGate
+			ok(exit_gate != null, "%s final room %s exit gate %s exists" % [bid, final_room, exit_name])
+			if exit_gate != null:
+				eq(exit_gate.done_node_id, bid, "%s exit gate marks done_node_id=%s" % [bid, bid])
+				exit_gate.interact(player)
+				await flush(1)
+				ok(RunScript.finished(), "%s exit gate finishes direct branch trial" % bid)
+				ok(not RunScript.running(), "%s trial stops running after finish" % bid)
+				eq(String(RunScript.result().get("target_id", "")), bid, "%s result targets branch" % bid)
+				ok(not Records.best(track, bid).is_empty(), "%s trial writes best record" % bid)
+
+			Results.close_all()
+			RunScript.abandon()
+			stage.free()
+			await flush(1)
+
+
+func test_bare_world_gate_during_branch_trial_never_finishes_trial() -> void:
+	var room_gate_script := preload("res://scripts/interactables/room_gate.gd")
+	var no_stage_script := GDScript.new()
+	no_stage_script.source_code = "extends Node2D\nfunc request_room_transition(_r: String, _s: String, _st: String) -> void:\n\tpass\n"
+	no_stage_script.reload()
+
+	SaveData.mark_flag("trial_unlocked")
+	SaveData.mark_flag("branch01_done")
+	ok(RunScript.start(Catalog.Track.TIME_ATTACK, "branch01"), "start branch01 trial")
+
+	var bare_world: Node2D = no_stage_script.new()
+	add_child(bare_world)
+	build_floor(bare_world)
+	var player := await spawn_player(bare_world)
+
+	var gate: Area2D = room_gate_script.new()
+	gate.mode = room_gate_script.Mode.INTERACT
+	gate.target_stage = "stage01"
+	gate.target_room = "S2"
+	bare_world.add_child(gate)
+	gate.interact(player)
+	await flush(1)
+
+	ok(not RunScript.finished(), "bare world gate during branch01 trial never calls reach_goal()")
+	ok(RunScript.running(), "branch01 trial remains running after bare world gate interaction")
+
+	Results.close_all()
+	RunScript.abandon()
+	player.queue_free()
+	bare_world.queue_free()
+	await flush(1)

@@ -20,7 +20,7 @@ func test_apply_player_restores_facing_and_emits_toxin() -> void:
 	player.controller.facing = -1
 	player.visual.scale.x = -1.0
 	player.toxin.toxin = 60.0
-	ok(SaveData.save_game("res://scenes/levels/Level01_Static.tscn", player))
+	ok(SaveData.save_game(GameContext.WORLD_PATH, player))
 	player.controller.facing = 1
 	player.visual.scale.x = 1.0
 	player.toxin.toxin = 0.0

@@ -42,30 +42,12 @@ func test_choice_hold_close_does_not_unpause() -> void:
 ## 暂停档案卡和地图共用同一个章节名口径：第一章 / 第二章读 ChapterTitles，
 ## 数据驱动章节读 layout.title()。地图以前对第一章显示空标题。
 func test_map_and_pause_share_the_chapter_title_source() -> void:
-	var first := Level01Static.new()
-	eq(MapScreen.chapter_title(first), ChapterTitles.LEVEL01,
-			"level 1 title comes from the shared chapter titles")
-	first.free()
-
-	var second := Level02Undercroft.new()
-	# 第二章的章节名现在由 Level02Layout.title() 提供（文本在 ChapterText）；真实场景
-	# _ready 会把这个 Layout 子节点挂进来，裸 fixture 也补一个同名子节点走同一条路径。
-	var crypt := Level02Layout.new()
-	crypt.name = "Layout"
-	second.add_child(crypt)
-	eq(MapScreen.chapter_title(second), ChapterTitles.LEVEL02,
-			"level 2 title comes from the shared chapter titles")
-	second.free()
-
-	var host := ChapterLevel.new()
-	var layout := ChapterLayout.new()
-	layout.name = "Layout"
-	host.add_child(layout)
-	host.layout = layout
-	eq(MapScreen.chapter_title(host), layout.title(),
-			"data-driven chapter title comes from layout.title()")
-	host.free()
-
+	var stage := (load(GameContext.WORLD_PATH) as PackedScene).instantiate() as StageLevel
+	stage.layout = stage.create_layout()
+	stage.layout.name = "Layout"
+	stage.add_child(stage.layout)
+	eq(MapScreen.chapter_title(stage), stage.layout.title())
+	stage.free()
 
 ## 地图快照必须真的收得到平台、出生点和玩家，且在无平台时明确返回空（不画错图）。
 func test_map_snapshot_collects_the_live_world() -> void:

@@ -56,7 +56,11 @@ godot --path "C:\Users\Administrator\OneDrive\Documents\My-Program\Rustgrave"
 右上：喷吐者，练弹反（弹回去可以打它）；地面有巡逻冲锋的碎甲者与持盾的齿轮盾卫。  
 右：压力板开门 → 废料堆拿到 **熔热锻核** → 插座台或按 1/2 镶嵌 → 融化锈门 → 战前净化祠（赌博）→ 刽子手 → 炉座上的火种（续火 / 熄火）。
 
-喷吐者死亡后会掉 **钩锁核**。东侧高台有 **余烬核**（要钩上去）。两核同槽会点亮组合技。
+- **主线树（14 节点 `GameContext.LEVEL_ORDER`）**：
+  - `Stage01`（废厂沉棺区，10 房封闭工业尸库，刽子手；战后炉座可选续火进 `stage02` 或熄火 `snuff` 结局）→ `Stage02`（沉水下渠）→ `Stage03`（无声圣殿）→ `Stage04`（锻模旧厂）→ `Stage04b`（室外夜雨墓园）→ `Stage05`（铸钟深井）→ `Stage06`（烬风高墙）→ `Stage07`（炉心门前，梦魇 + 还火 `give`/守炉 `keep`）→ 集齐 5 枚真名残片后进 **`Stage08_true`（炉心深处，司炉母模 → 真结局 `true_break`）**。
+  - **5 条违抗裂隙支线（`Branch01..05`）**：各自产出 **`truth_1..5` 真名残片** 并解锁实时动态语音翻转与 `JournalScreen` 角色真相翻转。
+- **副模式**：**回火试炼**（`TrialMenu.tscn`，Boss Rush 全 8 位首领 / Time Attack / Bare Steel，不改写战役存档）与 **余烬竞技场**（`RenderSpike.tscn` 低分像素 3D MOBA，取代已退役 `Arena_Duel.tscn`）。
+- **旧档兼容**：旧版线性战役的存档在继续游戏时进入 Gauntlet 的 A1，保留角色、装备和通用进度。
 
 第一关选择「熄火」会播放提前结局；把火种放上炉座续火不写入结局，只是答应把剑里的人带下去，进入后续章节：沉钟地窟 → 锈城街巷 → 圣殿中庭 → 齿轮工坊 → 墓园夜雨 → 钟楼 → 熔渣深渊 → 锈城城墙 → 炉心深处。主线使用单跳、冲刺和热锻；钩锁、二段跳供可选探索。钟楼有四段升降吊台和三个余烬巢。终关梦魇进入半血第二阶段，击杀后不再随死亡或继续游戏刷新。炉心之门在梦魇死后打开：还火则火稳、骑士散成铁；守炉则留下看守。两条都保存完成状态，字幕后返回标题。
 
@@ -186,9 +190,8 @@ python3 tools/run_tests.py --include-e2e
 
 真实流程验收：
 
-```powershell
-& ./tools/run_input_acceptance.ps1 -Campaign -Rendered
-& ./tools/run_input_acceptance.ps1 -Campaign -BasicAbilities -Ending rekindle -Rendered
+```bash
+python3 tools/run_tests.py --cases=gauntlet_test,save_migration_test
 ```
 
 该脚本只使用正常移动、跳跃、攻击、交互和菜单输入，使用独立 APPDATA 与存档。`-Campaign` 验证十章流程，`-BasicAbilities` 跳过钩锁与余烬核的装备；`-Fast` 用固定物理步长加速调试。`-ResumeSave <隔离存档>` 只用于从已有真实输入检查点复现问题，不能替代新游戏全程验收。实际通过记录见 `docs/acceptance.md`。视觉矩阵 `run_render_acceptance.ps1` 与关卡机位工具 `run_peek_live.ps1` 用于渲染检查。
