@@ -136,8 +136,8 @@ func _production_ok() -> bool:
 
 ## 死亡那一刻在哪个章节：当前场景文件反查关卡 id（主线 + 遗留表都认）。
 func _current_level_id() -> String:
-	var tree := get_tree()
-	if tree == null or tree.current_scene == null:
+	var scene_tree := get_tree()
+	if scene_tree == null:
 		return ""
 	return GameContext.level_id_of(scene_tree.get_first_node_in_group("player"))
 

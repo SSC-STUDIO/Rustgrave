@@ -378,9 +378,9 @@ static func entry_spawn_of(id: String) -> Vector2:
 	var builder := GameContext.create_stage_layout(id)
 	if builder == null:
 		return Vector2(96, 300)
-	var probe := script.new() as Node
-	var spawn: Vector2 = probe.call("entry_spawn") if probe.has_method("entry_spawn") else Vector2(96, 300)
-	probe.free()
+	var room: String = builder.call("default_room")
+	var spawn: Vector2 = builder.call("spawn_for_room", room, "west")
+	builder.free()
 	return spawn
 
 
