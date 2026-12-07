@@ -55,19 +55,18 @@ jobs:
 
       - name: Regression tests
         timeout-minutes: 6
+        env:
+          FILTERS: ${{ inputs.test_filter }}
         run: |
           GODOT=/tmp/godot-bin/Godot_v4.7.1-stable_linux.x86_64
-          export RUSTGRAVE_NO_UPDATE_CHECK=1
           mkdir -p docs/shots/title-v4/_logs
-          # 运行器的 case-filter 是「单个子串、连续过滤是 AND」：多个套件就多跑几遍。
-          FILTERS="${{ inputs.test_filter }}"
           if [ -z "$FILTERS" ]; then FILTERS="ember_sigils,title_screen"; fi
           status=0
           : > docs/shots/title-v4/_logs/tests.log
           IFS=',' read -ra PARTS <<< "$FILTERS"
           for f in "${PARTS[@]}"; do
             echo "=== case-filter: $f ===" >> docs/shots/title-v4/_logs/tests.log
-            timeout 900 $GODOT --headless --path . res://tests/run_tests.tscn -- --case-filter="$f" \
+            python3 tools/run_tests.py --godot "$GODOT" --case-filter="$f" --timeout 150 \
               >> docs/shots/title-v4/_logs/tests.log 2>&1 || status=1
           done
           grep -E "^\[FAIL\]|passed;" docs/shots/title-v4/_logs/tests.log | tail -12

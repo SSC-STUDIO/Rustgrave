@@ -3,7 +3,7 @@
 ## Test Philosophy
 - Opaque-box, requirement-driven. Derived strictly from `ORIGINAL_REQUEST.md` and user-facing game behaviors.
 - Methodology: Category-Partition + Boundary Value Analysis (BVA) + Pairwise Combinatorial Testing + Real-World Workload Testing.
-- Framework: Native Godot 4.7 test runner (`tests/run_tests.gd` + `tests/test_case.gd`) executed via `tools/run_tests.ps1`.
+- Framework: Native Godot 4.7 test runner (`tests/run_tests.gd` + `tests/test_case.gd`) executed via `tools/run_tests.py`.
 - Mandatory Pass Criterion: 100% test pass with 0 engine errors and 0 warnings/crashes across the entire test suite.
 
 ## Feature Inventory
@@ -27,7 +27,7 @@
 | 16 | Multi-Input Support | ORIGINAL_REQUEST §R3 | 5 | 5 | ✓ |
 
 ## Test Architecture
-- **Runner**: `powershell -ExecutionPolicy Bypass -File .\tools\run_tests.ps1 -TimeoutSeconds 300`
+- **Runner**: `python tools/run_tests.py --timeout 300`
 - **Driver**: `tests/run_tests.gd` headless execution of all `tests/*_test.gd`
 - **Test Case Base**: `tests/test_case.gd` (`ok`, `eq`, `almost`, `flush`, `spawn_player`, `build_floor`)
 - **Suite Files**:

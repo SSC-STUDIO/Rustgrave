@@ -166,13 +166,18 @@ iOS：同套触控逻辑即可玩；正式上架需在 macOS 上另配 iOS 导�
 
 Zero-dependency unit/integration suite lives in `tests/`. No GUT/plugin install required.
 
-```powershell
-# import once after pulling
-& "C:\Program Files\Godot\Godot_v4.7.1-stable_win64_console.exe" --headless --path . --import
+Linux 和 Windows 使用同一个 Python 3 入口。Windows 可用 `python` 调用。
 
-# run the full suite with isolated saves and engine-error detection
-& ./tools/run_tests.ps1 -TimeoutSeconds 300
+```bash
+python3 tools/run_tests.py
+python3 tools/run_tests.py --case-filter=settings_test --timeout 60
+python3 tools/run_tests.py --include-e2e
+# Godot 不在 PATH 时，使用 --godot 指定可执行文件。
 ```
+
+每次运行都会创建独立的临时存档目录，禁用自动更新检查，并保留 `stdout.log`、`stderr.log` 与 `summary.json`。超时、非零退出、引擎错误、零测试或缺少成功标记均判失败；可通过 `--artifacts-dir` 指定一个尚不存在的结果目录。首次检出项目后仍需先用编辑器或 `godot --headless --path . --import` 导入资源。
+
+测试入口自身的验证：`python3 -m unittest discover -s tests -p test_run_tests.py`。
 
 - Discovery is automatic: drop a file named `tests/*_test.gd`, extend `TestCase` (`tests/test_case.gd`), write methods starting with `test_`.
 - Assertions: `ok(cond)`, `eq(got, expected)`, `almost(f)`. Counters inside signal lambdas must be captured as arrays (`var n := [0]`) because lambdas capture ints by value.

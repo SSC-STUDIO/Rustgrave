@@ -34,7 +34,8 @@ jobs:
           no_output_timeout: 6m
           command: |
             $engine = Join-Path $env:TEMP 'Rustgrave-Godot-4.7.1/Godot_v4.7.1-stable_win64_console.exe'
-            & ./tools/run_tests.ps1 -GodotExe $engine -TimeoutSeconds 300 -ArtifactsDir artifacts/tests
+            python ./tools/run_tests.py --godot $engine --timeout 300 --artifacts-dir artifacts/tests
+            exit $LASTEXITCODE
       - store_artifacts:
           path: artifacts/bootstrap-stdout.log
       - store_artifacts:

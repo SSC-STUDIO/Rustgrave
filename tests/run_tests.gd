@@ -10,7 +10,7 @@ const ERROR_COLLECTOR := preload("res://tests/error_collector.gd")
 var _errors
 var _active_test := "startup"
 ## Some scene tests idle ~15s of physics on purpose (checkpoint safety). Leave headroom.
-const PER_TEST_MS := 30000
+const PER_TEST_MS := 90000
 var _deadline_ms := 0
 
 
@@ -82,27 +82,69 @@ func _ready() -> void:
 
 
 func _case_paths() -> PackedStringArray:
-	var paths: PackedStringArray = []
-	var dir := DirAccess.open(CASES_DIR)
-	if dir == null:
-		return paths
-	dir.list_dir_begin()
-	var fname := dir.get_next()
-	while fname != "":
-		if not dir.current_is_dir() and fname.ends_with("_test.gd"):
-			paths.append(CASES_DIR + "/" + fname)
-		fname = dir.get_next()
-	dir.list_dir_end()
-	paths.sort()
+	var case_filter := ""
+	var cases_arg := ""
+	var shard_arg := ""
+	var include_e2e := false
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--case-filter="):
-			var pattern := arg.trim_prefix("--case-filter=")
-			var matching: PackedStringArray = []
-			for path in paths:
-				if pattern in path:
-					matching.append(path)
-			paths = matching
+			case_filter = arg.trim_prefix("--case-filter=")
+		elif arg.begins_with("--cases="):
+			cases_arg = arg.trim_prefix("--cases=")
+		elif arg.begins_with("--shard="):
+			shard_arg = arg.trim_prefix("--shard=")
+		elif arg == "--include-e2e":
+			include_e2e = true
+	var paths := _tests_in(CASES_DIR)
+	if include_e2e or cases_arg != "":
+		paths.append_array(_tests_in(CASES_DIR + "/e2e"))
+	paths.sort()
+	if cases_arg != "":
+		paths = _named_cases(paths, cases_arg)
+	if case_filter != "":
+		var matching: PackedStringArray = []
+		for path in paths:
+			if case_filter in path:
+				matching.append(path)
+		paths = matching
+	if shard_arg != "":
+		var parts := shard_arg.split("/", false)
+		if parts.size() == 2 and parts[0].is_valid_int() and parts[1].is_valid_int():
+			var shard_idx := int(parts[0])
+			var shard_total := int(parts[1])
+			if shard_total > 0 and shard_idx >= 0 and shard_idx < shard_total:
+				var sharded: PackedStringArray = []
+				for i in range(paths.size()):
+					if i % shard_total == shard_idx:
+						sharded.append(paths[i])
+				paths = sharded
 	return paths
+
+
+func _tests_in(folder: String) -> PackedStringArray:
+	var paths: PackedStringArray = []
+	for file in DirAccess.get_files_at(folder):
+		if file.ends_with("_test.gd"):
+			paths.append(folder.path_join(file))
+	return paths
+
+
+func _named_cases(paths: PackedStringArray, names: String) -> PackedStringArray:
+	var selected: PackedStringArray = []
+	for raw_name in names.split(",", false):
+		var name := raw_name.strip_edges()
+		var found := false
+		for path in paths:
+			var file := path.get_file()
+			if name == path or name == file or name == file.get_basename():
+				found = true
+				if not selected.has(path):
+					selected.append(path)
+		if not found:
+			printerr("[FAIL] unknown test file: ", name)
+			return []
+	selected.sort()
+	return selected
 
 
 func _test_methods(script: GDScript) -> Array[String]:

@@ -98,21 +98,21 @@
 
 To run all newly written suites:
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\tools\run_tests.ps1 -CaseFilter character_stats_test
-powershell -ExecutionPolicy Bypass -File .\tools\run_tests.ps1 -CaseFilter equipment_inventory_test
-powershell -ExecutionPolicy Bypass -File .\tools\run_tests.ps1 -CaseFilter stats_combat_integration_test
-powershell -ExecutionPolicy Bypass -File .\tools\run_tests.ps1 -CaseFilter equipment_e2e_test
+python tools/run_tests.py --case-filter character_stats_test
+python tools/run_tests.py --case-filter equipment_inventory_test
+python tools/run_tests.py --case-filter stats_combat_integration_test
+python tools/run_tests.py --case-filter equipment_e2e_test
 ```
 
 To run regression check on existing core suites:
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\tools\run_tests.ps1 -CaseFilter inventory_test
-powershell -ExecutionPolicy Bypass -File .\tools\run_tests.ps1 -CaseFilter combat_rules_test
-powershell -ExecutionPolicy Bypass -File .\tools\run_tests.ps1 -CaseFilter health_test
-powershell -ExecutionPolicy Bypass -File .\tools\run_tests.ps1 -CaseFilter toxin_meter_test
-powershell -ExecutionPolicy Bypass -File .\tools\run_tests.ps1 -CaseFilter melee_combat_test
-powershell -ExecutionPolicy Bypass -File .\tools\run_tests.ps1 -CaseFilter pause_menu_test
-powershell -ExecutionPolicy Bypass -File .\tools\run_tests.ps1 -CaseFilter save_test
+python tools/run_tests.py --case-filter inventory_test
+python tools/run_tests.py --case-filter combat_rules_test
+python tools/run_tests.py --case-filter health_test
+python tools/run_tests.py --case-filter toxin_meter_test
+python tools/run_tests.py --case-filter melee_combat_test
+python tools/run_tests.py --case-filter pause_menu_test
+python tools/run_tests.py --case-filter save_test
 ```
 
 ---
