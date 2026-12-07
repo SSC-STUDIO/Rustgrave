@@ -52,7 +52,6 @@ static var _logical_loaded := false
 static func _logical_entry(path: String) -> Vector2i:
 	if not _logical_loaded:
 		_logical_loaded = true
-		var rel := path.trim_prefix("res://assets/hd/")
 		var manifest_path := "res://assets/hd/logical_sizes.json"
 		if FileAccess.file_exists(manifest_path):
 			var text := FileAccess.get_file_as_string(manifest_path)
@@ -60,9 +59,7 @@ static func _logical_entry(path: String) -> Vector2i:
 				var parsed = JSON.parse_string(text)
 				if parsed is Dictionary and parsed.get("logical") is Dictionary:
 					_logical_manifest = parsed["logical"]
-		elif path.begins_with("res://assets/hd4k/"):
-			pass
-	var rel_path := path.trim_prefix("res://assets/hd/")
+	var rel_path := path.trim_prefix("res://assets/hd/").trim_prefix("res://assets/hd4k/")
 	var row = _logical_manifest.get(rel_path)
 	if row is Dictionary and int(row.get("w", 0)) > 0 and int(row.get("h", 0)) > 0:
 		return Vector2i(int(row["w"]), int(row["h"]))

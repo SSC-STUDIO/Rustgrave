@@ -405,11 +405,11 @@ func _draw_steam() -> void:
 		draw_set_transform(p + Vector2(0.0, -half + 4.0), rot, Vector2.ONE)
 		var dest := Rect2(-half, -half, STEAM_SIZE * grow, STEAM_SIZE * grow)
 		if blend < 0.99:
-			ArtTexture.draw_region(self, _steam, dest, Rect2(f0 * STEAM_SIZE, 0, STEAM_SIZE, STEAM_SIZE),
-					Color(steam_col.r, steam_col.g, steam_col.b, a * (1.0 - blend) * 0.85))
+			draw_texture_rect_region(_steam, dest, Rect2(f0 * STEAM_SIZE, 0, STEAM_SIZE, STEAM_SIZE),
+					Color(steam_col.r, steam_col.g, steam_col.b, a * (1.0 - blend) * 0.85), false, false)
 		if blend > 0.01 and f1 != f0:
-			ArtTexture.draw_region(self, _steam, dest, Rect2(f1 * STEAM_SIZE, 0, STEAM_SIZE, STEAM_SIZE),
-					Color(steam_col.r, steam_col.g, steam_col.b, a * blend * 0.85))
+			draw_texture_rect_region(_steam, dest, Rect2(f1 * STEAM_SIZE, 0, STEAM_SIZE, STEAM_SIZE),
+					Color(steam_col.r, steam_col.g, steam_col.b, a * blend * 0.85), false, false)
 		draw_set_transform(Vector2.ZERO)
 
 

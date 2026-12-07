@@ -12,7 +12,7 @@ class RegionDraw extends Node2D:
 		if tiled:
 			draw_texture_rect(texture, Rect2(0, 0, 8, 4), true)
 		else:
-			ArtTexture.draw_region(self, texture, Rect2(0, 0, 4, 4), Rect2(4, 0, 4, 4))
+			draw_texture_rect_region(texture, Rect2(0, 0, 4, 4), Rect2(4, 0, 4, 4), Color.WHITE, false, false)
 
 
 func _ready() -> void:

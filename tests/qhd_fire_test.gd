@@ -2,8 +2,10 @@ extends TestCase
 
 
 func test_shrine_fire_has_physical_detail_and_a_fixed_fuel_root() -> void:
-	var tex := ArtTexture.load_texture(EmberNest.FLAME_PATH)
-	eq(tex.get_size(), Vector2(128, 24))
+	var tex := DensityTextures.load_texture(EmberNest.FLAME_PATH)
+	eq(tex.get_size(), Vector2(128, 24), "logical flame canvas unchanged")
+	eq(DensityTextures.source_path(tex), EmberNest.FLAME_PATH)
+	ok(bool(tex.get_meta("hd_active", false)), "HD regen strip is the live texel source")
 	var image := tex.get_image()
 	eq(image.get_size(), Vector2i(512, 96))
 	var poses := {}
