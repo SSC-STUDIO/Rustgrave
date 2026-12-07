@@ -15,7 +15,7 @@ import tempfile
 
 
 PROJECT = Path(__file__).resolve().parents[1]
-SUCCESS = re.compile(r"^OK — (\d+)/(\d+) passed; 0 engine errors\s*$", re.MULTILINE)
+RESULT = re.compile(r"^(OK|FAILED) — (\d+)/(\d+) passed; (\d+) engine errors\s*$", re.MULTILINE)
 ENGINE_ERROR = re.compile(r"^[ \t]*(?:SCRIPT ERROR:|ERROR:|\[ENGINE ERROR\])", re.MULTILINE)
 
 
@@ -45,12 +45,13 @@ def isolated_environment(run_dir: Path, parent: dict) -> dict:
 
 def evaluate_run(stdout: str, stderr: str, exit_code: int, timed_out: bool = False) -> dict:
     output = stdout + "\n" + stderr
-    success = SUCCESS.search(stdout)
-    counts = tuple(map(int, success.groups())) if success else (0, 0)
-    engine_errors = bool(ENGINE_ERROR.search(output))
-    complete = counts[0] == counts[1] and counts[1] > 0
+    result = RESULT.search(stdout)
+    passed_count, total_count, error_count = map(int, result.groups()[1:]) if result else (0, 0, 0)
+    engine_errors = error_count > 0 or bool(ENGINE_ERROR.search(output))
+    complete = total_count > 0
     passed = (
-        complete and exit_code == 0 and not timed_out
+        complete and result[1] == "OK" and passed_count == total_count
+        and exit_code == 0 and not timed_out
         and not engine_errors and not re.search(r"^\[FAIL\]", output, re.MULTILINE)
     )
     return {
@@ -59,8 +60,8 @@ def evaluate_run(stdout: str, stderr: str, exit_code: int, timed_out: bool = Fal
         "exit_code": exit_code,
         "engine_errors": engine_errors,
         "completed": complete,
-        "passed_count": counts[0],
-        "total_count": counts[1],
+        "passed_count": passed_count,
+        "total_count": total_count,
     }
 
 

@@ -123,6 +123,8 @@ func _case_paths() -> PackedStringArray:
 
 func _tests_in(folder: String) -> PackedStringArray:
 	var paths: PackedStringArray = []
+	if not DirAccess.dir_exists_absolute(folder):
+		return paths
 	for file in DirAccess.get_files_at(folder):
 		if file.ends_with("_test.gd"):
 			paths.append(folder.path_join(file))
