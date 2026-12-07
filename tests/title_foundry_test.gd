@@ -155,3 +155,18 @@ func test_river_current_loops_and_stops_in_the_snuffed_hall() -> void:
 	world._animate_props(1.0)
 	eq(world._river_scroll, stopped, "熄火后熔面停止流动")
 	eq(world._river_current.self_modulate.a, 0.0, "暗壳上没有流动高光")
+
+
+func test_control_room_uses_the_knight_present_on_the_bridge() -> void:
+	var world := _open_world()
+	var room := world.control_room_stage()
+	var actor := room.get_node("RoomKnight") as Node2D
+	world.enter_control_room(true)
+	ok(not world._knight_visual.visible and actor.visible, "在室内接续桥上的骑士")
+	eq(actor.modulate, world._knight_anim.modulate, "进控制室保留同一套盔甲染色")
+	world.enter_control_room(false)
+	for ending in ["keep", "give", "snuff"]:
+		world.configure(TitleWorld.build_state({"has_save": true, "ending": ending}))
+		world.enter_control_room(true)
+		ok(not actor.visible, "控制室不复制桥上的静态或缺席角色 " + ending)
+		world.enter_control_room(false)

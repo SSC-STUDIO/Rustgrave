@@ -122,33 +122,32 @@ func _build_knight() -> void:
 	_knight_root.add_child(_knight_anim)
 
 
+func set_actor(present: bool, tint: Color) -> void:
+	_knight_root.visible = present
+	_knight_root.modulate = tint
+
+
 func enter(open_state: bool, mode: StringName = &"settings", dir: int = -1) -> void:
+	if not open_state:
+		leave()
+		return
 	var was_active := _active
-	_active = open_state
+	_active = true
 	_mode = mode
 	_dir = -1 if dir < 0 else 1
 	_focus_target = &"controls" if mode == &"controls" else &"settings"
-	if was_active and open_state:
+	if was_active:
 		focus_station(_focus_target)
 		return
 	if _fade_tween != null and _fade_tween.is_valid():
 		_fade_tween.kill()
-	if not open_state:
-		if _knight_walk != null and _knight_walk.is_valid():
-			_knight_walk.kill()
-		if DisplayServer.get_name() == "headless":
-			visible = false
-			modulate.a = 0.0
-			return
-		_fade_tween = create_tween()
-		_fade_tween.tween_property(self, "modulate:a", 0.0, 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-		_fade_tween.tween_callback(hide)
-		return
+	var entry_x := 22.0 if _dir < 0 else 224.0
+	var instant := DisplayServer.get_name() == "headless" or Settings.shake_scale <= 0.0
 
+	var initial_alpha := modulate.a if visible else 0.0
 	visible = true
 	var dest_x := BOARD_KNIGHT_X if _focus_target == &"controls" else DESK_KNIGHT_X
-	var start_x := 22.0 if _dir < 0 else 224.0
-	if DisplayServer.get_name() == "headless":
+	if instant:
 		modulate.a = 1.0
 		if _knight_root != null:
 			_knight_root.position = Vector2(dest_x, FLOOR_Y)
@@ -158,11 +157,34 @@ func enter(open_state: bool, mode: StringName = &"settings", dir: int = -1) -> v
 		queue_redraw()
 		return
 
-	modulate.a = 0.0
+	modulate.a = initial_alpha
 	_fade_tween = create_tween()
 	_fade_tween.tween_property(self, "modulate:a", 1.0, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	_run_knight_to(start_x, dest_x, true)
+	_run_knight_to(entry_x, dest_x, true)
 	queue_redraw()
+
+
+func leave(on_exit := Callable()) -> void:
+	_active = false
+	_mode = &""
+	if _fade_tween != null and _fade_tween.is_valid():
+		_fade_tween.kill()
+	var entry_x := 22.0 if _dir < 0 else 224.0
+	var instant := DisplayServer.get_name() == "headless" or Settings.shake_scale <= 0.0
+	if _knight_walk != null and _knight_walk.is_valid():
+		_knight_walk.kill()
+	if instant:
+		hide()
+		modulate.a = 0.0
+		if on_exit.is_valid():
+			on_exit.call()
+		return
+	var walk_time := _run_knight_to(_knight_root.position.x, entry_x, true)
+	_fade_tween = create_tween()
+	_fade_tween.tween_property(self, "modulate:a", 0.0, 0.18).set_delay(maxf(0.0, walk_time - 0.18))
+	_fade_tween.tween_callback(hide)
+	if on_exit.is_valid():
+		_fade_tween.tween_callback(on_exit)
 
 
 func focus_station(target: StringName) -> void:
@@ -171,7 +193,7 @@ func focus_station(target: StringName) -> void:
 		return
 	var dest_x := BOARD_KNIGHT_X if _focus_target == &"controls" else DESK_KNIGHT_X
 	_emit_station_sparks(Vector2(dest_x, FLOOR_Y - 38.0))
-	if DisplayServer.get_name() == "headless":
+	if DisplayServer.get_name() == "headless" or Settings.shake_scale <= 0.0:
 		_knight_root.position.x = dest_x
 		if _knight_anim != null and _knight_anim.has_anim("idle"):
 			_knight_anim.play("idle")
@@ -192,16 +214,16 @@ func hit_test(world_pos: Vector2) -> StringName:
 	return &""
 
 
-func _run_knight_to(from_x: float, dest_x: float, sprint: bool) -> void:
-	if _knight_root == null or _knight_anim == null:
-		return
+func _run_knight_to(from_x: float, dest_x: float, sprint: bool) -> float:
+	if _knight_root == null or not _knight_root.visible or _knight_anim == null:
+		return 0.0
 	if _knight_walk != null and _knight_walk.is_valid():
 		_knight_walk.kill()
 	_knight_root.position = Vector2(from_x, FLOOR_Y)
 	if absf(dest_x - from_x) < 2.0:
 		if _knight_anim.has_anim("idle"):
 			_knight_anim.play("idle")
-		return
+		return 0.0
 	_knight_root.scale.x = 1.0 if dest_x >= from_x else -1.0
 	if _knight_anim.has_anim("walk"):
 		_knight_anim.set_fps("walk", 13.5 if sprint else 9.0)
@@ -214,11 +236,12 @@ func _run_knight_to(from_x: float, dest_x: float, sprint: bool) -> void:
 		if _knight_anim != null and _knight_anim.has_anim("idle"):
 			_knight_anim.set_fps("walk", 8.0)
 			_knight_anim.play("idle")
-		if _knight_root != null:
+		if _active:
 			# 停在计算机前朝右看屏幕；停在挂图架前朝墙微仰
 			_knight_root.scale.x = 1.0 if _focus_target == &"settings" else -1.0
-		_emit_station_sparks(Vector2(dest_x + 4.0, FLOOR_Y - 38.0))
+			_emit_station_sparks(Vector2(dest_x + 4.0, FLOOR_Y - 38.0))
 	)
+	return dur
 
 
 func _emit_station_sparks(origin: Vector2) -> void:
@@ -327,7 +350,7 @@ func _draw() -> void:
 		draw_rect(Rect2(0.0, FLOOR_Y, ROOM_W + 6.0, 8.0), steel)
 
 	# 骑士脚底柔和接触暗影
-	if _knight_root != null:
+	if _knight_root != null and _knight_root.visible:
 		FxParticles.draw_glow(self, Vector2(_knight_root.position.x, FLOOR_Y - 1.0), 22.0,
 				Color(0.01, 0.008, 0.01, 0.65))
 

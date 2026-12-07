@@ -1204,6 +1204,8 @@ func _clear_actors() -> void:
 		if n != null and is_instance_valid(n):
 			n.queue_free()
 	_knight = null
+	_knight_visual = null
+	_knight_anim = null
 	_knight_rim_mat = null
 	_knight_foot_shadow = null
 	_planted = null
@@ -1235,7 +1237,7 @@ func _place_knight(skin: StringName, x: float, seated: bool = false) -> void:
 		if not seated_frames.is_empty():
 			anim.register("seated", seated_frames, 2.0, true, stand_at)
 			anim.play("seated")
-			_occluder(_knight, "KnightShadow", Rect2(-12, -68, 24, 68))
+			_occluder(visual, "KnightShadow", Rect2(-12, -68, 24, 68))
 	else:
 		var doll_frames := CharFrames.anim("ember_doll_knight", "idle")
 		var walk_frames := CharFrames.anim("ember_doll_knight", "walk")
@@ -1255,7 +1257,7 @@ func _place_knight(skin: StringName, x: float, seated: bool = false) -> void:
 				anim.register(action, extra, fps, false, stand_at)
 			if not anim.finished.is_connected(_on_knight_pose_finished):
 				anim.finished.connect(_on_knight_pose_finished)
-			_occluder(_knight, "KnightShadow", Rect2(-12, -68, 24, 68))
+			_occluder(visual, "KnightShadow", Rect2(-12, -68, 24, 68))
 	anim.modulate = SkinCatalog.tint_of(skin)
 	_attach_knight_lighting(anim, visual)
 	visual.add_child(anim)
@@ -1660,10 +1662,9 @@ func _update_wave(delta: float) -> void:
 
 
 func _update_gaze(delta: float) -> void:
-	if _walking_to_control_room:
+	if _walking_to_control_room or _control_room_open:
 		return
-	if _control_room_open:
-		_set_facing(-1)
+	if _knight_walk != null and _knight_walk.is_running() and is_instance_valid(_knight_anim) and _knight_anim.current() == "walk":
 		return
 	if not _gaze_enabled or knight() == null:
 		return
@@ -1796,57 +1797,59 @@ func react_to(menu_id: StringName) -> bool:
 	return true
 
 
-## 标题中央的骑士直接向右步入右侧桥塔工坊拱门并切入控制室实景（不播遮罩加载动画）。
+## 从桥上走到左侧机务台，剪接到室内同一侧的入口。
 func walk_to_control_room(mode: StringName, arrive_cb: Callable) -> void:
 	_walk_room_seq += 1
-	var seq := _walk_room_seq
-	_corridor_dir = 1
 	_control_room_mode = mode
 	if _knight_walk != null and _knight_walk.is_valid():
 		_knight_walk.kill()
-	if DisplayServer.get_name() == "headless" or _knight_visual == null or not is_instance_valid(_knight_visual):
-		_walking_to_control_room = false
+	if not is_instance_valid(_knight_anim) or not _knight_visual.visible:
+		arrive_cb.call()
+		return
+	var station_x := _knight.to_local(_station.to_global(TitleMachineStation.NAME_RECT.end)).x
+	if DisplayServer.get_name() == "headless" or Settings.shake_scale <= 0.0:
+		_knight_visual.position.x = station_x
 		arrive_cb.call()
 		return
 	_walking_to_control_room = true
-	_control_room_open = false
 	_gaze_hold = 0.0
 	_cloud_target = CLOUD_SLOW
-	_flare = maxf(_flare, 0.55)
-	_push_kick = maxf(_push_kick, 2.2)
-	_set_facing(1)
+	_walk_bridge_to(station_x)
+	_knight_walk.tween_callback(arrive_cb)
+
+
+func _walk_bridge_to(target: float) -> void:
+	if _knight_walk != null and _knight_walk.is_valid():
+		_knight_walk.kill()
+	_set_facing(-1 if target < _knight_visual.position.x else 1)
 	_play_knight_frames(true)
-	if _knight_anim != null and is_instance_valid(_knight_anim):
-		_knight_anim.set_fps("walk", 13.0)
-	var doorway_offset := 118.0
+	var duration := clampf(absf(target - _knight_visual.position.x) / 175.0, 0.05, 0.85)
 	_knight_walk = create_tween()
-	_knight_walk.set_parallel(true)
-	_knight_walk.tween_property(_knight_visual, "position:x", doorway_offset, 0.44) \
-			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	_knight_walk.tween_property(_knight_visual, "modulate:a", 0.0, 0.16) \
-			.set_delay(0.28).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	_knight_walk.set_parallel(false)
-	Sfx.play(&"step", 0.06, -12.0)
-	_knight_walk.tween_callback(func() -> void:
-		_walking_to_control_room = false
-		if seq != _walk_room_seq or not is_instance_valid(self):
-			return
-		Sfx.play(&"step", 0.08, -14.0)
-		arrive_cb.call()
-	)
+	_knight_walk.tween_property(_knight_visual, "position:x", target, duration)
+	Sfx.play(&"step", 0.06, -15.0)
+
+
+func _return_to_bridge(seq: int) -> void:
+	if seq != _walk_room_seq or not is_instance_valid(_knight_anim):
+		return
+	_knight_visual.show()
+	if DisplayServer.get_name() == "headless" or Settings.shake_scale <= 0.0:
+		_knight_visual.position.x = _knight_home_x
+		_set_facing(rest_facing_for(variant()))
+		_end_knight_walk()
+		return
+	_walk_bridge_to(_knight_home_x)
+	_knight_walk.tween_callback(_set_facing.bind(rest_facing_for(variant())))
+	_knight_walk.tween_callback(_end_knight_walk)
 
 
 func cancel_walk_to_control_room() -> void:
-	_walk_room_seq += 1
 	if not _walking_to_control_room:
 		return
+	_walk_room_seq += 1
 	_walking_to_control_room = false
 	_cloud_target = 1.0
-	if _knight_walk != null and _knight_walk.is_valid():
-		_knight_walk.kill()
-	if _knight_visual != null and is_instance_valid(_knight_visual):
-		_knight_visual.modulate.a = 1.0
-		_knight_walk_step(0)
+	_return_to_bridge(_walk_room_seq)
 
 
 func is_walking_to_control_room() -> bool:
@@ -1854,7 +1857,7 @@ func is_walking_to_control_room() -> bool:
 
 
 ## 进入 / 离开桥头控制室（设置仪表台与旁侧操作说明）：
-## 骑士已由主桥中心向右步入右侧小房间门洞，控制室实景自左门接续显影。
+## 机务台和室内各绘制一名角色，在门口交接。
 func enter_control_room(active: bool, mode: StringName = &"settings", dir: int = 1) -> void:
 	_walking_to_control_room = false
 	_control_room_open = active
@@ -1867,16 +1870,15 @@ func enter_control_room(active: bool, mode: StringName = &"settings", dir: int =
 		_flare = maxf(_flare, 0.55)
 		_push_kick = maxf(_push_kick, 3.0)
 		if _control_room_stage != null and _control_room_stage.has_method("enter"):
+			var has_actor := is_instance_valid(_knight_anim)
+			if has_actor:
+				_knight_visual.hide()
+			_control_room_stage.set_actor(has_actor, _knight_anim.modulate if has_actor else Color.WHITE)
 			_control_room_stage.enter(true, mode, _corridor_dir)
 	else:
 		_walk_room_seq += 1
 		_cloud_target = 1.0
-		if _knight_visual != null and is_instance_valid(_knight_visual):
-			_knight_visual.modulate.a = 1.0
-		_set_facing(rest_facing_for(variant()))
-		_knight_station_walk(false, 0)
-		if _control_room_stage != null and _control_room_stage.has_method("enter"):
-			_control_room_stage.enter(false, &"", _corridor_dir)
+		_control_room_stage.leave(_return_to_bridge.bind(_walk_room_seq))
 
 
 func focus_control_room_station(target: StringName) -> void:
@@ -1906,42 +1908,11 @@ func corridor_run_dir() -> int:
 	return _corridor_dir
 
 
-func _knight_station_walk(to_station: bool, corridor_dir: int = -1) -> void:
-	if _knight_visual == null or not is_instance_valid(_knight_visual):
-		return
-	var target := _knight_home_x - 34.0 if to_station else _knight_home_x
-	if is_equal_approx(_knight_visual.position.x, target):
-		if _knight_anim != null and is_instance_valid(_knight_anim):
-			_knight_anim.set_fps("walk", 8.0)
-		if to_station:
-			_set_facing(-1)
-		return
-	if _knight_walk != null and _knight_walk.is_valid():
-		_knight_walk.kill()
-	_play_knight_frames(true)
-	if _knight_anim != null and is_instance_valid(_knight_anim):
-		_knight_anim.set_fps("walk", 13.0 if to_station else 8.0)
-	_knight_walk = create_tween()
-	if to_station and corridor_dir > 0 and _knight_visual.position.x > _knight_home_x - 16.0:
-		# 先朝右方通道亮跑一步再折返桥头控制室，体现双侧通道奔赴控制室。
-		_set_facing(1)
-		_knight_walk.tween_property(_knight_visual, "position:x", _knight_home_x + 18.0, 0.14) \
-				.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-		_knight_walk.tween_callback(_set_facing.bind(-1))
-		_knight_walk.tween_property(_knight_visual, "position:x", target, 0.24) \
-				.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	else:
-		_set_facing(-1 if to_station else rest_facing_for(variant()))
-		_knight_walk.tween_property(_knight_visual, "position:x", target, 0.28) \
-				.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	_knight_walk.tween_callback(_end_knight_walk)
-
-
 ## 菜单焦点换行时骑士的走动：向左 = 点燃余烬，向右 = 余烬竞技场，其它行回到中间。
 ## 移动期间播放该皮肤的 run 帧（不是把站姿往左/右平移），结束回 idle。
 ## y 仍交给呼吸 bob 每帧写，避免抢属性。
 func _knight_walk_step(dir: int) -> void:
-	if _knight_visual == null or not is_instance_valid(_knight_visual):
+	if not is_instance_valid(_knight_anim) or not _knight_visual.visible:
 		return
 	var target := _knight_home_x + float(dir) * 12.0
 	if dir == 0 and is_equal_approx(_knight_visual.position.x, _knight_home_x):
