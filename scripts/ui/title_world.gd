@@ -2047,12 +2047,12 @@ func nudge(strength: float = 1.0) -> void:
 
 ## Confirm-to-enter: white-hot flash and a push toward the knight (px, seconds).
 func enter_push(px: float = 5.0, seconds: float = 0.5) -> void:
-	_flash_amount = 1.0
-	_flash.color = Color(1.0, 0.9, 0.7, 1.0)
+	_flash_amount = 0.035
+	_flash.color = Color(0.94, 0.74, 0.52, _flash_amount * Settings.flash_scale)
 	if _push_tween != null and _push_tween.is_valid():
 		_push_tween.kill()
 	_push_tween = create_tween()
-	_push_tween.tween_property(self, "_push", px, seconds).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_push_tween.tween_property(self, "_push", px * Settings.shake_scale, seconds).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	for lantern in _lanterns:
 		lantern.flare(1.0)
 	_flare = 1.0

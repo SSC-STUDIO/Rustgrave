@@ -279,7 +279,7 @@ func hide_hint() -> void:
 
 ## fade_to(scene) or fade_to(scene, duration_seconds). Always fades to black.
 ## 正在淡变时不丢第二次请求：只保留最后一个目标，当前淡出结束后切过去。
-func fade_to(scene: String, duration: float = FADE_DEFAULT) -> void:
+func fade_to(scene: String, duration: float = FADE_DEFAULT, already_black := false) -> void:
 	# 切场必须掐掉进行中的过场，否则 lock/字幕会跟着 Autoload 进下一幕。
 	abort()
 	# Back at the title the play session is over: New Game and Continue start from
@@ -304,6 +304,10 @@ func fade_to(scene: String, duration: float = FADE_DEFAULT) -> void:
 		return
 	if _fade_tween != null and _fade_tween.is_valid():
 		_fade_tween.kill()
+	if already_black:
+		_fade.color.a = 1.0
+		_on_fade_out_done(scene, duration)
+		return
 	_fade_tween = _fade_layer.create_tween()
 	_fade_tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
 	_fade_tween.tween_property(_fade, "color:a", 1.0, maxf(0.05, duration))

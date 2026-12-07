@@ -219,7 +219,7 @@ class SealHoldGauge:
 
 ## 墓志取「没用上的人偶自己先锈透」（你就是那个人偶）。一句，不是台词。
 const EPITAPH := "没用上的人偶，自己先锈透了。"
-const FADE_OUT := 0.7
+const FADE_OUT := 0.42
 # fallback (static keyart) atmosphere
 const EMBERS_RISING := 30
 const EMBERS_FALLING := 14
@@ -401,10 +401,9 @@ var _update_notice: Button
 var _fade: ColorRect
 var _forge_wipe: TitleForgeWipe
 var _corridor_loading: Control
+var _wipe_caption_tween: Tween
 var _wipe_caption: Label
 var _menu_mount: Node2D
-## 新开局从标题进关时的一句话世界钩子（与 storyboards 的序章首镜同一句）。
-const PROLOGUE_HOOK := "锈墓。一座靠烧死人名字亮了两百年的铁城。"
 var _quit_caption: Label
 var _quitting := false
 var _quit_done := false
@@ -2393,7 +2392,7 @@ func _on_chosen(id: StringName) -> void:
 				return
 			Sfx.play(&"gate")
 			_confirm_effect()
-			_play_forge_wipe(1, func() -> void: Director.fade_to(TRIAL_MENU, 0.5),
+			_play_forge_wipe(1, func() -> void: _change_from_title(TRIAL_MENU, 0.45),
 					"回火试炼 · 把命押进炉里，看看还剩多少可以烧。")
 		ID_ARENA:
 			if not _prepare_launch(MobaRunScript.SCENE):
@@ -2463,19 +2462,12 @@ func _restore_title_menu() -> void:
 	_sync_aux_focus()
 
 
-func _play_corridor_load(action: Callable, caption: String = "") -> void:
-	var dir := -1 if randi() % 2 == 0 else 1
-	if _corridor_loading == null or DisplayServer.get_name() == "headless":
-		if _corridor_loading != null:
-			_corridor_loading.play(&"load", dir, caption, 0.95, action)
-			_corridor_loading.skip()
-		else:
-			action.call()
-		return
-	_corridor_loading.play(&"load", dir, caption, 0.95, func() -> void:
-		# Hold the last corridor frame under the Director fade until the scene swaps.
-		_corridor_loading.show()
-		action.call())
+func _leave_for(path: String) -> void:
+	_play_forge_wipe(0, _change_from_title.bind(path, FADE_OUT))
+
+
+func _change_from_title(path: String, duration: float) -> void:
+	Director.fade_to(path, duration, _forge_wipe != null and _forge_wipe.visible)
 
 
 func _set_title_chrome_visible(show_chrome: bool) -> void:
@@ -2559,7 +2551,7 @@ func _switch_to_settings_in_control_room() -> void:
 func _start_arena() -> bool:
 	if arena_start.is_valid():
 		return bool(arena_start.call())
-	return ArenaRunScript.start()
+	return ArenaRunScript.start(_change_from_title)
 
 
 func _scene_available(path: String) -> bool:
@@ -2602,6 +2594,8 @@ func _restore_after_launch_failure(hint: String) -> void:
 		_forge_wipe.reset()
 	if _corridor_loading != null:
 		_corridor_loading.hide()
+	if _wipe_caption_tween != null and _wipe_caption_tween.is_valid():
+		_wipe_caption_tween.kill()
 	if _wipe_caption != null:
 		_wipe_caption.modulate.a = 0.0
 	_restore_title_menu()
@@ -2626,9 +2620,7 @@ func open_recap() -> void:
 	_sync_aux_focus()
 
 
-## 标题菜单的淡入淡出：只动 modulate:a，不碰 active（输入由 active 单独管）。
-## 进关/退场的熔铁幕：headless 直接换场（测试同步），窗口模式先烧 0.5s 再交给
-## Director 的黑幕，黑幕落下来时熔铁幕已经盖死，接缝看不见。
+## 炉厅收光后由 Director 接住同一帧黑幕，再显出目的地。
 func _play_forge_wipe(style: int, action: Callable, caption: String = "") -> void:
 	if _forge_wipe == null or DisplayServer.get_name() == "headless":
 		action.call()
@@ -2638,24 +2630,12 @@ func _play_forge_wipe(style: int, action: Callable, caption: String = "") -> voi
 	if caption != "" and _wipe_caption != null:
 		_wipe_caption.text = caption
 		_wipe_caption.modulate.a = 0.0
-		var cap := create_tween()
-		cap.tween_property(_wipe_caption, "modulate:a", 0.96, 0.26).set_delay(0.12)
-	_forge_wipe.play(style, 0.6, action)
-
-
-## 继续旅程：报上「上次行程」的摘要；新开局：给一句世界钩子。
-func _transition_caption(continue_game: bool) -> String:
-	if not continue_game:
-		return PROLOGUE_HOOK
-	var chapter_id := String(_look.get("chapter_id", ""))
-	if chapter_id != "":
-		var recap := ChapterText.recap_of(chapter_id)
-		if recap != "":
-			return "前情 · " + recap
-		var chapter := ChapterText.title_of(chapter_id)
-		if chapter != "":
-			return "前情 · " + chapter
-	return "前情 · 炉厅记得你上一次走到哪里。"
+		_wipe_caption_tween = create_tween()
+		_wipe_caption_tween.tween_property(_wipe_caption, "modulate:a", 0.96, 0.26).set_delay(0.12)
+	var hearth := Vector2(0.75, 0.66)
+	if _world != null:
+		hearth = _world_to_design(_world._mouth_center()) / Vector2(PresentationMetrics.UI_SIZE)
+	_forge_wipe.play(style, 0.52, action, hearth)
 
 
 func _fade_title_menu(alpha: float) -> void:
@@ -2782,8 +2762,7 @@ func _reenter_chapter(id: String) -> void:
 	SaveData.pending_spawn = spawn
 	Sfx.play(&"gate")
 	_confirm_effect()
-	_play_corridor_load(func() -> void: Director.fade_to(path, FADE_OUT),
-			_transition_caption(true))
+	_leave_for(path)
 
 
 ## 测试 / 工具：总结页句柄与是否正开着。
@@ -3240,7 +3219,7 @@ func _embark_new_game(origin_id: StringName, loadout: Dictionary) -> void:
 	SaveData.entering_from_checkpoint = false
 	Sfx.play(&"gate")
 	_confirm_effect()
-	_play_corridor_load(func() -> void: Director.fade_to(LEVEL_PATH, FADE_OUT), PROLOGUE_HOOK)
+	_leave_for(LEVEL_PATH)
 
 
 ## 保存成功才交接场景；测试可注入拒绝写入，实际失败也保留原有存档。
@@ -3306,8 +3285,7 @@ func _start(continue_game: bool) -> void:
 	SaveData.entering_from_checkpoint = false
 	Sfx.play(&"gate")
 	_confirm_effect()
-	_play_corridor_load(func() -> void: Director.fade_to(target, FADE_OUT),
-			_transition_caption(continue_game))
+	_leave_for(target)
 
 
 func _notification(what: int) -> void:

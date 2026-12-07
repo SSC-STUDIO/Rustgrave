@@ -165,7 +165,7 @@ func _on_hit(attacker: Node, target: Node, _amount: int) -> void:
 
 # --------------------------------------------------------------- lifecycle --
 
-static func start() -> bool:
+static func start(change_scene: Callable = Callable()) -> bool:
 	if _node == null or not is_instance_valid(_node):
 		return false
 	if MobaRunScript.active():
@@ -173,7 +173,7 @@ static func start() -> bool:
 	# Keep the established title/recap entry API while retiring the 2.5D mode.
 	# Do not seed its roster, timer, lobby or presentation viewport.
 	abandon()
-	return MobaRunScript.start()
+	return MobaRunScript.start(change_scene)
 
 
 static func activate_for_test() -> void:

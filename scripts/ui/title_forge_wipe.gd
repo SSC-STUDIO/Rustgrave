@@ -22,11 +22,15 @@ func _ready() -> void:
 	_mat.set_shader_parameter("progress", 0.0)
 
 
-## style: 0 = 斜扫（进关），1 = 从中心烧开（竞技场）。
-func play(style: int, duration: float, on_done: Callable) -> void:
+## 两种收光形状都以炉口为中心，降低动态时平滑淡黑。
+func play(style: int, duration: float, on_done: Callable, hearth := Vector2(0.75, 0.66)) -> void:
 	if _tween != null and _tween.is_valid():
 		_tween.kill()
 	visible = true
+	modulate.a = 1.0
+	_mat.set_shader_parameter("hearth", hearth.clamp(Vector2.ZERO, Vector2.ONE))
+	_mat.set_shader_parameter("motion", Settings.shake_scale)
+	_mat.set_shader_parameter("edge_light", Settings.flash_scale)
 	_mat.set_shader_parameter("style", float(style))
 	_mat.set_shader_parameter("progress", 0.0)
 	_tween = create_tween()
