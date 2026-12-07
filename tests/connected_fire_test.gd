@@ -33,6 +33,13 @@ func test_braziers_follow_progress_and_focus_without_growing_nodes() -> void:
 	var strip := braziers.get_node("RootedFlames")
 	eq(strip.levels[0], 0.0, "Cold first brazier stays dark")
 	eq(strip.levels[1], 0.0, "Cold second brazier stays dark")
+	braziers.pilot_lit = true
+	braziers.set_look(0.16, Color.WHITE)
+	braziers.advance(0.1)
+	ok(strip.levels[0] > 0.04 and strip.levels[1] > 0.04, "Both cold pilots use the animated flame")
+	eq(strip.blend_frames, false, "Each bowl draws a single flame silhouette")
+	braziers.pilot_lit = false
+	braziers.set_look(1.0, Color.WHITE)
 	braziers.set_levels(0.6, 0.0)
 	braziers.advance(0.1)
 	ok(strip.levels[0] > 0.0 and strip.levels[1] == 0.0, "Only the unlocked brazier burns")

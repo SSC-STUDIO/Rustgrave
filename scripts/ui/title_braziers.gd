@@ -51,6 +51,7 @@ const WIND_SWAY := 5.0
 const WIND_GUST := 20.0
 
 var boost := 0.0
+var pilot_lit := false
 
 var _levels: Array[float] = [0.0, 0.0]
 var _body: Texture2D
@@ -81,6 +82,7 @@ func _setup() -> void:
 	_age.fill(1.0)
 	_fire = FireStrip.new()
 	_fire.name = "RootedFlames"
+	_fire.blend_frames = false
 	_fire.size_scale = 0.85
 	_fire.origins = PackedVector2Array([Vector2(XS[0] - 0.125, flame_base_y()),
 			Vector2(XS[1] - 0.125, flame_base_y())])
@@ -152,7 +154,8 @@ func _step(dt: float) -> void:
 			_vx[p] += sin(_t * 6.1 + float(p) * 2.39) * 14.0 * dt
 			_px[p] += _vx[p] * dt
 			_py[p] += _vy[p] * dt
-		_fire.levels[i] = level * minf(heat, 1.0)
+		var pilot := 0.42 * minf(heat, 1.0) if pilot_lit else 0.0
+		_fire.levels[i] = maxf(pilot, level * minf(heat, 1.0))
 	_fire.time = _t
 	if _fire_mat != null:
 		_fire_mat.set_shader_parameter("time_sec", _t)
@@ -184,14 +187,7 @@ func _draw() -> void:
 		var tint := DEAD.lerp(LIT, clampf(level, 0.0, 1.0))
 		draw_texture_rect_region(_body, Rect2(XS[i] - 16.0, FEET_Y - REGION_H, 32.0, REGION_H),
 				Rect2(0.0, REGION_Y, 32.0, REGION_H), tint)
-		if level < 0.05 and heat > 0.1:
-			# Cold coal bed ember sheen without rectangular pixels
-			var glint := 0.45 + 0.35 * sin(_t * 1.7 + float(i) * 2.0)
-			FxParticles.draw_glow(self, Vector2(XS[i] - 2.0, flame_base_y() + 0.4), 9.0,
-					em(Color(0.85, 0.22, 0.06, glint * 0.48)))
-			FxParticles.draw_glow(self, Vector2(XS[i] + 3.0, flame_base_y() + 1.0), 6.0,
-					em(Color(0.75, 0.18, 0.05, glint * 0.38)))
-		elif level >= 0.05:
+		if level >= 0.05:
 			# Backlit swirling dark smoke wisps & hot ember coal bed glow inside bowl
 			FxParticles.draw_glow(self, Vector2(XS[i], flame_base_y() + 1.0), 12.0,
 					em(Color(1.0, 0.44, 0.10, 0.44 * minf(level, 1.2))))

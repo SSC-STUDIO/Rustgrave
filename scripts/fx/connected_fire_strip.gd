@@ -11,6 +11,7 @@ const FPS := 12.0
 var origins := PackedVector2Array([Vector2.ZERO])
 var levels := PackedFloat32Array([0.0])
 var offsets := PackedFloat32Array([0.0])
+var blend_frames := true
 var size_scale := 0.8
 var time := 0.0
 
@@ -36,6 +37,14 @@ func _draw() -> void:
 		var factor := size_scale * (0.68 + 0.32 * minf(level, 1.25))
 		var size := CELL * factor
 		var root := ROOT * size / CELL
+		var sway := sin(time * 4.3 + offsets[i] * 2.1 + float(i)) * 0.03 * minf(level, 1.0)
+		draw_set_transform(origins[i], sway, Vector2.ONE)
+		var local_dest := Rect2(-root, size)
+		if not blend_frames:
+			var frame := frame_at(time, offsets[i])
+			draw_texture_rect_region(STRIP, local_dest, Rect2(Vector2(frame * CELL.x, 0.0), CELL))
+			draw_set_transform(Vector2.ZERO)
+			continue
 		var phase_frames := fposmod((time + offsets[i]) * FPS, float(FRAMES))
 		var f0 := posmod(int(floorf(phase_frames)), FRAMES)
 		var f1 := posmod(f0 + 1, FRAMES)
@@ -43,9 +52,6 @@ func _draw() -> void:
 		var smooth: float = frac * frac * (3.0 - 2.0 * frac)
 		var a0 := 1.0 if smooth <= 0.5 else clampf((1.0 - smooth) * 2.0, 0.0, 1.0)
 		var a1 := clampf(smooth * 2.0, 0.0, 1.0) if smooth < 0.5 else 1.0
-		var sway := sin(time * 4.3 + offsets[i] * 2.1 + float(i)) * 0.03 * minf(level, 1.0)
-		draw_set_transform(origins[i], sway, Vector2.ONE)
-		var local_dest := Rect2(-root, size)
 		draw_texture_rect_region(STRIP, local_dest,
 				Rect2(Vector2(float(f0) * CELL.x, 0.0), CELL),
 				Color(1.0, 1.0, 1.0, a0))

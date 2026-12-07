@@ -1195,6 +1195,7 @@ func _apply_props() -> void:
 	_sword_chain.set_mode(int(_plan["chain_mode"]))
 	_ghosts.set_count(int(_plan["ghosts"]))
 	var brazier_levels: Array = _plan["braziers"]
+	_braziers.pilot_lit = variant() == VARIANT_COLD
 	_braziers.set_levels(float(brazier_levels[0]), float(brazier_levels[1]))
 	_souls.set_flow(float(_plan["souls_rate"]), bool(_plan["souls_escape"]))
 	_gaze_enabled = bool(_plan["knight_turns"]) and knight() != null
