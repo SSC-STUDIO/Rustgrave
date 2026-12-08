@@ -23,7 +23,7 @@ fi
 if [ -f review/server.pid ] && kill -0 "$(cat review/server.pid)" 2>/dev/null; then
   echo "server already running on $PORT"
 else
-  python3 -m http.server "$PORT" --bind 127.0.0.1 >/dev/null 2>&1 &
+  python3 tools/review_server.py "$PORT" >/dev/null 2>&1 &
   echo $! > review/server.pid
 fi
 URL="http://127.0.0.1:${PORT}/review/index.html"

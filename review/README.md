@@ -9,11 +9,12 @@ tools/open_asset_review.sh            # 启动本地服务并打开浏览器（�
 tools/open_asset_review.sh --stop     # 关闭服务
 ```
 
-或手动：项目根目录执行 `python3 tools/review_server.py 8731`，浏览器打开
+手动启动时，先在项目根目录运行 `python3 tools/gen_asset_review.py`，再执行
+`python3 tools/review_server.py 8731`。浏览器打开
 `http://127.0.0.1:8731/review/index.html`。
 
 数据由 `python3 tools/gen_asset_review.py`（需要 Pillow）生成：
-`review/manifest.js` + `review/thumbs/`。素材有增删后重跑一次即可；正式标记按**路径**保存在
+清单和缩略图由启动脚本按需生成。素材有增删时可以重新生成。正式标记按**路径**保存在
 `review/marks-export.json`，浏览器 localStorage 只保存未同步修改与浏览偏好。
 
 ## 标记同步与恢复

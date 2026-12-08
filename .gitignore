@@ -35,3 +35,10 @@ build/
 /artifacts/
 /reports/_last_run/
 /reports/shots/
+
+# Generated asset review data
+/review/manifest.js
+/review/manifest.json
+/review/thumbs/
+/review/server.pid
+/review/marks-backups/
