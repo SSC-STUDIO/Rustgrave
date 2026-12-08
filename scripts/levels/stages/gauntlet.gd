@@ -181,17 +181,28 @@ func _dress_factory(host: Node2D, n: int) -> void:
 	torch(host, hearth)
 
 class CompletionGate extends RoomGate:
+	var boss_defeated := false
+
+	func is_gate_open() -> bool:
+		if TrialRun.active():
+			return not locked and boss_defeated
+		return super.is_gate_open()
+
 	func interact(actor: Node) -> void:
 		if not is_gate_open():
 			super.interact(actor)
 			return
-		if SaveData.has_flag("gauntlet_cleared"):
+		if TrialRun.active():
+			TrialRun.reach_goal()
 			return
-		SaveData.mark_flag("gauntlet_cleared")
+		var clear_flag := StoryFlow.done_flag("gauntlet")
+		if SaveData.has_flag(clear_flag):
+			return
+		SaveData.mark_flag(clear_flag)
 		SaveData.persist_progress(actor)
 		GameEvents.announcement.emit("试炼完成")
 
-func _completion_gate(host: Node2D) -> RoomGate:
+func _completion_gate(host: Node2D) -> CompletionGate:
 	var gate := CompletionGate.new()
 	gate.name = "GauntletCompletionGate"
 	gate.mode = RoomGate.Mode.INTERACT
@@ -888,4 +899,11 @@ func _build_a25(host: Node2D) -> void:
 	torch(host, 768.0, FLOOR_Y, CORE_TORCH)
 
 
-	_gauntlet_boss(host, 25, "FurnaceMother", "furnace_mother", Vector2(560.0, FLOOR_Y), 64.0, 896.0, gates + [_completion_gate(host)], [])
+	var completion := _completion_gate(host)
+	var boss := _gauntlet_boss(host, 25, "FurnaceMother", "furnace_mother",
+			Vector2(560.0, FLOOR_Y), 64.0, 896.0, gates + [completion], [])
+	if boss != null:
+		var on_slain := func() -> void:
+			completion.boss_defeated = true
+			completion.queue_redraw()
+		boss.connect("slain", on_slain, CONNECT_ONE_SHOT)

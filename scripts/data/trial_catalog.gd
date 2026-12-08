@@ -194,17 +194,18 @@ static func is_valid_track(track: int) -> bool:
 # --- 解锁门 -------------------------------------------------------------------
 
 static func unlocked() -> bool:
-	if SaveData.has_flag(UNLOCK_FLAG):
-		return true
-	if _chapter_done(UNLOCK_CHAPTER) or SaveData.has_flag("level07_done"):
-		return true
-	if SaveData.ending != "" or SaveData.peek_ending() != "":
-		return true
-	return SaveData.has_flag("game_complete") or SaveData.has_flag("true_ending_done")
+	return unlocked_from(SaveData.flags, SaveData.ending) or SaveData.peek_ending() != ""
+
+
+static func unlocked_from(flags: PackedStringArray, ending: String = "") -> bool:
+	return ending != "" or flags.has(UNLOCK_FLAG) or flags.has(chapter_flag("gauntlet")) \
+			or NarrativeCatalog.is_node_cleared(UNLOCK_CHAPTER, flags) \
+			or flags.has(chapter_flag(UNLOCK_CHAPTER)) or flags.has("level07_done") \
+			or flags.has("game_complete") or flags.has("true_ending_done")
 
 
 static func unlock_chapter_label() -> String:
-	return "%s章" % ChapterText.number_of(UNLOCK_CHAPTER)
+	return "Gauntlet"
 
 
 static func unlock_requirement() -> String:
@@ -229,16 +230,12 @@ static func _chapter_done(level_id: String) -> bool:
 # --- 目标（章节 / Boss） -------------------------------------------------------
 
 static func cleared_chapters() -> Array[Dictionary]:
-	var out: Array[Dictionary] = []
-	for level_id in GameContext.LEVEL_ORDER:
-		if _chapter_done(level_id):
-			out.append(_chapter_entry(level_id))
-	return out
+	return all_chapters().filter(func(entry: Dictionary) -> bool: return entry["done"])
 
 
 static func all_chapters() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
-	for level_id in GameContext.LEVEL_ORDER:
+	for level_id in GameContext.LEVELS:
 		out.append(_chapter_entry(level_id))
 	return out
 

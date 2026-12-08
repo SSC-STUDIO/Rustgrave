@@ -61,7 +61,7 @@ func test_three_tracks_with_stable_ids_and_names() -> void:
 
 func test_unlock_gate_needs_stage05_or_an_ending() -> void:
 	eq(Catalog.unlocked(), false, "新档不开放试炼")
-	ok("陆章" in Catalog.unlock_requirement(), "提示用铸钟井的章号（陆）")
+	ok("Gauntlet" in Catalog.unlock_requirement(), "the hint names the active campaign")
 	SaveData.mark_flag("stage05_done")
 	eq(Catalog.unlocked(), true, "通关铸钟井（stage05）解锁")
 	SaveData.flags = PackedStringArray()

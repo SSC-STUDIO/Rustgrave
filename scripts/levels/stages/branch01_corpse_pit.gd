@@ -77,4 +77,4 @@ func _build_b2(host: Node2D) -> void:
 	prop(host, "skull_arch", Vector2(456.0, FLOOR_Y))
 	truth_terminal(host, "TruthFragment1", Vector2(456.0, FLOOR_Y), "truth_1", "branch01")
 	arch_gate(host, "ExitToStage01", Vector2(576.0, FLOOR_Y), "返回检修岔口",
-			"S2_FORK", "branch", "stage01")
+			"S2_FORK", "branch", "stage01", "", "branch01")

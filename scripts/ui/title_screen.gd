@@ -2775,10 +2775,8 @@ func _trial_ready() -> bool:
 		return true
 	if not SaveData.data.is_empty():
 		return false
-	var flags: PackedStringArray = TitleWorld.peek_save().get("flags", PackedStringArray())
-	return flags.has(TrialCatalogScript.UNLOCK_FLAG) \
-			or NarrativeCatalog.is_node_cleared(TrialCatalogScript.UNLOCK_CHAPTER, flags) \
-			or flags.has("level07_done") or flags.has("game_complete") or flags.has("true_ending_done")
+	var peek := TitleWorld.peek_save()
+	return TrialCatalogScript.unlocked_from(peek["flags"], peek["ending"])
 
 
 ## 总结页要的数据。旗标取「内存 + 磁盘合并」的那份（标题刚启动时 SaveData.flags 还没读档，

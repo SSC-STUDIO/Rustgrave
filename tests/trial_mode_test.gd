@@ -434,7 +434,7 @@ func test_menu_fits_three_design_resolutions() -> void:
 		ok(card.custom_minimum_size.x <= design.x and card.custom_minimum_size.y <= design.y,
 				"卡片装得进 1280×720 设计画布（%s）" % card.custom_minimum_size)
 	for size in [Vector2i(960, 540), Vector2i(1280, 720), Vector2i(1920, 1080)]:
-		var metrics := PresentationMetrics.calculate(size)
+		var metrics := PresentationMetrics.calculate(size, DisplayFit.FitMode.INTEGER)
 		var scale := int(metrics.scale)
 		eq(metrics.physical_rect.size, Vector2(PresentationMetrics.WORLD_SIZE) * scale,
 				"%s 用最大整数倍世界内容矩形" % str(size))

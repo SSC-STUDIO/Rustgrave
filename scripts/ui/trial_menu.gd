@@ -306,8 +306,7 @@ func _rebuild_targets() -> void:
 
 func _empty_text() -> String:
 	if _locked:
-		return "试炼尚未解锁。\n通关%s（%s）或走完任一结局后，这里会亮起来。" % [
-			Catalog.unlock_chapter_label(), ChapterText.name_of(Catalog.UNLOCK_CHAPTER)]
+		return Catalog.unlock_requirement()
 	match _track:
 		Catalog.Track.BOSS_RUSH:
 			return "还没有可以连战的 Boss。\n先推进主线，让 Boss 倒下一次。"

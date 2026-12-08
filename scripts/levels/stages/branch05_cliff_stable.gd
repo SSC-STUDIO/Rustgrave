@@ -73,4 +73,4 @@ func _build_b2(host: Node2D) -> void:
 	hanging(host, "chain", Vector2(448.0, -16.0))
 	truth_terminal(host, "TruthFragment5", Vector2(448.0, FLOOR_Y), "truth_5", "branch05")
 	arch_gate(host, "ExitToRamparts", Vector2(576.0, FLOOR_Y), "返回城墙断崖",
-			"S4", "west", "stage06")
+			"S4", "west", "stage06", "", "branch05")

@@ -322,17 +322,16 @@ func test_room_gate_branch_portals_never_trigger_trial_goal() -> void:
 
 func test_direct_branch_trial_completes_only_at_branch_exit_gate() -> void:
 	var branches := [
-		{"id": "branch01", "backtrack": "ReturnStage01", "final_room": "B5", "exit": "ExitToStage01"},
-		{"id": "branch02", "backtrack": "BackToConduit", "final_room": "B3", "exit": "ExitToConduit"},
-		{"id": "branch03", "backtrack": "BackToNave", "final_room": "B3", "exit": "ExitToCathedral"},
-		{"id": "branch04", "backtrack": "BackToShaft", "final_room": "B3", "exit": "ExitToFoundry"},
-		{"id": "branch05", "backtrack": "BackToCliff", "final_room": "B2", "exit": "ExitToRamparts"},
+		{"id": "branch01", "backtrack": "ReturnStage01", "exit": "ExitToStage01"},
+		{"id": "branch02", "backtrack": "BackToConduit", "exit": "ExitToConduit"},
+		{"id": "branch03", "backtrack": "BackToNave", "exit": "ExitToCathedral"},
+		{"id": "branch04", "backtrack": "BackToShaft", "exit": "ExitToFoundry"},
+		{"id": "branch05", "backtrack": "BackToCliff", "exit": "ExitToRamparts"},
 	]
 	for track in [Catalog.Track.TIME_ATTACK, Catalog.Track.BARE_STEEL]:
 		for spec in branches:
 			var bid: String = spec["id"]
 			var backtrack_name: String = spec["backtrack"]
-			var final_room: String = spec["final_room"]
 			var exit_name: String = spec["exit"]
 			SaveData.mark_flag("trial_unlocked")
 			SaveData.mark_flag("%s_done" % bid)
@@ -356,6 +355,7 @@ func test_direct_branch_trial_completes_only_at_branch_exit_gate() -> void:
 				ok(not RunScript.finished(), "%s B1 backtrack gate never finishes trial" % bid)
 				ok(RunScript.running(), "%s trial still running after B1 backtrack" % bid)
 
+			var final_room: String = stage.layout.room_ids().back()
 			stage.load_room_immediate(final_room, "west")
 			await flush(1)
 			Director.abort()
@@ -407,3 +407,32 @@ func test_bare_world_gate_during_branch_trial_never_finishes_trial() -> void:
 	player.queue_free()
 	bare_world.queue_free()
 	await flush(1)
+
+func test_gauntlet_timed_trial_finishes_at_the_final_gate() -> void:
+	ok(SaveData.init_new_game())
+	SaveData.mark_flag("gauntlet_cleared")
+	SaveData.mark_flag("a25_boss_dead")
+	SaveData.persist_story()
+	var original := FileAccess.get_file_as_bytes(SAVE_TEST_PATH)
+	ok(RunScript.start(Catalog.Track.TIME_ATTACK, "gauntlet"), "a cleared campaign unlocks its timed trial")
+	StageRoomMemory.set_pending("gauntlet", "A24", "east")
+	var scene := load(GameContext.WORLD_PATH) as PackedScene
+	var stage := scene.instantiate() as StageLevel
+	add_child(stage)
+	eq(stage.current_room_id, "A1", "timed run starts at the entrance")
+	stage.load_room_immediate("A25")
+	await flush(2)
+	var gate := stage.get_node("Props/GauntletCompletionGate") as RoomGate
+	var player := stage.get_node("Player") as Player
+	ok(not gate.is_gate_open(), "the campaign victory cannot open the trial gate")
+	gate.interact(player)
+	ok(RunScript.running())
+	var boss := stage.get_node("Enemies/FurnaceMother") as EnemyBase
+	boss.health.take_damage(boss.health.max_hp, null, true)
+	ok(gate.is_gate_open(), "defeating the trial boss opens the gate")
+	gate.interact(player)
+	ok(RunScript.finished())
+	eq(FileAccess.get_file_as_bytes(SAVE_TEST_PATH), original, "the campaign save stays intact")
+	stage.queue_free()
+	await flush(1)
+	StageRoomMemory.clear_all()

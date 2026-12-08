@@ -28,6 +28,7 @@ const SPECIALS := {
 
 ## 14 节点完成旗标（与 NarrativeCatalog.STAGE_NODES 一一对应）。
 const DONE_FLAGS := {
+	"gauntlet": "gauntlet_cleared",
 	"stage01": "stage01_done",
 	"branch01": "branch01_done",
 	"stage02": "stage02_done",

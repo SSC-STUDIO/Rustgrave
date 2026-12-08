@@ -127,19 +127,30 @@ func _activate_transition(actor: Node) -> void:
 		return
 	var world := GameContext.world_root(self)
 	if TrialRun.handles_level_exit() and target_stage != "":
-		var cur_stage := String(world.get("stage_id")) if world != null else ""
-		if target_stage != cur_stage:
+		var cur_stage := ""
+		if world != null:
+			var raw_stage: Variant = world.get("stage_id")
+			if raw_stage != null:
+				cur_stage = String(raw_stage)
+		if cur_stage == "":
+			cur_stage = GameContext.level_id_of(self)
+		var trial_stage := String(TrialRun.stage().get("level_id", ""))
+		var matches_trial_stage := cur_stage == "" or trial_stage == "" or trial_stage == cur_stage
+		var is_branch_portal := target_stage.begins_with("branch") or cur_stage.begins_with("branch") or (cur_stage == "" and trial_stage.begins_with("branch"))
+		var completes_branch_trial := cur_stage.begins_with("branch") and trial_stage == cur_stage and done_node_id == cur_stage
+		if target_stage != cur_stage and matches_trial_stage and (not is_branch_portal or completes_branch_trial):
 			_triggered = true
 			TrialRun.reach_goal()
 			return
 	_triggered = true
-	if done_node_id != "":
-		SaveData.mark_node_cleared(done_node_id)
-	if unlock_node_id != "":
-		SaveData.unlock_node(unlock_node_id)
-	if done_node_id != "" or unlock_node_id != "":
-		SaveData.persist_story(actor)
-		SaveData.save_equipment(actor)
+	if not TrialRun.blocks_campaign_save():
+		if done_node_id != "":
+			SaveData.mark_node_cleared(done_node_id)
+		if unlock_node_id != "":
+			SaveData.unlock_node(unlock_node_id)
+		if done_node_id != "" or unlock_node_id != "":
+			SaveData.persist_story(actor)
+			SaveData.save_equipment(actor)
 
 	gate_triggered.emit(target_room, target_spawn, target_stage)
 	if world != null and world.has_method("request_room_transition"):

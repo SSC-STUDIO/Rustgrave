@@ -94,4 +94,4 @@ func _build_b3(host: Node2D) -> void:
 	prop(host, "broken_machine", Vector2(360.0, FLOOR_Y))
 	truth_terminal(host, "TruthFragment2", Vector2(464.0, FLOOR_Y), "truth_2", "branch02")
 	arch_gate(host, "ExitToConduit", Vector2(576.0, FLOOR_Y), "返回沉钟水渠",
-			"S5", "west", "stage02")
+			"S5", "west", "stage02", "", "branch02")

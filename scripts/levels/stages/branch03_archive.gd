@@ -85,4 +85,4 @@ func _build_b3(host: Node2D) -> void:
 	torch(host, 224.0, FLOOR_Y)
 	truth_terminal(host, "TruthFragment3", Vector2(448.0, FLOOR_Y), "truth_3", "branch03")
 	arch_gate(host, "ExitToCathedral", Vector2(576.0, FLOOR_Y), "返回圣殿地窖",
-			"S4", "west", "stage03")
+			"S4", "west", "stage03", "", "branch03")

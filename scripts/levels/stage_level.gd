@@ -102,6 +102,8 @@ func _resolve_initial_room(restored: bool) -> Dictionary:
 			return trial_arrival
 		if TrialRun.track() == TrialCatalog.Track.BOSS_RUSH and layout.boss_room() != "":
 			return {"room_id": layout.boss_room(), "spawn_tag": "west"}
+		if String(st.get("level_id", "")) == stage_id:
+			return {"room_id": fallback, "spawn_tag": "west"}
 
 	if StageRoomMemory.has_pending_for(stage_id):
 		var pend := StageRoomMemory.consume_pending_for(stage_id)
