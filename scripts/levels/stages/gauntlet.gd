@@ -14,9 +14,6 @@ const COFFIN_ART := "res://assets/env/authored/coffin_rack.png"
 const CHAIN_ART := "res://assets/env/authored/chain_hd.png"
 const BELL_HD := "res://assets/env/authored/bell_suspended_hd.png"
 const DOOR_ARCH_HD := "res://assets/env/authored/door_arch_hd.png"
-const RUBBLE_HD := "res://assets/env/authored/rubble_stone_hd.png"
-const CHAIN_HD := "res://assets/env/authored/chain_hd.png"
-const IRON_ARCH_HD := "res://assets/env/authored/iron_arch.png"
 const SLAG_TINT := Color(0.76, 1.04, 0.72)
 const PIT_ARCH_TINT := Color(0.72, 0.84, 0.86)
 const PIT_CHAIN_TINT := Color(0.74, 0.82, 0.80, 0.90)
@@ -159,15 +156,15 @@ func _dress_factory(host: Node2D, n: int) -> void:
 	var hearth := 0.0
 	match n:
 		1:
-			rows = [[RUBBLE_HD, 316.0, iron], [PIPE_VALVE_ART, 592.0, iron], [MARKER_ART, 736.0, cyan]]
+			rows = [[RUBBLE_STONE_ART, 316.0, iron], [PIPE_VALVE_ART, 592.0, iron], [MARKER_ART, 736.0, cyan]]
 			chains = [360.0, 620.0]
 			hearth = 800.0
 		2:
-			rows = [[MARKER_ART, 152.0, cyan], ["res://assets/env/authored/fence.png", 300.0, iron], [PIPE_VALVE_ART, 476.0, iron], [RUBBLE_HD, 648.0, iron]]
+			rows = [[MARKER_ART, 152.0, cyan], ["res://assets/env/authored/fence.png", 300.0, iron], [PIPE_VALVE_ART, 476.0, iron], [RUBBLE_STONE_ART, 648.0, iron]]
 			chains = [200.0, 520.0]
 			hearth = 96.0
 		3:
-			rows = [[MARKER_ART, 168.0, cyan], [ARCH_ART, 332.0, arch], [RUBBLE_HD, 528.0, iron], [PIPE_VALVE_ART, 736.0, iron], [MARKER_ART, 968.0, cyan]]
+			rows = [[MARKER_ART, 168.0, cyan], [ARCH_ART, 332.0, arch], [RUBBLE_STONE_ART, 528.0, iron], [PIPE_VALVE_ART, 736.0, iron], [MARKER_ART, 968.0, cyan]]
 			chains = [420.0, 900.0]
 			hearth = 112.0
 		6:
@@ -360,7 +357,7 @@ func _build_a7(host: Node2D) -> void:
 	destructible(host, "EntryBramble", &"bramble_knot", Vector2(600.0, FLOOR_Y - 32.0))
 	prop(host, "arch", Vector2(280.0, FLOOR_Y))
 	prop(host, "pipe_valve", Vector2(520.0, FLOOR_Y))
-	prop(host, RUBBLE_HD, Vector2(676.0, FLOOR_Y), 1.0, AQUA_TINT, -1)
+	prop(host, RUBBLE_STONE_ART, Vector2(676.0, FLOOR_Y), 1.0, AQUA_TINT, -1)
 	hanging(host, "vine", Vector2(152.0, 0.0), VINE_TINT)
 	hanging(host, "vine", Vector2(332.0, 0.0), VINE_TINT)
 	hanging(host, "chain", Vector2(520.0, 0.0), AQUA_TINT)
@@ -417,7 +414,7 @@ func _build_a9(host: Node2D) -> void:
 
 	prop(host, "arch", Vector2(180.0, FLOOR_Y), 1.0, AQUA_TINT, -3)
 	prop(host, "pipe_valve", Vector2(724.0, FLOOR_Y - 56.0), 1.0, AQUA_TINT, -1)
-	prop(host, RUBBLE_HD, Vector2(660.0, FLOOR_Y), 1.0, AQUA_TINT, -1)
+	prop(host, RUBBLE_STONE_ART, Vector2(660.0, FLOOR_Y), 1.0, AQUA_TINT, -1)
 	hanging(host, "chain", Vector2(416.0, -16.0), AQUA_TINT)
 	hanging(host, "chain", Vector2(560.0, -16.0), AQUA_TINT)
 	hanging(host, "vine", Vector2(228.0, -16.0), VINE_TINT)
@@ -446,7 +443,7 @@ func _build_a10(host: Node2D) -> void:
 	prop(host, "arch", Vector2(224.0, FLOOR_Y), 1.0, AQUA_TINT, -3)
 	prop(host, "pipe_valve", Vector2(312.0, FLOOR_Y))
 	prop(host, "balustrade", Vector2(688.0, FLOOR_Y))
-	prop(host, RUBBLE_HD, Vector2(560.0, FLOOR_Y), 1.0, AQUA_TINT, -1)
+	prop(host, RUBBLE_STONE_ART, Vector2(560.0, FLOOR_Y), 1.0, AQUA_TINT, -1)
 	hanging(host, "vine", Vector2(360.0, -16.0), VINE_TINT)
 	hanging(host, "chain", Vector2(584.0, -16.0), AQUA_TINT)
 	torch(host, 200.0, FLOOR_Y, Color(0.62, 0.88, 0.9))
@@ -476,7 +473,7 @@ func _build_a11(host: Node2D) -> void:
 	prop(host, "arch", Vector2(220.0, FLOOR_Y), 1.0, AQUA_TINT, -3)
 	prop(host, DOOR_ARCH_HD, Vector2(864.0, FLOOR_Y), 1.0, AQUA_TINT, -3)
 	prop(host, "pipe_valve", Vector2(720.0, FLOOR_Y))
-	prop(host, RUBBLE_HD, Vector2(440.0, FLOOR_Y), 1.0, AQUA_TINT, -1)
+	prop(host, RUBBLE_STONE_ART, Vector2(440.0, FLOOR_Y), 1.0, AQUA_TINT, -1)
 	hanging(host, BELL_HD, Vector2(480.0, -16.0), BELL_TINT)
 	hanging(host, "chain", Vector2(204.0, -16.0), AQUA_TINT)
 	hanging(host, "chain", Vector2(752.0, -16.0), AQUA_TINT)
@@ -499,8 +496,8 @@ func _build_a12(host: Node2D) -> void:
 	prop(host, "window", Vector2(512.0, FLOOR_Y), 1.0, NAVE_STONE, -3)
 	prop(host, "gargoyle", Vector2(636.0, FLOOR_Y), 1.0, NAVE_STONE, -3)
 	prop(host, "rubble_dry", Vector2(424.0, FLOOR_Y), 1.0, NAVE_STONE, -1)
-	hanging(host, CHAIN_HD, Vector2(248.0, -16.0), NAVE_STONE)
-	hanging(host, CHAIN_HD, Vector2(580.0, -16.0), NAVE_STONE)
+	hanging(host, CHAIN_ART, Vector2(248.0, -16.0), NAVE_STONE)
+	hanging(host, CHAIN_ART, Vector2(580.0, -16.0), NAVE_STONE)
 	torch(host, 240.0, FLOOR_Y, NAVE_TORCH)
 	torch(host, 608.0, FLOOR_Y, NAVE_TORCH)
 	guide_arrow(host, "ArrowPlaza", Vector2(680.0, FLOOR_Y - 56.0), GuideArrow.Dir.RIGHT, "", true)
@@ -524,8 +521,8 @@ func _build_a13(host: Node2D) -> void:
 	prop(host, "column", Vector2(772.0, FLOOR_Y), 1.0, NAVE_STONE, -3)
 	prop(host, "rubble_dry", Vector2(388.0, FLOOR_Y), 1.0, NAVE_STONE, -1)
 	prop(host, "rubble_dry", Vector2(532.0, FLOOR_Y), 1.0, NAVE_STONE, -1)
-	hanging(host, CHAIN_HD, Vector2(228.0, -16.0), NAVE_STONE)
-	hanging(host, CHAIN_HD, Vector2(684.0, -16.0), NAVE_STONE)
+	hanging(host, CHAIN_ART, Vector2(228.0, -16.0), NAVE_STONE)
+	hanging(host, CHAIN_ART, Vector2(684.0, -16.0), NAVE_STONE)
 	torch(host, 336.0, FLOOR_Y, NAVE_TORCH)
 	torch(host, 576.0, FLOOR_Y, NAVE_TORCH)
 
@@ -568,9 +565,9 @@ func _build_a14(host: Node2D) -> void:
 	prop(host, "gargoyle", Vector2(800.0, FLOOR_Y), 1.0, NAVE_STONE, -3)
 	prop(host, "rubble_dry", Vector2(400.0, FLOOR_Y), 1.0, NAVE_STONE, -1)
 	prop(host, "rubble_dry", Vector2(640.0, FLOOR_Y), 1.0, NAVE_STONE, -1)
-	hanging(host, CHAIN_HD, Vector2(240.0, -64.0), NAVE_STONE)
-	hanging(host, CHAIN_HD, Vector2(448.0, -64.0), NAVE_STONE)
-	hanging(host, CHAIN_HD, Vector2(656.0, -64.0), NAVE_STONE)
+	hanging(host, CHAIN_ART, Vector2(240.0, -64.0), NAVE_STONE)
+	hanging(host, CHAIN_ART, Vector2(448.0, -64.0), NAVE_STONE)
+	hanging(host, CHAIN_ART, Vector2(656.0, -64.0), NAVE_STONE)
 	torch(host, 464.0, FLOOR_Y, NAVE_TORCH)
 	torch(host, 736.0, FLOOR_Y, NAVE_TORCH)
 	guide_arrow(host, "ArrowCryptPath", Vector2(820.0, FLOOR_Y - 56.0), GuideArrow.Dir.RIGHT, "", true)
@@ -594,8 +591,8 @@ func _build_a15(host: Node2D) -> void:
 	prop(host, "skull_column", Vector2(600.0, FLOOR_Y), 1.0, NAVE_STONE, -3)
 	prop(host, "gargoyle", Vector2(716.0, FLOOR_Y), 1.0, NAVE_STONE, -3)
 	prop(host, "rubble_dry", Vector2(276.0, FLOOR_Y), 1.0, NAVE_STONE, -1)
-	hanging(host, CHAIN_HD, Vector2(300.0, -16.0), NAVE_STONE)
-	hanging(host, CHAIN_HD, Vector2(552.0, -16.0), NAVE_STONE)
+	hanging(host, CHAIN_ART, Vector2(300.0, -16.0), NAVE_STONE)
+	hanging(host, CHAIN_ART, Vector2(552.0, -16.0), NAVE_STONE)
 	torch(host, 240.0, FLOOR_Y, NAVE_TORCH)
 	torch(host, 668.0, FLOOR_Y, NAVE_TORCH)
 	reward(host, "CryptScholarRelic", Vector2(240.0, FLOOR_Y - 7.0),
@@ -628,8 +625,8 @@ func _build_a16(host: Node2D) -> void:
 	prop(host, "window", Vector2(724.0, FLOOR_Y), 1.0, NAVE_STONE, -3)
 	prop(host, "door_arch", Vector2(864.0, FLOOR_Y), 1.0, NAVE_STONE, -3)
 	prop(host, "rubble_dry", Vector2(416.0, FLOOR_Y), 1.0, NAVE_STONE, -1)
-	hanging(host, CHAIN_HD, Vector2(316.0, -16.0), NAVE_STONE)
-	hanging(host, CHAIN_HD, Vector2(644.0, -16.0), NAVE_STONE)
+	hanging(host, CHAIN_ART, Vector2(316.0, -16.0), NAVE_STONE)
+	hanging(host, CHAIN_ART, Vector2(644.0, -16.0), NAVE_STONE)
 	torch(host, 200.0, FLOOR_Y, NAVE_TORCH)
 	torch(host, 760.0, FLOOR_Y, NAVE_TORCH)
 	pickup(host, "EmberCorePickup", Vector2(784.0, FLOOR_Y - 32.0), &"ember_core")
@@ -647,14 +644,14 @@ func _build_a17(host: Node2D) -> void:
 			{"reach": 44.0, "rest_time": 2.2, "telegraph_time": 0.75, "active_time": 0.55})
 	reward(host, "BenchRelic", Vector2(424.0, FLOOR_Y - 24.0) - Vector2(0.0, 7.0),
 			"equipment", "bone_amulet", EquipmentCatalog.bone_amulet().display_name)
-	prop(host, IRON_ARCH_HD, Vector2(136.0, FLOOR_Y), 1.0, SHOP_STEEL, -3)
-	prop(host, IRON_ARCH_HD, Vector2(656.0, FLOOR_Y), 1.0, SHOP_STEEL, -3)
+	prop(host, ARCH_ART, Vector2(136.0, FLOOR_Y), 1.0, SHOP_STEEL, -3)
+	prop(host, ARCH_ART, Vector2(656.0, FLOOR_Y), 1.0, SHOP_STEEL, -3)
 	prop(host, "res://assets/env/authored/press_machine.png", Vector2(304.0, FLOOR_Y), 1.0, SHOP_STEEL, -1)
 	prop(host, "res://assets/env/authored/drain_pump.png", Vector2(544.0, FLOOR_Y), 1.0, SHOP_STEEL, -1)
 	prop(host, "res://assets/env/authored/ore_cart.png", Vector2(616.0, FLOOR_Y), 1.0, SHOP_STEEL, -1)
-	prop(host, RUBBLE_HD, Vector2(244.0, FLOOR_Y), 1.0, SHOP_STEEL, -1)
-	hanging(host, CHAIN_HD, Vector2(220.0, -16.0), SHOP_STEEL)
-	hanging(host, CHAIN_HD, Vector2(484.0, -16.0), SHOP_STEEL)
+	prop(host, RUBBLE_STONE_ART, Vector2(244.0, FLOOR_Y), 1.0, SHOP_STEEL, -1)
+	hanging(host, CHAIN_ART, Vector2(220.0, -16.0), SHOP_STEEL)
+	hanging(host, CHAIN_ART, Vector2(484.0, -16.0), SHOP_STEEL)
 	torch(host, 240.0, FLOOR_Y, SHOP_TORCH)
 	torch(host, 608.0, FLOOR_Y, SHOP_TORCH)
 
@@ -676,14 +673,14 @@ func _build_a18(host: Node2D) -> void:
 	enemy(host, "ScrapSkeleton", "skeleton", Vector2(320.0, FLOOR_Y))
 	enemy(host, "ScrapScrapper", "scrapper", Vector2(712.0, FLOOR_Y))
 	destructible(host, "ScrapBlastUrn", &"blast_urn", Vector2(784.0, FLOOR_Y))
-	prop(host, IRON_ARCH_HD, Vector2(136.0, FLOOR_Y), 1.0, SHOP_STEEL, -3)
+	prop(host, ARCH_ART, Vector2(136.0, FLOOR_Y), 1.0, SHOP_STEEL, -3)
 	prop(host, "res://assets/env/authored/beam.png", Vector2(704.0, FLOOR_Y), 1.0, SHOP_STEEL, -1)
 	prop(host, "res://assets/env/authored/press_machine.png", Vector2(664.0, FLOOR_Y), 1.0, SHOP_STEEL, -1)
 	prop(host, "res://assets/env/authored/drain_pump.png", Vector2(840.0, FLOOR_Y), 1.0, SHOP_STEEL, -1)
-	prop(host, RUBBLE_HD, Vector2(272.0, FLOOR_Y), 1.0, SHOP_STEEL, -1)
-	hanging(host, CHAIN_HD, Vector2(232.0, -64.0), SHOP_STEEL)
-	hanging(host, CHAIN_HD, Vector2(560.0, -64.0), SHOP_STEEL)
-	hanging(host, CHAIN_HD, Vector2(824.0, -64.0), SHOP_STEEL)
+	prop(host, RUBBLE_STONE_ART, Vector2(272.0, FLOOR_Y), 1.0, SHOP_STEEL, -1)
+	hanging(host, CHAIN_ART, Vector2(232.0, -64.0), SHOP_STEEL)
+	hanging(host, CHAIN_ART, Vector2(560.0, -64.0), SHOP_STEEL)
+	hanging(host, CHAIN_ART, Vector2(824.0, -64.0), SHOP_STEEL)
 	torch(host, 200.0, FLOOR_Y, SHOP_TORCH)
 	torch(host, 664.0, FLOOR_Y, SHOP_TORCH)
 	guide_arrow(host, "ArrowRainGate", Vector2(904.0, FLOOR_Y - 56.0),

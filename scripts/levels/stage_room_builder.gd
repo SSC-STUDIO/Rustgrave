@@ -14,7 +14,7 @@ extends ChapterLayout
 
 var stage_id_val: String = "stage01"
 var stage_theme: String = "graveyard"
-var stage_motes: String = "ash"
+var stage_motes: String = ""
 var room_w: int = 800
 var room_cam_top: int = -48
 var stage_ambient: Dictionary = {}

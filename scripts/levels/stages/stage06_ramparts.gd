@@ -6,7 +6,7 @@ func _init() -> void:
 	configure_stage(
 		"stage06",
 		"ramparts",
-		"ember",
+		"",
 		{"time": 0.66, "weather": "wind", "hold": 240.0},
 		{"allowed": [3, 1], "intensity": Vector2(0.55, 0.9), "hold": 180.0}
 	)

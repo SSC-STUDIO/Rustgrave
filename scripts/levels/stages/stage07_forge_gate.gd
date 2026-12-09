@@ -3,7 +3,7 @@ extends StageRoomBuilder
 
 
 func _init() -> void:
-	configure_stage("stage07", "forge_core", "ember")
+	configure_stage("stage07", "forge_core")
 
 
 func room_ids() -> Array[String]:

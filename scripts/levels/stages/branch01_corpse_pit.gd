@@ -6,7 +6,7 @@ func _init() -> void:
 	configure_stage(
 		"branch01",
 		"graveyard",
-		"ash",
+		"",
 		{"time": 0.78, "weather": "fog", "hold": 240.0},
 		{"allowed": [2], "intensity": Vector2(0.6, 0.9), "hold": 180.0}
 	)
