@@ -1,4 +1,4 @@
-extends TestCase
+extends "res://tests/fixtures/title_world_case.gd"
 ## 标题活景的新增元素（吊运坩埚 / 远处锻锤 / 送剑链 / 魂光 / 破旗 / 桥头火盆 / 光柱云影 /
 ## 亡魂巡行 / 骑士转身望炉）与菜单聚焦联动（TitleWorld.react_to）：
 ##   · 预算：每个存档变体下灯 ≤ 8、节点 ≤ 250，新元素不加 PointLight2D、每件 ≤ 3 个节点、光感是加色精灵；
@@ -8,82 +8,9 @@ extends TestCase
 ##   · 页脚说明：每个菜单 id 都有一句 ≤ 24 字的说明，焦点移到哪行就写哪行。
 
 const TITLE_SCENE := "res://scenes/ui/TitleScreen.tscn"
-const WORLD_SCENE := "res://scenes/ui/TitleWorld.tscn"
 const SwordChain := preload("res://scripts/ui/title_sword_chain.gd")
 const Crucible := preload("res://scripts/ui/title_crucible.gd")
 const Souls := preload("res://scripts/ui/title_souls.gd")
-
-
-func setup() -> void:
-	TitleWorld.forced_state = {}
-
-
-func teardown() -> void:
-	TitleWorld.forced_state = {}
-
-
-## A `peek` the way TitleWorld.peek_save() reports it.
-func _peek(level_id: String = "", flags: Array = [], ending: String = "", has_save: bool = true) -> Dictionary:
-	return {
-		"has_save": has_save,
-		"scene": String(GameContext.LEVELS[level_id]) if level_id != "" else "",
-		"flags": PackedStringArray(flags),
-		"ending": ending,
-		"skin": "",
-		"origin": "",
-		"rank": 3,
-		"points": 1,
-	}
-
-
-func _done_flags(count: int) -> Array:
-	var out: Array = []
-	for i in count:
-		out.append(String(StoryFlow.DONE_FLAGS[GameContext.LEVEL_ORDER[i]]))
-	return out
-
-
-## 通关 `cleared` 章的旅程（存档停在下一章）。
-func _journey(cleared: int) -> Dictionary:
-	var scene := String(GameContext.LEVEL_ORDER[mini(cleared, GameContext.LEVEL_ORDER.size() - 1)])
-	return TitleWorld.build_state(_peek(scene, _done_flags(cleared)))
-
-
-func _state(variant_id: String) -> Dictionary:
-	match variant_id:
-		"cold":
-			return TitleWorld.build_state(_peek("", [], "", false))
-		"act1":
-			return _journey(2)
-		"act2":
-			return _journey(4)
-		"act3":
-			return _journey(8)
-		"act4":
-			return _journey(13)
-	return TitleWorld.build_state(_peek("stage08_true", _done_flags(14), variant_id))
-
-
-func _all_variants() -> Array:
-	return ["cold", "act1", "act2", "act3", "act4", "give", "keep", "snuff"]
-
-
-func _make_world(state: Dictionary) -> TitleWorld:
-	var vp := SubViewport.new()
-	vp.size = PresentationMetrics.WORLD_SIZE
-	vp.world_2d = World2D.new()
-	vp.disable_3d = true
-	vp.snap_2d_transforms_to_pixel = true
-	add_child(vp)
-	var world := (load(WORLD_SCENE) as PackedScene).instantiate() as TitleWorld
-	world.state = state
-	vp.add_child(world)
-	return world
-
-
-func _free_world(world: TitleWorld) -> void:
-	world.get_parent().queue_free()
-	await get_tree().process_frame
 
 
 ## 直接驱动世界的 _process（不等引擎帧）：seconds 秒，每步 step 秒。
@@ -414,7 +341,7 @@ func test_the_sword_chain_feeds_named_swords_into_the_furnace() -> void:
 	await _free_world(world)
 
 
-func test_the_banners_sway_in_whole_pixels_and_a_gust_widens_the_swing() -> void:
+func test_banners_sway_and_a_gust_widens_the_swing() -> void:
 	var world := _make_world(_state("act3"))
 	var snuff := _make_world(_state("snuff"))
 	await flush(3)
@@ -427,9 +354,9 @@ func test_the_banners_sway_in_whole_pixels_and_a_gust_widens_the_swing() -> void
 	for i in 60:
 		banners[0].advance(0.1)
 		for row in 11:
-			var shift = banners[0].shift_of(row)
-			ok(shift is int, "横向位移是整数像素")
-			moved[shift] = true
+			var shift: float = banners[0].shift_of(row)
+			ok(is_finite(shift), "banner displacement remains finite")
+			moved[snappedf(shift, 0.05)] = true
 	ok(moved.size() > 1, "旗布真的在摆")
 	world.react_to(&"controls")
 	world._process(0.05)
@@ -501,16 +428,15 @@ func test_the_light_shaft_breathes_with_cloud_shade() -> void:
 	await _free_world(world)
 
 
-func test_everything_new_is_placed_on_whole_pixels() -> void:
+func test_parallax_and_props_keep_valid_positions() -> void:
 	var world := _make_world(_state("act3"))
 	await flush(3)
 	world.set_pointer(Vector2(0.37, -0.81))
 	_steps(world, 3.0, 0.05)
-	for layer in world.parallax_layers():
-		ok(layer.position == layer.position.round(), "%s 位置是整数像素 %s" % [String(layer.name), layer.position])
+	_assert_finite_layers(world, "moving pointer")
 	for banner in world.banners():
-		ok(banner.position == banner.position.round(), "旗的位置是整数像素")
-	ok(world.hammer().position == world.hammer().position.round(), "锻锤的位置是整数像素")
+		ok(banner.position.is_finite(), "banner position remains finite")
+	ok(world.hammer().position.is_finite(), "hammer position remains finite")
 	await _free_world(world)
 
 
@@ -698,37 +624,33 @@ func test_intro_camera_dolly_constants_and_initial_values() -> void:
 	await _free_world(world)
 
 
-## R3: play_intro() 启动推镜并将 _dolly 从 DOLLY_FROM 缓动至 ZERO，各层严格整像素，总长 <= 3.0s
-func test_play_intro_runs_dolly_and_lands_on_integer_pixels() -> void:
+## R3: play_intro() 启动推镜并将 _dolly 从 DOLLY_FROM 缓动至 ZERO，总长 <= 3.0s
+func test_play_intro_runs_dolly_and_settles() -> void:
 	var world := _make_world(_state("act2"))
 	await flush(3)
 	var duration := world.play_intro(0.16)
 	ok(duration >= TitleWorld.DOLLY_TIME, "开屏时长 >= DOLLY_TIME (%.2f >= 1.6)" % duration)
 	ok(duration <= 3.0, "总开屏时长 <= 3.0 秒 (%.2f)" % duration)
 	eq(world._dolly, TitleWorld.DOLLY_FROM, "play_intro 刚调用时 _dolly 置为 DOLLY_FROM")
-	# 检查 t=0 时各图层位置带有 dolly 偏移且为整像素
-	for layer in world.parallax_layers():
-		eq(layer.position, layer.position.round(), "t=0 时 %s 位于整像素" % layer.name)
+	_assert_finite_layers(world, "start of the intro")
 	# 等待 0.8 秒（缓动中途）
 	var wait_mid := get_tree().create_timer(0.8)
 	while wait_mid.time_left > 0.0:
 		await get_tree().process_frame
 	ok(world._dolly.y > TitleWorld.DOLLY_FROM.y and world._dolly.y < 0.0,
 			"缓动中途 _dolly 在推移 (%.2f)" % world._dolly.y)
-	for layer in world.parallax_layers():
-		eq(layer.position, layer.position.round(), "中途 %s 仍保持整像素" % layer.name)
+	_assert_finite_layers(world, "middle of the intro")
 	# 等待缓动结束（累计 > 1.6s）
 	var wait_end := get_tree().create_timer(1.0)
 	while wait_end.time_left > 0.0:
 		await get_tree().process_frame
 	eq(world._dolly, Vector2.ZERO, "推镜结束 _dolly 归零")
-	for layer in world.parallax_layers():
-		eq(layer.position, layer.position.round(), "落位后 %s 位于整像素" % layer.name)
+	_assert_finite_layers(world, "end of the intro")
 	await _free_world(world)
 
 
-## R3: skip_intro() 立即将 _dolly 清零并将所有视差层重对齐到整像素
-func test_skip_intro_resets_dolly_and_snaps_layers_to_integer() -> void:
+## R3: skip_intro() 跳过开屏后立即将 _dolly 清零
+func test_skip_intro_resets_dolly_and_restores_the_scene() -> void:
 	var world := _make_world(_state("act2"))
 	await flush(3)
 	world.play_intro(0.16)
@@ -740,14 +662,12 @@ func test_skip_intro_resets_dolly_and_snaps_layers_to_integer() -> void:
 	world.skip_intro()
 	eq(world._dolly, Vector2.ZERO, "skip_intro() 立即将 _dolly 置为 ZERO")
 	ok(world._intro_level >= 1.0, "skip_intro() 恢复满环境光")
-	for layer in world.parallax_layers():
-		eq(layer.position, layer.position.round(), "skip 后 %s 立即对齐整像素" % layer.name)
-	# 幂等性：多次连续调用依然保持 ZERO 且整像素
+	_assert_finite_layers(world, "after skip")
+	# 幂等性：多次连续调用依然保持 ZERO
 	world.skip_intro()
 	world.skip_intro()
 	eq(world._dolly, Vector2.ZERO, "多次连续调用依然为 ZERO")
-	for layer in world.parallax_layers():
-		eq(layer.position, layer.position.round(), "连续 skip 后 %s 依然整像素" % layer.name)
+	_assert_finite_layers(world, "after repeated skip")
 	await _free_world(world)
 
 

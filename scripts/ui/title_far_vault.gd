@@ -92,15 +92,6 @@ func set_cloud(cloud: float) -> void:
 	_cloud = clampf(cloud, 0.0, 1.0)
 
 
-## 亚像素平滑（保留签名供测试引用）
-static func snap2(v: Vector2) -> Vector2:
-	return v
-
-
-static func snap2_f(v: float) -> float:
-	return v
-
-
 func _draw() -> void:
 	_draw_chimneys()
 	_draw_windows()
@@ -122,10 +113,10 @@ func _draw_single_chimney(cx: float, top_y: float, bot_y: float, w_top: float, w
 	var hw_top := w_top * 0.5
 	var hw_bot := w_bot * 0.5
 	# 筒体本体多边形（梯形）
-	var p0 := snap2(Vector2(cx - hw_top, top_y + 4.0))
-	var p1 := snap2(Vector2(cx + hw_top, top_y + 4.0))
-	var p2 := snap2(Vector2(cx + hw_bot, bot_y))
-	var p3 := snap2(Vector2(cx - hw_bot, bot_y))
+	var p0 := Vector2(cx - hw_top, top_y + 4.0)
+	var p1 := Vector2(cx + hw_top, top_y + 4.0)
+	var p2 := Vector2(cx + hw_bot, bot_y)
+	var p3 := Vector2(cx - hw_bot, bot_y)
 	draw_colored_polygon(PackedVector2Array([p0, p1, p2, p3]), COL_CHIMNEY_BODY)
 
 	# 向光棱线（右侧 2px 提亮）
@@ -133,14 +124,14 @@ func _draw_single_chimney(cx: float, top_y: float, bot_y: float, w_top: float, w
 
 	# 顶部加宽喇叭帽口
 	var cap_hw := hw_top + 3.0
-	draw_rect(Rect2(snap2(Vector2(cx - cap_hw, top_y)), snap2(Vector2(cap_hw * 2.0, 4.0))), COL_CHIMNEY_RIM)
-	draw_rect(Rect2(snap2(Vector2(cx - cap_hw, top_y + 1.0)), snap2(Vector2(cap_hw * 2.0, 2.0))), COL_CHIMNEY_LIT)
+	draw_rect(Rect2(Vector2(cx - cap_hw, top_y), Vector2(cap_hw * 2.0, 4.0)), COL_CHIMNEY_RIM)
+	draw_rect(Rect2(Vector2(cx - cap_hw, top_y + 1.0), Vector2(cap_hw * 2.0, 2.0)), COL_CHIMNEY_LIT)
 
 	# 加劲环箍 (Reinforcing Hoops)
 	for hy in hoops:
 		var t := (float(hy) - top_y) / (bot_y - top_y)
 		var cur_hw := lerpf(hw_top, hw_bot, t) + 1.5
-		var hoop_rect := Rect2(snap2(Vector2(cx - cur_hw, float(hy))), snap2(Vector2(cur_hw * 2.0, 3.0)))
+		var hoop_rect := Rect2(Vector2(cx - cur_hw, float(hy)), Vector2(cur_hw * 2.0, 3.0))
 		draw_rect(hoop_rect, COL_CHIMNEY_RIM)
 
 
@@ -156,39 +147,39 @@ func _draw_windows() -> void:
 		var spring_y := arch_top_y + (sill_y - arch_top_y) * 0.35
 
 		# 1. 外围柔光晕 (Outer Halo)
-		var halo_rect := Rect2(snap2(Vector2(cx - hw - 4.0, arch_top_y - 2.0)), snap2(Vector2(w + 8.0, sill_y - arch_top_y + 6.0)))
+		var halo_rect := Rect2(Vector2(cx - hw - 4.0, arch_top_y - 2.0), Vector2(w + 8.0, sill_y - arch_top_y + 6.0))
 		draw_rect(halo_rect, COL_WIN_GLASS_HALO)
 
 		# 2. 窗体轮廓与玻璃底色 (Window Body)
-		var win_rect := Rect2(snap2(Vector2(cx - hw, spring_y)), snap2(Vector2(w, sill_y - spring_y)))
+		var win_rect := Rect2(Vector2(cx - hw, spring_y), Vector2(w, sill_y - spring_y))
 		draw_rect(win_rect, COL_WIN_GLASS)
 
 		# 3. 尖拱顶 (Pointed Arch Head)
 		var arch_pts := PackedVector2Array()
-		arch_pts.append(snap2(Vector2(cx - hw, spring_y)))
-		arch_pts.append(snap2(Vector2(cx - hw * 0.5, arch_top_y + 4.0)))
-		arch_pts.append(snap2(Vector2(cx, arch_top_y)))
-		arch_pts.append(snap2(Vector2(cx + hw * 0.5, arch_top_y + 4.0)))
-		arch_pts.append(snap2(Vector2(cx + hw, spring_y)))
+		arch_pts.append(Vector2(cx - hw, spring_y))
+		arch_pts.append(Vector2(cx - hw * 0.5, arch_top_y + 4.0))
+		arch_pts.append(Vector2(cx, arch_top_y))
+		arch_pts.append(Vector2(cx + hw * 0.5, arch_top_y + 4.0))
+		arch_pts.append(Vector2(cx + hw, spring_y))
 		draw_colored_polygon(arch_pts, COL_WIN_GLASS)
 
 		# 4. 玻璃明亮中心带 (Luminous Glass Core)
 		var core_hw := hw * 0.5
-		draw_rect(Rect2(snap2(Vector2(cx - core_hw, spring_y + 2.0)), snap2(Vector2(core_hw * 2.0, sill_y - spring_y - 4.0))), COL_WIN_GLASS_CORE)
+		draw_rect(Rect2(Vector2(cx - core_hw, spring_y + 2.0), Vector2(core_hw * 2.0, sill_y - spring_y - 4.0)), COL_WIN_GLASS_CORE)
 
 		# 5. 窗棂与格栅 (Stone Tracery & Mullion/Transom)
 		# 窗框外围 (2px)
 		draw_polyline(arch_pts, COL_WIN_FRAME, 2.0)
-		draw_line(snap2(Vector2(cx - hw, spring_y)), snap2(Vector2(cx - hw, sill_y)), COL_WIN_FRAME, 2.0)
-		draw_line(snap2(Vector2(cx + hw, spring_y)), snap2(Vector2(cx + hw, sill_y)), COL_WIN_FRAME, 2.0)
+		draw_line(Vector2(cx - hw, spring_y), Vector2(cx - hw, sill_y), COL_WIN_FRAME, 2.0)
+		draw_line(Vector2(cx + hw, spring_y), Vector2(cx + hw, sill_y), COL_WIN_FRAME, 2.0)
 		# 突出窗台 (Sill ledge)
-		draw_rect(Rect2(snap2(Vector2(cx - hw - 3.0, sill_y)), snap2(Vector2(w + 6.0, 3.0))), COL_WIN_FRAME)
+		draw_rect(Rect2(Vector2(cx - hw - 3.0, sill_y), Vector2(w + 6.0, 3.0)), COL_WIN_FRAME)
 		# 中竖窗棂 (Central Mullion)
-		draw_line(snap2(Vector2(cx, arch_top_y + 2.0)), snap2(Vector2(cx, sill_y)), COL_WIN_FRAME, 2.0)
+		draw_line(Vector2(cx, arch_top_y + 2.0), Vector2(cx, sill_y), COL_WIN_FRAME, 2.0)
 		# 横隔横梁 (Transoms)
-		draw_line(snap2(Vector2(cx - hw, spring_y)), snap2(Vector2(cx + hw, spring_y)), COL_WIN_FRAME, 2.0)
+		draw_line(Vector2(cx - hw, spring_y), Vector2(cx + hw, spring_y), COL_WIN_FRAME, 2.0)
 		var mid_transom := (spring_y + sill_y) * 0.5
-		draw_line(snap2(Vector2(cx - hw, mid_transom)), snap2(Vector2(cx + hw, mid_transom)), COL_WIN_FRAME, 2.0)
+		draw_line(Vector2(cx - hw, mid_transom), Vector2(cx + hw, mid_transom), COL_WIN_FRAME, 2.0)
 
 
 # ------------------------------------------------------------- 拱顶肋架与骨骼 ---
@@ -219,14 +210,14 @@ func _draw_vault_ribs() -> void:
 			var s := float(i) / float(steps)
 			var rx := lerpf(x0, apex_x, s)
 			var ry := apex_y + (spring_y - apex_y) * pow(1.0 - s, 1.45)
-			rib_outer.append(snap2(Vector2(rx, ry)))
-			rib_inner.append(snap2(Vector2(rx, ry + 3.0)))
+			rib_outer.append(Vector2(rx, ry))
+			rib_inner.append(Vector2(rx, ry + 3.0))
 		for i in range(1, steps + 1):
 			var s := float(i) / float(steps)
 			var rx := lerpf(apex_x, x1, s)
 			var ry := apex_y + (spring_y - apex_y) * pow(s, 1.45)
-			rib_outer.append(snap2(Vector2(rx, ry)))
-			rib_inner.append(snap2(Vector2(rx, ry + 3.0)))
+			rib_outer.append(Vector2(rx, ry))
+			rib_inner.append(Vector2(rx, ry + 3.0))
 
 		# 绘制拱肋（外缘、内缘与厚度）
 		draw_polyline(rib_inner, COL_RIB_DARK, 2.0)
@@ -235,19 +226,19 @@ func _draw_vault_ribs() -> void:
 		draw_polyline(rib_outer, COL_RIB_LIGHT, 1.0)
 
 		# 拱座下垂柱身 (Pier Wall)
-		draw_line(snap2(Vector2(x0, spring_y)), snap2(Vector2(x0, pier_bot_y)), COL_RIB_MID, 3.0)
-		draw_line(snap2(Vector2(x0 + 1.0, spring_y)), snap2(Vector2(x0 + 1.0, pier_bot_y)), COL_RIB_LIGHT, 1.0)
+		draw_line(Vector2(x0, spring_y), Vector2(x0, pier_bot_y), COL_RIB_MID, 3.0)
+		draw_line(Vector2(x0 + 1.0, spring_y), Vector2(x0 + 1.0, pier_bot_y), COL_RIB_LIGHT, 1.0)
 
 	# 顶部纵向主脊梁 (Longitudinal Ridge Beam)
-	draw_line(snap2(Vector2(-48.0, 16.0)), snap2(Vector2(688.0, 16.0)), COL_BRACING, 2.0)
-	draw_line(snap2(Vector2(-48.0, 17.0)), snap2(Vector2(688.0, 17.0)), COL_RIB_LIGHT, 1.0)
+	draw_line(Vector2(-48.0, 16.0), Vector2(688.0, 16.0), COL_BRACING, 2.0)
+	draw_line(Vector2(-48.0, 17.0), Vector2(688.0, 17.0), COL_RIB_LIGHT, 1.0)
 
 	# 中层横撑拉梁与交叉桁架 (Tie-Beams & Lattice)
-	draw_line(snap2(Vector2(-48.0, 102.0)), snap2(Vector2(688.0, 102.0)), COL_BRACING, 2.0)
-	draw_line(snap2(Vector2(-48.0, 142.0)), snap2(Vector2(688.0, 142.0)), COL_BRACING, 2.0)
+	draw_line(Vector2(-48.0, 102.0), Vector2(688.0, 102.0), COL_BRACING, 2.0)
+	draw_line(Vector2(-48.0, 142.0), Vector2(688.0, 142.0), COL_BRACING, 2.0)
 	for x in range(-32, 680, 48):
-		draw_line(snap2(Vector2(float(x), 102.0)), snap2(Vector2(float(x + 24), 142.0)), COL_BRACING, 1.0)
-		draw_line(snap2(Vector2(float(x + 24), 102.0)), snap2(Vector2(float(x), 142.0)), COL_BRACING, 1.0)
+		draw_line(Vector2(float(x), 102.0), Vector2(float(x + 24), 142.0), COL_BRACING, 1.0)
+		draw_line(Vector2(float(x + 24), 102.0), Vector2(float(x), 142.0), COL_BRACING, 1.0)
 
 
 # ------------------------------------------------------------- 摆动光柱与浮尘 ---
@@ -283,7 +274,7 @@ func _draw_light_shafts() -> void:
 		_draw_beam_quad(p_top, p_bot, norm, w_top * 0.45, w_bot * 0.40, Color(COL_SHAFT_CORE.r, COL_SHAFT_CORE.g, COL_SHAFT_CORE.b, COL_SHAFT_CORE.a * breathe))
 		# 4. 中心天光脊线：上一版是 2px 的实线，叠在炉光上会读成一条斜着掉下来的亮链
 		#    （用户反馈「太斜了，难道有风吗」）。改成很淡的 1px，只留一点方向感。
-		draw_line(snap2(p_top), snap2(p_bot), Color(COL_SHAFT_RAY.r, COL_SHAFT_RAY.g, COL_SHAFT_RAY.b, COL_SHAFT_RAY.a * breathe * 0.35), 1.0)
+		draw_line(p_top, p_bot, Color(COL_SHAFT_RAY.r, COL_SHAFT_RAY.g, COL_SHAFT_RAY.b, COL_SHAFT_RAY.a * breathe * 0.35), 1.0)
 
 
 func _draw_beam_quad(p_top: Vector2, p_bot: Vector2, norm: Vector2, wt: float, wb: float, col: Color) -> void:
@@ -291,10 +282,10 @@ func _draw_beam_quad(p_top: Vector2, p_bot: Vector2, norm: Vector2, wt: float, w
 		return
 	var hwt := wt * 0.5
 	var hwb := wb * 0.5
-	_quad_buffer[0] = snap2(p_top - norm * hwt)
-	_quad_buffer[1] = snap2(p_top + norm * hwt)
-	_quad_buffer[2] = snap2(p_bot + norm * hwb)
-	_quad_buffer[3] = snap2(p_bot - norm * hwb)
+	_quad_buffer[0] = p_top - norm * hwt
+	_quad_buffer[1] = p_top + norm * hwt
+	_quad_buffer[2] = p_bot + norm * hwb
+	_quad_buffer[3] = p_bot - norm * hwb
 	draw_colored_polygon(_quad_buffer, col)
 
 
@@ -330,7 +321,7 @@ func _draw_dust_motes() -> void:
 
 		# 横向正弦轻晃
 		var lat_offset := v_lat * 0.5 * cur_w + drift_amp * sin(_t * drift_freq + float(shaft_idx))
-		var mote_pos := snap2(cur_center + norm * lat_offset)
+		var mote_pos := cur_center + norm * lat_offset
 
 		# 边缘与端点羽化 + 闪烁 (Edge fade & Twinkle)
 		var edge_fade := sin(prog * PI) * (1.0 - absf(v_lat) * 0.7)

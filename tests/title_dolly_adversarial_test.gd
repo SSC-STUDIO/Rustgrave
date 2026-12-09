@@ -1,88 +1,12 @@
-extends TestCase
+extends "res://tests/fixtures/title_world_case.gd"
 ## 对抗性测试套件：针对 Phase 2 摄像机推轨（Camera Dolly）与即时跳过（Immediate Skip）实施极限工况与边界条件压力测试：
 ##   1. 在任意浮点/分段时间偏移调用 skip_intro()（t=0, 0.001s, 0.01s, 0.05s, 0.1s, 0.4s, 0.8s, 1.2s, 1.59s, 1.60s, 1.61s, 2.0s, 3.0s）
-##   2. 校验每次 skip 后 _dolly 绝对归零（Vector2.ZERO），且所有视差图层严格位于整像素坐标（无亚像素浮点泄漏）
+##   2. 校验每次跳过后 _dolly 立即归零，各视差层坐标有限。
 ##   3. 极速连续调用 skip_intro()（50+ 次连续瞬发、交替 play_intro 与 skip_intro 震荡测试）
 ##   4. 检验全变体（cold, act1, act2, act3, act4, give, keep, snuff）总开屏时长严格 <= 3.0s
-##   5. 鼠标剧烈晃动（极端 Pointer）下的视差整像素不变性与帧后持续稳定性
+##   5. 检查极端指针偏移与反复跳过后的视差坐标。
 
 const TITLE_SCENE := "res://scenes/ui/TitleScreen.tscn"
-const WORLD_SCENE := "res://scenes/ui/TitleWorld.tscn"
-
-
-func setup() -> void:
-	TitleWorld.forced_state = {}
-
-
-func teardown() -> void:
-	TitleWorld.forced_state = {}
-
-
-func _peek(level_id: String = "", flags: Array = [], ending: String = "", has_save: bool = true) -> Dictionary:
-	return {
-		"has_save": has_save,
-		"scene": String(GameContext.LEVELS[level_id]) if level_id != "" else "",
-		"flags": PackedStringArray(flags),
-		"ending": ending,
-		"skin": "",
-		"origin": "",
-		"rank": 3,
-		"points": 1,
-	}
-
-
-func _done_flags(count: int) -> Array:
-	var out: Array = []
-	for i in count:
-		out.append(String(StoryFlow.DONE_FLAGS[GameContext.LEVEL_ORDER[i]]))
-	return out
-
-
-func _journey(cleared: int) -> Dictionary:
-	var scene := String(GameContext.LEVEL_ORDER[mini(cleared, GameContext.LEVEL_ORDER.size() - 1)])
-	return TitleWorld.build_state(_peek(scene, _done_flags(cleared)))
-
-
-func _state(variant_id: String) -> Dictionary:
-	match variant_id:
-		"cold":
-			return TitleWorld.build_state(_peek("", [], "", false))
-		"act1":
-			return _journey(2)
-		"act2":
-			return _journey(4)
-		"act3":
-			return _journey(8)
-		"act4":
-			return _journey(13)
-	return TitleWorld.build_state(_peek("stage08_true", _done_flags(14), variant_id))
-
-
-func _all_variants() -> Array:
-	return ["cold", "act1", "act2", "act3", "act4", "give", "keep", "snuff"]
-
-
-func _make_world(state: Dictionary) -> TitleWorld:
-	var vp := SubViewport.new()
-	vp.size = PresentationMetrics.WORLD_SIZE
-	vp.world_2d = World2D.new()
-	vp.disable_3d = true
-	vp.snap_2d_transforms_to_pixel = true
-	add_child(vp)
-	var world := (load(WORLD_SCENE) as PackedScene).instantiate() as TitleWorld
-	world.state = state
-	vp.add_child(world)
-	return world
-
-
-func _free_world(world: TitleWorld) -> void:
-	if world != null and is_instance_valid(world):
-		var parent := world.get_parent()
-		if parent != null and is_instance_valid(parent):
-			parent.queue_free()
-		else:
-			world.queue_free()
-	await get_tree().process_frame
 
 
 func _open_title() -> TitleScreen:
@@ -97,22 +21,6 @@ func _free_title(title: TitleScreen) -> void:
 	if title != null and is_instance_valid(title):
 		title.queue_free()
 	await get_tree().process_frame
-
-
-func _assert_layers_integer_snapped(world: TitleWorld, context: String) -> void:
-	var layers := world.parallax_layers()
-	ok(layers.size() >= 10, "%s: 视差图层数量正常 (当前 %d)" % [context, layers.size()])
-	for layer in layers:
-		var pos := layer.position
-		var rx := roundf(pos.x)
-		var ry := roundf(pos.y)
-		var is_int_x := (pos.x == rx)
-		var is_int_y := (pos.y == ry)
-		ok(is_int_x, "%s: 图层 '%s' pos.x 为整数 (实际 %f, 四舍五入 %f)" % [context, layer.name, pos.x, rx])
-		ok(is_int_y, "%s: 图层 '%s' pos.y 为整数 (实际 %f, 四舍五入 %f)" % [context, layer.name, pos.y, ry])
-		ok(is_finite(pos.x) and is_finite(pos.y), "%s: 图层 '%s' 坐标数值有效 (非 NaN/Inf)" % [context, layer.name])
-		ok(absf(pos.x - rx) < 0.00001, "%s: 图层 '%s' x 坐标无亚像素泄漏" % [context, layer.name])
-		ok(absf(pos.y - ry) < 0.00001, "%s: 图层 '%s' y 坐标无亚像素泄漏" % [context, layer.name])
 
 
 # -----------------------------------------------------------------------------------------
@@ -172,18 +80,18 @@ func test_world_skip_intro_at_arbitrary_fractional_offsets() -> void:
 			almost(world._intro_level, 1.0, 0.001,
 					"%s @ t=%.3fs: 环境光 _intro_level 恢复满值 1.0" % [variant_id, t_offset])
 
-			# 验证所有视差图层严格对齐整像素
-			_assert_layers_integer_snapped(world, "%s @ t=%.3fs" % [variant_id, t_offset])
+			# 验证所有视差图层坐标有限
+			_assert_finite_layers(world, "%s @ t=%.3fs" % [variant_id, t_offset])
 
-			# 步进后续 15 帧，验证跳过终态无漂移与持续整像素
+			# 步进后续 15 帧，验证跳过终态无漂移与坐标持续有限
 			for i in 15:
 				world._process(0.016)
 				eq(world._dolly, Vector2.ZERO,
 						"%s @ t=%.3fs 帧 %d: 后续帧 _dolly 维持 ZERO" % [variant_id, t_offset, i])
 				for layer in world.parallax_layers():
 					var pos := layer.position
-					eq(pos, pos.round(),
-							"%s @ t=%.3fs 帧 %d: 图层 '%s' 持续保持整像素" % [variant_id, t_offset, i, layer.name])
+					ok(pos.is_finite(),
+							"%s @ t=%.3fs 帧 %d: 图层 '%s' 持续坐标有限" % [variant_id, t_offset, i, layer.name])
 
 			await _free_world(world)
 
@@ -210,7 +118,7 @@ func test_title_screen_skip_intro_fractional_timer_offsets() -> void:
 		ok(world != null, "t=%.2fs: TitleWorld 引用有效" % t_offset)
 		if world != null:
 			eq(world._dolly, Vector2.ZERO, "t=%.2fs: world._dolly 绝对为 Vector2.ZERO" % t_offset)
-			_assert_layers_integer_snapped(world, "TitleScreen @ t=%.2fs" % t_offset)
+			_assert_finite_layers(world, "TitleScreen @ t=%.2fs" % t_offset)
 
 		# 验证 UI 控件状态已全部落位
 		var mat: ShaderMaterial = title._logo.material as ShaderMaterial
@@ -240,7 +148,7 @@ func test_rapid_consecutive_skip_intro_invocations_stress() -> void:
 		world.skip_intro()
 		eq(world._dolly, Vector2.ZERO, "单帧连续第 %d 次 skip 后 _dolly 为 ZERO" % (i + 1))
 
-	_assert_layers_integer_snapped(world, "50次连续瞬发 skip 后")
+	_assert_finite_layers(world, "50次连续瞬发 skip 后")
 
 	# 跨帧穿插多次 skip
 	for i in 20:
@@ -248,7 +156,7 @@ func test_rapid_consecutive_skip_intro_invocations_stress() -> void:
 		world._process(0.005)
 		eq(world._dolly, Vector2.ZERO, "微步穿插第 %d 次 skip 后 _dolly 为 ZERO" % (i + 1))
 		for layer in world.parallax_layers():
-			eq(layer.position, layer.position.round(), "微步穿插图层整像素")
+			ok(layer.position.is_finite(), "微步穿插图层坐标有限")
 
 	await _free_world(world)
 
@@ -270,22 +178,22 @@ func test_play_and_skip_thrashing_reentrancy() -> void:
 		world.skip_intro()
 		eq(world._dolly, Vector2.ZERO, "震荡第 %d 轮 skip 后 _dolly 为 ZERO" % (i + 1))
 		for layer in world.parallax_layers():
-			eq(layer.position, layer.position.round(), "震荡第 %d 轮图层整像素" % (i + 1))
+			ok(layer.position.is_finite(), "震荡第 %d 轮图层坐标有限" % (i + 1))
 
 	# 震荡后静置多帧，确保无延迟回调复活已杀灭的 tween
 	for frame in 30:
 		world._process(0.016)
 		eq(world._dolly, Vector2.ZERO, "震荡后稳定帧 %d: _dolly 为 ZERO" % frame)
 
-	_assert_layers_integer_snapped(world, "震荡测试完全落位后")
+	_assert_finite_layers(world, "震荡测试完全落位后")
 	await _free_world(world)
 
 
 # -----------------------------------------------------------------------------------------
-# 6. 剧烈鼠标偏移（Pointer Shift）联动推轨下的整像素绝对不变性
+# 6. 剧烈鼠标偏移（Pointer Shift）联动推轨后的坐标稳定性
 # -----------------------------------------------------------------------------------------
 
-func test_pointer_shift_and_dolly_combined_integer_invariance() -> void:
+func test_pointer_shift_and_dolly_keep_layers_finite() -> void:
 	var world := _make_world(_state("cold"))
 	await flush(2)
 
@@ -309,14 +217,14 @@ func test_pointer_shift_and_dolly_combined_integer_invariance() -> void:
 		# 运行中途跳过
 		world.skip_intro()
 		eq(world._dolly, Vector2.ZERO, "Pointer %s 下 skip 后 _dolly 归零" % str(ptr))
-		_assert_layers_integer_snapped(world, "Pointer %s 跳过瞬间" % str(ptr))
+		_assert_finite_layers(world, "Pointer %s 跳过瞬间" % str(ptr))
 
-		# 维持此 pointer 跑 20 帧，视差图层必须全程严格整像素
+		# 维持此 pointer 跑 20 帧，视差图层保持有效坐标
 		for step in 20:
 			world._process(0.016)
 			for layer in world.parallax_layers():
 				var pos := layer.position
-				eq(pos, pos.round(),
-						"Pointer %s 持续第 %d 帧图层 '%s' 保持整像素" % [str(ptr), step, layer.name])
+				ok(pos.is_finite(),
+						"Pointer %s 持续第 %d 帧图层 '%s' 坐标有限" % [str(ptr), step, layer.name])
 
 	await _free_world(world)

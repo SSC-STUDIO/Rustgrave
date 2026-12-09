@@ -34,13 +34,18 @@ static func prepare(variant: String, skin: String = "") -> bool:
 
 	if ACT_CLEARS.has(key):
 		var state := TitleWorld.build_state(TitleWorld.peek_save())
-		var cleared: int = ACT_CLEARS[key]
-		var done: Array[bool] = []
-		for index in TitleWorld.LANTERN_COUNT:
-			done.append(index < cleared)
-		state.merge({
-			"act": int(key.trim_prefix("act")), "chapter_index": cleared,
-			"done": done, "cleared": cleared, "lit": cleared,
-		}, true)
+		apply_journey_progress(state, ACT_CLEARS[key])
 		TitleWorld.forced_state = state
 	return true
+
+
+## Preview retained title scenery across its full range of lanterns and acts.
+static func apply_journey_progress(state: Dictionary, cleared: int) -> void:
+	var lit := TitleWorld.lit_lantern_count(cleared)
+	var done: Array[bool] = []
+	for index in TitleWorld.LANTERN_COUNT:
+		done.append(index < lit)
+	state.merge({
+		"act": TitleWorld.act_of_index(lit), "chapter_index": lit,
+		"done": done, "cleared": lit, "lit": lit,
+	}, true)
