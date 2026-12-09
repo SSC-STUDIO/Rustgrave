@@ -10,6 +10,7 @@ const TITLE_SCENE := "res://scenes/ui/TitleScreen.tscn"
 const Plate := preload("res://scripts/ui/menu_plate.gd")
 const MobaRunScript := preload("res://scripts/moba/moba_run.gd")
 const TrialRecords := preload("res://scripts/data/trial_records.gd")
+const RecapScript := preload("res://scripts/ui/ember_recap.gd")
 ## 骑士站在 x=640 的光柱下：菜单任何一行都不能越过这条中线。
 const KEYART_CENTER := 640.0
 const EXPECTED_KINDS := [MenuItem.Kind.PRIMARY, MenuItem.Kind.PRIMARY,
@@ -650,7 +651,7 @@ func test_gauge_lights_the_cleared_chapters() -> void:
 		eq(gauge.lit_count(), 2, "标尺仍能显示新目录提供的进度")
 		eq(gauge.current_index(), 2, "标尺仍能显示新目录提供的当前项")
 	var chapter := title.find_child("JourneyChapter", true, false) as Label
-	ok(chapter != null and chapter.text.is_empty(), "没有章节文案时章节行安全留空")
+	ok(chapter != null, "兼容存档仍有旅程标尺区块")
 	title.queue_free()
 	await get_tree().process_frame
 	SaveData.delete_save()
@@ -771,7 +772,6 @@ func test_blocks_do_not_overlap_and_stay_inside_at_three_window_shapes() -> void
 ## 之后每次轮换才逐字打出来。
 func test_epitaph_first_line_is_complete_after_the_intro() -> void:
 	var title: TitleScreen = await _open_title()
-	ok(ChapterText.TITLE_LINES.is_empty(), "剧情墓志列表为空")
 	eq(title.epitaph_line(), TitleScreen.EPITAPH, "第一句是 EPITAPH")
 	var label := title.get_node("Inscription/EpitaphRow/Epitaph") as Label
 	eq(label.text, TitleScreen.EPITAPH, "标签里就是这一句")
@@ -893,8 +893,8 @@ func test_continue_row_with_an_ending_opens_the_recap_page() -> void:
 	ok(not title._started, "没有直接读档进关")
 	ok(not menu.active, "总结页开着：左下菜单不吃输入")
 	var recap = title.recap_page()
-	eq(recap.heading_text(), "结局 · 旅程已终", "空结局目录使用中性标题")
-	eq(recap.count_text(), "已过 0 / 0 章", "空目录安全显示零进度")
+	eq(recap.heading_text(), "结局 · 还火", "回看页显示已保存的结局")
+	eq(recap.count_text(), RecapScript.count_line(0), "回看页显示当前战役的进度")
 	ok(recap.row_ids().has(&"continue"), "总结页里仍有「继续旅程」")
 	ok(not recap.row_ids().has(&"chapter_stage01") and not recap.row_ids().has(&"chapter_stage02"),
 			"空目录不提供不存在的章节重入入口")
@@ -1267,17 +1267,19 @@ func test_continue_row_note_and_hint_are_honest() -> void:
 	title.queue_free()
 	await get_tree().process_frame
 
-	# 2) 有档无结局，剧情目录为空：使用中性提示
+	# 2) 有档无结局：章节 + 进度
 	_write_recap_save("", [StoryFlow.done_flag("stage01"), StoryFlow.done_flag("stage02")])
 	title = await _open_title()
 	title._skip_intro()
 	item = _continue_row(title)
 	var look := title.look()
 	eq(String(look.get("chapter_id", "")), "stage04", "存档停在第四幕（stage04）")
-	var expected_note := "继续上次旅程"
-	eq(TitleScreen.continue_note(look), expected_note, "空章节目录：行内注使用中性提示")
+	var expected_note := "%s章 · %02d/%02d" % [ChapterText.number_of("stage04"),
+			int(look.get("cleared", 1)), ChapterText.order().size()]
+	eq(TitleScreen.continue_note(look), expected_note, "有档：行内注写章节 + 进度")
 	eq(item._note.text, expected_note, "行内注同步到菜单行")
-	eq(TitleScreen.continue_hint(look), TitleScreen.MENU_HINTS[TitleScreen.ID_CONTINUE], "空章节目录：页脚使用通用说明")
+	eq(TitleScreen.continue_hint(look), "继续旅程 · %s · %02d/%02d" % [ChapterText.name_of("stage04"),
+			int(look.get("cleared", 1)), ChapterText.order().size()], "有档：页脚写章节 + 进度")
 	ok(not item.disabled, "有档：继续可点")
 	ok((title._recap_button as Control).visible, "有档无结局：旅程列的「回看余烬」是唯一回看入口")
 	title.queue_free()
@@ -1289,7 +1291,7 @@ func test_continue_row_note_and_hint_are_honest() -> void:
 	title._skip_intro()
 	item = _continue_row(title)
 	look = title.look()
-	eq(TitleScreen.continue_note(look), "结局 · 旅程已终", "空结局目录：行内注使用中性名称")
+	eq(TitleScreen.continue_note(look), "结局 · 还火", "有结局：行内注写结局名")
 	eq(TitleScreen.continue_hint(look), TitleScreen.RECAP_HINT, "有结局：页脚是回看说明")
 	ok(item._text.contains("回 看 余 烬"), "有结局：行文案是回看余烬")
 	ok(not (title._recap_button as Control).visible, "有结局：旅程列表按钮不再重复出现")

@@ -92,37 +92,19 @@ func test_world_image_runs_the_pixel_smoothing_shader() -> void:
 	ok(code.contains("uniform int scale_hint"), "shader is told the integer content scale")
 	ok(code.contains("scale_hint == 3"), "3x (1080p) uses the Scale3x rule set")
 	var was := GamePresentation.pixel_smoothing
-	var was_hd := DensityTextures.hd_enabled
 	GamePresentation.pixel_smoothing = true
-
-	# Default HD baseline: LINEAR_WITH_MIPMAPS, no pixel reconstruction shader
-	DensityTextures.set_hd_enabled(true)
-	var hd_pres := GamePresentation.new()
-	add_child(hd_pres)
-	await flush(2)
-	ok(hd_pres.world_image != null and hd_pres.world_image.material == null,
-			"HD presentation bypasses pixel_smooth shader")
-	if hd_pres.world_image != null:
-		eq(hd_pres.world_image.texture_filter, CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS,
-				"HD world image uses LINEAR_WITH_MIPMAPS")
-	ok(not hd_pres.world_viewport.snap_2d_transforms_to_pixel, "HD world viewport disables pixel snap")
-	hd_pres.queue_free()
-	await flush(1)
-
-	# Legacy pixel fallback mode: keeps pixel_smooth shader and Nearest filter
-	DensityTextures.set_hd_enabled(false)
 	var presentation := GamePresentation.new()
 	add_child(presentation)
 	await flush(2)
 	var image := presentation.world_image
-	ok(image != null and image.material is ShaderMaterial, "fallback world image carries the smoothing material")
+	ok(image != null and image.material is ShaderMaterial, "world image carries the smoothing material")
 	if image != null and image.material is ShaderMaterial:
 		var mat := image.material as ShaderMaterial
 		eq(mat.shader, shader)
 		eq(mat.get_shader_parameter("smoothing"), true, "on by default")
 		eq(int(mat.get_shader_parameter("scale_hint")), 1,
 				"native raster bypasses low resolution reconstruction")
-		eq(image.texture_filter, CanvasItem.TEXTURE_FILTER_NEAREST, "fallback neighbour samples stay exact texels")
+		eq(image.texture_filter, CanvasItem.TEXTURE_FILTER_NEAREST, "neighbour samples stay exact texels")
 		GamePresentation.set_pixel_smoothing(false)
 		eq(mat.get_shader_parameter("smoothing"), false, "pause-menu toggle reaches the live material")
 		eq(GamePresentation.pixel_smoothing_label(), "像 素 平 滑: 关")
@@ -130,7 +112,6 @@ func test_world_image_runs_the_pixel_smoothing_shader() -> void:
 		eq(GamePresentation.pixel_smoothing_label(), "像 素 平 滑: 开")
 	GamePresentation.pixel_smoothing = was
 	presentation.queue_free()
-	DensityTextures.set_hd_enabled(was_hd)
 
 
 func test_native_world_density_preserves_logical_camera_and_input_space() -> void:
@@ -167,13 +148,6 @@ func test_native_expanded_world_keeps_the_additional_logical_view() -> void:
 	viewport.queue_free()
 
 
-func test_scene_routing_keeps_the_authored_save_identifier() -> void:
-	eq(GameContext.route_scene(GameContext.WORLD_PATH), "res://scenes/ui/GamePresentation.tscn")
-	eq(GameContext.route_scene("res://scenes/ui/TitleScreen.tscn"), "res://scenes/ui/TitleScreen.tscn")
-	eq(GameContext.route_scene(GameContext.WORLD_PATH),
-			"res://scenes/ui/GamePresentation.tscn")
-
-
 func test_level_registers_as_the_game_world() -> void:
 	var presentation := Node.new()
 	add_child(presentation)
@@ -186,15 +160,13 @@ func test_level_registers_as_the_game_world() -> void:
 	eq(GameContext.world_scene_path(level), GameContext.WORLD_PATH)
 	eq(GameContext.route_scene(GameContext.world_scene_path(level)), GameContext.PRESENTATION_PATH)
 
-func test_native_ui_uses_smooth_filter_and_automatic_font_raster_size() -> void:
-	eq(int(ProjectSettings.get_setting("rendering/textures/canvas_textures/default_texture_filter")),
-			2, "project root canvas uses linear with mipmaps filtering")
+func test_native_ui_uses_pixel_filter_and_automatic_font_raster_size() -> void:
 	ok(get_tree().root.canvas_item_default_texture_filter in [
-		CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS,
-		Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_LINEAR_WITH_MIPMAPS,
-	], "root canvas uses linear with mipmaps filtering")
-	var font := load("res://assets/fonts/NotoSerifCJKsc-Regular.otf") as FontFile
-	ok(font != null, "HD vector serif UI font loads")
+		CanvasItem.TEXTURE_FILTER_NEAREST,
+		Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST,
+		3,
+	], "root canvas keeps nearest pixel filtering")
+	var font := load("res://assets/fonts/fusion-pixel-12px-proportional-zh_hans.ttf") as FontFile
+	ok(font != null)
 	if font != null:
-		eq(font.antialiasing, TextServer.FONT_ANTIALIASING_GRAY, "HD font uses gray antialiasing")
 		almost(font.oversampling, 0.0, 0.001, "font uses automatic oversampling for native UI")

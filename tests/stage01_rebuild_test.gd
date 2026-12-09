@@ -25,7 +25,7 @@ func teardown() -> void:
 
 func _load_room(room_id: String, spawn_tag: String = "west") -> StageLevel:
 	StageRoomMemory.set_pending("stage01", room_id, spawn_tag)
-	var level := (load(GameContext.WORLD_PATH) as PackedScene).instantiate() as StageLevel
+	var level := (load(GameContext.scene_for("stage01")) as PackedScene).instantiate() as StageLevel
 	level.instant_room_transitions = true
 	add_child(level)
 	await flush(2)
@@ -173,11 +173,11 @@ func test_saved_legacy_shrine_discards_obsolete_room_coordinates() -> void:
 	var player := level.get_node("Player") as Player
 	SaveData.set_stage_room("stage01", "S6", "west")
 	player.position = Vector2(120.0, 320.0)
-	SaveData.save_game(GameContext.WORLD_PATH, player)
+	SaveData.save_game(GameContext.scene_for("stage01"), player)
 	level.free()
 	await flush(1)
 	StageRoomMemory.clear_all()
-	var restored := (load(GameContext.WORLD_PATH) as PackedScene).instantiate() as StageLevel
+	var restored := (load(GameContext.scene_for("stage01")) as PackedScene).instantiate() as StageLevel
 	add_child(restored)
 	await flush(2)
 	Director.abort()

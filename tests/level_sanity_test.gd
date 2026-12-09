@@ -113,7 +113,7 @@ func test_world_history_props_resolve_for_their_theme() -> void:
 		ok(not chain.is_in_group("grounded"), "hanging props never join the grounded audit")
 		eq(String(chain.get_meta("foot_anchor", "")), "top_center")
 		ok(chain.has_meta("hang_top"))
-		eq(chain.texture_filter, DensityTextures.preferred_canvas_filter())
+		eq(chain.texture_filter, CanvasItem.TEXTURE_FILTER_NEAREST, "chain tiling preserves the source texels")
 	layout.free()
 	host.free()
 
