@@ -7,18 +7,18 @@
 > （字标外那圈刻度线在吊牌上读起来像游离的线，已从标题屏撤下）。详见
 > [docs/title-sigils.md](docs/title-sigils.md)。
 
-本仓库是 **Godot 4 + GDScript** 的十章像素动作冒险，附完整设计文档（视觉 / GDD / 美术规格 / 程序 / 音频）。角色为像素帧动画（Fantasy Knight / Gothicvania 系敌人），环境为 ansimuz Gothicvania 素材，音效为 Kenney CC0 音频。
+项目使用 **Godot 4.7+ 和 GDScript**。Gauntlet 是 25 房间的主战役，另有回火试炼和 3D 余烬竞技场。
 
 ## 打开项目
 
 1. 安装 [Godot 4.7+](https://godotengine.org/download)。
 2. Godot 启动器里 **Import**，选本目录中的 `project.godot`。
-3. 主场景为 `scenes/ui/TitleScreen.tscn`（标题屏 → 关卡 壹「腐液回廊」），按 F5 运行。
+3. 在编辑器按 F5 进入标题。新游戏从 Gauntlet 的 A1 西侧开始。
 
-命令行（若 `godot` 在 PATH 上）：
+也可以从项目目录启动。
 
-```bat
-godot --path "C:\Users\Administrator\OneDrive\Documents\My-Program\Rustgrave"
+```bash
+godot --path .
 ```
 
 ## 操作
@@ -49,20 +49,12 @@ godot --path "C:\Users\Administrator\OneDrive\Documents\My-Program\Rustgrave"
 
 弹反 **不是** 单独的格挡动作：按设计，巨剑挥砍的 active 帧打中弹丸，就会把它打回去。
 
-## 关卡里要做什么
+## 战役与模式
 
-左：平台、跳跃、冲刺。  
-中：腐液坑（积毒素；附近有滤芯）。  
-右上：喷吐者，练弹反（弹回去可以打它）；地面有巡逻冲锋的碎甲者与持盾的齿轮盾卫。  
-右：压力板开门 → 废料堆拿到 **熔热锻核** → 插座台或按 1/2 镶嵌 → 融化锈门 → 战前净化祠（赌博）→ 刽子手 → 炉座上的火种（续火 / 熄火）。
-
-- **主线树（14 节点 `GameContext.LEVEL_ORDER`）**：
-  - `Stage01`（废厂沉棺区，10 房封闭工业尸库，刽子手；战后炉座可选续火进 `stage02` 或熄火 `snuff` 结局）→ `Stage02`（沉水下渠）→ `Stage03`（无声圣殿）→ `Stage04`（锻模旧厂）→ `Stage04b`（室外夜雨墓园）→ `Stage05`（铸钟深井）→ `Stage06`（烬风高墙）→ `Stage07`（炉心门前，梦魇 + 还火 `give`/守炉 `keep`）→ 集齐 5 枚真名残片后进 **`Stage08_true`（炉心深处，司炉母模 → 真结局 `true_break`）**。
-  - **5 条违抗裂隙支线（`Branch01..05`）**：各自产出 **`truth_1..5` 真名残片** 并解锁实时动态语音翻转与 `JournalScreen` 角色真相翻转。
-- **副模式**：**回火试炼**（`TrialMenu.tscn`，Boss Rush 全 8 位首领 / Time Attack / Bare Steel，不改写战役存档）与 **余烬竞技场**（`RenderSpike.tscn` 低分像素 3D MOBA，取代已退役 `Arena_Duel.tscn`）。
-- **旧档兼容**：旧版线性战役的存档在继续游戏时进入 Gauntlet 的 A1，保留角色、装备和通用进度。
-
-第一关选择「熄火」会播放提前结局；把火种放上炉座续火不写入结局，只是答应把剑里的人带下去，进入后续章节：沉钟地窟 → 锈城街巷 → 圣殿中庭 → 齿轮工坊 → 墓园夜雨 → 钟楼 → 熔渣深渊 → 锈城城墙 → 炉心深处。主线使用单跳、冲刺和热锻；钩锁、二段跳供可选探索。钟楼有四段升降吊台和三个余烬巢。终关梦魇进入半血第二阶段，击杀后不再随死亡或继续游戏刷新。炉心之门在梦魇死后打开：还火则火稳、骑士散成铁；守炉则留下看守。两条都保存完成状态，字幕后返回标题。
+- **Gauntlet** 通过房间两侧的门推进。余烬巢提供存档和重生点。部分房间需要击退敌人才能离开。击败 A25 首领后，互动完成战役。
+- **回火试炼** 包含 Boss 连战、限时疾行和禁核锈行。通关 Gauntlet 可解锁，试炼记录单独保存。
+- **余烬竞技场** 从标题进入，使用独立 3D 场景和战绩文件。
+- **旧档兼容** 在标题选择继续时，已退役的线性关卡存档迁往 Gauntlet 的 A1 西侧，保留角色、装备和通用进度。已注册的 Stage 和 Branch 存档可继续所在关卡。
 
 ## 已实现 / 仅文档
 
@@ -188,10 +180,17 @@ python3 tools/run_tests.py --include-e2e
 - Fixture helpers live on `TestCase`: `build_floor()`, `spawn_player()`, `flush(frames)`, `wait_until(pred)`.
 - Heads-up: drive physics manually through public seams (`PlayerController.physics_tick`, `MeleeCombat.start_swing/tick`) instead of simulating Input; and never mix hand-fed `_process` calls with tree-resident nodes — engine idle frames interleave unpredictably in headless runs.
 
-真实流程验收：
+运行战役换房、旧档迁移和试炼结算回归。
 
 ```bash
-python3 tools/run_tests.py --cases=gauntlet_test,save_migration_test
+python3 tools/run_tests.py --cases=gauntlet_test,save_migration_test,trial_catalog_test,trial_mode_test,trial_integration_test
 ```
 
-该脚本只使用正常移动、跳跃、攻击、交互和菜单输入，使用独立 APPDATA 与存档。`-Campaign` 验证十章流程，`-BasicAbilities` 跳过钩锁与余烬核的装备；`-Fast` 用固定物理步长加速调试。`-ResumeSave <隔离存档>` 只用于从已有真实输入检查点复现问题，不能替代新游戏全程验收。实际通过记录见 `docs/acceptance.md`。视觉矩阵 `run_render_acceptance.ps1` 与关卡机位工具 `run_peek_live.ps1` 用于渲染检查。
+在有图形显示的环境中检查标题场景和渲染耗时。
+
+```bash
+godot --path . res://scenes/tools/TitlePeek.tscn -- --out=user://title_peek --variants=cold,act2,keep --sizes=1280x720 --shots=idle
+godot --path . res://scenes/tools/FrameCostProbe.tscn -- --level=gauntlet --room=A25
+```
+
+关卡加载、测试与诊断入口见 [架构说明](docs/architecture.md)。

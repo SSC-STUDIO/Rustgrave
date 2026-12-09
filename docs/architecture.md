@@ -29,20 +29,24 @@ Do not give autoload scripts a `class_name` — the autoload name is the API.
 | `Fx` | `scripts/autoload/fx.gd` | Particles, ember attach, death puffs. |
 | `SaveData` | `scripts/autoload/save_data.gd` | `user://` save: player, inventory, persistent world, consumed paths, story `flags`, ending. |
 | `Director` | `scripts/autoload/director.gd` | Fade, sequenced cutscenes, cinematic letterbox. Never touches `Engine.time_scale`. |
-| `WorldClock` | `scripts/autoload/world_clock.gd` | Simulation only: `time_of_day`（20 分钟一昼夜）、`phase`、`weather`（haze / rain / fog / ember_wind / rust_rain / **clear**，每 50–110s 随机切换并按阶段加权）、`zone`、`wind_*`（风向 36–72s 随机翻转、阵风起伏）。三层细节在它上面叠：**基础态**（`weather` / `previous_weather` / `weather_blend`，只由时钟和关卡 `ambient()` 写）、**本章配方** `set_weather_profile()`（allowed / weights / hold / intensity）、**局部区域栈** `enter_weather_region()` / `leave_weather_region()`。所有表现层读的是**生效三元组**（`effective_weather()` / `weather_intensity()`），不是基础态。API：`wind_vector()` `sway_radians()` `mood_tint()` `outdoor_tint()` `indoor_tint()` `cloud_alpha()` `ground_fog_alpha()` `fog_veil_alpha()` `wind_mote_density()` `nest_light_*()` `outdoor_moon_energy()` `indoor_fill_energy()`。`zone` 是栈（`enter_zone` / `leave_zone(fallback)`），室内关里挖一片露天天井也能正确进出。存档只写基础态。不创建 Sprite / Light。演出层是 `WorldAtmosphere` / `WindSway` / `WindFx` / `CineFx` / `WeatherFx` / `WorldLight` / `WeatherRegion` / `AtmosphereZone`。 |
+| `WorldClock` | `scripts/autoload/world_clock.gd` | Simulation only: `time_of_day`（20 分钟一昼夜）、`phase`、`weather`（haze / rain / fog / ember_wind / rust_rain / **clear**，每 50–110s 随机切换并按阶段加权）、`zone`、`wind_*`（风向 36–72s 随机翻转、阵风起伏）。三层细节在它上面叠：**基础态**（`weather` / `previous_weather` / `weather_blend`，只由时钟和关卡 `ambient()` 写）、**本章配方** `set_weather_profile()`（allowed / weights / hold / intensity）、**局部区域栈** `enter_weather_region()` / `leave_weather_region()`。所有表现层读的是**生效三元组**（`effective_weather()` / `weather_intensity()`），不是基础态。API：`wind_vector()` `sway_radians()` `mood_tint()` `cloud_alpha()` `ground_fog_alpha()` `fog_veil_alpha()` `wind_mote_density()` `nest_light_*()` `moon_fill_energy()` `indoor_fill_energy()`。`zone` 是栈（`enter_zone` / `leave_zone(fallback)`），室内关里挖一片露天天井也能正确进出。存档只写基础态。不创建 Sprite / Light。表现层包括 `ThemeBackdrop`、`Level01Parallax` / `WindSway` / `WindFx` / `CineFx` / `WeatherFx` / `WorldLight` / `WeatherRegion` / `AtmosphereZone`。 |
 
 ## 关卡与存档
 
 - `GameContext` 维护关卡 ID 与场景路径。Gauntlet 是新游戏入口，25 个房间共用 `StageLevel`。其余已注册的 Stage 与 Branch 场景供试炼和已有 Stage 存档使用。
 - 每个场景直接绑定一个 `StageRoomBuilder`。地图和标题通过同一个入口读取房间和出生点。`StageLevel` 负责搭建房间、恢复世界状态、更新相机与登记检查点。试炼入口、待切换房间、当房重生和存档恢复按现有优先顺序解析。
 - `SaveData` 在标题的继续操作中迁移旧线性战役存档。旧角色、装备、核心、养成、旗标及结局随档保留，落点使用 A1 西侧入口。迁移沿用临时文件和备份流程，场景资源由现役注册表解析。
-- `TrialRun` 管理回火试炼。`MobaRun` 管理独立的 3D 余烬竞技场和战绩，两种会话都隔离战役持久化。
+- `TrialRun` 管理回火试炼。标题、试炼菜单和运行时共用 `TrialCatalog` 的解锁规则。Gauntlet 的 A25 完成门在限时赛中触发结算。`MobaRun` 管理独立的 3D 余烬竞技场和战绩，两种会话都隔离战役持久化。
+
+章节到达与死亡时由 `StoryStage` 清理演出状态，实时旁白由 `NarrativeDirector` 调度。序章与结局通过 `Storyboards` 播放。
 
 ## 贴图与回归入口
 
-- `DensityTextures` 负责解析原始、HD 与 4K 贴图、保持逻辑尺寸并缓存仍有引用的纹理。资源可通过场景、UID、图集、动画帧目录或生成工具使用。
+- `DensityTextures` 负责解析原始、HD 与 4K 贴图、保持逻辑尺寸并缓存仍有引用的纹理。角色帧和标题景物共用伴生图查找。项目运行时需要读取更新的 PNG 源文件时，由 `RawTexture` 提供直读，发行包使用导入资源。
 - `python3 tools/run_tests.py` 启动隔离的 Godot 测试。`--cases=gauntlet_test,save_migration_test` 验证现役房间与旧档。`--include-e2e` 加入端到端用例。
 - `scenes/tools/FrameCostProbe.tscn` 记录渲染回调间隔、CPU process、physics 和绘制调用。用 `--level=title` 或 `--level=gauntlet --room=A25` 选择场景，重复 `--x` 采样多个机位。
+
+- `TitlePeek.tscn` 与 `StoryShots.tscn` 共用临时存档和标题变体。`tools/open_asset_review.sh` 启动素材审查，清单与缩略图按需生成，人工标记保存在 `review/marks-export.json`。
 
 ## Lighting
 
@@ -50,16 +54,13 @@ Night is a cold corridor (`mood_tint` ≈ 30–40% luminance). Lights carve warm
 
 | Node | Script | Role |
 |---|---|---|
-| `WorldLight` | `scripts/world/world_light.gd` | Additive PointLight2D. `follow` is `nest` / `indoor` / `heart`. Shadows on. |
+| `WorldLight` | `scripts/world/world_light.gd` | 本地灯光使用 `follow` 选择余烬巢、室内补光、炉心或场景配置。 |
 | `EmberNest/NestLight` + `Halo` | planted by the nest | Lit fire only: warm pool + additive glow sprite. Unlit = energy 0. |
 | `DisplayFit` | `scripts/ui/display_fit.gd` | Keeps the pixel-safe integer presentation and saved window dimensions. Not an Autoload. |
-| `MoonFill` | `Level01Parallax` | Weak cool `DirectionalLight2D`. Off indoors and on the title. |
-| `ForgeShelter/WarmPool` | `Level01EastWing.place_forge_shelter` | Large dim indoor fill. |
+| `MoonFill` | `Level01Parallax` | 墓园的弱方向光，室内由 `WorldClock` 降至零。 |
 | `ForgeHeart/HeartLight` | `forge_heart.gd` | Residual heat after `unlock()`. |
 
-`SolidPlatform` / `GearPlatform` already carry `LightOccluder2D`. Purification shrine does not emit. No eighth Autoload.
-
-`WorldAtmosphere` owns smooth outdoor/indoor tint and background hierarchy. `WorldLight` changes energy/radius during a doorway transition while keeping one blend mode, so lighting never pops between additive and mixed compositing. `WeatherFx` caches ground and water spans and maps hits through the world viewport transform.
+`SolidPlatform` 和 `GearPlatform` 挂载 `LightOccluder2D`。`ThemeBackdrop` 管理各主题的背景层与着色，`Level01Parallax` 管理墓园的雾、天光与月光。`WorldLight` 根据区域更新室内灯的强度与半径，并沿用同一混合模式。`WeatherFx` 缓存地面和水面范围，通过世界视口坐标定位落点。
 
 ## Player (`scenes/player/Player.tscn`)
 
@@ -84,23 +85,9 @@ Night is a cold corridor (`mood_tint` ≈ 30–40% luminance). Lights carve warm
 
 - `data/ability_ids.gd`, `data/ability_catalog.gd`, `data/rust_core.gd` — immutable core definitions (kiln ⇒ Heat Forge, tether ⇒ Hookshot Tether, ember ⇒ Ember Step).
 
-## Progress snapshots and testing
+## 存档快照
 
-`SaveData.persist_progress()` writes player state, pouch/sockets, consumed paths, switches, Boss flags, checkpoints, weather and ending state as one atomic snapshot. The saved identifier remains `scenes/levels/Level01_Static.tscn` even though the presentation wrapper owns display. Legacy absolute node paths are resolved, and uncertain old pickup records are made obtainable again after a `.before_progress_repair.bak` backup.
-
-Zero-dependency harness under `tests/`. See the Testing section in `README.md`.
-
-## 贴图直读兜底（2026-11-07）
-
-这台开发机的 Godot 编辑器导入会**扫完资源但不落盘**：`--import` 只打印 `update_scan_actions`，
-不生成新的 `.ctex`，改过像素的 PNG 在游戏里仍是旧缓存。`scripts/visuals/raw_texture.gd`
-提供 `load_png()`：`Image.load_from_file` + `ImageTexture` 直接读源 PNG，
-- 设置账簿/旧纸（`scripts/ui/ui_object.gd::_baked_texture`）与标题无 QHD 的贴图
-  （`title_world.gd::_tex`）优先走它；
-- 尺寸与导入设置没变的贴图不受影响；导出包缺 PNG 时自动回落到 `load()`。
-
-修导入前的临时状态：AI 重绘的 `parallax_sky` 丢过 `.ctex`，`redrawn_texture_catalog.gd`
-里天空暂时回落到 `assets/env/parallax_sky.png`（像素锈色版）。
+`SaveData.persist_progress()` 将玩家状态、装备、已消耗物品、机关、首领旗标、检查点、天气与结局写入同一快照。存档记录当前注册的关卡资源路径，`GamePresentation` 负责加载关卡并管理显示。
 
 ## 夜色暖调（默认开）
 
