@@ -55,7 +55,6 @@ const MachineStationScript := preload("res://scripts/ui/title_machine_station.gd
 const ControlRoomStageScript := preload("res://scripts/ui/title_control_room_stage.gd")
 const SignboardScript := preload("res://scripts/ui/title_signboard.gd")
 const BridgeDecalsScript := preload("res://scripts/ui/title_bridge_decals.gd")
-const RawTextureScript := preload("res://scripts/visuals/raw_texture.gd")
 
 const WORLD := Vector2(640.0, 360.0)
 const CENTER := Vector2(320.0, 180.0)
@@ -593,20 +592,7 @@ func variant() -> StringName:
 # ----------------------------------------------------------------- build -------
 
 func _tex(file: String) -> Texture2D:
-	# 标题屏是主场景：缺一张图就黑屏会连带所有运行验证都跑不了。没有导入的贴图
-	# 直接返回 null，调用方各自降级（不建节点 / 空贴图），不要崩在启动上。
-	var path := DIR + file
-	if DensityTextures.hd_enabled and DensityTextures.has_hd(path):
-		return TitleSignboard.load_cached_tex(path)
-	# P4：QHD 伴生探测已退役。没有 HD 的贴图（如 beam）优先直接读 PNG：
-	# 编辑器导入不落盘时 load() 会拿回旧缓存，改了像素也看不见。
-	if RawTextureScript.should_use_raw(path):
-		var raw := RawTextureScript.load_png(path)
-		if raw != null:
-			return raw
-	if not ResourceLoader.exists(path) and not DensityTextures.has_hd(path):
-		return null
-	return TitleSignboard.load_cached_tex(path)
+	return TitleSignboard.load_cached_tex(DIR + file)
 
 
 func _build() -> void:

@@ -74,28 +74,22 @@ static func set_hd4k_enabled(enabled: bool) -> void:
 
 ## 4K（Real-ESRGAN 超分）伴生图路由：只在 4K 世界栅格下启用，角色帧除外。
 static func hd4k_path(path: String) -> String:
-	if not hd4k_enabled or world_density < 6:
+	if not hd4k_enabled or world_density < 6 or path.begins_with("res://assets/characters/"):
 		return ""
-	if not path.begins_with("res://assets/") or path.begins_with("res://assets/hd/"):
-		return ""
-	if path.begins_with("res://assets/characters/"):
-		return ""
-	var candidate := path.replace("res://assets/", "res://assets/hd4k/")
-	for probe in [candidate, candidate.get_basename() + ".webp"]:
-		if RawTexture.has_png(probe) or ResourceLoader.exists(probe) or FileAccess.file_exists(probe):
-			return probe
-	return ""
+	return _companion_path(path, "hd4k")
 
 
 static func hd_path(path: String) -> String:
 	var four_k := hd4k_path(path)
-	if four_k != "":
-		return four_k
+	return four_k if four_k != "" else _companion_path(path, "hd")
+
+
+static func _companion_path(path: String, directory: String) -> String:
 	if not path.begins_with("res://assets/") or path.begins_with("res://assets/hd/"):
 		return ""
-	var candidate := path.replace("res://assets/", "res://assets/hd/")
+	var candidate := "res://assets/%s/%s" % [directory, path.trim_prefix("res://assets/")]
 	for probe in [candidate, candidate.get_basename() + ".webp"]:
-		if RawTexture.has_png(probe) or ResourceLoader.exists(probe) or FileAccess.file_exists(probe):
+		if ResourceLoader.exists(probe) or FileAccess.file_exists(probe):
 			return probe
 	return ""
 

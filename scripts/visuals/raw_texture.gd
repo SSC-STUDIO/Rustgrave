@@ -21,10 +21,6 @@ static func load_png(path: String) -> Texture2D:
 	return tex
 
 
-static func has_png(path: String) -> bool:
-	return FileAccess.file_exists(ProjectSettings.globalize_path(path))
-
-
 ## 源 PNG 是否比它的 .import 缓存（.ctex）新。只有「改过像素但导入没落盘」的贴图
 ## 才走直读；没动过的贴图继续 load()，保留 resource_path / 类型 / 资源身份。
 ## 这台机器的编辑器导入不落盘，所以 mtime 比较是唯一可靠信号。

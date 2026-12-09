@@ -4,7 +4,6 @@ class_name CharFrames
 ## headless 下 ResourceLoader 照常工作；缺目录/缺帧返回空数组，调用方自行回退。
 
 const BASE := "res://assets/characters/"
-const RawTexture := preload("res://scripts/visuals/raw_texture.gd")
 
 static var _cache: Dictionary = {}
 const MAX_CACHE_BYTES := 256 * 1024 * 1024
@@ -23,8 +22,6 @@ static func anim(char_name: String, action: String) -> Array[Texture2D]:
 	var i := 0
 	while true:
 		var path := "%s%s/%s_%d.png" % [BASE, key, action, i]
-		if not ResourceLoader.exists(path) and not RawTexture.has_png(path) and not DensityTextures.has_hd(path):
-			break
 		var tex := DensityTextures.load_texture(path)
 		if tex == null:
 			break
