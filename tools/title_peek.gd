@@ -1,8 +1,7 @@
 extends Node
 ## TITLE PEEK: window-mode captures of the live title screen (TitleScreen + TitleWorld).
 ## Visual review aid, not an acceptance gate. Fixtures only: it writes its own disposable
-## save/settings under --out and forces each look by writing a real save file there, so
-## the same peek path the game uses (TitleWorld.peek_save) is what gets rendered.
+## save and settings under --out. The preview uses the real title scenes.
 ##
 ##   tools/run_title_peek.ps1 -Variants cold,act2,give -Sizes 1280x720,1920x1080
 ##   ... -- --out=res://screenshots/x --sizes=1280x720 --variants=cold,give --bare
@@ -18,9 +17,7 @@ extends Node
 ## --bare      hide the UI and show only the live scene (art review)
 
 const TITLE := preload("res://scenes/ui/TitleScreen.tscn")
-## variant -> number of cleared chapters; the save sits in GameContext.LEVEL_ORDER[cleared].
-const CHAPTER_SCENES := {"act1": 2, "act2": 4, "act3": 8, "act4": 13}
-const SKIN_BY_VARIANT := {"keep": "skin_fantasy_knight", "cold": "skin_fantasy_knight"}
+const Preview := preload("res://tools/title_preview.gd")
 
 var _out := "res://screenshots/acceptance/overhaul-v3/title"
 var _sizes: Array[Vector2i] = [Vector2i(960, 540), Vector2i(1280, 720), Vector2i(1920, 1080)]
@@ -114,7 +111,9 @@ func _ready() -> void:
 		if not await _settle_window(size):
 			return
 		for variant in _variants:
-			await _variant(variant, size)
+			if not await _variant(variant, size):
+				get_tree().quit(1)
+				return
 	print("TITLE_PEEK shots=", _count)
 	get_tree().quit(0)
 
@@ -199,39 +198,10 @@ func _settle_window(wanted: Vector2i) -> bool:
 	return false
 
 
-## Writes the save that makes the title show `variant` (or none for 'cold').
-func _write_save(variant: String) -> void:
-	SaveData.delete_save()
-	SaveData.ending = ""
-	if variant == "cold":
-		return
-	var cfg := ConfigFile.new()
-	cfg.set_value("meta", "version", 3)
-	cfg.set_value("player", "origin", "ember_vanguard")
-	cfg.set_value("profile", "ember_rank", 4)
-	cfg.set_value("profile", "skin_id", _skin if _skin != "" else "skin_fantasy_knight")
-	var key := "act2" if variant == "mid" else variant
-	if CHAPTER_SCENES.has(key):
-		var cleared := int(CHAPTER_SCENES[key])
-		var level := String(GameContext.LEVEL_ORDER[cleared])
-		cfg.set_value("meta", "scene", String(GameContext.LEVELS[level]))
-		var flags: Array = []
-		for i in cleared:
-			var id := String(GameContext.LEVEL_ORDER[i])
-			flags.append(String(StoryFlow.DONE_FLAGS[id]))
-		cfg.set_value("story", "flags", flags)
-	else:
-		cfg.set_value("meta", "scene", String(GameContext.LEVELS[GameContext.LEVEL_ORDER.back()]))
-		cfg.set_value("meta", "ending", variant)
-		var all: Array = []
-		for id in GameContext.LEVEL_ORDER:
-			all.append(String(StoryFlow.DONE_FLAGS[id]))
-		cfg.set_value("story", "flags", all)
-	cfg.save(SaveData.save_path)
-
-
-func _variant(variant: String, size: Vector2i) -> void:
-	_write_save(variant)
+func _variant(variant: String, size: Vector2i) -> bool:
+	if not Preview.prepare(variant, _skin):
+		push_error("title_peek could not prepare variant: " + variant)
+		return false
 	var title := TITLE.instantiate() as TitleScreen
 	_current = title
 	title.live_scene_enabled = not _keyart
@@ -311,6 +281,7 @@ func _variant(variant: String, size: Vector2i) -> void:
 		await _shot(variant, "controls", size)
 	title.queue_free()
 	await _frames(3)
+	return true
 
 
 func _prev_t(t: float) -> float:

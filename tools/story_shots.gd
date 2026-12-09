@@ -11,10 +11,7 @@ const BOARDS := preload("res://scripts/data/storyboards.gd")
 const BOARD_SCRIPT := preload("res://scripts/ui/storyboard_player.gd")
 const JOURNAL := preload("res://scripts/ui/journal_screen.gd")
 
-const CHAPTER_SCENES := {
-	"act1": ["level02", 2],
-	"act3": ["level08", 8],
-}
+const Preview := preload("res://tools/title_preview.gd")
 const VARIANTS: Array[String] = ["cold", "act1", "act3", "give", "keep", "snuff"]
 const BARE: Array[String] = ["cold", "act3", "give", "keep", "snuff"]
 
@@ -120,41 +117,6 @@ func _shot(theme: String, shot_name: String) -> void:
 		_misses.append(path)
 
 
-func _write_save(variant: String) -> void:
-	SaveData.delete_save()
-	_clear_memory()
-	if variant == "cold":
-		return
-	var cfg := ConfigFile.new()
-	cfg.set_value("meta", "version", 3)
-	cfg.set_value("player", "origin", "ember_vanguard")
-	cfg.set_value("profile", "ember_rank", 4)
-	cfg.set_value("profile", "skin_id", "skin_fantasy_knight")
-	if CHAPTER_SCENES.has(variant) and GameContext.LEVELS.has(String(CHAPTER_SCENES[variant][0])):
-		var spec: Array = CHAPTER_SCENES[variant]
-		var level := String(spec[0])
-		cfg.set_value("meta", "scene", String(GameContext.LEVELS[level]))
-		var flags: Array = []
-		for i in int(spec[1]):
-			var id := String(GameContext.LEVEL_ORDER[i])
-			flags.append(String(StoryFlow.DONE_FLAGS[id]))
-		cfg.set_value("story", "flags", flags)
-	else:
-		# 关卡 id 随章节重命名过：尾声变体落到最后一关，别再写死旧 id。
-		var last_id := String(GameContext.LEVEL_ORDER[GameContext.LEVEL_ORDER.size() - 1])
-		cfg.set_value("meta", "scene", String(GameContext.LEVELS[last_id]))
-		cfg.set_value("meta", "ending", variant)
-		var all: Array = []
-		for id in GameContext.LEVEL_ORDER:
-			all.append(String(StoryFlow.DONE_FLAGS[id]))
-		cfg.set_value("story", "flags", all)
-	var err := cfg.save(SaveData.save_path)
-	if err != OK:
-		_misses.append("save " + variant)
-
-
-## Time series of the live title so the pour, the hammer flash and the souls can be judged in motion.
-## --sequence=cold|keep|give|all  --frames=10 --step=0.5
 func _title_sequence() -> void:
 	var names: Array[String] = []
 	if _sequence == "all":
@@ -164,7 +126,9 @@ func _title_sequence() -> void:
 	else:
 		names.append(_sequence)
 	for variant in names:
-		_write_save(variant)
+		if not Preview.prepare(variant):
+			_misses.append("save " + variant)
+			continue
 		var title := TITLE.instantiate() as TitleScreen
 		add_child(title)
 		await _frames(2)
@@ -183,7 +147,9 @@ func _title_sequence() -> void:
 
 func _recap_only() -> void:
 	for variant in ["give", "act3"]:
-		_write_save(variant)
+		if not Preview.prepare(variant):
+			_misses.append("save " + variant)
+			continue
 		var title := TITLE.instantiate() as TitleScreen
 		add_child(title)
 		await _frames(2)
@@ -197,7 +163,9 @@ func _recap_only() -> void:
 
 func _titles() -> void:
 	for variant in VARIANTS:
-		_write_save(variant)
+		if not Preview.prepare(variant):
+			_misses.append("save " + variant)
+			continue
 		var title := TITLE.instantiate() as TitleScreen
 		add_child(title)
 		await _timer(3.8)
