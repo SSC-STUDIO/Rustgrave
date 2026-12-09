@@ -327,22 +327,18 @@
 - Source: https://opengameart.org/content/haunted-forest-trees
 - Author: ettingrinder
 - License: CC0 (Public Domain)
-- Curated: `assets/env/props/curated/tree_dead_*.png` (4 dead trees, mapped to the Rustgrave `dead_wood` palette ramp, 1x + 4x QHD + 6x UHD).
 
 ## Environment — Misc Dark Fantasy Scenery (ettingrinder)
 - Source: https://opengameart.org/content/misc-dark-fantasy-scenery-sprites
 - Author: ettingrinder
 - License: CC0 (Public Domain)
-- Curated: `assets/env/props/curated/hanging_gibbet_cage.png`, `gargoyle_perch.png`, `sword_in_boulder.png` (mapped to Rustgrave palette with binary alpha, 1x + 4x QHD + 6x UHD).
 
 ## Environment — GothicVania Town (ansimuz)
 - Source: https://opengameart.org/content/gothicvania-town
 - Author: Luis Zuno (ansimuz), https://ansimuz.itch.io/
 - License: CC0 (Public Domain)
-- Curated: `assets/env/props/curated/barrel_cask.png`, `crate_cargo.png`, `crate_stack_heavy.png`, `ruined_stone_well.png`, `street_lamp_iron.png`, `wagon_wreck.png` (palette-mapped, 1x + 4x QHD + 6x UHD).
 
 ## Environment — Rough Industrial Combat Props (reactorcore)
 - Source: https://opengameart.org/content/rough-industrial-combat-props
 - Author: reactorcore
 - License: CC0 (Public Domain)
-- Curated: `assets/env/props/curated/toxic_hazard_drum.png`, `industrial_power_cell.png` (palette-mapped, 1x + 4x QHD + 6x UHD).

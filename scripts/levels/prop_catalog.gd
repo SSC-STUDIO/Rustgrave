@@ -8,6 +8,8 @@ extends RefCounted
 ## Recolored copies live at res://assets/env/props/<family>/<key>.png and are written
 ## by tools/gen_theme_tiles.py. They replace the base sprite automatically.
 
+const BONES_ART := "res://assets/env/gh_bones.png"
+
 ## 可用的装饰贴图（都已导入）。键 → 路径。
 const DECOR := {
 	"vine": "res://assets/env/moss_vine.png",           # 16×64，从顶板垂下（不接地）
@@ -43,7 +45,7 @@ const DECOR := {
 	"brick_house": "res://assets/env/gh_brick_house.png", # 384×176 砖屋立面（背景，接地）
 	"ruin_tower": "res://assets/env/gh_ruin_tower.png",   # 254×154 倾倒的塔身（背景，接地）
 	"rock_pile": "res://assets/env/gh_rock_pile.png",     # 32×45 碎石堆，接地
-	"bones": "res://assets/env/gh_bones.png",             # 32×16 骨渣，接地
+	"bones": BONES_ART,             # 32×16 骨渣，接地
 	"skull_arch": "res://assets/env/gh_skull_arch.png",   # 32×48 骷髅炉口，接地
 	# 世界历史细节（docs/art-spec.md「世界历史细节」）：损坏机械、生活残留、
 	# 锈蚀管道、炉火。全部复用仓库里已入库的素材（可溯），不新下载：
@@ -57,7 +59,7 @@ const DECOR := {
 	#   life_remains — 生活残留：Gothic Horror 的骨渣裁片（gh_bones.png，
 	#     tools/gen_theme_tiles.py 的 set_pieces 写入，OGA CC0）。木箱与陶罐
 	#     之外，骨渣是「上一班人没回来」的直接证据。
-	"life_remains": "res://assets/env/gh_bones.png",
+	"life_remains": BONES_ART,
 	#   fire_vent — 炉火 / 排渣口：Gothic Horror 的矮烟囱裁片（gh_furnace.png，
 	#     tools/gen_theme_tiles.py 的 set_pieces 写入，OGA CC0）。熔炉边
 	#     的排气口，和壁炬的炉膛同一族。
@@ -267,7 +269,9 @@ static func path_for(key_or_path: String, theme: String) -> String:
 		return key_or_path
 	var family := family_for(theme)
 	if family != "":
-		var variant := "%s%s/%s.png" % [PROPS_DIR, family, key_or_path]
+		# History and bones share recolors. The graveyard uses its own bones variant.
+		var texture_key := "bones" if key_or_path == "life_remains" and family != "ground" else key_or_path
+		var variant := "%s%s/%s.png" % [PROPS_DIR, family, texture_key]
 		if DensityTextures.image_exists(variant):
 			return variant
 	return String(DECOR[key_or_path])

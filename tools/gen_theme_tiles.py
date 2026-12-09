@@ -934,7 +934,6 @@ def history_prop_variants():
             bones = bones.crop(bbox)
         bones = _snap_ramp(bones, bones_ramp)
         bones.save(os.path.join(out_dir, "bones.png"))
-        bones.save(os.path.join(out_dir, "life_remains.png"))
         chain = _hard_alpha(load(os.path.join(KENNEY_ITEMS, "chain.png")))
         bbox = chain.getbbox()
         if bbox:
