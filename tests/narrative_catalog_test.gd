@@ -31,12 +31,12 @@ func teardown() -> void:
 
 func test_stage_nodes_and_fragments_schema() -> void:
 	eq(NarrativeCatalog.NODE_ORDER.size(), 14, "NODE_ORDER must have 14 nodes")
-	eq(NarrativeCatalog.NODE_ORDER, GameContext.LEVEL_ORDER, "NODE_ORDER must match GameContext.LEVEL_ORDER")
 	eq(NarrativeCatalog.MAIN_SPINE.size(), 8, "MAIN_SPINE has 8 main stages")
 	eq(NarrativeCatalog.BRANCH_IDS.size(), 5, "BRANCH_IDS has 5 rebellion branches")
 	eq(NarrativeCatalog.FRAGMENT_IDS.size(), 5, "FRAGMENT_IDS has 5 truth fragments")
 
 	for node_id in NarrativeCatalog.NODE_ORDER:
+		ok(GameContext.scene_for(node_id) != "", "story node %s maps to a registered scene" % node_id)
 		ok(NarrativeCatalog.STAGE_NODES.has(node_id), "STAGE_NODES has %s" % node_id)
 		var spec := NarrativeCatalog.node_spec(node_id)
 		ok(String(spec.get("name", "")) != "", "%s has non-empty name" % node_id)
@@ -47,7 +47,6 @@ func test_stage_nodes_and_fragments_schema() -> void:
 			ok(NarrativeCatalog.STAGE_NODES.has(String(p)), "%s parent %s exists" % [node_id, p])
 		for ch in (spec.get("children", []) as Array):
 			ok(NarrativeCatalog.STAGE_NODES.has(String(ch)), "%s child %s exists" % [node_id, ch])
-		eq(StoryFlow.arrival_steps(node_id).size(), 0, "%s must have zero black-screen arrival interludes" % node_id)
 
 	for frag_id in NarrativeCatalog.FRAGMENT_IDS:
 		var fspec := NarrativeCatalog.fragment_spec(frag_id)

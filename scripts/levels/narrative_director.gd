@@ -1,6 +1,6 @@
 class_name NarrativeDirector
 extends Node
-## 实时动态旁白调度器（挂载于 Director 常驻层，取代旧版锁屏 ChapterTransition）。
+## 实时动态旁白调度器（挂载于 Director 常驻层）。
 ##
 ## 监听房间进入、多波次激战、叛逆越界与真名残片拾取信号，驱动 LiveVoiceBar 实时播放与打断。
 ## 严格保证：任何旁白触发时 Director.is_input_locked() 恒保持原状（false），绝不抢夺玩家控制权。

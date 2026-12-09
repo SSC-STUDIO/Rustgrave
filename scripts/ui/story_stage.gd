@@ -26,8 +26,6 @@ const FIRST_CORE_LINE := ChapterText.FIRST_CORE_LINE
 static var _seen: Dictionary = {}
 
 var test_enabled := false
-## 章间间幕执行器：挂在 StoryStage 下，跟着 Director 常驻、跨场景不销毁。
-var transition: ChapterTransition
 
 
 ## True the first time `key` is staged. The save flag is the truth; the session memory
@@ -65,10 +63,6 @@ func _ready() -> void:
 	GameEvents.chapter_started.connect(_on_chapter_started)
 	GameEvents.player_died.connect(_on_player_died)
 	GameEvents.ending_chosen.connect(_on_ending_chosen)
-	# 章间间幕执行器挂在这里：Director 的子节点跨场景常驻，间幕不用每关重建。
-	# 它自己连 chapter_started；本节点先连，所以硬复位总在间幕之前发生。
-	transition = ChapterTransition.new()
-	add_child(transition)
 
 
 func live() -> bool:

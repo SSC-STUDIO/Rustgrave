@@ -8,8 +8,6 @@ extends RefCounted
 ##   · 保留序章（prologue）、四大结局（give / keep / snuff / true_break）与滚动字幕（credits）分镜。
 ##   · DONE_FLAGS 完整覆盖 14 个树状节点，并向下兼容旧版 level01..level10 完成旗标。
 
-const BOUNDARIES: Array = []
-
 const SPECIALS := {
 	"pre_ending": {
 		"staging": "heart",
@@ -64,43 +62,6 @@ const LEGACY_DONE_FLAGS := {
 
 const RECAP_FALLBACK := "你在腐液墓园苏醒。剑中女声自称伊尔，点亮路标催你送火种去炉心。"
 const BOARD_FLAG_PREFIX := "board_seen_"
-
-
-static func boundaries() -> Array:
-	return BOUNDARIES.duplicate(true)
-
-
-static func boundary_count() -> int:
-	return BOUNDARIES.size()
-
-
-static func for_edge(_from_id: String) -> Dictionary:
-	return {}
-
-
-static func edge_into(_to_id: String) -> Dictionary:
-	return {}
-
-
-static func staging_of(edge: Dictionary) -> String:
-	return String(edge.get("staging", "door"))
-
-
-static func interlude_flag(from_id: String) -> String:
-	return "interlude_%s_seen" % from_id
-
-
-static func board_id(from_id: String) -> String:
-	return "interlude_%s" % from_id
-
-
-static func lines_of(_edge: Dictionary) -> Array[String]:
-	return []
-
-
-## 无缝切房/切区契约：进关不再插入任何锁输入的黑屏章间分镜。
-static func arrival_steps(_to_id: String) -> Array:
-	return []
 
 
 ## 四大结局分镜步骤（give / keep / snuff / true_break）→ 滚动字幕（credits）。

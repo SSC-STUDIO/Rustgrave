@@ -261,16 +261,6 @@ func _boards() -> void:
 	await _world_primer(player)
 	await _prologue(player)
 	await _fallback(player, "prologue", 0, "fallback_prologue")
-	# 间章 board 只在存在时抓（旧 level01/04/09b 的间章已并入章节 id，缺的别算 miss）。
-	var interludes: Array[String] = []
-	for id in GameContext.LEVEL_ORDER:
-		var iid := String(BOARDS.interlude_id(String(id)))
-		if BOARDS.has(iid):
-			interludes.append(String(id))
-	if interludes.is_empty():
-		print("STORY_SHOTS info no interlude boards registered")
-	for from_id in interludes.slice(0, 3):
-		await _interlude(player, from_id)
 	for kind in ["give", "keep", "snuff"]:
 		await _ending(player, kind)
 	await _fallback(player, "ending_give", _art_index("ending_give"), "fallback_ending_give")
@@ -307,20 +297,6 @@ func _prologue(player: Object) -> void:
 			break
 		print("STORY_SHOT info prologue ", i, " ", player.call("stage_info"))
 		await _shot("boards", "prologue_%02d" % i)
-	player.call("abort")
-	await _frames(2)
-
-
-func _interlude(player: Object, from_id: String) -> void:
-	var id := BOARDS.interlude_id(from_id)
-	if not bool(player.call("play_board", id)):
-		_misses.append(id)
-		return
-	if await _await_line(player, 0, 0):
-		print("STORY_SHOT info ", id, " ", player.call("stage_info"))
-		await _shot("boards", id)
-	else:
-		_misses.append(id)
 	player.call("abort")
 	await _frames(2)
 
@@ -433,9 +409,6 @@ func _journal() -> void:
 			SaveData.mark_flag(flag)
 	SaveData.mark_flag("opening_seen")
 	SaveData.mark_flag(BOARDS.seen_flag(BOARDS.PROLOGUE))
-	SaveData.mark_flag(StoryFlow.interlude_flag("level01"))
-	SaveData.mark_flag(StoryFlow.interlude_flag("level04"))
-	SaveData.mark_flag(StoryFlow.interlude_flag("level07"))
 	SaveData.mark_flag(BOARDS.seen_flag(BOARDS.ending_id("give")))
 	var journal: CanvasLayer = JOURNAL.new()
 	journal.layer = 21

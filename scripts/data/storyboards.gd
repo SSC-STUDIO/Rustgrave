@@ -74,10 +74,6 @@ static func has(id: String) -> bool:
 	return not shots(id).is_empty()
 
 
-static func interlude_id(from_id: String) -> String:
-	return "interlude_%s" % from_id
-
-
 static func ending_id(kind: String) -> String:
 	return "ending_%s" % kind
 
