@@ -35,27 +35,28 @@ func _items(title: TitleScreen) -> Array:
 # ---------------------------------------------------------------------------
 
 func test_title_intro_stages_the_scene_instead_of_popping_it_in() -> void:
-	var packed := load(TITLE_SCENE) as PackedScene
-	var title := packed.instantiate() as TitleScreen
+	var title := (load(TITLE_SCENE) as PackedScene).instantiate() as TitleScreen
 	add_child(title)
-	# 第一帧就读状态：_ready 里 _play_intro 刚把所有元素压到透明。
-	await get_tree().process_frame
 	ok(title.intro_playing(), "标题屏进场景先播开屏动画")
-	# 黑幕在场：整段开场最上层压着一层纯黑。
-	ok(title.find_child("BootCurtain", true, false) is ColorRect,
-			"开屏黑幕存在（BootCurtain）")
-	# 场景元素此时还没亮：keyart / 字标 / 菜单行都在透明起始态。
-	var keyart := title.find_child("Keyart", true, false) as CanvasItem
+	var curtain := title.get_node_or_null("BootCurtain") as ColorRect
+	ok(curtain != null, "开屏黑幕存在")
+	if curtain != null:
+		eq(curtain.color, Color.BLACK)
+		almost(curtain.modulate.a, 1.0, 0.001, "黑幕先盖住全场")
+		ok(curtain.get_rect().is_equal_approx(Rect2(Vector2.ZERO, title.size)), "黑幕铺满标题内容")
+	var keyart := title.get_node("Keyart") as CanvasItem
 	var masthead := title.find_child("Masthead", true, false) as CanvasItem
-	ok(keyart != null and masthead != null, "keyart 与字标都在场景里")
-	if keyart != null:
-		ok(keyart.modulate.a < 0.95,
-				"开屏首帧 keyart 未全亮（%.2f，黑幕还在退）" % keyart.modulate.a)
+	ok(masthead != null, "标题字标存在")
+	almost(keyart.modulate.a, 1.0, 0.001, "黑幕下的场景保持不透明")
 	if masthead != null:
 		almost(masthead.modulate.a, 0.0, 0.01, "开屏第一帧字标未亮")
 	for item in _items(title):
 		almost(item.modulate.a, 0.0, 0.01, "菜单行开屏未亮：%s" % item.get_index())
-
+	title.skip_intro()
+	await get_tree().process_frame
+	ok(title.get_node_or_null("BootCurtain") == null, "跳过开屏后黑幕撤除")
+	for item in _items(title):
+		almost(item.modulate.a, 1.0, 0.01, "跳过开屏后菜单行全亮：%s" % item.get_index())
 	title.queue_free()
 	await get_tree().process_frame
 
