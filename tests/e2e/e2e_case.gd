@@ -25,7 +25,6 @@ var _orig_data: Dictionary = {}
 var _orig_character_id := ""
 var _orig_world_clock: Dictionary = {}
 var _orig_arena_file := ""
-var _orig_trials_file := ""
 var _tracked: Array[Node] = []
 
 
@@ -133,8 +132,7 @@ func _frames(n: int) -> void:
 
 
 func _phys(n: int) -> void:
-	for _i in n:
-		await get_tree().physics_frame
+	await flush(n)
 
 
 func _seconds(s: float) -> void:
@@ -142,11 +140,7 @@ func _seconds(s: float) -> void:
 
 
 func _wait_until(predicate: Callable, max_frames: int = 240) -> bool:
-	for _i in max_frames:
-		if predicate.call():
-			return true
-		await get_tree().physics_frame
-	return bool(predicate.call())
+	return await wait_until(predicate, max_frames)
 
 
 func track(node: Node) -> Node:
@@ -313,10 +307,7 @@ func hold_action_frames(action: StringName, frames: int) -> void:
 
 
 func tap_action(action: StringName, hold_s: float = 0.08) -> void:
-	Input.action_press(action)
-	await _seconds(hold_s)
-	Input.action_release(action)
-	await _phys(1)
+	await press_action(action, hold_s)
 
 
 func press_until(action: StringName, predicate: Callable, max_seconds: float = 3.0) -> bool:
