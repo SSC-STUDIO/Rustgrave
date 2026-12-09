@@ -30,6 +30,7 @@ signal replay_finished(board_id: String)
 const Modal := preload("res://scripts/ui/ui_modal.gd")
 const ObjectKit := preload("res://scripts/ui/ui_object.gd")
 const Boards := preload("res://scripts/data/storyboards.gd")
+const TrialCatalogScript := preload("res://scripts/data/trial_catalog.gd")
 const ReplayScript := preload("res://scripts/ui/board_replay.gd")
 
 const ID_CONTINUE := &"continue"
@@ -428,10 +429,7 @@ static func rows_for(info: Dictionary) -> Array[Dictionary]:
 	var trial_ready := bool(info.get("trial_ready", true))
 	var trial_text := LocaleCatalog.translate("回 火 试 炼")
 	if not trial_ready:
-		if LocaleCatalog.is_english():
-			trial_text = "Tempering Trial · Unlocks after %s" % ChapterText.number_of("stage05")
-		else:
-			trial_text = "回 火 试 炼 · %s后解锁" % ChapterText.number_of("stage05")
+		trial_text = LocaleCatalog.translate("回火试炼 · 通关%s后解锁") % TrialCatalogScript.unlock_chapter_label()
 	rows.append({"id": ID_TRIAL, "disabled": not trial_ready, "text": trial_text})
 	rows.append({"id": ID_BACK, "text": LocaleCatalog.translate("返 回")})
 	return rows

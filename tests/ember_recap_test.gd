@@ -61,6 +61,12 @@ func test_summary_actions_and_boss_practice_preserve_campaign_state() -> void:
 	eq(SaveData.flags, before, "choosing summary entries does not rewrite campaign flags")
 	eq(FileAccess.get_file_as_bytes(SaveData.save_path), bytes_before, "summary emits intent without writing the save")
 	recap.open({"ending": "give", "flags": before, "has_save": true, "trial_ready": false})
+	var trial_rows := Recap.rows_for({"trial_ready": false}).filter(
+			func(row: Dictionary) -> bool: return row["id"] == Recap.ID_TRIAL)
+	eq(trial_rows.size(), 1, "recap has one trial entry")
+	if not trial_rows.is_empty():
+		ok(trial_rows[0]["disabled"] and Catalog.unlock_chapter_label() in String(trial_rows[0]["text"]),
+				"the locked recap row names the active campaign")
 	recap.choose(&"trial")
 	eq(requests["trial"], 1, "locked trial does not emit a mode request")
 	recap.queue_free()
