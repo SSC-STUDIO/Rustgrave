@@ -72,7 +72,7 @@ Frame-change check: passed. The actor stays in the same fixture position while i
 
 ## Review sheets
 
-- [1080p fixture comparison](comparison_1080p_2x2.png)
+- [1080p fixture comparison](../comparison_1080p_2x2.png)
 - [Start night + rain across resolutions](comparison_start_night_rain_resolutions.png)
 - [Supplement location/weather matrix](comparison_locations.png)
 
