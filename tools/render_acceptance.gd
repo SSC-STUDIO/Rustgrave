@@ -171,9 +171,6 @@ func _fixture(place: String, night: bool, fog: bool = false) -> void:
 	WorldClock.set_weather(WorldClock.Weather.FOG if fog else (WorldClock.Weather.RAIN if night else WorldClock.Weather.HAZE), true)
 	WorldClock.set_zone(WorldClock.Zone.INDOORS if place == "forge" else WorldClock.Zone.OUTDOORS)
 	WorldClock.time_scale = 0.0
-	var atmosphere := WorldAtmosphere.for_node(_player)
-	if atmosphere != null:
-		atmosphere.advance(10.0)
 	for weather in _world.find_children("*", "CanvasLayer", true, false):
 		if weather is WeatherFx:
 			weather.set("_alpha", WorldClock.rain_opacity())

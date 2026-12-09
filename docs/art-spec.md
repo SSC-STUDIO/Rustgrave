@@ -135,8 +135,7 @@ Style Guide: No anti-aliasing, use sharp jagged edges (chunky pixels) to emphasi
   玩家剪影：斗篷 `#3A3A3A`(0.227)、身体 `#CD5C5C`(0.804)、脸 `#3A3A3A`、
   护目镜 `#4A6B6B`(0.29,0.42,0.42)（`scenes/player/Player.tscn`）；最低明度
   0.227 对背景 ≤0.16，差 ≥0.06（≈1 档）；对角色身体差 ≥0.3（≈3 档）。
-- 背景永远比角色暗：`WorldAtmosphere._apply()`（`scripts/world/world_atmosphere.gd:60-73`）
-  给底板 CanvasLayer 额外 `darkened(0.24)`，所以远景永远输给玩法层。
+- 背景保持低明度。`ThemeBackdrop` 定义分层着色，`Level01Parallax` 更新墓园的远景、剪影和天气效果。
 - 前景只允许剪影：`Level01Parallax.SIL_TINT` 明度 0.14–0.24，
   `Level01Parallax.SIL_FEET_MIN/MAX`（300..340）保证剪影落在地脚带，
   不进可交互高度；石碑 / 雕像不进剪影层（`scripts/levels/level01_parallax.gd:46-58`）。
@@ -237,7 +236,7 @@ Style Guide: No anti-aliasing, use sharp jagged edges (chunky pixels) to emphasi
    - 毒池冒泡用程序化整数像素泡（`Fx.ToxinBubble`，半径 1–2px、只向上漂、坐标取整），
      **禁止**再把彩色粒子表缩放到 0.06–0.1 倍当气泡（缩小后是乱码白点，会被误读成雨）。
 8. 测试 `tests/theme_motes_test.gd`、`tests/weather_fx_test.gd`、
-   `tests/world_atmosphere_test.gd` 锁定这些不变量。
+   `tests/world_light_test.gd` 覆盖这些表现层。
 
 ## 世界历史细节（Set Dressing）
 

@@ -180,11 +180,6 @@ static var _add_mat: CanvasItemMaterial
 static var _luma_cache: Dictionary = {}
 
 
-## WorldAtmosphere darkens the backdrop CanvasLayer by this step below the play canvas
-## (shared constant; tests/world_atmosphere_test.gd pins it).
-const BACKDROP_SUBORDINATE := 0.24
-
-
 static func clear_cache() -> void:
 	_beam_tex = null
 	_glow_tex = null

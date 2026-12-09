@@ -512,16 +512,6 @@ func mood_tint() -> Color:
 	return Color(a.r * b.r, a.g * b.g, a.b * b.b, 1.0)
 
 
-func outdoor_tint() -> Color:
-	var a := _phase_tint(phase)
-	var b := _weather_mul(_blend_weather())
-	return Color(a.r * b.r, a.g * b.g, a.b * b.b, 1.0)
-
-
-func indoor_tint() -> Color:
-	return _indoor_tint()
-
-
 func _indoor_tint() -> Color:
 	var b := _weather_mul(_blend_weather())
 	var c := Color(INDOOR_TINT.r * b.r, INDOOR_TINT.g * b.g, INDOOR_TINT.b * b.b, 1.0)
@@ -695,10 +685,6 @@ func nest_light_radius() -> float:
 
 
 func moon_fill_energy() -> float:
-	return outdoor_moon_energy()
-
-
-func outdoor_moon_energy() -> float:
 	if menu_hold or zone == Zone.INDOORS:
 		return 0.0
 	match phase:
