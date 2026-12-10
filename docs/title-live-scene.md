@@ -30,9 +30,10 @@
 |---|---|---|---|
 | `Ambient` (`CanvasModulate`) | — | — | 全局环境底色，按变体/幕次与开屏/退场亮度插值 |
 | `Void` (`Polygon2D`) | 0 | — | 铺底深色背景（`#0A080F`） |
-| `FarVault` (`Node2D`) | 0，先绘制 | `-0.45` | 冷蓝灰远厅拱肋、两座烟囱、三扇高窗与三道光柱；2px 栅格，6fps 更新，无子节点或点光源 |
-| `HallFar` (`Sprite2D`) | 0，后绘制 | `-0.30` | 远处锻厅背景（`assets/title/hall_far.png`）；运行时 shader 只让上方暗色空气透出更远的拱厅，保留亮桁架和下方暖厅 |
-| `FarHaze` (`Node2D`) | 0 | `-0.42` | 薄雾、远窗和 y=340→180 向上渐隐的暖反光，连接冷远景与熔河 |
+| `HallSkyDeep` (`Sprite2D`) | 0，先绘制 | `-0.50` | 从远厅门洞透出的天光 |
+| `FarVault` (`Node2D`) | 0 | `-0.45` | 退进远厅的三扇高窗、窗下横梁与浮尘 |
+| `HallFar` (`Sprite2D`) | 0，后绘制 | `-0.30` | 手绘主拱、扶壁与检修通道。门洞用原生透明通道露出远层 |
+| `FarHaze` (`Node2D`) | 1 | `-0.42` | y=340 到 180 逐渐衰减的熔河暖反光 |
 | `PitRiver` (`Sprite2D`) | 0 | `-0.30` | 桥下熔河（`pit_river.png`，`LIGHT_MODE_UNSHADED` 自发光，随炉温变色） |
 | `Beam` (`Sprite2D`) | 0 | `-0.20` | 天窗斜落光柱（`beam.png`，`BLEND_MODE_ADD` + `UNSHADED`） |
 | `HallMid` (`Sprite2D`) | 1 | `-0.55` | 中景巨柱、下层远桥与管线（`hall_mid.png`） |

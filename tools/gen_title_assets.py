@@ -9,7 +9,6 @@ hand-controlled pixel art than as engine shapes (assets/title/*.png):
                                      frames, so the loop is seamless and the gears
                                      turn with no sprite rotation (a rotated pixel
                                      sprite breaks its pixels)
-  hall_far      the hazy far end of the forge hall + the pale pool under the roof gap;
                 two tower rows, far gears, a second walkway, wall pipe runs and a row
                 of distant glowing forge mouths
   hall_mid      mid-distance pylons, hanging pipes, a second (lower) bridge
@@ -165,7 +164,6 @@ def build_gears() -> None:
 
 def build_hall() -> None:
     print("hall")
-    hall.build_hall_far()
     hall.build_pit_river()
     hall.build_hall_mid()
     hall.build_roof()

@@ -128,35 +128,6 @@ const DOLLY_FROM := Vector2(0.0, -26.0)
 const DOLLY_TIME := 1.6
 const BREATH_PERIOD := 7.0
 const POINTER_EASE := 3.2
-## The source wall is opaque. Open its dark upper air to the deeper vault while
-## preserving lit girders and the warm lower hall; no new texture is required.
-const FAR_WALL_SHADER := """shader_type canvas_item;
-uniform float hd_solid = 0.0;
-uniform float heat_level = 0.75;
-uniform vec3 ember_tint : source_color = vec3(1.0, 0.40, 0.14);
-void fragment() {
-	vec4 wall = texture(TEXTURE, UV);
-	float luma = dot(wall.rgb, vec3(0.2126, 0.7152, 0.0722));
-	float air = 1.0 - smoothstep(0.035, 0.16, luma);
-	// Upper hall sits farther: preserve cool atmospheric mist without sharpening or lifting shadows.
-	float upper = 1.0 - smoothstep(0.28, 0.82, UV.y);
-	float depth = upper * mix(0.35, 1.0, air) * mix(1.0, 0.24, hd_solid);
-	vec3 cold = vec3(0.27, 0.37, 0.49);
-	vec3 base = mix(wall.rgb, wall.rgb * mix(0.92, 1.0, smoothstep(0.06, 0.36, luma)), hd_solid);
-	vec3 lifted = mix(vec3(luma), base, 1.0 - depth * 0.40 * (1.0 - 0.60 * hd_solid));
-	vec3 faded = mix(lifted, cold * (0.12 + luma * 0.43), depth * (1.0 - 0.62 * hd_solid));
-	// Lower chasm: deepen shadow directly beneath the hero bridge while keeping subtle molten hearth glow.
-	float basin_x = smoothstep(0.24, 0.38, UV.x) * (1.0 - smoothstep(0.66, 0.84, UV.x));
-	float pit_zone = smoothstep(0.81, 0.99, UV.y) * basin_x;
-	vec3 pit_haze = mix(vec3(0.035, 0.020, 0.026), ember_tint * vec3(0.28, 0.11, 0.045), clamp(heat_level * 0.78, 0.08, 1.05));
-	faded = mix(faded, pit_haze + faded * 0.34, pit_zone * 0.62);
-	// 冷色远层整体再压一档：远景不能比主光（铁水/熔池）还亮（老版本 far/pour = 0.82）。
-	faded *= mix(1.0, 0.84, hd_solid);
-	float alpha = mix(wall.a * (1.0 - air * upper * 0.92), wall.a, hd_solid);
-	COLOR = vec4(faded, alpha);
-}
-"""
-static var _far_wall_shader: Shader
 const HALL_MID_SHADER := """shader_type canvas_item;
 uniform float heat_level = 0.75;
 uniform vec3 ember_tint : source_color = vec3(1.0, 0.40, 0.14);
@@ -241,7 +212,6 @@ var _flash: Polygon2D
 var _beam: Sprite2D
 var _beam_mat: ShaderMaterial
 var _river: Sprite2D
-var _far_wall_mat: ShaderMaterial
 var _hall_mid_mat: ShaderMaterial
 var _bridge_lit_mat: ShaderMaterial
 var _supports: Node2D
@@ -289,7 +259,6 @@ var _main_heat := 0.0
 ## 亮灯把头顶桁架 / 吊链烤暖的强度（0 = 全暗，1 = 十四盏全亮），平滑追赶、不逐帧分配。
 var _lantern_warm := 0.0
 ## 头顶屋架的暖色梯度材质（吊灯真的烤热桁架 / 吊链；材质挂在既有 Roof 上，不加节点）。
-var _truss_mat: ShaderMaterial
 ## 近景铁件山体的掠射暖光材质（MassLeft / MassRight；材质挂在既有图层上，不加节点）。
 var _mass_left_mat: ShaderMaterial
 var _mass_right_mat: ShaderMaterial
@@ -617,29 +586,13 @@ func _build() -> void:
 	add_child(far_vault)
 	_far_vault = far_vault
 	_register(far_vault, Vector2.ZERO, -0.45, CENTER)
-	# 极远哥特尖塔群与残桥剪影（-0.41）＋ 镂空中远拱廊桁架（-0.35），与 HallFar / FarVault 形成多平面视差
-	var hall_spires := _layer("HallFarSpires", "hall_far_spires.png", Vector2(-32.0, -4.0), -0.41, 0, self)
-	hall_spires.modulate = Color(0.80, 0.86, 0.95, 0.86)
-	var hall_depth := _layer("HallFarDepth", "hall_far_depth.png", Vector2(-32.0, -4.0), -0.35, 0, self)
-	hall_depth.modulate = Color(0.83, 0.87, 0.94, 0.92)
-	var hall_far := _layer("HallFar", "hall_far.png", Vector2(-32.0, -4.0), -0.30, 0, self)
-	if _far_wall_shader == null:
-		_far_wall_shader = Shader.new()
-		_far_wall_shader.code = FAR_WALL_SHADER
-	var far_wall_material := ShaderMaterial.new()
-	far_wall_material.shader = _far_wall_shader
-	far_wall_material.set_shader_parameter("hd_solid",
-			1.0 if (DensityTextures.hd_enabled and DensityTextures.has_hd(DIR + "hall_far.png")) else 0.0)
-	_far_wall_mat = far_wall_material
-	hall_far.material = far_wall_material
-	# 远厅前侧外框重铁扶壁与悬链剪影（-0.24）：紧邻 HallFar 前方、FarHaze 雾层之后
-	var hall_truss := _layer("HallFarTruss", "hall_far_truss.png", Vector2(-32.0, -4.0), -0.24, 0, self)
-	hall_truss.modulate = Color(0.80, 0.84, 0.90, 0.88)
+	# The painted arch has real openings onto the independently scrolling vault.
+	_layer("HallFar", "hall_far.png", Vector2(-32.0, -4.0), -0.30, 0, self)
 	var soft_glow := FxParticles.soft_glow()
 	var base_glow := _tex("glow.png")
 	var glow_tex: Texture2D = soft_glow if soft_glow != null else base_glow
 	var glow_scale := float(base_glow.get_width()) / float(maxf(float(glow_tex.get_width()), 1.0)) if (base_glow != null and glow_tex != null) else 1.0
-	# 比厅尾墙再远一档（视差更大），雾和远窗才跟墙错开。
+	# Warm air above the pit drifts across the base of the distant hall.
 	var haze := FarHazeScript.new()
 	haze.name = "FarHaze"
 	haze.z_index = 1
@@ -763,12 +716,6 @@ func _build() -> void:
 	_build_overhead_props()
 
 	var roof := _layer("Roof", "roof.png", Vector2(-32.0, -10.0), 0.5, 30, self, CENTER)
-	# 头顶桁架不是死黑的：亮起的吊灯给屋架下缘一层暖色加法梯度（与下方吊灯排同一份强度）。
-	if ResourceLoader.exists("res://assets/shaders/title_truss_warmth.gdshader"):
-		_truss_mat = ShaderMaterial.new()
-		_truss_mat.shader = load("res://assets/shaders/title_truss_warmth.gdshader") as Shader
-		roof.material = _truss_mat
-		hall_truss.material = _truss_mat
 	# 字标与铁架统一为世界内的重铸锈铁悬牌（共享视差、微摆与炉火/天光着色器）。
 	_sign = SignboardScript.new()
 	_sign.name = "TitleSign"
@@ -1346,9 +1293,6 @@ func _refresh_grade() -> void:
 	_river_current.self_modulate = Color(1.0, 0.78, 0.52, 0.55 * river_heat * level)
 	# 主光对远处墙体 / 中景的暖反光（冷厅也有一点，让铁水真的落在空间里）。
 	var wall_heat := maxf(furnace, main_heat * 0.80)
-	if _far_wall_mat != null:
-		_far_wall_mat.set_shader_parameter("heat_level", clampf(wall_heat * 1.15, 0.10, 1.25))
-		_far_wall_mat.set_shader_parameter("ember_tint", Color(fc.r, fc.g, fc.b))
 	if _hall_mid_mat != null:
 		_hall_mid_mat.set_shader_parameter("heat_level", clampf(wall_heat * 1.15, 0.10, 1.25))
 		_hall_mid_mat.set_shader_parameter("ember_tint", Color(fc.r, fc.g, fc.b))
@@ -1404,10 +1348,6 @@ func _update_lantern_warmth(delta: float) -> void:
 	var lit_ratio := clampf(float(lit_lanterns()) / float(LANTERN_COUNT), 0.0, 1.0) * level
 	var warm_target := 0.18 * lit_ratio * (0.60 + 0.40 * clampf(float(_grade["furnace"]), 0.0, 1.2))
 	_lantern_warm = lerpf(_lantern_warm, warm_target, 1.0 - exp(-4.0 * maxf(delta, 0.0)))
-	if _truss_mat != null:
-		_truss_mat.set_shader_parameter("warmth", clampf(_lantern_warm * 3.6, 0.0, 0.85))
-		var fc: Color = _grade["furnace_color"]
-		_truss_mat.set_shader_parameter("ember_tint", Vector3(fc.r, fc.g, fc.b))
 	# 近景铁件的掠射暖光：左侧跟主光走，右侧跟炉门走（右墙被炉门烤热）。
 	var furnace_grade := float(_grade["furnace"]) * level
 	var left_heat := maxf(furnace_grade, _main_heat * 0.55)

@@ -601,7 +601,6 @@ func test_far_vault_exists_and_parallax_depth_is_deeper_than_hall_far() -> void:
 			ok(world.parallax_depth(vault) < world.parallax_depth(hall_far),
 					"%s: FarVault 深度比 HallFar 更深 (-0.45 < -0.30)" % variant_id)
 			ok(vault.get_index() < hall_far.get_index(), "%s: 远厅骨架实际绘制在墙后" % variant_id)
-			ok(hall_far.material is ShaderMaterial, "%s: 原始不透明墙透出远厅的空气层" % variant_id)
 		# 灯光与节点预算
 		ok(world.light_count() <= TitleWorld.MAX_LIGHTS, "%s: 灯光数 <= %d" % [variant_id, TitleWorld.MAX_LIGHTS])
 		ok(world.node_count() <= 150, "%s: 节点数 <= 150 (当前 %d)" % [variant_id, world.node_count()])
@@ -609,7 +608,6 @@ func test_far_vault_exists_and_parallax_depth_is_deeper_than_hall_far() -> void:
 		ok(vault_lights.is_empty(), "%s: FarVault 0 个 PointLight2D 实例" % variant_id)
 		# 特征数量
 		eq(vault.light_shaft_count(), 3, "%s: 3 道体积光柱" % variant_id)
-		eq(vault.chimney_count(), 2, "%s: 2 座远烟囱" % variant_id)
 		eq(vault.window_count(), 3, "%s: 3 扇高拱窗" % variant_id)
 		await _free_world(world)
 

@@ -1,4 +1,4 @@
-"""Scenery layers of the live title scene: the far hall, mid-distance pylons, the
+"""Scenery layers of the live title scene: mid-distance pylons, the
 roof with its torn opening, the two foreground machinery masses and the bridge.
 
 Composition (world px, the scene is 640x360 and the knight stands at x~326, y=266):
@@ -14,8 +14,8 @@ import math
 
 import numpy as np
 
-from title_px import (BAYER4, BRICK, EMBERGLOW, INK, IRON, MIST, NAVY, RUST, RUST_HOT, STEEL, Painter,
-                      bayer_field, blur3, mask_ellipse, mask_line, mask_poly, mask_rect, pipe_fields,
+from title_px import (BRICK, EMBERGLOW, INK, IRON, MIST, RUST, STEEL, Painter,
+                      bayer_field, mask_ellipse, mask_line, mask_poly, mask_rect, pipe_fields,
                       ramp_dither, ramp_pick)
 
 CYL = [1, 1, 2, 2, 3, 3, 4, 4, 3, 2]          # dark -> lit across a cylinder (lit side on the right)
@@ -188,175 +188,6 @@ def lattice_pylon(p: Painter, x0, x1, y0, y1, ramp=STEEL, light=(0.62, -0.78)):
         p.line((x1 - 5, y), (x0 + 5, y + cell), ramp[2], 2)
         p.flat(mask_rect(p.w, p.h, x0 + 5, y, x1 - 5, y + 3), ramp[3])
         rivet_row(p, y + 1, x0 + 7, x1 - 6, 6, ramp[-1])
-
-
-def _tone(ramp, k):
-    return ramp[max(0, min(len(ramp) - 1, k))]
-
-
-# ---------------------------------------------------------------- hall far ----
-
-
-def build_hall_far() -> None:
-    W, H = 704, 368
-    p = Painter(W, H, seed=21)
-    ys, xs = np.mgrid[0:H, 0:W].astype(np.float32)
-    # cool haze: brightest left of centre (where the key light falls), darker at the edges
-    centre = np.exp(-(((xs - 300.0) / 250.0) ** 2))
-    vert = np.interp(ys, [0, 70, 150, 215, 290, 368], [0.5, 1.2, 2.5, 3.2, 2.0, 0.9])
-    field = vert * (0.42 + 0.78 * centre)
-    # the roof opening throws a pale pool of sky into the haze (world x ~215 -> frame 250)
-    sky = np.exp(-(((xs - 254.0) / 96.0) ** 2 + ((ys - 6.0) / 84.0) ** 2))
-    field = field + sky * 4.6
-    rgb = ramp_dither(np.clip(field, 0, len(MIST) - 1.01), MIST)
-    p.px[:, :, :3] = rgb
-    p.px[:, :, 3] = 255
-
-    # furnace haze near the bottom: only the dark end of the warm ramp (never a lit wall)
-    glow = np.exp(-(((xs - 335.0) / 220.0) ** 2)) * np.clip((ys - 230.0) / 138.0, 0, 1) ** 1.4
-    lvl = glow * 3.0
-    warm = ramp_dither(np.clip(lvl, 0, len(EMBERGLOW) - 1.01), EMBERGLOW)
-    sel = (lvl > 0.45) & (bayer_field(W, H, 8) < np.clip(lvl * 0.42, 0, 0.8))
-    p.px[sel, :3] = warm[sel]
-    # (the molten river is its own emissive sprite, pit_river.png, so cold / snuffed
-    # variants can let it go dark)
-
-    def silhouette(mask, depth):
-        """Paint a mask as haze-coloured silhouette: darker toward the front."""
-        base = p.px[:, :, :3].astype(np.float32)
-        k = 0.30 + 0.12 * depth
-        dark = np.array(NAVY[1], np.float32) * (1 - k) + base * k
-        p.px[mask, :3] = np.clip(dark[mask], 0, 255).astype(np.uint8)
-
-    def tower(cx, top, w, depth, bottom=H):
-        x0, x1 = cx - w / 2, cx + w / 2
-        body = mask_rect(W, H, x0, top, x1, bottom)
-        step = max(14, int(w * 0.9))
-        hole = np.zeros((H, W), bool)
-        for y in range(int(top) + 10, bottom, step * 2):
-            hole |= mask_rect(W, H, x0 + 3, y, x1 - 3, y + step - 4)
-        body &= ~hole
-        cross = np.zeros((H, W), bool)
-        for y in range(int(top) + 10, bottom, step * 2):
-            cross |= mask_line(W, H, (x0 + 3, y), (x1 - 3, y + step - 4), 1)
-            cross |= mask_line(W, H, (x0 + 3, y + step - 4), (x1 - 3, y), 1)
-        body |= cross & mask_rect(W, H, x0, top, x1, bottom)
-        silhouette(body, depth)
-        rim = mask_rect(W, H, x1 - 1, top, x1, bottom) & body
-        p.px[rim, :3] = MIST[4]
-        silhouette(mask_rect(W, H, x0 - 2, top - 3, x1 + 2, top), depth)
-
-    def stack(cx, top, w, depth):
-        silhouette(mask_rect(W, H, cx - w / 2, top, cx + w / 2, H), depth)
-        silhouette(mask_rect(W, H, cx - w / 2 - 2, top, cx + w / 2 + 2, top + 4), depth)
-        for y in range(int(top) + 20, H, 36):
-            silhouette(mask_rect(W, H, cx - w / 2 - 1, y, cx + w / 2 + 1, y + 3), depth + 0.5)
-
-    def gear_silhouette(cx, cy, r, depth):
-        """Big gear on the far wall: toothed ring + spokes, echoing the stage gears."""
-        teeth = np.zeros((H, W), bool)
-        for k in range(8):
-            a = math.radians(k * 45)
-            teeth |= mask_rect(W, H, cx + math.cos(a) * r - 2, cy + math.sin(a) * r - 2,
-                               cx + math.cos(a) * r + 2, cy + math.sin(a) * r + 2)
-        ring = mask_ellipse(W, H, cx, cy, r, r) & ~mask_ellipse(W, H, cx, cy, r - 3, r - 3)
-        spokes = np.zeros((H, W), bool)
-        for k in range(4):
-            a = math.radians(k * 45 + 22.5)
-            spokes |= mask_line(W, H, (cx, cy), (cx + math.cos(a) * (r - 2), cy + math.sin(a) * (r - 2)), 2)
-        silhouette(teeth | ring | spokes, depth)
-        silhouette(mask_ellipse(W, H, cx, cy, 2, 2), depth - 0.4)
-
-    def catwalk(x0, x1, y, depth):
-        """A second, higher walkway: deck, railing and brackets dropping into the dark."""
-        silhouette(mask_rect(W, H, x0, y, x1, y + 2), depth)
-        silhouette(mask_rect(W, H, x0 + 2, y - 9, x1 - 2, y - 8), depth)
-        for x in range(int(x0) + 4, int(x1), 22):
-            silhouette(mask_rect(W, H, x, y - 8, x + 1, y), depth)
-        for x in range(int(x0) + 12, int(x1) - 6, 36):
-            silhouette(mask_line(W, H, (x, y + 2), (x - 5, y + 16), 1), depth + 0.3)
-            silhouette(mask_line(W, H, (x, y + 2), (x + 5, y + 16), 1), depth + 0.3)
-
-    def pipe_run(x0, x1, y, depth, thick=3):
-        """A horizontal pipe along the far wall, flange rings, top edge catching the skylight."""
-        silhouette(mask_rect(W, H, x0, y, x1, y + thick), depth)
-        for x in range(int(x0) + 10, int(x1) - 4, 40):
-            silhouette(mask_rect(W, H, x, y - 1, x + 2, y + thick + 1), depth - 0.2)
-        p.px[mask_rect(W, H, x0, y, x1, y + 1), :3] = MIST[3]
-
-    def furnace_mouth(cx, y, w=7, h=10):
-        """A distant forge mouth on the far wall: dark arch frame, warm throat inside."""
-        frame = mask_rect(W, H, cx - w / 2 - 1, y, cx + w / 2 + 2, y + h) | \
-            mask_ellipse(W, H, cx + 0.5, y + 1, w / 2 + 2, 3)
-        silhouette(frame, 0.35)
-        throat = mask_rect(W, H, cx - w / 2 + 1, y + 3, cx + w / 2, y + h - 1) & (bayer_field(W, H, 4) < 0.85)
-        p.px[throat, :3] = EMBERGLOW[4]
-        p.px[mask_rect(W, H, cx - 1, y + h - 4, cx + 2, y + h - 1), :3] = (0xFF, 0x8C, 0x00)
-
-    # the farthest row: paler towers dissolving into the haze behind everything else
-    for cx, top, w in [(96, 70, 22), (264, 30, 26), (372, 58, 22), (545, 24, 30), (636, 80, 20)]:
-        tower(cx, top, w, 1.25)
-
-    for cx, top, w, d in [(40, 90, 34, 0.4), (112, 54, 26, 0.5), (186, 126, 30, 0.2), (338, 38, 40, 0.6),
-                          (414, 112, 28, 0.2), (478, 66, 32, 0.5), (570, 100, 38, 0.3), (660, 48, 34, 0.6)]:
-        tower(cx, top, w, d, bottom=H if cx % 2 == 0 else 330)
-    stack(150, 18, 12, 0.7)
-    stack(520, 8, 14, 0.8)
-    # a crane arm across the hall and its hook cables
-    arm = mask_rect(W, H, 230, 74, 520, 80) | mask_poly(W, H, [(520, 74), (560, 94), (556, 98), (520, 80)])
-    silhouette(arm, 1.0)
-    lat = np.zeros((H, W), bool)
-    for x in range(232, 516, 18):
-        lat |= mask_line(W, H, (x, 80), (x + 18, 100), 1)
-        lat |= mask_line(W, H, (x + 18, 80), (x, 100), 1)
-    lat |= mask_rect(W, H, 230, 99, 520, 101)
-    silhouette(lat, 0.9)
-    for cx in (300, 440):
-        silhouette(mask_rect(W, H, cx, 101, cx + 1, 150 + (cx % 17)), 0.8)
-    # hook blocks on the crane's cables; the right one carries a pouring ladle
-    silhouette(mask_rect(W, H, 299, 161, 302, 167), 0.6)
-    silhouette(mask_rect(W, H, 439, 165, 442, 171), 0.6)
-    silhouette(mask_poly(W, H, [(436, 171), (446, 171), (444, 180), (438, 180)]), 0.5)
-    silhouette(mask_line(W, H, (438, 180), (436, 184), 1), 0.5)
-    # --- enrichment pass: more readable depth in the visible far band (frame x 240..500) ---
-    # a second, higher walkway with railing and brackets, and a ladder down to the lower one
-    catwalk(246, 486, 172, 0.75)
-    silhouette(mask_rect(W, H, 470, 174, 471, 252), 0.7)
-    silhouette(mask_rect(W, H, 474, 174, 475, 252), 0.7)
-    for y in range(178, 252, 7):
-        silhouette(mask_rect(W, H, 470, y, 475, y + 1), 0.7)
-    # pipe runs along the far wall
-    pipe_run(250, 502, 210, 0.85)
-    pipe_run(60, 224, 118, 0.7)
-    # far gears echo the stage machinery
-    gear_silhouette(272, 208, 22, 0.9)
-    gear_silhouette(465, 150, 16, 0.75)
-    gear_silhouette(534, 206, 11, 0.6)
-    # a plinth ledge with a row of distant forge mouths glowing on the far wall
-    silhouette(mask_rect(W, H, 288, 230, 462, 233), 0.5)
-    for fx in (300, 382, 448):
-        furnace_mouth(fx, 220)
-    # distant catwalk with posts
-    walk_y = 252
-    silhouette(mask_rect(W, H, 70, walk_y, 650, walk_y + 3), 0.6)
-    for x in range(78, 650, 26):
-        silhouette(mask_rect(W, H, x, walk_y - 9, x + 1, walk_y), 0.6)
-    silhouette(mask_rect(W, H, 70, walk_y - 9, 650, walk_y - 8), 0.6)
-    # vats and smelters standing in the pit: low, dark, with the river glowing behind them
-    for cx, w, top in [(180, 60, 318), (250, 38, 326), (420, 70, 316), (500, 44, 324)]:
-        silhouette(mask_rect(W, H, cx - w / 2, top, cx + w / 2, 337), 1.1)
-        silhouette(mask_ellipse(W, H, cx, top, w / 2, 5), 1.1)
-    # lit windows: far, tiny, sparse
-    rng = np.random.default_rng(5)
-    for _ in range(46):
-        x = int(rng.integers(6, W - 6))
-        y = int(rng.integers(100, 300))
-        if p.px[y, x, 0] < 60:  # only on dark silhouettes
-            c = (0xFF, 0xC1, 0x4A) if rng.random() < 0.6 else (0xFF, 0x8C, 0x00)
-            p.px[y, x, :3] = c
-            if rng.random() < 0.4:
-                p.px[y + 1, x, :3] = c
-    p.save("hall_far.png")
 
 
 def build_pit_river() -> None:

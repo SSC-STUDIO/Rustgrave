@@ -249,3 +249,18 @@ func test_far_haze_bounce_parameters_and_budgets() -> void:
 	ok(FarHazeScript.BOUNCE_BANDS >= 16, "bounce uses a fine gradient")
 
 	haze.free()
+
+
+func test_far_hall_uses_the_same_cutout_at_hd_and_4k() -> void:
+	var original_density := DensityTextures.world_density
+	for density in [4, 6]:
+		DensityTextures.set_world_density(density)
+		var tex := DensityTextures.load_texture("res://assets/title/hall_far.png")
+		ok(tex != null, "the far wall is available at density %d" % density)
+		if tex == null:
+			continue
+		eq(tex.get_size(), Vector2(704, 368), "the wall keeps its parallax coordinates")
+		var plate := DensityTextures.logical_image(tex)
+		ok(plate.get_pixel(355, 133).a < 0.65, "the main arch opens onto the vault")
+		ok(plate.get_pixel(265, 152).a > 0.95, "the left jamb remains solid")
+	DensityTextures.set_world_density(original_density)

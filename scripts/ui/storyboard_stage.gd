@@ -54,6 +54,9 @@ const TITLE_HALL := {
 	"void": Color(0.02, 0.015, 0.03),
 	"mood": Color(1.0, 0.92, 0.88),
 	"layers": [
+		{"path": DIR_TITLE + "hall_far_sky.png", "scroll": Vector2(0.05, 0.02),
+				"pos": Vector2(-32, -4), "scale": 1.0, "tint": Color(0.84, 0.88, 0.97),
+				"single": true},
 		{"path": DIR_TITLE + "hall_far.png", "scroll": Vector2(0.1, 0.04),
 				"pos": Vector2(-32, -4), "scale": 1.0, "tint": Color.WHITE, "single": true},
 		{"path": DIR_TITLE + "hall_mid.png", "scroll": Vector2(0.2, 0.06),

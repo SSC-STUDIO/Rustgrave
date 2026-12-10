@@ -2047,22 +2047,7 @@
 "h": 368,
 "mode": "RGBA"
 },
-"title/hall_far_depth.png": {
-"w": 704,
-"h": 368,
-"mode": "RGBA"
-},
 "title/hall_far_sky.png": {
-"w": 704,
-"h": 368,
-"mode": "RGBA"
-},
-"title/hall_far_spires.png": {
-"w": 704,
-"h": 368,
-"mode": "RGBA"
-},
-"title/hall_far_truss.png": {
 "w": 704,
 "h": 368,
 "mode": "RGBA"
