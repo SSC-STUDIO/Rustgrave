@@ -71,7 +71,7 @@ func _build() -> void:
 	_rows = maxi(1, int(ceil(size.y / _cell)))
 	var tex: Texture2D = null
 	var tex_path := String(SKIN_TEX.get(skin, SKIN_TEX["stone"]))
-	if ResourceLoader.exists(tex_path):
+	if DensityTextures.image_exists(tex_path):
 		tex = DensityTextures.load_texture(tex_path)
 	for row in _rows:
 		for col in _cols:

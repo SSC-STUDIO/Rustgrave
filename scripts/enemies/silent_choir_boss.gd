@@ -164,7 +164,7 @@ func _flash_restore_color() -> Color:
 func _build_presence() -> void:
 	var glow := Sprite2D.new()
 	glow.name = "ChoirGlow"
-	if ResourceLoader.exists("res://assets/env/glow_soft.png"):
+	if DensityTextures.image_exists("res://assets/env/glow_soft.png"):
 		glow.texture = DensityTextures.load_texture("res://assets/env/glow_soft.png")
 	glow.centered = true
 	glow.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
@@ -736,7 +736,7 @@ class ChoirWisp extends Node2D:
 	func _ready() -> void:
 		material = Fx.additive_mat()
 		var spr := Sprite2D.new()
-		if ResourceLoader.exists("res://assets/env/glow_soft.png"):
+		if DensityTextures.image_exists("res://assets/env/glow_soft.png"):
 			spr.texture = DensityTextures.load_texture("res://assets/env/glow_soft.png")
 		spr.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 		spr.scale = Vector2(1.1, 0.7)

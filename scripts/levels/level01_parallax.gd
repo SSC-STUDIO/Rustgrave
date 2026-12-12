@@ -161,7 +161,7 @@ func build(host: Node2D, _theme_id: String = "graveyard") -> void:
 		if _cloud_low != null:
 			backdrop.move_child(_cloud_low, slot)
 	var fog_tex: Texture2D = null
-	if ResourceLoader.exists(FOG_PATH):
+	if DensityTextures.image_exists(FOG_PATH):
 		fog_tex = DensityTextures.load_texture(FOG_PATH)
 	if fog_tex != null:
 		_fog_far = _add_fog_layer(backdrop, "FogFar", Vector2(0.5, 0.1), 234.0, 0.13, fog_tex)
@@ -570,7 +570,7 @@ func _add_fog_layer(backdrop: Node, layer_name: String, motion: Vector2, y: floa
 
 
 func _add_cloud_layer(backdrop: Node, layer_name: String, motion: Vector2, y: float, path: String) -> Parallax2D:
-	if not ResourceLoader.exists(path):
+	if not DensityTextures.image_exists(path):
 		return null
 	var tex := DensityTextures.load_texture(path)
 	if tex == null:

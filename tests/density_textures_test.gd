@@ -24,12 +24,13 @@ func test_missing_companion_preserves_original_and_missing_asset_returns_null() 
 
 func test_transparent_bottom_margin_keeps_props_on_the_same_ground_line() -> void:
 	var path := "res://assets/env/grave_cross.png"
-	var original := load(path) as Texture2D
 	var detail := DensityTextures.load_texture(path)
+	ok(detail != null and detail.has_meta("hd_path"), "painted grave marker resolves")
+	if detail == null:
+		return
+	eq(detail.get_size(), Vector2(77, 65), "the original marker footprint is preserved")
 	Level01Env._opaque_bottom_cache.clear()
-	var original_bottom := Level01Env.opaque_bottom_px(original)
-	Level01Env._opaque_bottom_cache.clear()
-	eq(Level01Env.opaque_bottom_px(detail), original_bottom, "QHD texels cannot move the authored foot anchor")
+	eq(Level01Env.opaque_bottom_px(detail), 64, "the painted foot stays on the last row")
 	var host := Node2D.new()
 	add_child(host)
 	var feet := Vector2(140, 260)

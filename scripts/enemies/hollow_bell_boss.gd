@@ -633,7 +633,7 @@ func _build_glow() -> Sprite2D:
 	var glow := Sprite2D.new()
 	glow.name = "BellGlow"
 	const PATH := "res://assets/env/glow_soft.png"
-	if ResourceLoader.exists(PATH):
+	if DensityTextures.image_exists(PATH):
 		glow.texture = DensityTextures.load_texture(PATH)
 	glow.position = Vector2(0.0, -140.0)
 	glow.scale = Vector2(2.6, 3.0)

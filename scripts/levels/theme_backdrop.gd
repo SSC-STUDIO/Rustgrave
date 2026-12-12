@@ -19,13 +19,9 @@ extends Node2D
 ## Do not copy indoor hall/column strips up tall shafts (see build()).
 
 const COLUMN_PATH := "res://assets/env/column_big_cut.png"
-const CASTLE_INTERIOR := "res://assets/external/gothicvania_patreon/Old-dark-Castle-tileset-Files/PNG/old-dark-castle-interior-background.png"
-const GOTHIC_CASTLE := "res://assets/external/gothicvania_patreon/Gothic-Castle-Files/PNG/layers/gothic-castle-background.png"
-const TOWN_DIR := "res://assets/external/gothicvania_patreon/night-town-background-files/layers/"
-const INDUSTRIAL_DIR := "res://assets/external/oga_parallax/pack/parallax-industrial-pack/layers/"
-## Gradient-mapped copies from tools/gen_theme_tiles.py: chapters that share a
-## pack still get their own sky.
 const BACKDROP_DIR := "res://assets/env/backdrop/"
+const CASTLE_INTERIOR := BACKDROP_DIR + "old-dark-castle-interior-background.png"
+const GOTHIC_CASTLE := BACKDROP_DIR + "gothic-castle-background.png"
 
 const THEMES := {
 	# 地窟：青黑苔砖、拱窗壁龛（Level02 同款）。
@@ -106,14 +102,14 @@ const THEMES := {
 		"void": Color(0.06, 0.1, 0.11),
 		"mood": Color(0.8, 0.86, 0.86),
 		"layers": [
-			{"path": TOWN_DIR + "night-town-background-sky.png", "scroll": Vector2(0.03, 0.02), "pos": Vector2(0, -40), "scale": 2.0, "tint": Color(0.8, 0.9, 0.92)},
+			{"path": BACKDROP_DIR + "night-town-background-sky.png", "scroll": Vector2(0.03, 0.02), "pos": Vector2(0, -40), "scale": 2.0, "tint": Color(0.8, 0.9, 0.92)},
 			{"path": BACKDROP_DIR + "wall_clouds.png", "scroll": Vector2(0.07, 0.03), "pos": Vector2(0, -60), "scale": 2.0, "tint": Color(1, 1, 1, 0.85)},
-			{"path": TOWN_DIR + "night-town-background-mountains.png", "scroll": Vector2(0.14, 0.05), "pos": Vector2(0, 20), "scale": 2.0, "tint": Color(0.82, 0.9, 0.9)},
+			{"path": BACKDROP_DIR + "night-town-background-mountains.png", "scroll": Vector2(0.14, 0.05), "pos": Vector2(0, 20), "scale": 2.0, "tint": Color(0.82, 0.9, 0.9)},
 			# 城墙脚下整座锈城：远一层的楼房剪影视差最慢（0.3），熄灯；近一层
 			# （0.44）只有零星窗火——站在墙顶往下看，城是压暗的、有光的，不是
 			# 一块贴纸。wall_town 的 0.62 是最后一道墙沿，仍然最快。
-			{"name": "CityFar", "path": TOWN_DIR + "night-town-background-far-buildings.png", "scroll": Vector2(0.3, 0.08), "pos": Vector2(0, 210), "scale": 2.0, "tint": Color(0.7, 0.78, 0.8)},
-			{"name": "CityLights", "path": TOWN_DIR + "night-town-background-mountains-lights.png", "scroll": Vector2(0.44, 0.12), "pos": Vector2(0, 240), "scale": 2.0, "tint": Color(0.85, 0.8, 0.7)},
+			{"name": "CityFar", "path": BACKDROP_DIR + "night-town-background-far-buildings.png", "scroll": Vector2(0.3, 0.08), "pos": Vector2(0, 210), "scale": 2.0, "tint": Color(0.7, 0.78, 0.8)},
+			{"name": "CityLights", "path": BACKDROP_DIR + "night-town-background-mountains-lights.png", "scroll": Vector2(0.44, 0.12), "pos": Vector2(0, 240), "scale": 2.0, "tint": Color(0.85, 0.8, 0.7)},
 			{"path": BACKDROP_DIR + "wall_town.png", "scroll": Vector2(0.62, 0.14), "pos": Vector2(0, 160), "scale": 2.0, "tint": Color.WHITE},
 		],
 	},
@@ -124,12 +120,12 @@ const THEMES := {
 		"void": Color(0.04, 0.08, 0.09),
 		"mood": Color(0.74, 0.82, 0.84),
 		"layers": [
-			{"path": TOWN_DIR + "night-town-background-sky.png", "scroll": Vector2(0.03, 0.02), "pos": Vector2(0, -40), "scale": 2.0, "tint": Color.WHITE},
-			{"path": TOWN_DIR + "night-town-background-clouds.png", "scroll": Vector2(0.08, 0.03), "pos": Vector2(0, -20), "scale": 2.0, "tint": Color.WHITE},
-			{"path": TOWN_DIR + "night-town-background-mountains.png", "scroll": Vector2(0.16, 0.05), "pos": Vector2(0, -4), "scale": 2.0, "tint": Color.WHITE},
-			{"path": TOWN_DIR + "night-town-background-forest.png", "scroll": Vector2(0.3, 0.08), "pos": Vector2(0, 168), "scale": 2.0, "tint": Color.WHITE},
-			{"path": TOWN_DIR + "night-town-background-far-buildings.png", "scroll": Vector2(0.42, 0.1), "pos": Vector2(0, 200), "scale": 2.0, "tint": Color.WHITE},
-			{"path": TOWN_DIR + "night-town-background-town.png", "scroll": Vector2(0.62, 0.14), "pos": Vector2(0, 178), "scale": 2.0, "tint": Color.WHITE},
+			{"path": BACKDROP_DIR + "night-town-background-sky.png", "scroll": Vector2(0.03, 0.02), "pos": Vector2(0, -40), "scale": 2.0, "tint": Color.WHITE},
+			{"path": BACKDROP_DIR + "night-town-background-clouds.png", "scroll": Vector2(0.08, 0.03), "pos": Vector2(0, -20), "scale": 2.0, "tint": Color.WHITE},
+			{"path": BACKDROP_DIR + "night-town-background-mountains.png", "scroll": Vector2(0.16, 0.05), "pos": Vector2(0, -4), "scale": 2.0, "tint": Color.WHITE},
+			{"path": BACKDROP_DIR + "night-town-background-forest.png", "scroll": Vector2(0.3, 0.08), "pos": Vector2(0, 168), "scale": 2.0, "tint": Color.WHITE},
+			{"path": BACKDROP_DIR + "night-town-background-far-buildings.png", "scroll": Vector2(0.42, 0.1), "pos": Vector2(0, 200), "scale": 2.0, "tint": Color.WHITE},
+			{"path": BACKDROP_DIR + "night-town-background-town.png", "scroll": Vector2(0.62, 0.14), "pos": Vector2(0, 178), "scale": 2.0, "tint": Color.WHITE},
 		],
 	},
 	# 锈厂：工业剪影——脚手架、厂房、烟囱。有顶棚，算室内（无雨），暖灰色调。
@@ -139,9 +135,9 @@ const THEMES := {
 		"void": Color(0.06, 0.06, 0.06),
 		"mood": Color(0.82, 0.74, 0.68),
 		"layers": [
-			{"path": INDUSTRIAL_DIR + "skill-desc_0003_bg.png", "scroll": Vector2(0.04, 0.02), "pos": Vector2(0, 0), "scale": 2.25, "tint": Color(0.9, 0.85, 0.85)},
-			{"path": INDUSTRIAL_DIR + "skill-desc_0002_far-buildings.png", "scroll": Vector2(0.18, 0.06), "pos": Vector2(0, 40), "scale": 2.25, "tint": Color(0.75, 0.7, 0.7)},
-			{"path": INDUSTRIAL_DIR + "skill-desc_0001_buildings.png", "scroll": Vector2(0.4, 0.1), "pos": Vector2(0, 8), "scale": 2.25, "tint": Color(0.6, 0.55, 0.55)},
+			{"path": BACKDROP_DIR + "skill-desc_0003_bg.png", "scroll": Vector2(0.04, 0.02), "pos": Vector2(0, 0), "scale": 2.25, "tint": Color(0.9, 0.85, 0.85)},
+			{"path": BACKDROP_DIR + "skill-desc_0002_far-buildings.png", "scroll": Vector2(0.18, 0.06), "pos": Vector2(0, 40), "scale": 2.25, "tint": Color(0.75, 0.7, 0.7)},
+			{"path": BACKDROP_DIR + "skill-desc_0001_buildings.png", "scroll": Vector2(0.4, 0.1), "pos": Vector2(0, 8), "scale": 2.25, "tint": Color(0.6, 0.55, 0.55)},
 		],
 	},
 }

@@ -28,7 +28,7 @@ static func masonry(family: String) -> Texture2D:
 		texture = course
 	else:
 		var path := "res://assets/env/%s_fill.png" % family
-		if not ResourceLoader.exists(path):
+		if not DensityTextures.image_exists(path):
 			path = "res://assets/env/nave_fill.png"
 		texture = DensityTextures.load_texture(path)
 	_cache[key] = texture

@@ -44,7 +44,7 @@ func _ready() -> void:
 func _block_choice() -> Array:
 	if family != "":
 		var themed := "res://assets/env/%s_float_small.png" % family
-		if ResourceLoader.exists(themed):
+		if DensityTextures.image_exists(themed):
 			return [themed, Color.WHITE]
 	return [BLOCK_PATH, FLOAT_TONE]
 
@@ -52,7 +52,7 @@ func _block_choice() -> Array:
 func _build_visual() -> void:
 	var choice := _block_choice()
 	var block_path: String = choice[0]
-	if ResourceLoader.exists(block_path):
+	if DensityTextures.image_exists(block_path):
 		var tex := DensityTextures.load_texture(block_path)
 		var spr := Sprite2D.new()
 		spr.texture = tex

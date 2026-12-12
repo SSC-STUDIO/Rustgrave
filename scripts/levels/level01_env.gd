@@ -3,19 +3,19 @@ extends Object
 ## Shared cemetery sprite planting for Level01 grave props and parallax silhouette.
 ## Hardness is the only sway rule: steel/stone never lean; trees lean; bushes lean more.
 
-const DECOR_TREE_1 := "res://assets/external/gothicvania_cemetery/PNG/Environment/sliced-objects/tree-1.png"
-const DECOR_TREE_2 := "res://assets/external/gothicvania_cemetery/PNG/Environment/sliced-objects/tree-2.png"
-const DECOR_TREE_3 := "res://assets/external/gothicvania_cemetery/PNG/Environment/sliced-objects/tree-3.png"
-const DECOR_BUSH_L := "res://assets/external/gothicvania_cemetery/PNG/Environment/sliced-objects/bush-large.png"
-const DECOR_BUSH_S := "res://assets/external/gothicvania_cemetery/PNG/Environment/sliced-objects/bush-small.png"
-const DECOR_STONE_1 := "res://assets/external/gothicvania_cemetery/PNG/Environment/sliced-objects/stone-1.png"
-const DECOR_STONE_2 := "res://assets/external/gothicvania_cemetery/PNG/Environment/sliced-objects/stone-2.png"
-const DECOR_STONE_3 := "res://assets/external/gothicvania_cemetery/PNG/Environment/sliced-objects/stone-3.png"
-const DECOR_STONE_4 := "res://assets/external/gothicvania_cemetery/PNG/Environment/sliced-objects/stone-4.png"
-const DECOR_STATUE := "res://assets/external/gothicvania_cemetery/PNG/Environment/sliced-objects/statue.png"
+const DECOR_TREE_1 := "res://assets/env/cemetery/tree-1.png"
+const DECOR_TREE_2 := "res://assets/env/cemetery/tree-2.png"
+const DECOR_TREE_3 := "res://assets/env/cemetery/tree-3.png"
+const DECOR_BUSH_L := "res://assets/env/cemetery/bush-large.png"
+const DECOR_BUSH_S := "res://assets/env/cemetery/bush-small.png"
+const DECOR_STONE_1 := "res://assets/env/cemetery/stone-1.png"
+const DECOR_STONE_2 := "res://assets/env/cemetery/stone-2.png"
+const DECOR_STONE_3 := "res://assets/env/cemetery/stone-3.png"
+const DECOR_STONE_4 := "res://assets/env/cemetery/stone-4.png"
+const DECOR_STATUE := "res://assets/env/cemetery/statue.png"
 ## 十字 + 草冢（objects.png 372,127 77×65 裁片）：一座有人埋过的坟。
 const DECOR_GRAVE_CROSS := "res://assets/env/grave_cross.png"
-## 1 倍最近邻裁切，用来替换运行时的小数缩放。文件名里的数字是当初的百分比。
+## 植被的逻辑尺寸保留原来的摆放比例。
 const DECOR_TREE_1_PX := "res://assets/env/normalized/props/tree-1_48.png"
 const DECOR_TREE_2_PX := "res://assets/env/normalized/props/tree-2_46.png"
 const DECOR_BUSH_L_65 := "res://assets/env/normalized/props/bush-large_65.png"
@@ -117,7 +117,7 @@ static func find_sway(host: Node) -> WindSway:
 ## `shed_leaves`: play-layer trees drop the odd dead leaf (LeafShed sits beside
 ## the sway pivot so leaves fall straight while the crown leans).
 static func plant(parent: Node2D, path: String, feet: Vector2, scale: float, tint: Color = Color.WHITE, shed_leaves: bool = false) -> Sprite2D:
-	if not ResourceLoader.exists(path):
+	if not DensityTextures.image_exists(path):
 		return null
 	var tex := DensityTextures.load_texture(path)
 	if tex == null:

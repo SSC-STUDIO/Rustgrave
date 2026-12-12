@@ -43,7 +43,7 @@ func _setup_sprite() -> void:
 	if style == "furnace":
 		_setup_furnace()
 		return
-	if not ResourceLoader.exists(TORCH_TEX):
+	if not DensityTextures.image_exists(TORCH_TEX):
 		return
 	var tex := DensityTextures.load_texture(TORCH_TEX)
 	if tex == null:
@@ -57,7 +57,7 @@ func _setup_sprite() -> void:
 
 
 func _setup_furnace() -> void:
-	if not ResourceLoader.exists(FURNACE_TEX):
+	if not DensityTextures.image_exists(FURNACE_TEX):
 		return
 	var tex := DensityTextures.load_texture(FURNACE_TEX)
 	var spr := Sprite2D.new()
@@ -93,7 +93,7 @@ func _setup_light() -> void:
 
 
 func _setup_halo() -> void:
-	if not ResourceLoader.exists(GLOW_TEX):
+	if not DensityTextures.image_exists(GLOW_TEX):
 		return
 	var tex := DensityTextures.load_texture(GLOW_TEX)
 	if tex == null:

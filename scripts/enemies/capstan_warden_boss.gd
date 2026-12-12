@@ -173,7 +173,7 @@ func _flash_restore_color() -> Color:
 func _build_presence() -> void:
 	var glow := Sprite2D.new()
 	glow.name = "ColdBacklight"
-	if ResourceLoader.exists("res://assets/env/glow_soft.png"):
+	if DensityTextures.image_exists("res://assets/env/glow_soft.png"):
 		glow.texture = DensityTextures.load_texture("res://assets/env/glow_soft.png")
 	glow.centered = true
 	glow.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
@@ -186,7 +186,7 @@ func _build_presence() -> void:
 	_glow = glow
 	var shadow := Sprite2D.new()
 	shadow.name = "GroundShadow"
-	if ResourceLoader.exists("res://assets/env/glow_soft.png"):
+	if DensityTextures.image_exists("res://assets/env/glow_soft.png"):
 		shadow.texture = DensityTextures.load_texture("res://assets/env/glow_soft.png")
 	shadow.centered = true
 	shadow.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
@@ -198,7 +198,7 @@ func _build_presence() -> void:
 	# 冷补光：盖在暗剪影上的一层加法冷光，别让 1× 身体在暗砖墙上糊成一团黑。
 	var fill := Sprite2D.new()
 	fill.name = "ColdFill"
-	if ResourceLoader.exists("res://assets/env/glow_soft.png"):
+	if DensityTextures.image_exists("res://assets/env/glow_soft.png"):
 		fill.texture = DensityTextures.load_texture("res://assets/env/glow_soft.png")
 	fill.centered = true
 	fill.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
@@ -211,7 +211,7 @@ func _build_presence() -> void:
 	# 胸口压阀的冷光（焦点）：暗剪影身上留一盏可读的灯。
 	var lamp := Sprite2D.new()
 	lamp.name = "ValveLamp"
-	if ResourceLoader.exists("res://assets/env/glow_soft.png"):
+	if DensityTextures.image_exists("res://assets/env/glow_soft.png"):
 		lamp.texture = DensityTextures.load_texture("res://assets/env/glow_soft.png")
 	lamp.centered = true
 	lamp.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR

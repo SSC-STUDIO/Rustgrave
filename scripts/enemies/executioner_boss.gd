@@ -825,7 +825,7 @@ class BossPresence extends Node2D:
 	func _make_glow(glow_name: String, size: Vector2, at: Vector2, tint: Color, alpha: float) -> Sprite2D:
 		var spr := Sprite2D.new()
 		spr.name = glow_name
-		if ResourceLoader.exists(GLOW_PATH):
+		if DensityTextures.image_exists(GLOW_PATH):
 			spr.texture = DensityTextures.load_texture(GLOW_PATH)
 		spr.centered = true
 		spr.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR

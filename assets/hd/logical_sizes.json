@@ -1463,294 +1463,294 @@
 "w": 66
 },
 "env/bg_altar_cut.png": {
-"w": 128,
 "h": 192,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 128
 },
 "env/bg_wall_torch_cut.png": {
-"w": 64,
 "h": 192,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 64
 },
 "env/door_arch.png": {
-"w": 32,
 "h": 64,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 32
 },
 "env/ember_nest.png": {
-"w": 48,
 "h": 36,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 48
 },
 "env/ember_nest_coals.png": {
-"w": 48,
 "h": 36,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 48
 },
 "env/fireball_1.png": {
-"w": 26,
 "h": 26,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 26
 },
 "env/float_left.png": {
-"w": 16,
 "h": 14,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 16
 },
 "env/float_mid_a.png": {
-"w": 16,
 "h": 14,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 16
 },
 "env/float_mid_b.png": {
-"w": 16,
 "h": 13,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 16
 },
 "env/float_mid_c.png": {
-"w": 16,
 "h": 14,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 16
 },
 "env/float_mid_d.png": {
-"w": 16,
 "h": 14,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 16
 },
 "env/float_right.png": {
-"w": 16,
 "h": 14,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 16
 },
 "env/float_small.png": {
-"w": 32,
 "h": 14,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 32
 },
 "env/gh_bones.png": {
-"w": 31,
 "h": 11,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 31
 },
 "env/gh_furnace.png": {
-"w": 32,
 "h": 96,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 32
 },
 "env/gh_rock_pile.png": {
-"w": 31,
 "h": 40,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 31
 },
 "env/gh_skull_arch.png": {
-"w": 32,
 "h": 47,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 32
 },
 "env/glow_soft.png": {
-"w": 48,
 "h": 48,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 48
 },
 "env/iron_fill.png": {
-"w": 16,
 "h": 16,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 16
 },
 "env/iron_fill_b.png": {
-"w": 16,
 "h": 16,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 16
 },
 "env/iron_float_left.png": {
-"w": 16,
 "h": 14,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 16
 },
 "env/iron_float_mid_a.png": {
-"w": 16,
 "h": 14,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 16
 },
 "env/iron_float_mid_b.png": {
-"w": 16,
 "h": 13,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 16
 },
 "env/iron_float_mid_c.png": {
-"w": 16,
 "h": 14,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 16
 },
 "env/iron_float_mid_d.png": {
-"w": 16,
 "h": 14,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 16
 },
 "env/iron_float_right.png": {
-"w": 16,
 "h": 14,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 16
 },
 "env/iron_float_small.png": {
-"w": 32,
 "h": 14,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 32
 },
 "env/iron_slab_a.png": {
-"w": 48,
 "h": 48,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 48
 },
 "env/iron_slab_b.png": {
-"w": 48,
 "h": 48,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 48
 },
 "env/iron_slab_c.png": {
-"w": 48,
 "h": 48,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 48
 },
 "env/moss_door.png": {
-"w": 48,
 "h": 64,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 48
 },
 "env/plate_stone.png": {
-"w": 32,
 "h": 10,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 32
 },
 "env/rubble_a.png": {
-"w": 27,
 "h": 39,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 27
 },
 "env/rubble_b.png": {
-"w": 27,
 "h": 40,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 27
 },
 "env/rubble_c.png": {
-"w": 27,
 "h": 33,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 27
 },
 "env/rust_core.png": {
-"w": 12,
 "h": 12,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 12
 },
 "env/slab_a.png": {
-"w": 48,
 "h": 48,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 48
 },
 "env/slab_b.png": {
-"w": 48,
 "h": 48,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 48
 },
 "env/slab_c.png": {
-"w": 48,
 "h": 48,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 48
 },
 "env/socket_altar.png": {
-"w": 32,
 "h": 48,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 32
 },
 "env/statue_keeper.png": {
-"w": 63,
 "h": 75,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 63
 },
 "env/tile_fill_deep.png": {
-"w": 16,
 "h": 16,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 16
 },
 "env/tile_fill_edge_l.png": {
-"w": 16,
 "h": 16,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 16
 },
 "env/tile_fill_edge_r.png": {
-"w": 16,
 "h": 16,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 16
 },
 "env/tile_fill_fade_a.png": {
-"w": 16,
 "h": 16,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 16
 },
 "env/tile_fill_fade_b.png": {
-"w": 16,
 "h": 16,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 16
 },
 "env/tile_fill_plain.png": {
-"w": 16,
 "h": 16,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 16
 },
 "env/tile_fill_plain_b.png": {
-"w": 16,
 "h": 16,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 16
 },
 "env/tile_fill_skull.png": {
-"w": 16,
 "h": 16,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 16
 },
 "env/tile_top_a.png": {
-"w": 16,
 "h": 16,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 16
 },
 "env/tile_top_b.png": {
-"w": 16,
 "h": 16,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 16
 },
 "env/tile_top_left.png": {
-"w": 16,
 "h": 16,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 16
 },
 "env/tile_top_right.png": {
-"w": 16,
 "h": 16,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 16
 },
 "env/toxin_scum.png": {
-"w": 16,
 "h": 5,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 16
 },
 "env/toxin_scum_b.png": {
-"w": 16,
 "h": 5,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 16
 },
 "env/toxin_sludge.png": {
-"w": 16,
 "h": 16,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 16
 },
 "env/local/gate_industrial.png": {
-"w": 160,
 "h": 160,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 160
 },
 "env/normalized/props/waymark_sign.png": {
-"w": 35,
 "h": 35,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 35
 },
 "env/authored/beam.png": {
 "h": 48,
@@ -1796,11 +1796,6 @@
 "h": 360,
 "mode": "RGBA",
 "w": 640
-},
-"env/authored/bush_ash.png": {
-"w": 64,
-"h": 48,
-"mode": "RGBA"
 },
 "env/authored/chain.png": {
 "h": 48,
@@ -1872,57 +1867,7 @@
 "mode": "RGBA",
 "w": 80
 },
-"env/authored/iron_fill.png": {
-"h": 16,
-"mode": "RGBA",
-"w": 16
-},
-"env/authored/iron_fill_b.png": {
-"h": 16,
-"mode": "RGBA",
-"w": 16
-},
-"env/authored/iron_float_left.png": {
-"h": 14,
-"mode": "RGBA",
-"w": 16
-},
-"env/authored/iron_float_mid_a.png": {
-"h": 14,
-"mode": "RGBA",
-"w": 16
-},
-"env/authored/iron_float_mid_b.png": {
-"h": 14,
-"mode": "RGBA",
-"w": 16
-},
-"env/authored/iron_float_mid_c.png": {
-"h": 14,
-"mode": "RGBA",
-"w": 16
-},
-"env/authored/iron_float_mid_d.png": {
-"h": 14,
-"mode": "RGBA",
-"w": 16
-},
-"env/authored/iron_float_right.png": {
-"h": 14,
-"mode": "RGBA",
-"w": 16
-},
 "env/authored/iron_slab_a.png": {
-"h": 48,
-"mode": "RGBA",
-"w": 48
-},
-"env/authored/iron_slab_b.png": {
-"h": 48,
-"mode": "RGBA",
-"w": 48
-},
-"env/authored/iron_slab_c.png": {
 "h": 48,
 "mode": "RGBA",
 "w": 48
@@ -1978,14 +1923,14 @@
 "mode": "RGBA"
 },
 "player/greatsword_back.png": {
-"w": 62,
 "h": 52,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 62
 },
 "player/greatsword_planted.png": {
-"w": 34,
 "h": 70,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 34
 },
 "title/beam.png": {
 "w": 252,
@@ -7286,6 +7231,1066 @@
 "h": 67,
 "mode": "RGBA",
 "w": 66
+},
+"env/parallax_clouds_px.webp": {
+"w": 744,
+"h": 200,
+"mode": "RGBA"
+},
+"env/parallax_clouds_low_px.webp": {
+"w": 744,
+"h": 64,
+"mode": "RGBA"
+},
+"env/fog_band.webp": {
+"w": 256,
+"h": 64,
+"mode": "RGBA"
+},
+"env/parallax_graveyard.webp": {
+"w": 384,
+"h": 123,
+"mode": "RGBA"
+},
+"env/parallax_mountains.webp": {
+"w": 192,
+"h": 179,
+"mode": "RGBA"
+},
+"env/parallax_sky.webp": {
+"w": 352,
+"h": 224,
+"mode": "RGBA"
+},
+"env/rampart_slab_c.webp": {
+"w": 48,
+"h": 48,
+"mode": "RGBA"
+},
+"env/rampart_slab_b.webp": {
+"w": 48,
+"h": 48,
+"mode": "RGBA"
+},
+"env/rampart_slab_a.webp": {
+"w": 48,
+"h": 48,
+"mode": "RGBA"
+},
+"env/rampart_float_small.webp": {
+"w": 32,
+"h": 14,
+"mode": "RGBA"
+},
+"env/rampart_float_right.webp": {
+"w": 16,
+"h": 14,
+"mode": "RGBA"
+},
+"env/rampart_float_mid_d.webp": {
+"w": 16,
+"h": 14,
+"mode": "RGBA"
+},
+"env/rampart_float_mid_c.webp": {
+"w": 16,
+"h": 14,
+"mode": "RGBA"
+},
+"env/rampart_float_mid_b.webp": {
+"w": 16,
+"h": 13,
+"mode": "RGBA"
+},
+"env/rampart_float_mid_a.webp": {
+"w": 16,
+"h": 14,
+"mode": "RGBA"
+},
+"env/rampart_float_left.webp": {
+"w": 16,
+"h": 14,
+"mode": "RGBA"
+},
+"env/rampart_fill_b.webp": {
+"w": 16,
+"h": 16,
+"mode": "RGBA"
+},
+"env/rampart_fill.webp": {
+"w": 16,
+"h": 16,
+"mode": "RGBA"
+},
+"env/nave_slab_c.webp": {
+"w": 48,
+"h": 48,
+"mode": "RGBA"
+},
+"env/nave_slab_b.webp": {
+"w": 48,
+"h": 48,
+"mode": "RGBA"
+},
+"env/nave_slab_a.webp": {
+"w": 48,
+"h": 48,
+"mode": "RGBA"
+},
+"env/nave_float_small.webp": {
+"w": 32,
+"h": 14,
+"mode": "RGBA"
+},
+"env/nave_float_right.webp": {
+"w": 16,
+"h": 14,
+"mode": "RGBA"
+},
+"env/nave_float_mid_d.webp": {
+"w": 16,
+"h": 14,
+"mode": "RGBA"
+},
+"env/nave_float_mid_c.webp": {
+"w": 16,
+"h": 14,
+"mode": "RGBA"
+},
+"env/nave_float_mid_b.webp": {
+"w": 16,
+"h": 13,
+"mode": "RGBA"
+},
+"env/nave_float_mid_a.webp": {
+"w": 16,
+"h": 14,
+"mode": "RGBA"
+},
+"env/nave_float_left.webp": {
+"w": 16,
+"h": 14,
+"mode": "RGBA"
+},
+"env/nave_fill_b.webp": {
+"w": 16,
+"h": 16,
+"mode": "RGBA"
+},
+"env/nave_fill.webp": {
+"w": 16,
+"h": 16,
+"mode": "RGBA"
+},
+"env/moss_slab_c.webp": {
+"w": 48,
+"h": 48,
+"mode": "RGBA"
+},
+"env/moss_slab_b.webp": {
+"w": 48,
+"h": 48,
+"mode": "RGBA"
+},
+"env/moss_slab_a.webp": {
+"w": 48,
+"h": 48,
+"mode": "RGBA"
+},
+"env/moss_float_right.webp": {
+"w": 16,
+"h": 21,
+"mode": "RGBA"
+},
+"env/moss_float_mid.webp": {
+"w": 16,
+"h": 21,
+"mode": "RGBA"
+},
+"env/moss_float_left.webp": {
+"w": 16,
+"h": 21,
+"mode": "RGBA"
+},
+"env/moss_fill.webp": {
+"w": 16,
+"h": 16,
+"mode": "RGBA"
+},
+"env/castle_slab_c.webp": {
+"w": 48,
+"h": 48,
+"mode": "RGBA"
+},
+"env/castle_slab_b.webp": {
+"w": 48,
+"h": 48,
+"mode": "RGBA"
+},
+"env/castle_slab_a.webp": {
+"w": 48,
+"h": 48,
+"mode": "RGBA"
+},
+"env/castle_float_small.webp": {
+"w": 32,
+"h": 16,
+"mode": "RGBA"
+},
+"env/castle_float_right.webp": {
+"w": 16,
+"h": 16,
+"mode": "RGBA"
+},
+"env/castle_float_mid_b.webp": {
+"w": 16,
+"h": 16,
+"mode": "RGBA"
+},
+"env/castle_float_mid_a.webp": {
+"w": 16,
+"h": 16,
+"mode": "RGBA"
+},
+"env/castle_float_left.webp": {
+"w": 16,
+"h": 16,
+"mode": "RGBA"
+},
+"env/castle_fill_b.webp": {
+"w": 16,
+"h": 16,
+"mode": "RGBA"
+},
+"env/castle_fill.webp": {
+"w": 16,
+"h": 16,
+"mode": "RGBA"
+},
+"env/brick_slab_c.webp": {
+"w": 48,
+"h": 48,
+"mode": "RGBA"
+},
+"env/brick_slab_b.webp": {
+"w": 48,
+"h": 48,
+"mode": "RGBA"
+},
+"env/brick_slab_a.webp": {
+"w": 48,
+"h": 48,
+"mode": "RGBA"
+},
+"env/brick_float_small.webp": {
+"w": 32,
+"h": 16,
+"mode": "RGBA"
+},
+"env/brick_float_right.webp": {
+"w": 16,
+"h": 16,
+"mode": "RGBA"
+},
+"env/brick_float_mid_c.webp": {
+"w": 16,
+"h": 16,
+"mode": "RGBA"
+},
+"env/brick_float_mid_b.webp": {
+"w": 16,
+"h": 16,
+"mode": "RGBA"
+},
+"env/brick_float_mid_a.webp": {
+"w": 16,
+"h": 16,
+"mode": "RGBA"
+},
+"env/brick_float_left.webp": {
+"w": 16,
+"h": 16,
+"mode": "RGBA"
+},
+"env/brick_fill_b.webp": {
+"w": 16,
+"h": 16,
+"mode": "RGBA"
+},
+"env/brick_fill.webp": {
+"w": 16,
+"h": 16,
+"mode": "RGBA"
+},
+"env/basalt_slab_c.webp": {
+"w": 48,
+"h": 48,
+"mode": "RGBA"
+},
+"env/basalt_slab_b.webp": {
+"w": 48,
+"h": 48,
+"mode": "RGBA"
+},
+"env/basalt_slab_a.webp": {
+"w": 48,
+"h": 48,
+"mode": "RGBA"
+},
+"env/basalt_float_small.webp": {
+"w": 32,
+"h": 14,
+"mode": "RGBA"
+},
+"env/basalt_float_right.webp": {
+"w": 16,
+"h": 14,
+"mode": "RGBA"
+},
+"env/basalt_float_mid_d.webp": {
+"w": 16,
+"h": 14,
+"mode": "RGBA"
+},
+"env/basalt_float_mid_c.webp": {
+"w": 16,
+"h": 14,
+"mode": "RGBA"
+},
+"env/basalt_float_mid_b.webp": {
+"w": 16,
+"h": 13,
+"mode": "RGBA"
+},
+"env/basalt_float_mid_a.webp": {
+"w": 16,
+"h": 14,
+"mode": "RGBA"
+},
+"env/basalt_float_left.webp": {
+"w": 16,
+"h": 14,
+"mode": "RGBA"
+},
+"env/basalt_fill_b.webp": {
+"w": 16,
+"h": 16,
+"mode": "RGBA"
+},
+"env/basalt_fill.webp": {
+"w": 16,
+"h": 16,
+"mode": "RGBA"
+},
+"env/moss_wall_block.webp": {
+"w": 160,
+"h": 83,
+"mode": "RGBA"
+},
+"env/moss_vine.webp": {
+"w": 16,
+"h": 64,
+"mode": "RGBA"
+},
+"env/moss_stair.webp": {
+"w": 32,
+"h": 41,
+"mode": "RGBA"
+},
+"env/moss_rubble.webp": {
+"w": 32,
+"h": 30,
+"mode": "RGBA"
+},
+"env/moss_arch.webp": {
+"w": 96,
+"h": 48,
+"mode": "RGBA"
+},
+"env/grave_cross.webp": {
+"w": 77,
+"h": 65,
+"mode": "RGBA"
+},
+"env/gh_ruin_tower.webp": {
+"w": 254,
+"h": 154,
+"mode": "RGBA"
+},
+"env/gh_brick_house.webp": {
+"w": 384,
+"h": 176,
+"mode": "RGBA"
+},
+"env/door_arch_wall.webp": {
+"w": 32,
+"h": 64,
+"mode": "RGBA"
+},
+"env/door_arch_town.webp": {
+"w": 32,
+"h": 64,
+"mode": "RGBA"
+},
+"env/column_big_cut.webp": {
+"w": 114,
+"h": 190,
+"mode": "RGBA"
+},
+"env/column_big.webp": {
+"w": 114,
+"h": 190,
+"mode": "RGBA"
+},
+"env/bg_wall_window_cut.webp": {
+"w": 160,
+"h": 192,
+"mode": "RGBA"
+},
+"env/bg_gargoyle_cut.webp": {
+"w": 80,
+"h": 192,
+"mode": "RGBA"
+},
+"env/bg_column_skulls_cut.webp": {
+"w": 128,
+"h": 192,
+"mode": "RGBA"
+},
+"env/balustrade_town.webp": {
+"w": 80,
+"h": 52,
+"mode": "RGBA"
+},
+"env/balustrade_wall.webp": {
+"w": 80,
+"h": 52,
+"mode": "RGBA"
+},
+"env/balustrade.webp": {
+"w": 80,
+"h": 52,
+"mode": "RGBA"
+},
+"env/backdrop/skill-desc_0003_bg.webp": {
+"w": 272,
+"h": 160,
+"mode": "RGBA"
+},
+"env/backdrop/skill-desc_0002_far-buildings.webp": {
+"w": 213,
+"h": 142,
+"mode": "RGBA"
+},
+"env/backdrop/skill-desc_0001_buildings.webp": {
+"w": 272,
+"h": 150,
+"mode": "RGBA"
+},
+"env/backdrop/night-town-background-town.webp": {
+"w": 512,
+"h": 99,
+"mode": "RGBA"
+},
+"env/backdrop/night-town-background-mountains.webp": {
+"w": 96,
+"h": 224,
+"mode": "RGBA"
+},
+"env/backdrop/night-town-background-mountains-lights.webp": {
+"w": 96,
+"h": 224,
+"mode": "RGBA"
+},
+"env/backdrop/night-town-background-forest.webp": {
+"w": 64,
+"h": 96,
+"mode": "RGBA"
+},
+"env/backdrop/night-town-background-far-buildings.webp": {
+"w": 320,
+"h": 80,
+"mode": "RGBA"
+},
+"env/backdrop/night-town-background-clouds.webp": {
+"w": 288,
+"h": 224,
+"mode": "RGBA"
+},
+"env/backdrop/night-town-background-sky.webp": {
+"w": 96,
+"h": 224,
+"mode": "RGBA"
+},
+"env/backdrop/old-dark-castle-interior-background.webp": {
+"w": 960,
+"h": 304,
+"mode": "RGBA"
+},
+"env/backdrop/gothic-castle-background.webp": {
+"w": 480,
+"h": 336,
+"mode": "RGBA"
+},
+"env/backdrop/wall_town.webp": {
+"w": 256,
+"h": 176,
+"mode": "RGBA"
+},
+"env/backdrop/wall_clouds.webp": {
+"w": 256,
+"h": 176,
+"mode": "RGBA"
+},
+"env/backdrop/tower_wall.webp": {
+"w": 192,
+"h": 192,
+"mode": "RGBA"
+},
+"env/backdrop/core_hall.webp": {
+"w": 960,
+"h": 304,
+"mode": "RGBA"
+},
+"env/backdrop/forge_far.webp": {
+"w": 213,
+"h": 142,
+"mode": "RGBA"
+},
+"env/backdrop/forge_near.webp": {
+"w": 272,
+"h": 104,
+"mode": "RGBA"
+},
+"env/backdrop/forge_mid.webp": {
+"w": 272,
+"h": 150,
+"mode": "RGBA"
+},
+"env/backdrop/forge_sky.webp": {
+"w": 272,
+"h": 160,
+"mode": "RGBA"
+},
+"env/works/fence.webp": {
+"w": 35,
+"h": 20,
+"mode": "RGBA"
+},
+"env/works/warning_plate.webp": {
+"w": 35,
+"h": 35,
+"mode": "RGBA"
+},
+"env/works/girder_r.webp": {
+"w": 35,
+"h": 35,
+"mode": "RGBA"
+},
+"env/works/girder_l.webp": {
+"w": 35,
+"h": 35,
+"mode": "RGBA"
+},
+"env/works/chain.webp": {
+"w": 9,
+"h": 34,
+"mode": "RGBA"
+},
+"env/works/broken_machine.webp": {
+"w": 35,
+"h": 35,
+"mode": "RGBA"
+},
+"env/works/pipe_valve.webp": {
+"w": 35,
+"h": 35,
+"mode": "RGBA"
+},
+"env/works/metal_panel.webp": {
+"w": 35,
+"h": 35,
+"mode": "RGBA"
+},
+"env/works/beam_narrow.webp": {
+"w": 35,
+"h": 25,
+"mode": "RGBA"
+},
+"env/works/beam_bolts.webp": {
+"w": 35,
+"h": 35,
+"mode": "RGBA"
+},
+"env/works/beam.webp": {
+"w": 35,
+"h": 35,
+"mode": "RGBA"
+},
+"env/cemetery/tree-3.webp": {
+"w": 176,
+"h": 171,
+"mode": "RGBA"
+},
+"env/cemetery/tree-2.webp": {
+"w": 166,
+"h": 117,
+"mode": "RGBA"
+},
+"env/cemetery/tree-1.webp": {
+"w": 166,
+"h": 117,
+"mode": "RGBA"
+},
+"env/cemetery/stone-4.webp": {
+"w": 19,
+"h": 38,
+"mode": "RGBA"
+},
+"env/cemetery/stone-3.webp": {
+"w": 27,
+"h": 33,
+"mode": "RGBA"
+},
+"env/cemetery/stone-2.webp": {
+"w": 27,
+"h": 40,
+"mode": "RGBA"
+},
+"env/cemetery/stone-1.webp": {
+"w": 27,
+"h": 39,
+"mode": "RGBA"
+},
+"env/cemetery/statue.webp": {
+"w": 63,
+"h": 75,
+"mode": "RGBA"
+},
+"env/cemetery/bush-small.webp": {
+"w": 34,
+"h": 29,
+"mode": "RGBA"
+},
+"env/cemetery/bush-large.webp": {
+"w": 76,
+"h": 65,
+"mode": "RGBA"
+},
+"env/normalized/props/bush-large_62.webp": {
+"w": 47,
+"h": 40,
+"mode": "RGBA"
+},
+"env/normalized/props/bush-large_65.webp": {
+"w": 49,
+"h": 42,
+"mode": "RGBA"
+},
+"env/normalized/props/tree-1_48.webp": {
+"w": 80,
+"h": 56,
+"mode": "RGBA"
+},
+"env/normalized/props/tree-2_46.webp": {
+"w": 76,
+"h": 54,
+"mode": "RGBA"
+},
+"env/props/basalt/girder_l.webp": {
+"w": 35,
+"h": 35,
+"mode": "RGBA"
+},
+"env/props/basalt/girder_r.webp": {
+"w": 35,
+"h": 35,
+"mode": "RGBA"
+},
+"env/props/basalt/metal_panel.webp": {
+"w": 35,
+"h": 35,
+"mode": "RGBA"
+},
+"env/props/basalt/pipe_valve.webp": {
+"w": 35,
+"h": 35,
+"mode": "RGBA"
+},
+"env/props/basalt/plate.webp": {
+"w": 32,
+"h": 10,
+"mode": "RGBA"
+},
+"env/props/basalt/rock_pile.webp": {
+"w": 31,
+"h": 40,
+"mode": "RGBA"
+},
+"env/props/basalt/rubble_dry.webp": {
+"w": 27,
+"h": 39,
+"mode": "RGBA"
+},
+"env/props/basalt/rubble_dry_b.webp": {
+"w": 27,
+"h": 40,
+"mode": "RGBA"
+},
+"env/props/basalt/rubble_dry_c.webp": {
+"w": 27,
+"h": 33,
+"mode": "RGBA"
+},
+"env/props/basalt/slab.webp": {
+"w": 48,
+"h": 48,
+"mode": "RGBA"
+},
+"env/props/basalt/warning_plate.webp": {
+"w": 35,
+"h": 35,
+"mode": "RGBA"
+},
+"env/props/basalt/beam.webp": {
+"w": 35,
+"h": 35,
+"mode": "RGBA"
+},
+"env/props/basalt/beam_bolts.webp": {
+"w": 35,
+"h": 35,
+"mode": "RGBA"
+},
+"env/props/basalt/beam_narrow.webp": {
+"w": 35,
+"h": 25,
+"mode": "RGBA"
+},
+"env/props/basalt/bones.webp": {
+"w": 31,
+"h": 11,
+"mode": "RGBA"
+},
+"env/props/basalt/broken_machine.webp": {
+"w": 35,
+"h": 35,
+"mode": "RGBA"
+},
+"env/props/basalt/chain.webp": {
+"w": 9,
+"h": 34,
+"mode": "RGBA"
+},
+"env/props/basalt/fence.webp": {
+"w": 35,
+"h": 20,
+"mode": "RGBA"
+},
+"env/props/brick/balustrade.webp": {
+"w": 80,
+"h": 52,
+"mode": "RGBA"
+},
+"env/props/brick/door_arch.webp": {
+"w": 32,
+"h": 64,
+"mode": "RGBA"
+},
+"env/props/brick/plate.webp": {
+"w": 32,
+"h": 10,
+"mode": "RGBA"
+},
+"env/props/brick/rock_pile.webp": {
+"w": 31,
+"h": 40,
+"mode": "RGBA"
+},
+"env/props/brick/rubble_dry.webp": {
+"w": 27,
+"h": 39,
+"mode": "RGBA"
+},
+"env/props/brick/rubble_dry_b.webp": {
+"w": 27,
+"h": 40,
+"mode": "RGBA"
+},
+"env/props/brick/rubble_dry_c.webp": {
+"w": 27,
+"h": 33,
+"mode": "RGBA"
+},
+"env/props/brick/slab.webp": {
+"w": 48,
+"h": 48,
+"mode": "RGBA"
+},
+"env/props/castle/balustrade.webp": {
+"w": 80,
+"h": 52,
+"mode": "RGBA"
+},
+"env/props/castle/door_arch.webp": {
+"w": 32,
+"h": 64,
+"mode": "RGBA"
+},
+"env/props/castle/rubble_dry.webp": {
+"w": 27,
+"h": 39,
+"mode": "RGBA"
+},
+"env/props/castle/rubble_dry_b.webp": {
+"w": 27,
+"h": 40,
+"mode": "RGBA"
+},
+"env/props/castle/rubble_dry_c.webp": {
+"w": 27,
+"h": 33,
+"mode": "RGBA"
+},
+"env/props/castle/slab.webp": {
+"w": 48,
+"h": 48,
+"mode": "RGBA"
+},
+"env/props/ground/bones.webp": {
+"w": 31,
+"h": 11,
+"mode": "RGBA"
+},
+"env/props/ground/broken_machine.webp": {
+"w": 35,
+"h": 35,
+"mode": "RGBA"
+},
+"env/props/ground/chain.webp": {
+"w": 9,
+"h": 34,
+"mode": "RGBA"
+},
+"env/props/ground/fence.webp": {
+"w": 35,
+"h": 20,
+"mode": "RGBA"
+},
+"env/props/ground/girder_l.webp": {
+"w": 35,
+"h": 35,
+"mode": "RGBA"
+},
+"env/props/ground/girder_r.webp": {
+"w": 35,
+"h": 35,
+"mode": "RGBA"
+},
+"env/props/ground/pipe_valve.webp": {
+"w": 35,
+"h": 35,
+"mode": "RGBA"
+},
+"env/props/iron/girder_l.webp": {
+"w": 35,
+"h": 35,
+"mode": "RGBA"
+},
+"env/props/iron/girder_r.webp": {
+"w": 35,
+"h": 35,
+"mode": "RGBA"
+},
+"env/props/iron/metal_panel.webp": {
+"w": 35,
+"h": 35,
+"mode": "RGBA"
+},
+"env/props/iron/pipe_valve.webp": {
+"w": 35,
+"h": 35,
+"mode": "RGBA"
+},
+"env/props/iron/plate.webp": {
+"w": 32,
+"h": 10,
+"mode": "RGBA"
+},
+"env/props/iron/rock_pile.webp": {
+"w": 31,
+"h": 40,
+"mode": "RGBA"
+},
+"env/props/iron/rubble_dry.webp": {
+"w": 27,
+"h": 39,
+"mode": "RGBA"
+},
+"env/props/iron/rubble_dry_b.webp": {
+"w": 27,
+"h": 40,
+"mode": "RGBA"
+},
+"env/props/iron/rubble_dry_c.webp": {
+"w": 27,
+"h": 33,
+"mode": "RGBA"
+},
+"env/props/iron/slab.webp": {
+"w": 48,
+"h": 48,
+"mode": "RGBA"
+},
+"env/props/iron/warning_plate.webp": {
+"w": 35,
+"h": 35,
+"mode": "RGBA"
+},
+"env/props/iron/beam.webp": {
+"w": 35,
+"h": 35,
+"mode": "RGBA"
+},
+"env/props/iron/beam_bolts.webp": {
+"w": 35,
+"h": 35,
+"mode": "RGBA"
+},
+"env/props/iron/beam_narrow.webp": {
+"w": 35,
+"h": 25,
+"mode": "RGBA"
+},
+"env/props/iron/bones.webp": {
+"w": 31,
+"h": 11,
+"mode": "RGBA"
+},
+"env/props/iron/broken_machine.webp": {
+"w": 35,
+"h": 35,
+"mode": "RGBA"
+},
+"env/props/iron/chain.webp": {
+"w": 9,
+"h": 34,
+"mode": "RGBA"
+},
+"env/props/iron/fence.webp": {
+"w": 35,
+"h": 20,
+"mode": "RGBA"
+},
+"env/props/moss/pipe_valve.webp": {
+"w": 35,
+"h": 35,
+"mode": "RGBA"
+},
+"env/props/moss/warning_plate.webp": {
+"w": 35,
+"h": 35,
+"mode": "RGBA"
+},
+"env/props/moss/balustrade.webp": {
+"w": 80,
+"h": 52,
+"mode": "RGBA"
+},
+"env/props/moss/chain.webp": {
+"w": 9,
+"h": 34,
+"mode": "RGBA"
+},
+"env/props/rampart/plate.webp": {
+"w": 32,
+"h": 10,
+"mode": "RGBA"
+},
+"env/props/rampart/rock_pile.webp": {
+"w": 31,
+"h": 40,
+"mode": "RGBA"
+},
+"env/props/rampart/rubble_dry.webp": {
+"w": 27,
+"h": 39,
+"mode": "RGBA"
+},
+"env/props/rampart/rubble_dry_b.webp": {
+"w": 27,
+"h": 40,
+"mode": "RGBA"
+},
+"env/props/rampart/rubble_dry_c.webp": {
+"w": 27,
+"h": 33,
+"mode": "RGBA"
+},
+"env/props/rampart/slab.webp": {
+"w": 48,
+"h": 48,
+"mode": "RGBA"
+},
+"env/props/rampart/warning_plate.webp": {
+"w": 35,
+"h": 35,
+"mode": "RGBA"
+},
+"env/props/rampart/balustrade.webp": {
+"w": 80,
+"h": 52,
+"mode": "RGBA"
+},
+"env/props/rampart/broken_machine.webp": {
+"w": 35,
+"h": 35,
+"mode": "RGBA"
+},
+"env/props/rampart/chain.webp": {
+"w": 9,
+"h": 34,
+"mode": "RGBA"
+},
+"env/props/rampart/door_arch.webp": {
+"w": 32,
+"h": 64,
+"mode": "RGBA"
+},
+"env/props/rampart/fence.webp": {
+"w": 35,
+"h": 20,
+"mode": "RGBA"
+},
+"env/props/stone/balustrade.webp": {
+"w": 80,
+"h": 52,
+"mode": "RGBA"
+},
+"env/props/stone/door_arch.webp": {
+"w": 32,
+"h": 64,
+"mode": "RGBA"
+},
+"env/props/stone/rubble_dry.webp": {
+"w": 27,
+"h": 39,
+"mode": "RGBA"
+},
+"env/props/stone/rubble_dry_b.webp": {
+"w": 27,
+"h": 40,
+"mode": "RGBA"
+},
+"env/props/stone/rubble_dry_c.webp": {
+"w": 27,
+"h": 33,
+"mode": "RGBA"
+},
+"env/props/stone/slab.webp": {
+"w": 48,
+"h": 48,
+"mode": "RGBA"
 }
 }
 }

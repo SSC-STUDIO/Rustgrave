@@ -84,7 +84,7 @@ func _setup_sprite() -> void:
 		add_child(anim)
 		_sprite = anim
 		return
-	if not ResourceLoader.exists(BOLT_PATH):
+	if not DensityTextures.image_exists(BOLT_PATH):
 		return
 	if _fill:
 		_fill.visible = false

@@ -51,7 +51,7 @@ func _ready() -> void:
 
 
 static func _load_tex(path: String) -> Texture2D:
-	if ResourceLoader.exists(path):
+	if DensityTextures.image_exists(path):
 		return DensityTextures.load_texture(path)
 	return null
 

@@ -98,7 +98,7 @@ func _rebuild_visuals() -> void:
 	_sprite.name = "Body"
 	_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	var tex_path: String = _def.get("texture", "")
-	if ResourceLoader.exists(tex_path):
+	if DensityTextures.image_exists(tex_path):
 		var tex := DensityTextures.load_texture(tex_path)
 		if tex != null:
 			_sprite.texture = tex

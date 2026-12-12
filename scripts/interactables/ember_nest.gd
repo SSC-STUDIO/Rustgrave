@@ -56,7 +56,7 @@ func _ready() -> void:
 
 
 func _ensure_flame() -> void:
-	if _flame != null or not ResourceLoader.exists(FLAME_PATH):
+	if _flame != null or not DensityTextures.image_exists(FLAME_PATH):
 		return
 	var tex := DensityTextures.load_texture(FLAME_PATH)
 	if tex == null:
@@ -83,7 +83,7 @@ func _ensure_flame() -> void:
 
 ## 点燃后盆底透出的炭火（加法混合），冷盆时隐藏。
 func _ensure_coals() -> void:
-	if _coals != null or not ResourceLoader.exists(COALS_PATH):
+	if _coals != null or not DensityTextures.image_exists(COALS_PATH):
 		return
 	var tex := DensityTextures.load_texture(COALS_PATH)
 	if tex == null:
@@ -142,7 +142,7 @@ func _process(delta: float) -> void:
 
 
 func _spawn_spark() -> void:
-	if not _lit or not ResourceLoader.exists(SPARK_PATH):
+	if not _lit or not DensityTextures.image_exists(SPARK_PATH):
 		return
 	if _sparks.get_child_count() >= 3:
 		return
@@ -170,7 +170,7 @@ func _ensure_halo() -> void:
 		return
 	var spr := Sprite2D.new()
 	spr.name = "Halo"
-	if ResourceLoader.exists(HALO_PATH):
+	if DensityTextures.image_exists(HALO_PATH):
 		spr.texture = DensityTextures.load_texture(HALO_PATH)
 	spr.centered = true
 	spr.position = FLAME_BASE + Vector2(0, -10)

@@ -5,8 +5,7 @@ extends RefCounted
 ## ChapterLayout.prop()/foliage()/hanging() resolve everything through here, so a
 ## chapter can never plant a lavender church slab on a workshop floor again.
 ##
-## Recolored copies live at res://assets/env/props/<family>/<key>.png and are written
-## by tools/gen_theme_tiles.py. They replace the base sprite automatically.
+## Theme-specific painted props keep their original game-space footprints.
 
 const BONES_ART := "res://assets/env/gh_bones.png"
 
@@ -26,11 +25,10 @@ const DECOR := {
 	"altar": "res://assets/env/bg_altar_cut.png",           # 祭坛墙板（背景，接地）
 	"window": "res://assets/env/bg_wall_window_cut.png",    # 尖窗墙板（背景，接地）
 	"skull_column": "res://assets/env/bg_column_skulls_cut.png", # 骷髅柱（背景，接地）
-	# 工业/熔炉：Kenney Request pack + 干石渣（避免苔拱/教堂柱串味）
-	"beam": "res://assets/external/kenney/Art (5190 files)/Platformer assets (1330 assets)/Request pack (100 assets)/PNG/beam.png",
-	"beam_bolts": "res://assets/external/kenney/Art (5190 files)/Platformer assets (1330 assets)/Request pack (100 assets)/PNG/beamBolts.png",
-	"beam_narrow": "res://assets/external/kenney/Art (5190 files)/Platformer assets (1330 assets)/Request pack (100 assets)/PNG/beamNarrow.png",
-	"metal_panel": "res://assets/external/kenney/Art (5190 files)/Platformer assets (1330 assets)/Request pack (100 assets)/PNG/metal.png",
+	"beam": "res://assets/env/works/beam.png",
+	"beam_bolts": "res://assets/env/works/beam_bolts.png",
+	"beam_narrow": "res://assets/env/works/beam_narrow.png",
+	"metal_panel": "res://assets/env/works/metal_panel.png",
 	"rubble_dry": "res://assets/env/rubble_a.png",
 	"rubble_dry_b": "res://assets/env/rubble_b.png",
 	"rubble_dry_c": "res://assets/env/rubble_c.png",
@@ -41,44 +39,21 @@ const DECOR := {
 	"door_arch": "res://assets/env/door_arch.png",      # 32×64 石门洞（装饰），接地
 	"door_arch_wall": "res://assets/env/door_arch_wall.png", # 冷灰门洞（城墙塔门）
 	"door_arch_town": "res://assets/env/door_arch_town.png", # 暖石门洞（街巷）
-	# Gothic Horror 砖城件（tools/gen_theme_tiles.py 切出）
 	"brick_house": "res://assets/env/gh_brick_house.png", # 384×176 砖屋立面（背景，接地）
 	"ruin_tower": "res://assets/env/gh_ruin_tower.png",   # 254×154 倾倒的塔身（背景，接地）
 	"rock_pile": "res://assets/env/gh_rock_pile.png",     # 32×45 碎石堆，接地
 	"bones": BONES_ART,             # 32×16 骨渣，接地
 	"skull_arch": "res://assets/env/gh_skull_arch.png",   # 32×48 骷髅炉口，接地
-	# 世界历史细节（docs/art-spec.md「世界历史细节」）：损坏机械、生活残留、
-	# 锈蚀管道、炉火。全部复用仓库里已入库的素材（可溯），不新下载：
-	#   pipe_valve — 锈阀管道：Kenney Request pack 的 beamBoltsHoles 裁片
-	#     （CC0，assets/external/kenney）。法兰 + 螺栓孔，是「锈蚀管道」的
-	#     可读符号。
-	"pipe_valve": "res://assets/external/kenney/Art (5190 files)/Platformer assets (1330 assets)/Request pack (100 assets)/PNG/beamBoltsHoles.png",
-	#   broken_machine — 损坏机械：Kenney Request pack 的 beamHoles 裁片
-	#     （CC0）。断裂的工字梁断面，工坊 / 熔渣的坏机械。
-	"broken_machine": "res://assets/external/kenney/Art (5190 files)/Platformer assets (1330 assets)/Request pack (100 assets)/PNG/beamHoles.png",
-	#   life_remains — 生活残留：Gothic Horror 的骨渣裁片（gh_bones.png，
-	#     tools/gen_theme_tiles.py 的 set_pieces 写入，OGA CC0）。木箱与陶罐
-	#     之外，骨渣是「上一班人没回来」的直接证据。
+	# Industrial fittings, debris and other traces of the foundry.
+	"pipe_valve": "res://assets/env/works/pipe_valve.png",
+	"broken_machine": "res://assets/env/works/broken_machine.png",
 	"life_remains": BONES_ART,
-	#   fire_vent — 炉火 / 排渣口：Gothic Horror 的矮烟囱裁片（gh_furnace.png，
-	#     tools/gen_theme_tiles.py 的 set_pieces 写入，OGA CC0）。熔炉边
-	#     的排气口，和壁炬的炉膛同一族。
 	"fire_vent": "res://assets/env/gh_furnace.png",
-	#   以下是第二组「世界历史」符号，同样只复用仓库已入库的 Kenney CC0 素材
-	#   （assets/external/kenney，许可证见 kenney/LICENSE.md）：
-	#   chain — 垂链：Base pack Items/chain.png。钟楼吊钟、工坊吊装、废井的
-	#     遗弃设施；用 hanging() 挂、或盘在 prop() 的地面上。
-	"chain": "res://assets/external/kenney/Art (5190 files)/Platformer assets (1330 assets)/Base pack (360 assets)/Items/chain.png",
-	#   girder_l / girder_r — 断裂的斜撑钢梁：Request pack beamDiagonalLeft/Right。
-	#     塌掉一半的厂房 / 矿道支架，比水平 beam 更像「坏在这里」。
-	"girder_l": "res://assets/external/kenney/Art (5190 files)/Platformer assets (1330 assets)/Request pack (100 assets)/PNG/beamDiagonalLeft.png",
-	"girder_r": "res://assets/external/kenney/Art (5190 files)/Platformer assets (1330 assets)/Request pack (100 assets)/PNG/beamDiagonalRight.png",
-	#   warning_plate — 褪色的危险告示板：Request pack metalCenterWarning.png。
-	#     遗弃设施上最后一条人写的字，颜色压到锈灰。
-	"warning_plate": "res://assets/external/kenney/Art (5190 files)/Platformer assets (1330 assets)/Request pack (100 assets)/PNG/metalCenterWarning.png",
-	#   fence — 拆掉一半的铁栏：Request pack metalFence.png。城垛 / 工坊平台
-	#     边缘的遗弃护栏。
-	"fence": "res://assets/external/kenney/Art (5190 files)/Platformer assets (1330 assets)/Request pack (100 assets)/PNG/metalFence.png",
+	"chain": "res://assets/env/works/chain.png",
+	"girder_l": "res://assets/env/works/girder_l.png",
+	"girder_r": "res://assets/env/works/girder_r.png",
+	"warning_plate": "res://assets/env/works/warning_plate.png",
+	"fence": "res://assets/env/works/fence.png",
 	"stone_1": Level01Env.DECOR_STONE_1,
 	"stone_2": Level01Env.DECOR_STONE_2,
 	"stone_3": Level01Env.DECOR_STONE_3,
@@ -87,8 +62,7 @@ const DECOR := {
 	"tree_2": Level01Env.DECOR_TREE_2,
 	"bush_l": Level01Env.DECOR_BUSH_L,
 	"bush_s": Level01Env.DECOR_BUSH_S,
-	# 1x 像素裁切（tools/normalize_art.py 已入库的派生图）：章节里的树/大灌木要按
-	# 整数比例种，不能再拿原图乘 0.5/0.62 的小数缩放（docs/art-spec.md「像素密度与对齐」）。
+	# Smaller logical canvases for the same painted vegetation.
 	# 键名保留 tree_/bush_ 前缀，Level01Env.hardness_of() 才能认出会摆动的植被。
 	"tree_1_px": "res://assets/env/normalized/props/tree-1_48.png",   # 38×27（48%）
 	"tree_2_px": "res://assets/env/normalized/props/tree-2_46.png",   # 34×25（46%）

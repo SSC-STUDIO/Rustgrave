@@ -45,7 +45,7 @@ func ensure_sprite(path: String, size: Vector2, offset: Vector2 = Vector2.ZERO, 
 	if get_node_or_null("Fill") != null:
 		_ensure_collision(size, offset)
 		return
-	if ResourceLoader.exists(path):
+	if DensityTextures.image_exists(path):
 		var tex := DensityTextures.load_texture(path)
 		if tex != null:
 			var spr := Sprite2D.new()

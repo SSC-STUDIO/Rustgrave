@@ -56,7 +56,7 @@ func _ready() -> void:
 ## beats use it to light something the camera is about to find (the forge remnant at
 ## the end of the corridor). Bounded: past GLOW_CAP the oldest is retired first.
 static func glow_pulse(host: Node, world_pos: Vector2, tint: Color, seconds: float, glow_scale: float = 1.6) -> Sprite2D:
-	if host == null or not host.is_inside_tree() or not ResourceLoader.exists(GLOW_PATH):
+	if host == null or not host.is_inside_tree() or not DensityTextures.image_exists(GLOW_PATH):
 		return null
 	var layer := GameContext.world_effects(host)
 	if layer == null:
@@ -211,7 +211,7 @@ func _show_layer(bucket: Array[Sprite2D]) -> void:
 
 
 func _load_motes() -> Texture2D:
-	if ResourceLoader.exists(MOTE_PATH):
+	if DensityTextures.image_exists(MOTE_PATH):
 		return DensityTextures.load_texture(MOTE_PATH)
 	var img := Image.create(3, 3, false, Image.FORMAT_RGBA8)
 	img.fill(Color(0, 0, 0, 0))

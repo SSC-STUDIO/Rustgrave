@@ -547,7 +547,7 @@ func _build_visual() -> void:
 	_glow = Sprite2D.new()
 	_glow.name = "FounderGlow"
 	const GLOW := "res://assets/env/glow_soft.png"
-	if ResourceLoader.exists(GLOW):
+	if DensityTextures.image_exists(GLOW):
 		_glow.texture = DensityTextures.load_texture(GLOW)
 	_glow.position = Vector2(0.0, -40.0)
 	_glow.scale = Vector2(2.2, 2.6)

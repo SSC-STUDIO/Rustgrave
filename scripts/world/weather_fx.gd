@@ -822,7 +822,7 @@ func _tick_ground_fx(delta: float) -> void:
 
 
 func _load_ember_tex() -> Texture2D:
-	if ResourceLoader.exists(EMBER_PATH):
+	if DensityTextures.image_exists(EMBER_PATH):
 		var tex := DensityTextures.load_texture(EMBER_PATH)
 		if tex != null:
 			return tex

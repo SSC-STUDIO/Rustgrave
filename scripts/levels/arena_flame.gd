@@ -1,5 +1,5 @@
 extends Sprite2D
-## 8 帧炉火条（16×24）。只做整数倍缩放，过滤保持最近邻。
+## 8 帧炉火条（16×24）。逻辑帧宽高与高清图集分开。
 
 const FLAME := "res://assets/fx/shrine_flame.png"
 const FRAME_W := 16
@@ -12,9 +12,9 @@ var _frame := 0
 
 func _ready() -> void:
 	centered = true
-	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	if ResourceLoader.exists(FLAME):
-		texture = load(FLAME) as Texture2D
+	texture_filter = DensityTextures.preferred_canvas_filter()
+	if DensityTextures.image_exists(FLAME):
+		texture = DensityTextures.load_texture(FLAME)
 	region_enabled = true
 	region_rect = Rect2(0, 0, FRAME_W, FRAME_H)
 	material = Fx.additive_mat()
