@@ -742,7 +742,10 @@ func _poll_hookshot() -> void:
 	if not Input.is_action_just_pressed("hookshot"):
 		return
 	if not inventory.has_ability(AbilityIds.HOOKSHOT_TETHER):
-		GameEvents.announcement.emit("需要系核（钩锁）— 击败喷吐者可得")
+		if GameContext.level_id_of(self) == "gauntlet":
+			GameEvents.announcement.emit("Socket the tether core from A3" if Settings.locale().begins_with("en") else "钩锁需要嵌入系核 · 可在 A3 东门前拾取")
+		else:
+			GameEvents.announcement.emit("需要系核（钩锁）— 击败喷吐者可得")
 		return
 	if hookshot.is_active():
 		return

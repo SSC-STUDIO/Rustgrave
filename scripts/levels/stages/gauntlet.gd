@@ -222,6 +222,12 @@ func _gauntlet_boss(host: Node2D, n: int, boss_name: String, kind: String,
 		foe.connect("slain", func() -> void: SaveData.persist_progress(), CONNECT_ONE_SHOT)
 	return foe
 
+func _campaign_core(host: Node2D, label: String, pos: Vector2, core_id: StringName) -> void:
+	if SaveData.campaign_read_only() or SaveData.save_owns_core(core_id):
+		return
+	pickup(host, label, pos, core_id)
+
+
 func _build_a1(host: Node2D) -> void:
 	room_box(host, 880, true)
 	_room_gates(host, 1)
@@ -240,6 +246,7 @@ func _build_a2(host: Node2D) -> void:
 	room_box(host, 768, true)
 	_room_gates(host, 2)
 
+	_campaign_core(host, "KilnCorePickup", Vector2(250, FLOOR_Y - 18), &"kiln_core")
 	step(host, "PathLoadingBay", Vector2(352.0, FLOOR_Y - 24.0), 128.0, "iron")
 	_machine(host, "res://assets/env/authored/warning_plate.png", Vector2(408.0, FLOOR_Y - 24.0))
 	_machine(host, "res://assets/env/authored/rubble.png", Vector2(632.0, FLOOR_Y))
@@ -254,6 +261,7 @@ func _build_a2(host: Node2D) -> void:
 func _build_a3(host: Node2D) -> void:
 	room_box(host, 1024, true)
 	var gates := _room_gates(host, 3)
+	_campaign_core(host, "TetherCorePickup", Vector2(866, FLOOR_Y - 18), &"tether_core")
 	step(host, "CryptWestLedge", Vector2(256.0, FLOOR_Y - 24.0), 112.0, "iron")
 	step(host, "CryptEastStep", Vector2(512.0, FLOOR_Y - 24.0), 80.0, "iron")
 	step(host, "CryptEastLedge", Vector2(624.0, FLOOR_Y - 48.0), 128.0, "iron")
@@ -629,7 +637,7 @@ func _build_a16(host: Node2D) -> void:
 	hanging(host, CHAIN_ART, Vector2(644.0, -16.0), NAVE_STONE)
 	torch(host, 200.0, FLOOR_Y, NAVE_TORCH)
 	torch(host, 760.0, FLOOR_Y, NAVE_TORCH)
-	pickup(host, "EmberCorePickup", Vector2(784.0, FLOOR_Y - 32.0), &"ember_core")
+	_campaign_core(host, "EmberCorePickup", Vector2(784.0, FLOOR_Y - 32.0), &"ember_core")
 	var arr := guide_arrow(host, "ArrowWorkshop", Vector2(800.0, FLOOR_Y - 56.0), GuideArrow.Dir.RIGHT, "", false)
 	_gauntlet_boss(host, 16, "SilentChoir", "silent_choir", Vector2(640.0, FLOOR_Y), 64.0, 896.0, gates, [arr])
 

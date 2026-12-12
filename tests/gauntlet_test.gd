@@ -238,3 +238,32 @@ func test_room_snapshots_keep_vitals_world_and_distinct_nests() -> void:
 		restored.load_room_immediate(room)
 		ok(restored.get_node("Props/PreBossNest").is_lit())
 		eq(player._resolve_lit_nest(), null, "backtracking resets checkpoint to the entrance")
+
+
+func test_fixed_cores_and_selected_socket_swap_survive_continue() -> void:
+	ok(SaveData.init_new_game())
+	var stage := GAUNTLET.instantiate() as StageLevel
+	add_child(stage)
+	stage.process_mode = Node.PROCESS_MODE_DISABLED
+	var player: Player = stage.get("_player")
+	for n in [2, 3, 16]:
+		stage.load_room_immediate("A%d" % n)
+		var pickup := stage.get_node("Pickups").get_child(0) as CorePickup
+		ok(pickup != null)
+		pickup.interact(player)
+		await get_tree().process_frame
+	var inv := player.inventory
+	inv.add_to_pouch(AbilityCatalog.ember_core())
+	eq(inv.pouch.size(), 3)
+	ok(inv.insert_into_socket(0, 1))
+	ok(inv.insert_into_socket(1, 1))
+	ok(inv.has_pair(AbilityIds.EMBER_STEP, AbilityIds.HOOKSHOT_TETHER))
+	ok(inv.synergy() != "")
+	ok(inv.insert_into_socket(0))
+	eq(inv.pouch[0].id, &"tether_core")
+	ok(SaveData.load_game())
+	eq(SaveData.data.player.sockets, ["kiln_core", "ember_core"])
+	for n in [2, 3, 16]:
+		stage.load_room_immediate("A%d" % n)
+		var group := stage.get_node_or_null("Pickups")
+		ok(group == null or group.get_child_count() == 0, "no duplicate in A%d" % n)

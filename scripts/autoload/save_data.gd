@@ -1118,18 +1118,18 @@ func apply_player(player: Node) -> void:
 			inv.sockets.clear()
 			for i in inv.socket_count:
 				inv.sockets.append(null)
-			for id_str in p.get("pouch", []):
-				var core := AbilityCatalog.for_id(StringName(id_str))
-				if core:
-					inv.pouch.append(core)
 			var sockets: Array = p.get("sockets", [])
 			for i in mini(sockets.size(), inv.socket_count):
 				var id_str: String = sockets[i]
 				if id_str == "":
 					continue
 				var core := AbilityCatalog.for_id(StringName(id_str))
-				if core:
+				if core and not inv.owns(core.id):
 					inv.sockets[i] = core
+			for id_str in p.get("pouch", []):
+				var core := AbilityCatalog.for_id(StringName(id_str))
+				if core and not inv.owns(core.id):
+					inv.pouch.append(core)
 			inv.sockets_changed.emit()
 			inv.pouch_changed.emit()
 

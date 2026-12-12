@@ -1157,9 +1157,13 @@ func _refresh_cores() -> void:
 	if pouch > 0:
 		_cores_owned = true
 	_pouch_label.text = "袋中 %d" % pouch
+	if pouch > 0 and inv.pouch[0] is RustCore:
+		var next_core := inv.pouch[0] as RustCore
+		_pouch_label.text = "＋%s" % next_core.display_name
 	_pouch_label.visible = pouch > 0
 	_socket_strip.visible = _cores_owned
-	_socket_label.text = " · ".join(names)
+	var combo := inv.synergy()
+	_socket_label.text = combo if combo != "" else " · ".join(names)
 
 
 ## 触屏刘海 / 圆角的安全区（设计单位，已换算到 HUD 层坐标）。桌面与 headless 为零。

@@ -17,22 +17,34 @@ func _ready() -> void:
 		sockets.append(null)
 
 
+func owns(id: StringName) -> bool:
+	for slot in [sockets, pouch]:
+		for entry in slot:
+			if entry is RustCore and entry.id == id:
+				return true
+	return false
+
+
 func add_to_pouch(core: RustCore) -> void:
+	if core == null or owns(core.id):
+		return
 	pouch.append(core)
 	pouch_changed.emit()
 	GameEvents.core_acquired.emit(core)
 	GameEvents.announcement.emit("获得锈核：%s" % core.display_name)
 
 
-func insert_into_socket(index: int) -> bool:
+func insert_into_socket(index: int, pouch_index: int = 0) -> bool:
 	if index < 0 or index >= sockets.size():
 		return false
 	if pouch.is_empty():
 		GameEvents.announcement.emit("背包里没有锈核")
 		return false
+	if pouch_index < 0 or pouch_index >= pouch.size():
+		return false
 	if sockets[index] != null:
 		pouch.append(sockets[index])
-	var core: RustCore = pouch.pop_front()
+	var core: RustCore = pouch.pop_at(pouch_index)
 	sockets[index] = core
 	sockets_changed.emit()
 	pouch_changed.emit()
@@ -40,6 +52,11 @@ func insert_into_socket(index: int) -> bool:
 	GameEvents.core_inserted.emit(core, index)
 	GameEvents.ability_unlocked.emit(core.ability_id)
 	Sfx.play(&"insert")
+	if get_parent() is Player and GameContext.level_id_of(self) == "gauntlet":
+		SaveData.persist_progress(get_parent())
+		var combo := synergy()
+		GameEvents.announcement.emit(combo if combo != "" else core.description)
+		return true
 	var voice := _first_voice(core.ability_id)
 	if voice != "":
 		GameEvents.announcement.emit(voice)
@@ -48,6 +65,17 @@ func insert_into_socket(index: int) -> bool:
 			"嵌核 %d：%s（%s）" % [index + 1, core.display_name, AbilityIds.display_name(core.ability_id)]
 		)
 	return true
+
+
+func synergy() -> String:
+	var en := Settings.locale().begins_with("en")
+	if has_pair(AbilityIds.HEAT_FORGE, AbilityIds.HOOKSHOT_TETHER):
+		return "Melt gates from range with the hook" if en else "熔索 · 钩锁可远距离熔门"
+	if has_pair(AbilityIds.HOOKSHOT_TETHER, AbilityIds.EMBER_STEP):
+		return "Jump again after releasing the hook" if en else "飞跃 · 脱钩后可再跳一次"
+	if has_pair(AbilityIds.HEAT_FORGE, AbilityIds.EMBER_STEP):
+		return "Resonance · combo finisher bursts" if en else "余震 · 共鸣时第三击触发冲击波"
+	return ""
 
 
 func insert_first_available() -> bool:

@@ -220,7 +220,7 @@ func _kill_visual_tween() -> void:
 		_visual_tween.kill()
 
 
-func _on_died() -> void:
+func _drop_tether() -> void:
 	var pickup := PICKUP_SCENE.instantiate() as CorePickup
 	pickup.name = "TetherDrop_%s" % name
 	pickup.core = AbilityCatalog.tether_core()
@@ -233,6 +233,12 @@ func _on_died() -> void:
 		pickup.free()
 	else:
 		get_parent().add_child(pickup)
+
+
+func _on_died() -> void:
+	# The main route has a permanent, recoverable pickup on the A3 exit path.
+	if GameContext.level_id_of(self) != "gauntlet":
+		_drop_tether()
 	# 尸体演出：烈焰焚毁 6 帧（火柱画布 160 高，脚底对齐原地），随朝向镜像。
 	var facing_right: bool = _body != null and _body.scale.x < 0.0
 	_death_burst(CharFrames.anim(BEAST_CHAR, "death"), 12.0,
