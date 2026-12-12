@@ -29,6 +29,31 @@ const SETS := {
 	23: ["Bastion", "biome_factory_sky"],
 	24: ["CinderSpan", "vista_graveyard_storm_ridge"],
 	25: ["MotherFurnace", "vista_forge_mother_mold"],
+	26: ["Incline", "vista_factory_pressworks"],
+	27: ["Bellows", "biome_forge_sky"],
+	28: ["Sprue", "biome_factory_sky"],
+	29: ["Mess", "vault"],
+	30: ["Register", "vista_ossuary_bone_vault"],
+	31: ["Overflow", "biome_undercroft_sky"],
+	32: ["Gauge", "vista_undercroft_sluice_basin"],
+	33: ["Undertow", "vista_undercroft_drowned_belfry"],
+	34: ["Settling", "biome_undercroft_sky"],
+	35: ["Wellhead", "vista_undercroft_sluice_basin"],
+	36: ["Chandler", "vista_cathedral_wax_archive"],
+	37: ["Stair", "biome_cathedral_sky"],
+	38: ["Choir", "vista_cathedral_ruined_nave"],
+	39: ["Archive", "vista_cathedral_wax_archive"],
+	40: ["Chapel", "vista_ossuary_bone_vault"],
+	41: ["Billets", "vista_factory_pressworks"],
+	42: ["Pendulums", "vista_belltower_casting_shaft"],
+	43: ["Tuning", "biome_belltower_sky"],
+	44: ["HoistShaft", "vista_ramparts_cliff_stables"],
+	45: ["Carillon", "vault"],
+	46: ["Relay", "vista_graveyard_storm_ridge"],
+	47: ["Valves", "vista_forge_mother_mold"],
+	48: ["Quench", "biome_forge_sky"],
+	49: ["Afterburn", "vista_factory_pressworks"],
+	50: ["Coal", "biome_forge_sky"],
 }
 const UNIT := 0.02
 
@@ -44,7 +69,8 @@ var _room := 0
 
 func install(room: int, cfg: Dictionary, economy: bool) -> void:
 	_room = room
-	var asset := load("res://assets/models/halls/a%02d.glb" % room) as PackedScene
+	var key := "a%02d" % room if room <= 25 else "b%02d" % (room - 25)
+	var asset := load("res://assets/models/halls/%s.glb" % key) as PackedScene
 	var model := asset.instantiate() as Node3D
 	add_child(model)
 	model.name = SETS[room][0]

@@ -212,6 +212,9 @@ if __name__ == "__main__":
         scene = Scene()
         if room == "a01":
             a01(scene)
+        elif room.startswith("b"):
+            from passages import Passage
+            Passage(scene, room).build(int(room[1:]))
         else:
             from districts import Hall
             Hall(scene, room).build(int(room[1:]))

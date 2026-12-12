@@ -7,7 +7,9 @@ func test_scenery_loads_with_bound_materials_and_independent_machinery() -> void
 	var seen := {}
 	for n in Hall.SETS:
 		var hall := Hall.new()
-		var theme := "industrial" if n <= 6 else ("undercroft" if n <= 11 else ("cathedral" if n <= 16 else ("belltower" if n <= 21 else "forge")))
+		var route := preload("res://scripts/data/campaign_route.gd")
+		var zone := route.section_index(n) if n <= 25 else route.Side.district(n - 25)
+		var theme: String = ["industrial", "undercroft", "cathedral", "belltower", "forge"][zone]
 		hall.install(n, Stage3DBackdrop.BIOME_CONFIG[theme], false)
 		var root := hall.get_child(0)
 		ok(not seen.has(root.name))
@@ -32,4 +34,4 @@ func test_scenery_loads_with_bound_materials_and_independent_machinery() -> void
 			hall.power(0)
 			eq(slider.position.y, home)
 		hall.free()
-	eq(seen.size(), 25)
+	eq(seen.size(), 50)
