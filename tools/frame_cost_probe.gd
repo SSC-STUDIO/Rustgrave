@@ -19,7 +19,7 @@ func _ready() -> void:
 		return
 	var options := _parse_options(OS.get_cmdline_user_args())
 	if options.is_empty():
-		_fail("invalid arguments; use --level, --room, --x, --win, --sample, --out, --variant, --active or --keyart")
+		_fail("invalid arguments; use --level, --room, --x, --win, --sample, --out, --variant, --active, --performance or --keyart")
 		return
 	var level: String = options["level"]
 	var variant: String = options["variant"]
@@ -42,6 +42,8 @@ func _ready() -> void:
 	SaveData.save_path = fixture + ".cfg"
 	Settings.save_path = fixture + "-settings.cfg"
 	Settings.load_settings()
+	if options["performance"]:
+		Settings.set_value(&"stage_quality", Stage3DBackdrop.Quality.PERFORMANCE, false)
 	SaveData.delete_save()
 	SaveData.flags = PackedStringArray(["opening_seen", "wake", "boss_intro"])
 	var window := get_tree().root
@@ -69,6 +71,8 @@ func _ready() -> void:
 	var label := level + ("_" + variant if title_mode else "")
 	if options["room"] != "":
 		label += "_" + options["room"]
+	if options["performance"]:
+		label += "_performance"
 	var stem := _output.path_join("frame_cost_%s_%s_%dx%d" % [label, mode, wanted.x, wanted.y])
 	var positions: Array = options["positions"]
 	if positions.is_empty():
@@ -99,6 +103,7 @@ func _ready() -> void:
 		"level": level, "room": options["room"], "variant": variant if title_mode else "gameplay",
 		"mode": mode, "window": [window.size.x, window.size.y],
 		"raster": [_raster.size.x, _raster.size.y] if is_instance_valid(_raster) else [],
+		"stage_quality": Stage3DBackdrop.Quality.keys()[Stage3DBackdrop.quality()] if not title_mode else "",
 		"renderer": RenderingServer.get_current_rendering_method(),
 		"adapter": RenderingServer.get_video_adapter_name(),
 		"display_server": DisplayServer.get_name(), "vsync_mode": DisplayServer.window_get_vsync_mode(),
@@ -128,7 +133,7 @@ func _ready() -> void:
 func _parse_options(arguments: PackedStringArray) -> Dictionary:
 	var options := {
 		"level": GameContext.LEVEL_ORDER[0], "room": "", "variant": "cold", "out": OUT,
-		"window": Vector2i(1920, 1080), "active": false, "keyart": false, "seconds": 4.0,
+		"window": Vector2i(1920, 1080), "active": false, "keyart": false, "performance": false, "seconds": 4.0,
 		"positions": [],
 	}
 	for argument in arguments:
@@ -136,7 +141,7 @@ func _parse_options(arguments: PackedStringArray) -> Dictionary:
 		var key := parts[0]
 		var value := parts[1] if parts.size() == 2 else ""
 		match key:
-			"--active", "--keyart":
+			"--active", "--keyart", "--performance":
 				if parts.size() != 1:
 					return {}
 				options[key.trim_prefix("--")] = true
@@ -162,6 +167,8 @@ func _parse_options(arguments: PackedStringArray) -> Dictionary:
 					options["positions"].append(float(value))
 			_:
 				return {}
+	if options["performance"] and options["level"] == "title":
+		return {}
 	if options["variant"] not in TITLE_VARIANTS:
 		return {}
 	if options["level"] == "title" and (options["room"] != "" or not options["positions"].is_empty()):
