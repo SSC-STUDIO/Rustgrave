@@ -97,6 +97,15 @@ func test_power_is_local_to_the_section_and_survives_backtracking() -> void:
 			eq(room._votive != null, n == 16, "only the nave has leaded glass")
 			if n == 16:
 				eq(room._votive.texture, Stage3DBackdrop.CAMPAIGN_GLASS)
+				var glass := room._votive as Polygon2D
+				ok(glass.get_parent() is Sprite2D, "glass has its own stone surround")
+				eq(glass.uv.size(), glass.polygon.size())
+				var crown := 0
+				for coord in glass.uv:
+					if is_zero_approx(coord.y):
+						crown += 1
+						eq(coord.x, glass.texture.get_width() * 0.5)
+				eq(crown, 1, "pointed arch hides the top corners")
 				var dim: Color = room._votive.modulate
 				room._power = 1.0
 				room._apply_power()
