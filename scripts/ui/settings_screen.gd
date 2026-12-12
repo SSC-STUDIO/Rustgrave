@@ -1522,6 +1522,8 @@ func _build_display_page(host: Control) -> Control:
 	var page := _page(host, "DisplayPage")
 	page.add_child(_display_choice(&"resolution", "窗 口 分 辨 率"))
 	page.add_child(_display_choice(&"display_fit", "缩 放 策 略"))
+	var quality_title := "场景画质 · 换房生效" if Settings.locale().begins_with("zh") else "Scene · next room"
+	page.add_child(_display_choice(&"stage_quality", quality_title))
 	page.add_child(_display_choice(&"vsync", "垂 直 同 步"))
 	page.add_child(_display_choice(&"locale", "语 言"))
 	page.add_child(_toggle_row(OPT_FULLSCREEN, "全 屏"))
@@ -1576,6 +1578,11 @@ func _display_choice(id: StringName, title: String) -> Control:
 		for text in ["等比自适应", "扩展视野", "整数像素"]:
 			choice.add_item(text)
 		choice.select(int(Settings.value(id, DisplayFit.FitMode.ADAPTIVE)))
+	elif id == &"stage_quality":
+		var labels := ["精细 · 1440p", "流畅 · 720p", "兼容 · 2D"] if Settings.locale().begins_with("zh") else ["Detail · 1440p", "Fast · 720p", "Legacy · 2D"]
+		for text in labels:
+			choice.add_item(text)
+		choice.select(Stage3DBackdrop.quality())
 	elif id == &"locale":
 		for text in LOCALE_LABELS:
 			choice.add_item(text)
@@ -1600,6 +1607,8 @@ func _on_display_selected(index: int, id: StringName) -> void:
 			_sync_toggle(OPT_FULLSCREEN)
 		&"display_fit":
 			DisplayFit.apply_fit_mode(index as DisplayFit.FitMode, null, true)
+		&"stage_quality":
+			Settings.set_value(id, index)
 		&"vsync":
 			DisplayFit.apply_vsync(index == 1)
 		&"locale":

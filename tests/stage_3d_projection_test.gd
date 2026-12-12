@@ -72,3 +72,11 @@ func test_arch_faces_wind_toward_their_normal() -> void:
 	for i in range(0, vertices.size(), 3):
 		var outward := (vertices[i + 2] - vertices[i]).cross(vertices[i + 1] - vertices[i])
 		ok(outward.dot(normals[i]) > 0.0, "triangle %d faces its normal" % (i / 3))
+
+
+func test_raster_caps_preserve_aspect_and_never_supersample() -> void:
+	var qhd := Vector2(2560, 1440)
+	eq(Stage3DBackdrop.raster_size(qhd, 16.0 / 9, false), Vector2i(2560, 1440))
+	eq(Stage3DBackdrop.raster_size(qhd, 16.0 / 9, true), Vector2i(1280, 720))
+	eq(Stage3DBackdrop.raster_size(Vector2(960, 600), 1.6, false), Vector2i(960, 600))
+	eq(Stage3DBackdrop.raster_size(Vector2(3440, 1440), 2.5, false), Vector2i(2560, 1024))

@@ -324,10 +324,28 @@ var _player_light: OmniLight3D
 var _furnace_lights: Array[Dictionary] = [] # {light: OmniLight3D, base: float, phase: float}
 
 
+enum Quality { DETAIL, PERFORMANCE, FLAT }
+var _performance := false
+
+
+static func quality() -> int:
+	var default_mode := Quality.PERFORMANCE if OS.has_feature("mobile") else Quality.DETAIL
+	var selected: Variant = Settings.value(&"stage_quality", default_mode)
+	return int(selected) if selected is int and selected in Quality.values() else default_mode
+
+
+static func raster_size(physical: Vector2, aspect: float, performance: bool) -> Vector2i:
+	var limit := Vector2(1280, 720) if performance else Vector2(2560, 1440)
+	var bounds := physical.min(limit)
+	var height := minf(bounds.y, bounds.x / aspect)
+	return Vector2i(maxi(2, roundi(height * aspect)), maxi(2, roundi(height)))
+
+
 static func supported() -> bool:
 	return (DisplayServer.get_name() != "headless"
 			and RenderingServer.get_current_rendering_method() in ["forward_plus", "mobile"]
-			and OS.get_environment("RUSTGRAVE_STAGE_3D") != "0")
+			and OS.get_environment("RUSTGRAVE_STAGE_3D") != "0"
+			and quality() != Quality.FLAT)
 
 
 func setup(
@@ -342,6 +360,7 @@ func setup(
 	pal: Dictionary
 ) -> void:
 	_host = host
+	_performance = quality() == Quality.PERFORMANCE
 	_theme_id = theme_id
 	_ground_mode = ground_mode
 	_outdoors = outdoors
@@ -446,7 +465,7 @@ func _mat_paths(key: String) -> Array[String]:
 			return [AUTH_DIR + "mat_stone_weathered.png", PBR_DIR + "mat_stone_weathered_nrm.png", PBR_DIR + "mat_stone_weathered_rgh.png"]
 
 
-func _build_materials(cfg: Dictionary) -> Dictionary:
+func _static_materials(cfg: Dictionary) -> Dictionary:
 	var wp := _mat_paths(String(cfg["wall_mat"]))
 	var ap := _mat_paths(String(cfg["accent_mat"]))
 	var dp := _mat_paths(String(cfg["deck_mat"]))
@@ -492,6 +511,29 @@ func _build_materials(cfg: Dictionary) -> Dictionary:
 	glass_mat.roughness = 0.45
 	glass_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 
+	return {
+		"wall": wall,
+		"wall_dark": wall_dark,
+		"far_wall": far_wall,
+		"accent": accent,
+		"deck": deck,
+		"curb": curb,
+		"iron": iron_steel,
+		"gear": gear_mat,
+		"bronze": bronze_mat,
+		"rail": rail_bright,
+		"fg": fg_sil,
+		"lantern": lantern_bulb,
+		"glass": glass_mat,
+	}
+
+
+func _build_materials(cfg: Dictionary) -> Dictionary:
+	# The level outlives each room. Keep only its most recent set of static materials.
+	if _host.get_meta(&"stage_material_theme", "") != _theme_id:
+		_host.set_meta(&"stage_material_theme", _theme_id)
+		_host.set_meta(&"stage_materials", _static_materials(cfg))
+	var mats: Dictionary = _host.get_meta(&"stage_materials").duplicate()
 	var furnace_mat := ShaderMaterial.new()
 	furnace_mat.shader = FURNACE_GLOW_SHADER
 	furnace_mat.set_shader_parameter("core_col", cfg["warm_col"])
@@ -510,23 +552,9 @@ func _build_materials(cfg: Dictionary) -> Dictionary:
 	sub_glow_mat.set_shader_parameter("glow_energy", 0.95 if _theme_id == "industrial" else 1.45)
 	_shader_mats.append(sub_glow_mat)
 
-	return {
-		"wall": wall,
-		"wall_dark": wall_dark,
-		"far_wall": far_wall,
-		"accent": accent,
-		"deck": deck,
-		"curb": curb,
-		"iron": iron_steel,
-		"gear": gear_mat,
-		"bronze": bronze_mat,
-		"rail": rail_bright,
-		"fg": fg_sil,
-		"lantern": lantern_bulb,
-		"glass": glass_mat,
-		"furnace": furnace_mat,
-		"sub_glow": sub_glow_mat,
-	}
+	mats["furnace"] = furnace_mat
+	mats["sub_glow"] = sub_glow_mat
+	return mats
 
 
 func _build_environment_and_lights(cfg: Dictionary, pal: Dictionary) -> void:
@@ -558,7 +586,7 @@ func _build_environment_and_lights(cfg: Dictionary, pal: Dictionary) -> void:
 	env.fog_aerial_perspective = 0.30
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	env.tonemap_exposure = 1.15
-	env.glow_enabled = RenderingServer.get_current_rendering_method() == "forward_plus"
+	env.glow_enabled = not _performance and RenderingServer.get_current_rendering_method() == "forward_plus"
 	env.glow_intensity = 0.32
 	env.glow_strength = 0.68
 	env.glow_bloom = 0.06
@@ -576,7 +604,7 @@ func _build_environment_and_lights(cfg: Dictionary, pal: Dictionary) -> void:
 	key.light_color = cfg["key_col"]
 	key.light_energy = float(cfg["key_energy"]) * 0.85
 	key.rotation_degrees = Vector3(-26.0, -24.0, 0.0)
-	key.shadow_enabled = true
+	key.shadow_enabled = not _performance
 	key.shadow_bias = 0.08
 	key.shadow_blur = 2.0
 	key.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
@@ -655,6 +683,17 @@ func _build_walkable_deck_and_foundation(
 		var front := _host.to_local(Vector2(rect.get_center().x, rect.position.y))
 		_add_water(deck_root, toxin_water, front, z_back * 0.5,
 				Vector2(rect.size.x * UNIT, -z_back))
+
+		# The 2D sludge face covers the collision bed. Tie its bottom edge into
+		# the abutments with a recessed basin and a continuous stone footing.
+		var left := front.x - rect.size.x * 0.5
+		var right := front.x + rect.size.x * 0.5
+		var base := front.y + rect.size.y
+		if base < BOTTOM_Y - 10.0:
+			_add_box(deck_root, left, right, base - 2.0, BOTTOM_Y, -0.09, z_back, mats["wall_dark"])
+			_add_box(deck_root, left - 3, right + 3, base - 1, base + 6, 0.02, -0.55, mats["curb"])
+			for edge in [left, right]:
+				_add_box(deck_root, edge - 4, edge + 4, base + 6, BOTTOM_Y, 0.0, -0.54, mats["accent"])
 
 	# Build each solid floor span with real 3D walkway depth + biome foundation
 	for seg in spans:
@@ -949,6 +988,8 @@ func _build_elevated_platforms(cfg: Dictionary, mats: Dictionary, elevated: Arra
 		var lip := minf(r.size.y, 4.0)
 		_add_box(root, x0, x1, y0, y0 + lip, 0.0, -1.55, mat_top)
 		_add_box(root, x0, x1, y0 + lip, y1, 0.0, -1.45, mat_body)
+		# Recess the spine so the platform remains legible above the walkable lane.
+		_add_box(root, x0 + 5, x1 - 5, y0 + lip, y1, -1.44, -4.35, mats["wall_dark"])
 		# Underside structural corbels / steel knee brackets every ~80px
 		var bx := x0 + 18.0
 		while bx < x1 - 14.0:
@@ -1492,14 +1533,16 @@ func _bind_gameplay_lights() -> void:
 
 
 func _process(delta: float) -> void:
-	if not WorldClock.is_frozen():
-		_time += delta
+	if WorldClock.is_frozen():
+		sync_camera_now()
+		return
+	_time += delta
 
 	# Animate 3D rotating gears
 	for g in _gears:
 		var n := g["node"] as Node3D
 		if n != null:
-			n.rotation.z += float(g["speed"]) * delta if not WorldClock.is_frozen() else 0.0
+			n.rotation.z += float(g["speed"]) * delta
 
 	# Animate hanging chains & tolling bells
 	for s in _swayers:
@@ -1513,6 +1556,8 @@ func _process(delta: float) -> void:
 
 	# Flicker ambient furnace lights
 	for fl in _furnace_lights:
+		if _performance:
+			break
 		var l := fl["light"] as OmniLight3D
 		if l != null:
 			var ph := float(fl["phase"])
@@ -1549,13 +1594,7 @@ func sync_camera_now() -> void:
 	var width := view.size.x * to_world.x.length()
 	# Use the visible 2D rectangle, including expanded aspect ratios. The color
 	# buffer only controls sampling density and can be smaller than that viewport.
-	var physical := Vector2(viewport.size)
-	var target_height := minf(720.0, physical.y)
-	var target_width := target_height * width / height
-	if target_width > 1280.0:
-		target_height *= 1280.0 / target_width
-		target_width = 1280.0
-	var target := Vector2i(maxi(2, roundi(target_width)), maxi(2, roundi(target_height)))
+	var target := raster_size(Vector2(viewport.size), width / height, _performance)
 	if _viewport_3d.size != target:
 		_viewport_3d.size = target
 	if _image.size != view.size:
