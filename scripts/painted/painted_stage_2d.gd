@@ -4,7 +4,8 @@ extends Node2D
 const Definition := preload("room_definition.gd")
 const ROOT := "res://assets/painted/rooms/"
 const GLOW := preload("mechanism_art/glow.png")
-const RUNOFF := preload("res://assets/shaders/painted/runoff.gdshader")
+const DISTANT := preload("res://assets/shaders/painted/distant.gdshader")
+const DRAFT := preload("res://assets/painted/rooms/draft.png")
 const WATER := preload("res://assets/shaders/painted/basin.gdshader")
 const BREEZE := preload("res://assets/shaders/painted/breath.gdshader")
 const TONES := {"A1":Color("f48b44"),"A9":Color("54bbbe"),"A14":Color("e8b971")}
@@ -24,6 +25,7 @@ var cast := preload("mechanism_art/flywheel.png")
 class Bearing extends StaticBody2D:
 	var skin := "stone"
 
+var horizon := preload("depth_motion.gd").new()
 var plate: Sprite2D
 var phase := 0.0
 var glow_items: Array[Sprite2D] = []
@@ -109,10 +111,14 @@ func build(id: String) -> void:
 	plate = place(deep,room.to_lower()+"_depth",381,0,768)
 	var crop := float({"A1":3,"A9":110,"A14":5}.get(room,0))
 	plate.position.y = plate.texture.get_height()*plate.scale.y*.5-crop
-	if room=="A9":
-		var fall := ShaderMaterial.new()
-		fall.shader = RUNOFF
-		plate.material = fall
+	var sky := ShaderMaterial.new()
+	sky.shader = DISTANT
+	sky.set_shader_parameter("scene",int(id.substr(1)) if id.begins_with("A") else -int(id.substr(1)))
+	sky.set_shader_parameter("draft",DRAFT)
+	plate.material = sky
+	deep.add_child(horizon)
+	horizon.position = Vector2(-3.,-crop)
+	horizon.setup(id)
 	var rear := layer("远层支廊",-33,.56)
 	var kit := str(spec.kit)
 	var pitch := [0,287,735,898] if room=="A1" else ([28,237,732,896] if room=="A9" else [35,244,781,870])
@@ -284,7 +290,11 @@ func follow(left: float, hero: Player, delta:float, active: bool) -> void:
 	for i in layers.size():
 		layers[i].position.x = left*(1.0-rates[i])
 	# Keep painted filigree on physical texels at native density even while panning.
-	var density := get_viewport_rect().size.x/640.
+	horizon.advance(phase,drained or active,delta)
+	var density := (get_viewport() as SubViewport).size.x/640. if get_viewport() is SubViewport else 1.
+	if plate.material:
+		plate.material.set_shader_parameter("age",phase)
+		plate.material.set_shader_parameter("activity",emphasis)
 	if is_equal_approx(density*plate.scale.x,1.):
 		layers[0].position.x = left-roundf(left*rates[0]*density)/density
 	for item in layers[9].get_children():
