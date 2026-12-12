@@ -16,6 +16,14 @@ var base: String
 var floor_y: float
 var water: Sprite2D
 var wet := 0.0
+var splash_at := -1.0
+var drained := false
+var valve: Sprite2D
+var tags: Array[Sprite2D] = []
+var cast := preload("mechanism_art/flywheel.png")
+class Bearing extends StaticBody2D:
+	var skin := "stone"
+
 var phase := 0.0
 var glow_items: Array[Sprite2D] = []
 var lights: Array[PointLight2D] = []
@@ -149,7 +157,7 @@ func build(id: String) -> void:
 	var hard := layer("照明器具",-6)
 	for x in ([132,822] if room=="A1" else ([102,628,934] if room=="A9" else [165,611,904])):
 		var h := 104 if room=="A1" else (114 if room=="A9" else 72)
-		var foot := floor_y - 63 if room=="A14" and x>831 else floor_y
+		var foot := Definition.level(room,x)
 		place(hard,kit+"_lamp",x,foot,h*(.182 if room=="A1" else (.121 if room=="A9" else .23)),h)
 		var source := Vector2(x,foot-h*.84)
 		glow(hard,source,Vector2(105,115),Color("ff9a46"),.48)
@@ -164,14 +172,28 @@ func build(id: String) -> void:
 		"A9":
 			place(story,"water_gauge",403,floor_y+6,14,98)
 			place(story,"rubble",186,floor_y,83)
-			place(story,"hatch",858,floor_y,89,83)
-			place(story,"rubble",776,floor_y,49)
+			place(story,"hatch",863,315,93,87)
+			place(story,"rubble",771,315,43)
+			place(story,"water_pipe",688,floor_y,36,294)
+			valve = Sprite2D.new()
+			valve.texture = cast
+			valve.position = Vector2(688,224)
+			valve.scale = Vector2(.34,.34)
+			story.add_child(valve)
+			for j in 7:
+				# Corroded registration medallions caught on floating timber.
+				var tag := Sprite2D.new()
+				tag.texture = cast
+				tag.scale = Vector2(.103,.054)
+				tag.modulate = Color("c87b46")
+				story.add_child(tag)
+				tags.append(tag)
 		"A14":
 			place(story,"altar",48,floor_y,64)
 			place(story,"altar",682,floor_y,58)
 			place(story,"glass_saint",953,floor_y-63,45)
 			place(story,"book",854,floor_y-63,48)
-	beam_glow = glow(story,Vector2(199 if room=="A1" else 858,floor_y-28-(63 if room=="A14" else 0)),Vector2(95,90),Color("ffb649"),.38)
+	beam_glow = glow(story,Vector2(199 if room=="A1" else 858,Definition.level(room,858)-28),Vector2(95,90),Color("ffb649"),.38)
 	var near := layer("前景构架",10,1.22)
 	for x in [0,1120]:
 		place(near,kit+"_pier",x,395,102,432,Color(.34,.36,.47))
@@ -220,32 +242,34 @@ func _bank(bank:Vector2,footing:Node2D,deck:Node2D,rail:Node2D) -> void:
 	var start := bank.x
 	var segments := ceili((end-start)/405.0)
 	var w := (end-start)/segments
+	var top := float(spec.y) + (51 if room=="A9" and start>=740 else 0)
 	for i in segments:
 		var x := start + w*(i+.5)
 		var h := 24.0 if room=="A1" else 25.0
-		var panel := place(deck,base+"_deck",x,floor_y+h-4,w+.3,h)
+		var panel := place(deck,base+"_deck",x,top+h-4,w+.3,h)
 		var tex := CanvasTexture.new()
 		tex.diffuse_texture = panel.texture
 		tex.normal_texture = deck_normal
 		panel.texture = tex
 		var depth := 92. if room=="A1" else 63.
-		place(footing,base+"_footing",x,floor_y+14+depth,w+.2,depth,Color(.69,.75,.87))
+		place(footing,base+"_footing",x,top+14+depth,w+.2,depth,Color(.69,.75,.87))
 		if room=="A1":
 			place(footing,"iron_pier",start+w*i,467,48,159,Color(.51,.57,.7))
 		var rail_width := w - 8
-		place(rail,base+"_rail",x,floor_y+2,rail_width,31,Color(.68,.72,.84))
-	var body := StaticBody2D.new()
+		place(rail,base+"_rail",x,top+2,rail_width,31,Color(.68,.72,.84))
+	var body := Bearing.new()
+	body.skin = {"A1":"iron","A9":"moss","A14":"stone"}[room]
 	body.name = "Abutment"
 	var hit := CollisionShape2D.new()
 	var box := RectangleShape2D.new()
 	box.size = Vector2(end-start,154)
 	hit.shape = box
-	hit.position = Vector2((end+start)*.5,floor_y+77)
+	hit.position = Vector2((end+start)*.5,top+77)
 	body.add_child(hit)
 	var block := LightOccluder2D.new()
 	block.occluder = OccluderPolygon2D.new()
-	block.occluder.polygon = PackedVector2Array([Vector2(start,floor_y+9),Vector2(end,floor_y+9),
-		Vector2(end,floor_y+18),Vector2(start,floor_y+18)])
+	block.occluder.polygon = PackedVector2Array([Vector2(start,top+9),Vector2(end,top+9),
+		Vector2(end,top+18),Vector2(start,top+18)])
 	body.add_child(block)
 	add_child(body)
 
@@ -265,16 +289,25 @@ func follow(left: float, hero: Player, delta:float, active: bool) -> void:
 	for i in glow_items.size():
 		glow_items[i].modulate.a = float(glow_items[i].get_meta("base_alpha"))*(.94+.06*cos(phase*7+i)) if dynamic_light else 0.0
 	beam_glow.modulate.a *= (1.6 if active else .62)
-	emphasis = move_toward(emphasis,1.0 if active else 0.0,delta*.32)
+	emphasis = move_toward(emphasis,1.0 if drained else 0.0,delta*.32)
+	if valve:
+		valve.rotation = TAU*smoothstep(0.,.5,emphasis)
 	if water:
-		var surface := (306.0+emphasis*31 if room=="A9" else 335.0)+1.5*sin(phase*1.6)
+		var surface := (298.0+emphasis*41 if room=="A9" else 335.0)+1.5*sin(phase*1.6)
 		water.position.y = surface
+		for i in tags.size():
+			var x := fposmod(i*23.+phase*8.,151.)
+			tags[i].position = Vector2(424+x,surface-1.3+1.4*sin(phase*2.7+i))
+			tags[i].rotation = .17*sin(phase*2.4+i)
 		var mat := water.material as ShaderMaterial
 		mat.set_shader_parameter("line",surface/360.)
 		mat.set_shader_parameter("drift",left/640.)
 		mat.set_shader_parameter("time",phase)
-		wet = move_toward(wet,1.0 if hero.position.y >= surface-4 else 0.,delta*1.8)
-		mat.set_shader_parameter("impact",Vector2((hero.position.x-left)/640.,surface/360.) if wet>0 else Vector2(-5,-5))
+		if hero.position.y >= surface-4:
+			wet = .75
+			splash_at = hero.position.x
+		wet = maxf(0.,wet-delta)
+		mat.set_shader_parameter("impact",Vector2((splash_at-left)/640.,surface/360.) if wet>0 else Vector2(-5,-5))
 
 class Motes extends Node2D:
 	var points := PackedVector2Array()

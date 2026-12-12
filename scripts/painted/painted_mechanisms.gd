@@ -38,6 +38,7 @@ var _weight: Sprite2D
 var _sprocket: Sprite2D
 var _guide: Sprite2D
 var _chandelier: Sprite2D
+var _rim: AnimatableBody2D
 var _flames: Array[Sprite2D] = []
 var _stones: Array[AnimatableBody2D] = []
 var _cracks: Array[Line2D] = []
@@ -63,6 +64,9 @@ func setup(room_id: String, actor: CharacterBody2D) -> void:
 	_halo = _glow(self, _wheel.position, 50)
 	reset_devices()
 
+
+func load_delivered() -> bool:
+	return _room == "A1" and _timer >= 9.
 
 func _close_enough() -> bool:
 	if not is_instance_valid(_player):
@@ -242,6 +246,7 @@ func _setup_chapel() -> void:
 	_chain(Vector2(341,259), Vector2(340,35),3.45)
 	_chain(Vector2(352,23), Vector2(523,23),3.45)
 	_chain(CHANDELIER_PIN, CHANDELIER_PIN + Vector2.DOWN)
+	_rim = _platform("CandleRing",Vector2(499,250),72,17)
 	_chandelier = _paint(self, preload("mechanism_art/chandelier.png"), Vector2.ZERO, Vector2(48,5))
 	for side in [-1,1]:
 		for i in 3:
@@ -269,8 +274,8 @@ func chandelier_center() -> Vector2:
 
 func _update_lights(delta: float) -> void:
 	var travel := smoothstep(0.0, 2.8, _timer)
-	var length := 134 - travel * 80
-	_guide.rotation = -travel * 80 / 12
+	var length := 192 - travel * 138
+	_guide.rotation = -travel * 138 / 12
 	_sprocket.rotation = _guide.rotation
 	# Angular acceleration scales with rope length. A light cross-draft
 	# keeps the fixture in motion even before the winch is engaged.
@@ -278,6 +283,7 @@ func _update_lights(delta: float) -> void:
 	_swing = clampf(_swing + _omega * delta, -0.15, 0.15)
 	_chandelier.position = CHANDELIER_PIN + Vector2.DOWN.rotated(_swing) * length
 	_chandelier.rotation = _swing * 0.52
+	_rim.transform = Transform2D(_chandelier.rotation, _chandelier.position + Vector2(-36,22).rotated(_chandelier.rotation))
 	_cables[2].set_point_position(1, _chandelier.position)
 	for i in _flames.size():
 		var flicker := sin(_clock * 7.8 + i) * 0.07 + sin(_clock * 15 + i*3) * 0.05
@@ -309,8 +315,7 @@ func _update_arch(delta: float) -> void:
 			changed.emit("石拱开裂，快离开！")
 		return
 	_failure += delta
-	if _failure > 4.5 and (foot.x < 414 or foot.x > 576):
-		repair_arch()
+	if _failure > 2.5:
 		return
 	for i in 3:
 		var t := _failure - absf(i - _first_stone)*0.30

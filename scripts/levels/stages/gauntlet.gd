@@ -18,4 +18,5 @@ func room_info(id: String) -> Dictionary:
 func spawn_for_room(id:String, tag:String) -> Vector2:
 	if not Rooms.DATA.has(id):
 		return Vector2.INF
-	return Vector2(952 if tag=="east" else 92,Rooms.DATA[id].y)
+	var x := 952 if tag=="east" else 92
+	return Vector2(x,Rooms.level(id,x))
