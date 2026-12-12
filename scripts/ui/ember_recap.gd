@@ -23,6 +23,7 @@ signal dismissed
 signal continue_requested
 signal arena_requested
 signal trial_requested
+signal title_requested
 signal chapter_requested(chapter_id: String)
 signal replay_started(board_id: String)
 signal replay_finished(board_id: String)
@@ -97,6 +98,8 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	if _owns_pause:
+		get_tree().paused = false
 	# 页面被连根拔起（换场 / 退出）时别把分镜播放器留在半空。
 	if _replayer != null and _replayer.playing:
 		_replayer.abort()
@@ -165,6 +168,68 @@ func _build() -> void:
 ##   flags      Variant  存档旗标（Array / PackedStringArray，要有 has()）
 ##   has_save   bool     有存档才给「继续旅程」
 ##   trial_ready bool    回火试炼是否已解锁（没解锁就置灰）
+var _owns_pause := false
+var _overture: Tween
+
+
+func finish_campaign(first: bool) -> void:
+	_owns_pause = true
+	get_tree().paused = true
+	layer = 48
+	add_to_group("campaign_finish")
+	var recap := {"route": SaveData.campaign_snapshot(), "flags": SaveData.flags,
+			"has_save": true, "trial_ready": true, "field": true}
+	continue_requested.connect(_leave_field.bind(""))
+	trial_requested.connect(_leave_field.bind("res://scenes/ui/TrialMenu.tscn"))
+	title_requested.connect(_leave_field.bind("res://scenes/ui/TitleScreen.tscn"))
+	closed.connect(_leave_field.bind(""))
+	if not first:
+		open(recap)
+		return
+	# Brief copper afterglow, then leave the restored forge visible behind the report.
+	_info = recap
+	visible = true
+	_root.hide()
+	var wash := ColorRect.new()
+	wash.name = "Afterglow"
+	wash.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	wash.color = Color(1.0, 0.59, 0.19, 0.0)
+	wash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(wash)
+	Music.duck(-10.0, 1.5)
+	Sfx.play(&"insert")
+	_overture = create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	_overture.tween_property(wash, "color:a", 0.15, 0.32)
+	_overture.tween_property(wash, "color:a", 0.0, 1.08)
+	_overture.tween_callback(_show_report)
+
+
+func _show_report() -> void:
+	_overture = null
+	get_node("Afterglow").queue_free()
+	open(_info)
+
+
+func _input(event: InputEvent) -> void:
+	if _overture != null and (event.is_action_pressed("ui_accept") or event.is_action_pressed("ui_cancel")
+			or (event is InputEventScreenTouch or event is InputEventMouseButton) and event.pressed):
+		get_viewport().set_input_as_handled()
+		_overture.kill()
+		_show_report()
+
+
+func _leave_field(path: String) -> void:
+	if not _owns_pause:
+		return
+	_owns_pause = false
+	get_tree().paused = false
+	GameContext.suppress_gameplay_input()
+	queue_free()
+	if path != "":
+		StageRoomMemory.clear_all()
+		Director.fade_to(path)
+
+
 func open(info: Dictionary) -> void:
 	_info = info.duplicate()
 	_closing = false
@@ -208,6 +273,8 @@ func _rebuild() -> void:
 		item.dark_plate = true
 	# 「再入某章」分组标题：插在菜单项之间的普通子节点，不参与上下键顺序。
 	var chapter_rows := chapter_ids_for(flags)
+	if _info.has("route"):
+		chapter_rows.clear()
 	if not chapter_rows.is_empty():
 		var section := UiKit.label(LocaleCatalog.translate("再 入 某 章 · 从 该 章 入 口 出 发"), &"TinyStrongLabel")
 		section.name = "ChapterSection"
@@ -320,7 +387,19 @@ func _fill_dossier(ending: String, flags: Variant) -> void:
 	_count.add_theme_constant_override("outline_size", 0)
 	_dossier_box.add_child(_count)
 	_dossier_box.add_child(GlassKit.spacer())
-	_dossier_box.add_child(_endings_row(seen_endings_for(_info)))
+	if _info.has("route"):
+		var progress: Dictionary = _info.route
+		var en := LocaleCatalog.is_english()
+		_heading.text = ("Furnace rekindled" if en else "炉心重燃") if progress.complete else ("Journey" if en else "行程")
+		_heading.add_theme_font_size_override("font_size", 22)
+		var line := "Rooms   %d / 25\nBosses   %d / 6\nRoutes   %d / 5\nRank   %d" if en else "探索房间   %d / 25\n战胜首领   %d / 6\n支路余烬   %d / 5\n余烬等级   %d"
+		_summary.text = line % [progress.visited.size(), progress.bosses, progress.rewards.size(), progress.rank]
+		_summary.add_theme_color_override("font_color", Color("#55361D"))
+		_summary.add_theme_font_size_override("font_size", 19)
+		rail.set_journey(progress.lamps)
+		_count.text = ("Nests   %d / 14" if en else "余烬巢   %d / 14") % progress.lit
+	else:
+		_dossier_box.add_child(_endings_row(seen_endings_for(_info)))
 
 
 func _endings_row(seen: Array[String]) -> HBoxContainer:
@@ -415,6 +494,12 @@ static func rows_for(info: Dictionary) -> Array[Dictionary]:
 	var rows: Array[Dictionary] = []
 	if bool(info.get("has_save", false)):
 		rows.append({"id": ID_CONTINUE, "text": LocaleCatalog.translate("继 续 旅 程")})
+	if info.get("field", false):
+		var en := LocaleCatalog.is_english()
+		rows[0].text = "Keep exploring" if en else "继续探索"
+		rows.append({"id": ID_TRIAL, "text": "Tempering Trials" if en else "回火试炼"})
+		rows.append({"id": &"return_title", "text": "Return to title" if en else "返回标题"})
+		return rows
 	var replays := replay_ids_for(info)
 	for board_id in replays:
 		if board_id == Boards.PROLOGUE:
@@ -469,7 +554,9 @@ func choose(id: StringName) -> void:
 	if _replayer.playing or _closing:
 		return
 	var text := String(id)
-	if id == ID_BACK:
+	if id == &"return_title":
+		title_requested.emit()
+	elif id == ID_BACK:
 		close()
 	elif id == ID_CONTINUE:
 		continue_requested.emit()

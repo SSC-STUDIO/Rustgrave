@@ -776,7 +776,7 @@ func _build_rail() -> void:
 		_menu.position.y += MenuItem.HEIGHT
 	# 行动
 	# 通关过：这一行写「回看余烬」，也就真的打开总结页（总结页里仍有「继续旅程」）。
-	_continue_opens_recap = String(_look.get("ending", SaveData.peek_ending())) != ""
+	_continue_opens_recap = String(_look.get("ending", SaveData.peek_ending())) != "" or _look.get("route", {}).get("complete", false)
 	var cont := "回 看 余 烬" if _continue_opens_recap else "继 续 旅 程"
 	# 有存档：「继续」排第一格并默认选中（回车不会一键抹掉进度）。
 	# 无存档：不摆一条灰掉的空行，「继续」行保留在列表里但隐藏、禁用，导航跳过它。
@@ -2783,12 +2783,16 @@ func _trial_ready() -> bool:
 ## 直接读它会把已通关的章全算成 0）。
 func _recap_info() -> Dictionary:
 	var peek := TitleWorld.peek_save()
-	return {
+	var info := {
 		"ending": SaveData.peek_ending(),
 		"flags": peek.get("flags", PackedStringArray()),
 		"has_save": bool(peek.get("has_save", false)),
 		"trial_ready": _trial_ready(),
 	}
+	var progress: Dictionary = TitleWorld.build_state(peek).route
+	if not progress.is_empty():
+		info.route = progress
+	return info
 
 
 func _build_recap_page() -> void:

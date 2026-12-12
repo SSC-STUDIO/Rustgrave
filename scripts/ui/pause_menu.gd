@@ -636,6 +636,8 @@ func _resume_menu() -> void:
 
 
 func open() -> void:
+	if get_tree().has_group("campaign_finish"):
+		return
 	# 淡入淡出换关的 0.45 秒里暂停，下一关会带着 paused / suspended 加载出来。
 	# 所以淡变期间只记下请求，淡变结束再开（见 _process），而不是吞掉这次 Esc。
 	if visible or Director.choice_hold:

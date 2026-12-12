@@ -217,12 +217,20 @@ class CompletionGate extends RoomGate:
 		if TrialRun.active():
 			TrialRun.reach_goal()
 			return
-		var clear_flag := StoryFlow.done_flag("gauntlet")
-		if SaveData.has_flag(clear_flag):
+		if not is_inside_tree() or get_tree().has_group("campaign_finish"):
 			return
-		SaveData.mark_flag(clear_flag)
-		SaveData.persist_progress(actor)
-		GameEvents.announcement.emit("试炼完成")
+		var clear_flag := StoryFlow.done_flag("gauntlet")
+		var first := not SaveData.has_flag(clear_flag)
+		if first:
+			SaveData.mark_flag(clear_flag)
+			if not SaveData.persist_progress(actor):
+				SaveData.flags.remove_at(SaveData.flags.find(clear_flag))
+				GameEvents.announcement.emit("Save failed · try the gate again" if LocaleCatalog.is_english() else "未能保存 · 请再次使用终门")
+				return
+		var report := preload("res://scripts/ui/ember_recap.gd").new()
+		GameContext.ui_host(self).add_child(report)
+		report.finish_campaign(first)
+
 
 func _completion_gate(host: Node2D) -> CompletionGate:
 	var gate := CompletionGate.new()

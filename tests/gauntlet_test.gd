@@ -20,6 +20,13 @@ func teardown() -> void:
 	SaveData.save_path = _original_save_path
 
 
+func _skip_press() -> InputEventAction:
+	var event := InputEventAction.new()
+	event.action = &"ui_accept"
+	event.pressed = true
+	return event
+
+
 func _fail(id: String, message: String) -> void:
 	ok(false, "%s: %s" % [id, message])
 
@@ -192,6 +199,13 @@ func test_campaign_rooms_and_encounters() -> void:
 		if completion != null:
 			if not completion.is_gate_open(): _fail(id, "completion gate remained closed")
 			completion.interact(stage.get("_player"))
+			var report = get_tree().get_first_node_in_group("campaign_finish")
+			ok(report != null, "campaign recap opened")
+			if report:
+				report._input(_skip_press())
+				ok(report.summary_text().contains("6 / 6"))
+				report.choose(&"continue")
+				ok(not get_tree().paused)
 			cfg.load(SaveData.save_path)
 			if not SaveData.has_flag("gauntlet_cleared") or not (cfg.get_value("story", "flags", []) as Array).has("gauntlet_cleared"):
 				_fail(id, "completion flag was not persisted")
