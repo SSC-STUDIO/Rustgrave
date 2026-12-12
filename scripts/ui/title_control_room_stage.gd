@@ -47,6 +47,9 @@ var _lamp_glow: Sprite2D
 var _crt_glow: Sprite2D
 var _board_glow: Sprite2D
 var _bg_tex: Texture2D
+var _tube: TERMINAL.TubeGlass
+var _reflection: TERMINAL.TubeGlass
+var _boot_message: Node2D
 
 
 func _init() -> void:
@@ -64,8 +67,24 @@ func _ready() -> void:
 	mat.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
 	material = mat
 	_bg_tex = DensityTextures.load_texture(BG_TEX_PATH)
+	_build_terminal()
 	_build_lights()
 	_build_knight()
+
+
+func _build_terminal() -> void:
+	var screen := Node2D.new()
+	screen.position = CASE.position
+	screen.scale = Vector2.ONE * DESK_SCALE
+	add_child(screen)
+	_tube = TERMINAL.TubeGlass.new()
+	screen.add_child(_tube)
+	_boot_message = Node2D.new()
+	_boot_message.material = material
+	_boot_message.draw.connect(_draw_boot_message)
+	screen.add_child(_boot_message)
+	_reflection = TERMINAL.TubeGlass.new(true)
+	screen.add_child(_reflection)
 
 
 func _build_lights() -> void:
@@ -269,9 +288,12 @@ func _click() -> void:
 
 func _set_power(power: float) -> void:
 	_power = power
+	_tube.set_power(power)
+	_reflection.set_power(power)
+	_boot_message.queue_redraw()
 	if _crt_glow != null:
-		_crt_glow.modulate.a = power * 0.11
-		_reflected_light.modulate.a = power * 0.11 if _knight_root.visible else 0.0
+		_crt_glow.modulate.a = power * 0.045
+		_reflected_light.modulate.a = power * 0.075 if _knight_root.visible else 0.0
 	queue_redraw()
 
 
@@ -370,21 +392,12 @@ func _draw() -> void:
 	for lamp in [CASE.position + Vector2(65, 541) * DESK_SCALE, SWITCH]:
 		draw_circle(lamp, 31 * DESK_SCALE, Color("#181612", 0.82 * (1.0 - _power)), true, -1, true)
 	if _power > 0.0:
-		_draw_boot()
+		FxParticles.draw_glow(self, SWITCH, 1.1, Color("#FFAC55", _power * 0.4))
 
 
-func _draw_boot() -> void:
-	# Match the phosphor horizontal line to the painted glass, retaining its curved rim.
-	var green := Color(TERMINAL.INK, _power)
-	var half := (TERMINAL.FACE.size * 0.5 - Vector2(20, 16)) * DESK_SCALE
-	half.y = lerpf(0.12, half.y, smoothstep(0.22, 1.0, _power))
-	var lit := Rect2(GLASS - half, half * 2)
-	draw_rect(lit, Color("#0C1810", 0.85 * _power))
-	draw_line(GLASS + Vector2.LEFT * half.x, GLASS + Vector2.RIGHT * half.x,
-			Color("#AACBA0", 1.0 - _power), 0.17, true)
+func _draw_boot_message() -> void:
 	if _power > 0.80:
-		draw_set_transform(GLASS + Vector2(-284, -92) * DESK_SCALE, 0, Vector2.ONE * DESK_SCALE)
-		draw_string(TERMINAL.FONT, Vector2.ZERO, "RG-04", HORIZONTAL_ALIGNMENT_LEFT, -1, 36, green)
-		draw_rect(Rect2(0, 52, 18, 3), green)
-		draw_set_transform(Vector2.ZERO)
-	FxParticles.draw_glow(self, SWITCH, 1.1, Color("#FFAC55", _power * 0.4))
+		var ink := Color(TERMINAL.INK, smoothstep(0.80, 1.0, _power))
+		var origin := TERMINAL.FACE.get_center() + Vector2(-284, -92)
+		_boot_message.draw_string(TERMINAL.FONT, origin, "RG-04", HORIZONTAL_ALIGNMENT_LEFT, -1, 36, ink)
+		_boot_message.draw_rect(Rect2(origin + Vector2(0, 52), Vector2(18, 3)), ink)
