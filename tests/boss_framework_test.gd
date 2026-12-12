@@ -440,6 +440,7 @@ func test_arena_clamps_boss_and_player_then_unlocks_after_the_kill() -> void:
 	var host: Node2D = built[0]
 	var arena: BossArena = built[1]
 	var gate := FakeGate.new()
+	host.add_child(gate)
 	arena.register_gate(gate)
 	var boss := await _spawn_executioner(arena, Vector2(320, -20))
 	arena.bind_boss(boss)
