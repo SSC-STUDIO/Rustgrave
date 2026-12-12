@@ -11,7 +11,10 @@ const LEDGER := "停运百年的运棺簿上，最后一栏只有编号。"
 const STARTS := {"A1":"铁锈又在矿道里蔓延了。提起剑——别带恨意。","A9":"闸门背后，还封着一份王室密令。","A14":"烛火映着一行被反复涂抹的祷词。"}
 var can_save := true
 var set_piece: Painted
-var device: Mechanisms
+var device: Node2D
+var foundry: Foundry
+const Foundry := preload("foundry_run.gd")
+var vital: Label
 var sound: Bed
 var camera: Camera2D
 var scene_root: Node2D
@@ -45,9 +48,11 @@ func _ready() -> void:
 	add_child(sound)
 	WorldClock.set_zone(WorldClock.Zone.INDOORS)
 	_build_hud()
-	var wanted := "A1"
+	var wanted := str(journal.get_value("foundry","last","A1"))
+	if wanted not in Graph.FOUNDRY:
+		wanted = "A1"
 	for arg in OS.get_cmdline_user_args():
-		if arg.begins_with("--sample=") and arg.substr(9) in Graph.SAMPLE_ROOMS:
+		if arg.begins_with("--sample=") and arg.substr(9) in Graph.AVAILABLE:
 			wanted = arg.substr(9)
 	load_room_immediate(wanted)
 
@@ -79,6 +84,7 @@ func _build_hud() -> void:
 		KeyLabels.label(&"move_left"),KeyLabels.label(&"move_right"),KeyLabels.label(&"jump"),KeyLabels.label(&"interact")]
 	hint = _label(Rect2(150,588,980,46),25,Color("ffdd96"),HORIZONTAL_ALIGNMENT_CENTER)
 	narration = _label(Rect2(10,646,1260,48),21,Color("fff1dc"),HORIZONTAL_ALIGNMENT_CENTER)
+	vital = _label(Rect2(925,71,314,32),21,Color("fbc88d"),HORIZONTAL_ALIGNMENT_RIGHT)
 	_flash = ColorRect.new()
 	_flash.color = Color("070810")
 	_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -115,12 +121,30 @@ func load_room_immediate(id:String, tag:String="west") -> void:
 		# The heat core is picked up in A2, outside this independent sample.
 		_player.inventory.sockets[0] = AbilityCatalog.kiln_core()
 		_player.inventory.sockets_changed.emit()
-	device = Mechanisms.new()
-	device.z_index = -3
-	scene_root.add_child(device)
-	device.setup(id,_player)
-	device.changed.connect(_respond)
+	vital.text = ""
+	foundry = null
+	_clue = null
+	_glow = null
+	if set_piece.spec.has("profile"):
+		foundry = Foundry.new()
+		device = foundry
+		device.z_index = -3
+		scene_root.add_child(device)
+		foundry.setup(self)
+	else:
+		device = Mechanisms.new()
+		device.z_index = -3
+		scene_root.add_child(device)
+		device.setup(id,_player)
+		device.changed.connect(_respond)
 	_extra_geometry()
+	if id=="A1":
+		journal.set_value("foundry","last",id)
+		if tag=="east" and journal.get_value(id,"read",false):
+			recovered = true
+			lit = true
+			_glow.show()
+		persist()
 	left = 384. if tag=="east" else 0.
 	camera = Camera2D.new()
 	camera.position = Vector2(left+320,180)
@@ -134,7 +158,7 @@ func load_room_immediate(id:String, tag:String="west") -> void:
 		heading.text += "  ◇"
 	goal.text = data.goal
 	hint.text = ""
-	_message(STARTS[id],4.5)
+	_message(STARTS.get(id,data.get("entry","")),4.5)
 	room_changed.emit(id,tag)
 	GameEvents.room_entered.emit(stage_id,id)
 
@@ -145,6 +169,8 @@ func _extra_geometry() -> void:
 			_clue = child
 	for side in [-8.,1032.]:
 		_solid(Vector2(side,180),Vector2(16,700))
+	if foundry:
+		return
 	if current_room_id=="A14":
 		# A stepped stone choir dais rises over the sealed archive. Every course
 		# rests on the plinth, and the plinth is seated on the right abutment.
@@ -182,11 +208,13 @@ func _near(x:float, y:float, distance:=33.) -> bool:
 	return absf(_player.position.x-x)<distance and absf(_player.position.y-y)<22
 
 func _offer() -> String:
+	if foundry:
+		return foundry.offer()
 	if current_room_id=="A1" and _near(199,286):
 		return "点燃余烬巢" if not lit else "在巢火旁休息"
 	if current_room_id=="A9" and device.activated and not set_piece.drained and _near(688,264,42):
 		return "开启泄水阀"
-	var action := device.prompt()
+	var action:String = device.prompt()
 	if action!="" and current_room_id=="A1" and not lit:
 		return "先在左侧点燃余烬巢"
 	if action!="":
@@ -202,6 +230,8 @@ func _offer() -> String:
 			return "用窑核熔开检修门"
 		return ("重读" if recovered else "查阅")+"《"+set_piece.spec.reward+"》"
 	if _player.position.x>956 and recovered:
+		if current_room_id=="A1":
+			return "前往A2 · 装卸坡道"
 		return "返回炉厅" if current_room_id=="A14" else "进入下一处样板"
 	return ""
 
@@ -235,8 +265,11 @@ func _interact() -> void:
 			_glow.show()
 			sound.cue("pickup")
 			_message("窑火正熔断锈死的锁栓。",1.6)
+	elif action=="前往A2 · 装卸坡道":
+		_switch("A2")
+		return
 	elif action=="进入下一处样板":
-		_switch("A9" if current_room_id=="A1" else "A14")
+		_switch("A14")
 		return
 	elif action=="返回炉厅":
 		_leave()
@@ -248,14 +281,20 @@ func _interact() -> void:
 			_glow.show()
 		sound.cue("pickup")
 		_message(LEDGER if current_room_id=="A1" else Story.relic(current_room_id,true),7.)
+	persist()
+
+func persist() -> void:
 	if not can_save or journal.save(PROFILE)!=OK:
-		_message("样板记录未写入，当前探索仍可继续。")
+		_message("探索记录未写入，当前探索仍可继续。")
 
 func _switch(id:String) -> void:
-	if switch_pending:
+	go_to(id,"west")
+
+func go_to(id:String,tag:String) -> void:
+	if switch_pending or not Graph.is_playable(id):
 		return
 	switch_pending = true
-	load_room_immediate.call_deferred(id)
+	load_room_immediate.call_deferred(id,tag)
 
 func _leave() -> void:
 	GameContext.pending_world_path = GameContext.WORLD_PATH
@@ -281,6 +320,9 @@ func _physics_process(delta:float) -> void:
 	if not is_instance_valid(_player) or switch_pending:
 		return
 	elapsed += delta
+	if foundry:
+		foundry.tick(delta)
+		return
 	if melting>0.:
 		melting = maxf(0.,melting-delta)
 		_clue.modulate = Color.WHITE.lerp(Color(2.,.64,.35),sin(melting*PI/1.6))
@@ -304,14 +346,7 @@ func _physics_process(delta:float) -> void:
 		_player.set_physics_process(false)
 		sound.cue("splash")
 		_message("落水，返回池边。连续跑动越过石拱。" if current_room_id=="A14" else "落水，返回岸边。过桥后先开阀泄水。")
-	var target := clampf(_player.position.x+_player.velocity.x*.41-320,0,384)
-	left = lerpf(left,target,1-exp(-delta*5.4))
-	camera.position.x = left+320.
-	if set_piece.focal_light:
-		set_piece.focal_light.position = device.chandelier_center()
-	set_piece.follow(left,_player,delta,device.activated)
-	note_left -= delta
-	narration.visible = note_left>0.
+	frame(delta,device.activated)
 	var action := _offer()
 	hint.text = "〔 %s 〕 %s" % [KeyLabels.label(&"interact"),action] if not action.is_empty() else ""
 	if recovered:
@@ -323,6 +358,16 @@ func _physics_process(delta:float) -> void:
 			"A14": goal.text = "跳上右侧祭台，查阅祷书" if _player.position.x>560 else "等吊灯升起，连续跑过石拱"
 	elif lit:
 		goal.text = "启动前方的运棺机"
+
+func frame(delta:float, active:bool) -> void:
+	var target := clampf(_player.position.x+_player.velocity.x*.41-320,0,384)
+	left = lerpf(left,target,1-exp(-delta*5.4))
+	camera.position.x = left+320.
+	if set_piece.focal_light:
+		set_piece.focal_light.position = device.chandelier_center()
+	set_piece.follow(left,_player,delta,active)
+	note_left -= delta
+	narration.visible = note_left>0.
 	_flash.color.a = maxf(clampf(1.-elapsed*2.5,0.,1.),sin(rescue*PI/.67))
 
 func _exit_tree() -> void:

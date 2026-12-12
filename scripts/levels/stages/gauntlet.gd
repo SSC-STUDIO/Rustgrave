@@ -9,7 +9,7 @@ func _init() -> void:
 
 func room_ids() -> Array[String]:
 	var rooms: Array[String] = []
-	rooms.assign(Graph.SAMPLE_ROOMS)
+	rooms.assign(Graph.AVAILABLE)
 	return rooms
 
 func room_info(id: String) -> Dictionary:
@@ -19,4 +19,6 @@ func spawn_for_room(id:String, tag:String) -> Vector2:
 	if not Rooms.DATA.has(id):
 		return Vector2.INF
 	var x := 952 if tag=="east" else 92
+	if tag=="branch":
+		x = 150 if id=="A2" else 393
 	return Vector2(x,Rooms.level(id,x))

@@ -789,9 +789,9 @@ func _build_rail() -> void:
 	# 无存档：不摆一条灰掉的空行，「继续」行保留在列表里但隐藏、禁用，导航跳过它。
 	if has_save:
 		_continue_item = _menu.add_item(ID_CONTINUE, cont, false, MenuItem.Kind.PRIMARY, true)
-		_menu.add_item(ID_NEW, ("关 卡 样 板" if SampleGraph.PREVIEW else "点 燃 余 烬"), false, MenuItem.Kind.PRIMARY, true)
+		_menu.add_item(ID_NEW, ("第 一 幕" if SampleGraph.PREVIEW else "点 燃 余 烬"), false, MenuItem.Kind.PRIMARY, true)
 	else:
-		_menu.add_item(ID_NEW, ("关 卡 样 板" if SampleGraph.PREVIEW else "点 燃 余 烬"), false, MenuItem.Kind.PRIMARY, true)
+		_menu.add_item(ID_NEW, ("第 一 幕" if SampleGraph.PREVIEW else "点 燃 余 烬"), false, MenuItem.Kind.PRIMARY, true)
 		_continue_item = _menu.add_item(ID_CONTINUE, cont, true, MenuItem.Kind.PRIMARY, true)
 		_continue_item.visible = false
 	# 行内小注是"上次行程"的真话：结局 / 章节+进度。
@@ -1826,7 +1826,7 @@ static func _trial_lock_note() -> String:
 
 static func _trial_lock_hint() -> String:
 	if SampleGraph.PREVIEW:
-		return "样板阶段暂未开放试炼"
+		return "第一幕暂未开放试炼"
 	if LocaleCatalog.is_english():
 		return LocaleCatalog.translate("通关%s或任一结局后解锁「回火试炼」") % TrialCatalogScript.unlock_chapter_label()
 	return "通关主线或达成任一结局后解锁「回火试炼」"
@@ -1855,7 +1855,7 @@ func _refresh_locale() -> void:
 		var cont := "回 看 余 烬" if _continue_opens_recap else "继 续 旅 程"
 		var row_titles := {
 			ID_CONTINUE: cont,
-			ID_NEW: ("关 卡 样 板" if SampleGraph.PREVIEW else "点 燃 余 烬"),
+			ID_NEW: ("第 一 幕" if SampleGraph.PREVIEW else "点 燃 余 烬"),
 			ID_TRIAL: "回 火 试 炼",
 			ID_ARENA: "余 烬 竞 技 场",
 			ID_SETTINGS: "设 置",
@@ -2440,7 +2440,7 @@ func _on_focus_changed(id: StringName) -> void:
 ## 不认识的 id 返回空串。
 static func hint_for(id: StringName, recap_row: bool = false) -> String:
 	if id == ID_NEW and SampleGraph.PREVIEW:
-		return "三处样板 · F1–F3 切换 · 正式存档不变"
+		return "铸造厂 · F1 从头探索 · 正式存档不变"
 	if id == ID_CONTINUE and recap_row:
 		return LocaleCatalog.translate(RECAP_HINT)
 	return LocaleCatalog.translate(String(MENU_HINTS.get(id, "")))

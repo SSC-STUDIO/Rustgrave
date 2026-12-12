@@ -3,6 +3,8 @@ extends RefCounted
 ## rooms through a separate picker. It never treats a sample jump as a story exit.
 const PREVIEW := true
 const SAMPLE_ROOMS := ["A1", "A9", "A14"]
+const FOUNDRY := ["A1","A2","A3","A4","A5","A6","B1","B2","B3","B4","B5"]
+const AVAILABLE := FOUNDRY + ["A9","A14"]
 const CAMPAIGN_LENGTH := 25
 const DETOURS := [
 	{"start": "A2", "first": 1, "last": 5, "exit": "A5"},
@@ -35,7 +37,7 @@ static func is_campaign_room(id: String) -> bool:
 
 static func is_playable(id: String) -> bool:
 	if PREVIEW:
-		return id in SAMPLE_ROOMS
+		return id in AVAILABLE
 	return is_campaign_room(id) or id in trial_ids()
 
 

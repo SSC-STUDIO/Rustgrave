@@ -44,7 +44,7 @@ func _graph() -> void:
 	for id in ids:
 		_check(id in seen, "reachable " + id)
 		if Graph.PREVIEW:
-			_check(Graph.is_playable(id) == (id in ["A1", "A9", "A14"]), "preview " + id)
+			_check(Graph.is_playable(id) == (id in ["A1","A2","A3","A4","A5","A6","B1","B2","B3","B4","B5","A9","A14"]), "preview " + id)
 		for linked in Graph.neighbors(id, ids, false):
 			_check(linked.begins_with("A"), "time trial spine " + id)
 	for route in Graph.DETOURS:
