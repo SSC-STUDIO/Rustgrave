@@ -5,6 +5,7 @@ uniform sampler2D draft : repeat_enable, filter_linear;
 uniform float age;
 uniform int scene;
 uniform float activity;
+uniform float spindle;
 float cloud(vec2 p) {return texture(draft,p).r;}
 float band(float p, float a,float b,float s) {return smoothstep(a-s,a,p)*(1.-smoothstep(b,b+s,p));}
 float pool(vec2 p) {return 1.-smoothstep(.1,1.,length(p));}
@@ -59,6 +60,32 @@ void fragment() {
 	} else {
 		// Dense air moves across openings. Brighter yellow furnaces flicker
 		// independently from the cold clerestory and its incident shafts.
+		if(scene==-2) {
+			// Rotate only the impeller inside the bolted, fixed casing.
+			vec2 center=vec2(504.35,122.45);
+			vec2 axis=vec2(80.7,83.3);
+			vec2 local=(p-center)/axis;
+			float r=length(local);
+			if(r<1.) {
+				float a=sin(spindle);
+				float b=cos(spindle);
+				vec2 source=center+mat2(vec2(b,-a),vec2(a,b))*local*axis;
+				vec3 blade=texture(TEXTURE,source/vec2(768.,512.)).rgb;
+				c=mix(c,blade,band(r,.155,.954,.027));
+			}
+		}
+		if(scene==4 || scene==-3) {
+			// Advect hot streaks only where the spill actually leaves the lip.
+			float fall=scene==4 ? band(p.x,210.,246.,7.)*band(p.y,203.,356.,8.)
+				: band(p.x,210.,227.,6.)*band(p.y,113.,231.,6.);
+			float streak=cloud(vec2(p.x*.069,p.y*.011-t*.84));
+			c+=vec3(.74,.42,.08)*fall*smoothstep(.11,.4,c.r-c.b)*streak;
+		}
+		if(scene==6) {
+			float heavens=pool((p-vec2(384.,89.))/vec2(145.,250.));
+			c+=vec3(.15,.23,.33)*heavens*activity;
+			c*=1.-activity*.59*smoothstep(.23,.5,c.r-c.b);
+		}
 		float air=cloud(p*.0035+vec2(t*.047,t*.013));
 		float hot=smoothstep(.04,.43,c.r-c.b);
 		float fire=cloud(p*vec2(.011,.008)+vec2(t*.038,t*.23));

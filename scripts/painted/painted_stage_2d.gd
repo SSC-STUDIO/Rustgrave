@@ -301,7 +301,8 @@ func follow(left: float, hero: Player, delta:float, active: bool) -> void:
 	var density := (get_viewport() as SubViewport).size.x/640. if get_viewport() is SubViewport else 1.
 	if plate.material:
 		plate.material.set_shader_parameter("age",phase)
-		plate.material.set_shader_parameter("activity",emphasis)
+		plate.material.set_shader_parameter("activity",emphasis if room=="A9" else horizon.power)
+		plate.material.set_shader_parameter("spindle",horizon.spindle)
 	if is_equal_approx(density*plate.scale.x,1.):
 		layers[0].position.x = left-roundf(left*rates[0]*density)/density
 	for item in layers[9].get_children():
