@@ -237,8 +237,10 @@ func _sync_camera_to_room() -> void:
 	_camera.limit_top = layout.camera_top()
 	_camera.limit_bottom = PERSPECTIVE.CAMERA_BOTTOM_LIMIT
 	_camera.vertical_offset = PERSPECTIVE.CAMERA_VERTICAL_OFFSET
+	if stage_id == "gauntlet" and has_node("PerspectiveStage/Stage3DBackdrop"):
+		_camera.vertical_offset = -94.0
 	if _player != null and is_instance_valid(_player):
-		_camera.global_position = _player.global_position + Vector2(0.0, PERSPECTIVE.CAMERA_VERTICAL_OFFSET)
+		_camera.global_position = _player.global_position + Vector2(0.0, _camera.vertical_offset)
 		if "_follow_inited" in _camera:
 			_camera.set("_follow_inited", false)
 

@@ -15,6 +15,7 @@ const BOTTOM_Y := 490.0
 
 const CAMPAIGN_GLASS := preload("res://assets/textures/pbr3d/gauntlet_glass.webp")
 const Paint := preload("res://scripts/visuals/foundry_materials.gd")
+const Hall := preload("res://scripts/visuals/campaign_hall.gd")
 const PBR_DIR := "res://assets/textures/pbr3d/"
 const AUTH_DIR := "res://assets/hd/env/authored/"
 
@@ -296,6 +297,7 @@ var _box_batches: Dictionary = {}
 var _power := 1.0
 var _region_end := 0
 var _room := 0
+var _hall: Hall
 var _lift: Node3D
 var _canal: MeshInstance3D
 var _glass: StandardMaterial3D
@@ -395,13 +397,39 @@ func setup(
 	_build_environment_and_lights(cfg, pal)
 	_build_walkable_deck_and_foundation(cfg, mats, spans, pits, pal)
 	_build_elevated_platforms(cfg, mats, elevated)
-	if outdoors:
+	if Hall.SETS.has(_room):
+		_build_campaign_hall(cfg)
+	elif outdoors:
 		_build_outdoor_horizon(cfg, mats)
 	else:
 		_build_indoor_hall(cfg, mats)
 	_flush_box_batches()
 	_bind_gameplay_lights()
 	sync_camera_now()
+
+
+func _build_campaign_hall(cfg: Dictionary) -> void:
+	_hall = Hall.new()
+	_hall.name = "VaultedHall3D"
+	_hall.position = _point(Vector2(_room_w * 0.5, FLOOR_Y), 0)
+	_world_root.add_child(_hall)
+	_hall.install(_room, cfg, _performance)
+	var environment := (_world_root.get_node("Stage3DEnvironment") as WorldEnvironment).environment
+	environment.background_color = Color("#3a5264")
+	environment.fog_mode = Environment.FOG_MODE_DEPTH
+	environment.fog_depth_begin = CAM_DIST + 2.3
+	environment.fog_depth_end = CAM_DIST + 39.0
+	environment.fog_depth_curve = 1.3
+	environment.fog_density = 0.68
+	environment.fog_light_color = Color("#354653")
+	environment.fog_sky_affect = 0.22
+	var light := OmniLight3D.new()
+	light.position = Vector3(-88, 144, -227) * UNIT
+	light.light_color = Color("#ff8038")
+	light.omni_range = 4.2
+	light.light_energy = 2.35
+	_hall.add_child(light)
+	_furnace_lights.append({"light": light, "base": 2.35, "phase": 0.3})
 
 
 func _exit_tree() -> void:
@@ -1202,6 +1230,8 @@ func _build_lift(hall: Node3D, mats: Dictionary, x: float, z: float) -> void:
 func set_region_power(region_end: int, amount: float) -> void:
 	_region_end = region_end
 	_power = amount
+	if _hall != null:
+		_hall.power(amount)
 	if _canal != null:
 		_canal.position.y = -(WATERLINE_Y + amount * 42.0) * UNIT
 	if region_end == 11 and _lift != null:
@@ -1561,6 +1591,8 @@ func _process(delta: float) -> void:
 		sync_camera_now()
 		return
 	_time += delta
+	if _hall != null:
+		_hall.advance(delta)
 
 	if _lift != null and _region_end == 6:
 		var stroke := pow(0.5 - 0.5 * cos(_time * 1.82), 2.0)

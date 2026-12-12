@@ -394,9 +394,14 @@ func _build(layout: StageRoomBuilder) -> void:
 	_outdoors = not layout.indoors()
 	_fix_authored_site_framing()
 	var spans := _collect_and_switch_floor_spans()
-	_upgrade_legacy_props(pal)
-	MEGA_SET_DRESSING.decorate(_host, _stage_id, _room_id, pal, spans, _outdoors, _room_w)
-	_add_prop_contact_shadows(pal)
+	if _use_3d_stage and _stage_id == "gauntlet" and Stage3DBackdrop.Hall.SETS.has(Route.number(_room_id)):
+		var decor := _host.get_node_or_null("Decor") as Node2D
+		if decor != null:
+			decor.hide()
+	else:
+		_upgrade_legacy_props(pal)
+		MEGA_SET_DRESSING.decorate(_host, _stage_id, _room_id, pal, spans, _outdoors, _room_w)
+		_add_prop_contact_shadows(pal)
 	var specs := _compute_arch_specs(spans)
 	var pits := _collect_pit_spans(spans)
 
