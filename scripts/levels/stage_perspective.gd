@@ -459,6 +459,10 @@ func _collect_and_switch_floor_spans() -> Array[Dictionary]:
 				_shadow_surfaces.append(rect)
 			else:
 				_shadow_surfaces.append(rect)
+				# Moving and temporary surfaces own their visuals. A static mesh
+				# would leave a phantom foothold after collapse or extinguishing.
+				if platform is CandleBridge or platform is CollapsingPlatform or platform is ConveyorBelt:
+					continue
 				if _use_3d_stage and rect.size.x >= 12.0 and rect.size.y <= 32.0:
 					platform.set_bridge_deck_mode(true)
 					_elevated_rects.append(rect)

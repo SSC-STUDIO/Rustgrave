@@ -267,3 +267,41 @@ func test_fixed_cores_and_selected_socket_swap_survive_continue() -> void:
 		stage.load_room_immediate("A%d" % n)
 		var group := stage.get_node_or_null("Pickups")
 		ok(group == null or group.get_child_count() == 0, "no duplicate in A%d" % n)
+
+
+func test_optional_routes_require_skills_and_award_once_per_save() -> void:
+	ok(SaveData.init_new_game())
+	var stage := GAUNTLET.instantiate() as StageLevel
+	add_child(stage)
+	stage.process_mode = Node.PROCESS_MODE_DISABLED
+	var hero: Player = stage.get("_player")
+	var start := SaveData.ember_xp
+	for id in ["A4", "A9", "A14", "A18", "A22"]:
+		stage.load_room_immediate(id)
+		var reward := stage.get_node("Props/RouteEmber")
+		ok(not reward.eligible(hero), "approaching alone is insufficient in " + id)
+		match id:
+			"A4": reward.set("_hooked", true)
+			"A9": stage.get_node("Props/SluiceSideDoor").melt(hero)
+			"A14":
+				stage.get_node("Platforms/WindowRunUp").trigger()
+				reward._physics_process(0.016)
+			"A18":
+				hero.inventory.add_to_pouch(AbilityCatalog.ember_core())
+				hero.inventory.insert_into_socket(0)
+				reward._on_jump(true)
+			"A22":
+				hero.inventory.add_to_pouch(AbilityCatalog.tether_core())
+				hero.inventory.insert_into_socket(1)
+				reward._on_jump(true)
+				ok(not reward.eligible(hero))
+				reward.set("_hooked", true)
+				reward._on_jump(true)
+		ok(reward.eligible(hero), "correct traversal unlocks " + id)
+		hero.position = reward.global_position + Vector2(0, 14)
+		reward._physics_process(0.016)
+		reward._claim()
+		ok(SaveData.load_game())
+		stage.load_room_immediate(id)
+		ok(not stage.has_node("Props/RouteEmber"), "no farming " + id)
+	eq(SaveData.ember_xp, start + 150)

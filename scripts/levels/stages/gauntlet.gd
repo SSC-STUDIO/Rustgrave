@@ -36,6 +36,7 @@ const CORE_TORCH := Color(1.0, 0.64, 0.30)
 var _active_room := "A1"
 
 ## 地图屏用的房间元数据（按房号，不依赖已清空的剧情目录）。
+const RouteEmber := preload("res://scripts/levels/stages/route_ember.gd")
 const BOSS_ROOMS: Array[int] = [6, 11, 16, 21, 24, 25]
 const NEST_ROOMS: Array[int] = [1, 5, 6, 7, 10, 12, 15, 17, 18, 19, 20, 22, 23, 24]
 const ARENA_ROOMS: Array[int] = [3, 5, 8, 10, 13, 15, 19, 20, 23]
@@ -61,6 +62,7 @@ static func room_info(room_id: String) -> Dictionary:
 		"boss": n in BOSS_ROOMS,
 		"nest": n in NEST_ROOMS,
 		"arena": n in ARENA_ROOMS,
+		"challenge": RouteEmber.description(room_id),
 		"width": float(ROOM_WIDTHS[n - 1]),
 	}
 
@@ -142,6 +144,38 @@ func build_room(host: Node2D, id: String) -> void:
 		"A23": _build_a23(host)
 		"A24": _build_a24(host)
 		"A25": _build_a25(host)
+	if not SaveData.campaign_read_only() and RouteEmber.ROUTES.has(id):
+		_build_challenge(host, id)
+
+
+func _build_challenge(host: Node2D, id: String) -> void:
+	var target := Vector2.ZERO
+	match id:
+		"A4":
+			target = Vector2(384, 186)
+		"A9":
+			step(host, "SluiceLoft", Vector2(88, 264), 160, "moss_float")
+			rusty_gate(host, "SluiceSideDoor", Vector2(166, 200))
+			target = Vector2(120, 246)
+		"A14":
+			collapsing(host, "WindowRunUp", Vector2(448, 232), 40, "stone_float",
+					{"shake_time": 0.85, "respawn_time": 2.0})
+			target = Vector2(523, 190)
+		"A18":
+			step(host, "ScrapLoft", Vector2(720, 238), 80, "iron_float")
+			target = Vector2(754, 220)
+		"A22":
+			hook(host, "ForgeHoist", Vector2(350, 178))
+			step(host, "ForgeLoft", Vector2(392, 144), 80, "basalt_float")
+			target = Vector2(410, 126)
+	if SaveData.campaign_rooms("route_rewards").has(id):
+		return
+	var reward := RouteEmber.new()
+	reward.name = "RouteEmber"
+	reward.room_id = id
+	reward.position = target
+	group(host, "Props").add_child(reward)
+
 
 func _machine(host: Node2D, key: String, feet: Vector2, tint: Color = Color.WHITE) -> void:
 	prop(host, key, feet, 1.0, tint, -1)
