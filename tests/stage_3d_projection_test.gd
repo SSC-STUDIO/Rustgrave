@@ -93,6 +93,20 @@ func test_power_is_local_to_the_section_and_survives_backtracking() -> void:
 		stage.load_room_immediate("A%d" % n)
 		var room := stage.get_node("PerspectiveStage")
 		eq(room._region_end, n)
+		if room._rig == null:
+			eq(room._votive != null, n == 16, "only the nave has leaded glass")
+			if n == 16:
+				eq(room._votive.texture, Stage3DBackdrop.CAMPAIGN_GLASS)
+				var dim: Color = room._votive.modulate
+				room._power = 1.0
+				room._apply_power()
+				ok(room._votive.modulate.v > dim.v, "restoration brightens the glass")
+				room._power = 0.0
+				room._apply_power()
+		elif n == 16:
+			var pane: MeshInstance3D = room._rig._world_root.get_node("VaultedHall3D/VotiveWindow")
+			eq(pane.material_override.albedo_texture, Stage3DBackdrop.CAMPAIGN_GLASS)
+			ok(pane.position.z < -4.6, "the arch stands in front of the glass")
 		GameEvents.battle_room_cleared.emit("A3")
 		eq(room._power, 0.0)
 		GameEvents.battle_room_cleared.emit("A%d" % n)

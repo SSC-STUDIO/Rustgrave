@@ -284,6 +284,7 @@ var _shader_mats: Array[ShaderMaterial] = []
 var _rain_rect: ColorRect
 var _rain_mat: ShaderMaterial
 var _shaft_mat: ShaderMaterial
+var _votive: Sprite2D
 var _vista_mat: ShaderMaterial
 var _horizon_sprite: Node2D
 var _foreground_node: _ForegroundFrameLayer
@@ -434,6 +435,8 @@ func _apply_power() -> void:
 	var amount := smoothstep(0.0, 1.0, _power)
 	if _rig != null:
 		_rig.set_region_power(_region_end, amount)
+	if _votive != null:
+		_votive.modulate = Color("#5e6a8b").lerp(Color("#94b4e1"), amount)
 	if _shaft_mat != null:
 		var gain := 1.8 if _region_end == 16 else (0.6 if _region_end == 25 else 1.25)
 		_shaft_mat.set_shader_parameter("strength", _base_shafts * lerpf(0.72, gain, amount))
@@ -882,6 +885,22 @@ func _build_atmosphere_backdrop(pal: Dictionary) -> void:
 	_host.add_child(atmo)
 
 	var used_hd_vista := _build_vista(atmo)
+	if _region_end == 16:
+		# A narrow leaded light set into the dark upper gallery, below the mist.
+		var reveal := ColorRect.new()
+		reveal.name = "WindowRecess"
+		reveal.position = Vector2(264, -12)
+		reveal.size = Vector2(112, 176)
+		reveal.color = Color("#11131f")
+		reveal.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		atmo.add_child(reveal)
+		_votive = Sprite2D.new()
+		_votive.name = "VotiveWindow"
+		_votive.texture = Stage3DBackdrop.CAMPAIGN_GLASS
+		_votive.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		_votive.scale = Vector2.ONE * (100.0 / _votive.texture.get_width())
+		_votive.position = Vector2(56, 91)
+		reveal.add_child(_votive)
 
 	# 1. Soft misty horizon band unifying upper clouds and lower lake/canal reflections.
 	var glow_col: Color = pal["horizon_glow"]

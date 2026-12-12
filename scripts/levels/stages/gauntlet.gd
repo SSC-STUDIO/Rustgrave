@@ -610,7 +610,7 @@ func _build_a14(host: Node2D) -> void:
 	hanging(host, CHAIN_ART, Vector2(240.0, -64.0), NAVE_STONE)
 	hanging(host, CHAIN_ART, Vector2(448.0, -64.0), NAVE_STONE)
 	hanging(host, CHAIN_ART, Vector2(656.0, -64.0), NAVE_STONE)
-	torch(host, 464.0, FLOOR_Y, NAVE_TORCH)
+	torch(host, 344.0, FLOOR_Y, NAVE_TORCH)
 	torch(host, 736.0, FLOOR_Y, NAVE_TORCH)
 	guide_arrow(host, "ArrowCryptPath", Vector2(820.0, FLOOR_Y - 56.0), GuideArrow.Dir.RIGHT, "", true)
 
@@ -629,7 +629,6 @@ func _build_a15(host: Node2D) -> void:
 	destructible(host, "CryptHealingUrn", &"rust_urn", Vector2(640.0, FLOOR_Y - 56.0))
 	prop(host, "column", Vector2(112.0, FLOOR_Y), 1.0, NAVE_STONE, -3)
 	prop(host, "skull_column", Vector2(360.0, FLOOR_Y), 1.0, NAVE_STONE, -3)
-	prop(host, "window", Vector2(480.0, FLOOR_Y), 1.0, NAVE_STONE, -3)
 	prop(host, "skull_column", Vector2(600.0, FLOOR_Y), 1.0, NAVE_STONE, -3)
 	prop(host, "gargoyle", Vector2(716.0, FLOOR_Y), 1.0, NAVE_STONE, -3)
 	prop(host, "rubble_dry", Vector2(276.0, FLOOR_Y), 1.0, NAVE_STONE, -1)

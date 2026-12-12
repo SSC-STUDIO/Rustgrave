@@ -182,6 +182,10 @@
   magenta plates (with the old violet cloud tint) when a derived PNG is absent.
 
 ## AI-generated art (project-original)
+- The cathedral panel in `assets/textures/pbr3d/gauntlet_glass.webp` was
+  generated for Rustgrave on 2026-12-12 with `gpt-image-2.6` at high quality
+  via RelayCore. Its 1024 × 1536 painting was reduced to 512 × 768 and
+  mipmapped. Both the recessed 3D glass and the 2D gallery use the same art.
 - The five campaign challenges share `assets/env/kit/interact/route_ember.png`.
   Generated for Rustgrave on 2026-12-12 with `gpt-image-2.6` at high quality
   via RelayCore. The 1024 × 1024 original was keyed, cropped and downsampled

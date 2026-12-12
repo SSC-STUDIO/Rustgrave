@@ -13,6 +13,7 @@ const FLOOR_Y := ChapterLayout.FLOOR_Y
 const WATERLINE_Y := 424.0
 const BOTTOM_Y := 490.0
 
+const CAMPAIGN_GLASS := preload("res://assets/textures/pbr3d/gauntlet_glass.webp")
 const PBR_DIR := "res://assets/textures/pbr3d/"
 const AUTH_DIR := "res://assets/hd/env/authored/"
 
@@ -404,7 +405,10 @@ func setup(
 	if _room > 0 and _theme_id == "cathedral":
 		# The base materials are cached across room changes.
 		_glass = mats.glass.duplicate()
-		mats.glass = _glass
+		_glass.albedo_texture = CAMPAIGN_GLASS
+		_glass.emission_texture = CAMPAIGN_GLASS
+		_glass.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		# Keep the old frosted panes on the far wall. Only the central bay bears the crest.
 	_build_environment_and_lights(cfg, pal)
 	_build_walkable_deck_and_foundation(cfg, mats, spans, pits, pal)
 	_build_elevated_platforms(cfg, mats, elevated)
@@ -1071,6 +1075,9 @@ func _build_indoor_hall(cfg: Dictionary, mats: Dictionary) -> void:
 		arch_inst.position = Vector3(bcx * UNIT, -(FLOOR_Y - 120.0) * UNIT, z_near + 0.65)
 		hall.add_child(arch_inst)
 
+		if _glass != null and i == roundi((_room_w * 0.5 - x_start) / bay_px - 0.5):
+			_build_votive_window(hall, mats, bcx, z_near - 1.75)
+
 		# Industrial / Forge elevated steel catwalk gallery behind the colonnade
 		if bool(cfg["has_catwalk"]):
 			var cat_y := 188.0
@@ -1222,6 +1229,27 @@ func _build_indoor_hall(cfg: Dictionary, mats: Dictionary) -> void:
 			hall.add_child(b_inst)
 
 
+## Recess the glass behind the near arch. Jambs run down to the rear floor,
+## a stone apron closes the gap beneath the sill and carries its weight.
+func _build_votive_window(hall: Node3D, mats: Dictionary, x: float, z: float) -> void:
+	var pane := MeshInstance3D.new()
+	pane.name = "VotiveWindow"
+	var panel := QuadMesh.new()
+	panel.size = Vector2(148, 222) * UNIT
+	pane.mesh = panel
+	pane.material_override = _glass
+	pane.position = _point(Vector2(x, 163), z)
+	hall.add_child(pane)
+	for side in [-1.0, 1.0]:
+		var jamb: float = x + side * 81.0
+		_add_box(hall, jamb - 9, jamb + 9, -42, FLOOR_Y + 46, z + 0.38, z - 0.34, mats.wall_dark)
+		var trim: float = x + side * 73.0
+		_add_box(hall, trim - 2, trim + 2, 50, 275, z + 0.10, z - 0.08, mats.bronze)
+	_add_box(hall, x - 73, x + 73, -42, 53, z + 0.12, z - 0.32, mats.wall_dark)
+	_add_box(hall, x - 73, x + 73, 274, FLOOR_Y + 46, z + 0.12, z - 0.32, mats.wall_dark)
+	_add_box(hall, x - 84, x + 84, 272, 280, z + 0.46, z - 0.35, mats.accent)
+
+
 ## Shafts slide inside the fixed lintel. All moving parts are behind the colonnade.
 func _build_lift(hall: Node3D, mats: Dictionary, x: float, z: float) -> void:
 	var press := _theme_id == "industrial"
@@ -1255,7 +1283,8 @@ func set_region_power(region_end: int, amount: float) -> void:
 	if region_end == 11 and _lift != null:
 		_lift.position.y = amount * 116.0 * UNIT
 	if _glass != null:
-		_glass.emission_energy_multiplier = lerpf(0.62, 2.15, amount)
+		_glass.albedo_color = Color("#6874a0").lerp(Color("#adbfe4"), amount)
+		_glass.emission_energy_multiplier = lerpf(0.18, 0.65, amount)
 		_glass.emission = Color("#7c8aba").lerp(Color("#aadaff"), amount)
 	for sm in _shader_mats:
 		if sm.shader == SHAFT_SHADER and region_end == 16:
