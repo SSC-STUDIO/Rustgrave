@@ -285,6 +285,7 @@ func _rebuild_targets() -> void:
 	_target_menu.add_theme_constant_override("separation", 6)
 	_target_menu.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_target_menu.chosen.connect(_on_target_chosen)
+	_target_menu.focus_changed.connect(_on_target_focus)
 	_scroll.add_child(_target_menu)
 	for entry in _targets:
 		var row: Dictionary = entry
@@ -314,6 +315,14 @@ func _empty_text() -> String:
 			return "还没有已通关的章节。\n先在战役里打通一章，再回来计时。"
 
 
+func _on_target_focus(id: StringName) -> void:
+	_selected_target = String(id)
+	_refresh_dossier()
+	var index := _target_menu.item_ids().find(id)
+	if index >= 0:
+		_scroll.ensure_control_visible.call_deferred(_target_menu.get_child(index))
+
+
 func _on_target_chosen(id: StringName) -> void:
 	_selected_target = String(id)
 	_refresh_dossier()
@@ -326,7 +335,10 @@ func start_selected() -> bool:
 		return false
 	if _start_button != null:
 		_start_button.disabled = true
-	return TrialRunScript.start(_track, _selected_target)
+	var started := TrialRunScript.start(_track, _selected_target)
+	if not started and _start_button != null:
+		_start_button.disabled = false
+	return started
 
 
 func _refresh_dossier() -> void:
@@ -360,7 +372,7 @@ func _refresh_dossier() -> void:
 	var rules := PackedStringArray()
 	for line in Catalog.track_rules(_track):
 		rules.append("· " + String(line))
-	if _track == Catalog.Track.BOSS_RUSH:
+	if _track == Catalog.Track.BOSS_RUSH and not Catalog.campaign_target(_selected_target):
 		rules.append("· 已登记 %d 位 Boss" % Catalog.available_bosses().size())
 	_rule_label.text = "\n".join(rules)
 	_start_button.disabled = not has_target

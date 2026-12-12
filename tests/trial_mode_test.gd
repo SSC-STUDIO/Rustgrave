@@ -353,8 +353,8 @@ func test_trial_menu_lists_cleared_targets_records_and_sizes() -> void:
 	var menu = await _open_menu()
 	ok(not menu.locked(), "已解锁时菜单可用")
 	eq(menu.track(), Catalog.Track.BOSS_RUSH, "默认停在 Boss 连战")
-	eq(menu.target_count(), 1, "连战只有全部 Boss 一格")
-	eq(menu.selected_target_id(), Catalog.ALL_BOSSES_ID)
+	eq(menu.target_count(), 7 if SaveData.has_flag("gauntlet_cleared") else 1, "战役连战及练习或旧版连战")
+	eq(menu.selected_target_id(), Catalog.CAMPAIGN_RUSH if SaveData.has_flag("gauntlet_cleared") else Catalog.ALL_BOSSES_ID)
 	menu.select_track(Catalog.Track.TIME_ATTACK)
 	await get_tree().process_frame
 	eq(menu.target_count(), 2, "限时列表 = 已通关章节")
@@ -419,6 +419,28 @@ func test_trial_menu_start_keyboard_flow_and_esc() -> void:
 	# Esc = 回标题。
 	menu._back_to_title()
 	eq(_requested[_requested.size() - 1], TITLE_PATH, "Esc 回标题")
+	menu.queue_free()
+	await flush(1)
+
+
+func test_sole_gauntlet_clear_exposes_six_fights_and_independent_practice() -> void:
+	SaveData.mark_flag("gauntlet_cleared")
+	var menu = await _open_menu()
+	eq(menu.target_count(), 7)
+	eq(menu.selected_target_id(), Catalog.CAMPAIGN_RUSH)
+	var fights := Catalog.stages_for(Catalog.Track.BOSS_RUSH, Catalog.CAMPAIGN_RUSH)
+	eq(fights.size(), 6)
+	for i in fights.size():
+		var room: String = fights[i].room
+		eq(fights[i].scene, GameContext.WORLD_PATH)
+		menu.target_menu().select(i + 1, false)
+		eq(menu.selected_target_id(), "practice_" + room)
+		var one := Catalog.stages_for(Catalog.Track.BOSS_RUSH, menu.selected_target_id())
+		eq(one.size(), 1)
+		eq(one[0].room, room)
+	ok(menu.start_selected())
+	eq(RunScript.stage().room, "A25")
+	RunScript.abandon()
 	menu.queue_free()
 	await flush(1)
 

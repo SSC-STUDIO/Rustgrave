@@ -25,9 +25,9 @@ const TRACK_TAGLINES := {
 }
 const TRACK_RULES := {
 	Track.BOSS_RUSH: ["只打已通关的 Boss，一场接一场", "每胜一场回复 1 点生命，不补满",
-			"死亡即整场从头再来，死亡数计入评级"],
+			"战败重试当前首领，每次死亡罚时 45 秒"],
 	Track.TIME_ATTACK: ["在已通关的节点里任选一章", "计时从落地说起，到推开终房出口为止",
-			"热锻 / 钩锁 / 余烬步三枚锈核固定镶满，路上无补给"],
+			"热锻与钩锁已装配，余烬核在袋中，沿途无补给"],
 	Track.BARE_STEEL: ["在已通关的节点里任选一章", "剑鞘空着：没有锈核能力，也没有补给",
 			"计时与限时疾行同口径，评级更苛刻"],
 }
@@ -145,6 +145,26 @@ static func boss_spawn(row: Dictionary) -> Vector2:
 
 
 const ALL_BOSSES_ID := "all"
+const Route := preload("res://scripts/data/campaign_route.gd")
+const CAMPAIGN_RUSH := "gauntlet_six"
+
+
+static func campaign_target(id: String) -> bool:
+	return id == CAMPAIGN_RUSH or id.begins_with("practice_A")
+
+
+static func campaign_fights(id: String) -> Array[Dictionary]:
+	var entries: Array[Dictionary] = []
+	if not SaveData.has_flag("gauntlet_cleared"):
+		return entries
+	for n in Route.BOSS_ROOMS:
+		var room := "A%d" % n
+		if id != CAMPAIGN_RUSH and id != "practice_" + room:
+			continue
+		entries.append({"level_id": "gauntlet", "room": room, "scene": GameContext.WORLD_PATH,
+				"spawn": Vector2.INF, "spawn_tag": "west", "death_flag": "a%d_boss_dead" % n,
+				"boss_kind": Route.BOSSES[n][3], "title": Route.boss(n)})
+	return entries
 
 
 # --- 赛道 ---------------------------------------------------------------------
@@ -242,6 +262,8 @@ static func all_chapters() -> Array[Dictionary]:
 
 static func _chapter_entry(level_id: String) -> Dictionary:
 	var title := ChapterText.title_of(level_id)
+	if level_id == "gauntlet":
+		title = "Five regions · 25 rooms" if LocaleCatalog.is_english() else "锈墓全程 · 五区 25 房"
 	if title == "":
 		title = level_id
 	return {
@@ -276,22 +298,36 @@ static func _boss_ready(row: Dictionary) -> bool:
 
 static func targets_for(track: int) -> Array[Dictionary]:
 	if track == Track.BOSS_RUSH:
-		var bosses := available_bosses()
-		if bosses.is_empty():
-			return []
-		return [{
-			"id": ALL_BOSSES_ID,
-			"title": "全 部 Boss",
-			"subtitle": "%d 场连战" % bosses.size(),
-			"done": true,
-		}]
+		var targets: Array[Dictionary] = []
+		if SaveData.has_flag("gauntlet_cleared"):
+			var ids := [CAMPAIGN_RUSH]
+			for n in Route.BOSS_ROOMS:
+				ids.append("practice_A%d" % n)
+			for id in ids:
+				targets.append({"id": id, "title": target_title(track, id), "subtitle": target_subtitle(track, id), "done": true})
+		if not available_bosses().is_empty() and (targets.is_empty() or _has_legacy_progress()):
+			targets.append({"id": ALL_BOSSES_ID, "title": target_title(track, ALL_BOSSES_ID),
+					"subtitle": target_subtitle(track, ALL_BOSSES_ID), "done": true})
+		return targets
 	var out: Array[Dictionary] = []
 	for entry in cleared_chapters():
 		out.append((entry as Dictionary).duplicate(true))
 	return out
 
 
+static func _has_legacy_progress() -> bool:
+	for row in BOSS_TABLE:
+		if _chapter_done(row.level_id):
+			return true
+	return SaveData.has_flag("hollow_bell_dead") or SaveData.has_flag("herald_dead")
+
+
 static func target_title(track: int, target_id: String) -> String:
+	if track == Track.BOSS_RUSH and campaign_target(target_id):
+		if target_id == CAMPAIGN_RUSH:
+			return "Six guardians" if LocaleCatalog.is_english() else "六首领连战"
+		var room := target_id.trim_prefix("practice_")
+		return room + " · " + Route.boss(Route.number(room))
 	if track == Track.BOSS_RUSH:
 		for row in BOSS_TABLE:
 			if String(row["kind"]) == target_id:
@@ -304,6 +340,10 @@ static func target_title(track: int, target_id: String) -> String:
 
 
 static func target_subtitle(track: int, target_id: String) -> String:
+	if track == Track.BOSS_RUSH and campaign_target(target_id):
+		if target_id == CAMPAIGN_RUSH:
+			return "6 fights" if LocaleCatalog.is_english() else "6 场连战"
+		return "Practice" if LocaleCatalog.is_english() else "单独练习"
 	if track == Track.BOSS_RUSH:
 		return "%d 场连战" % available_bosses().size()
 	for entry in all_chapters():
@@ -315,6 +355,8 @@ static func target_subtitle(track: int, target_id: String) -> String:
 # --- 场次（实际加载哪一关） -----------------------------------------------------
 
 static func stages_for(track: int, target_id: String) -> Array[Dictionary]:
+	if track == Track.BOSS_RUSH and campaign_target(target_id):
+		return campaign_fights(target_id)
 	var out: Array[Dictionary] = []
 	if track == Track.BOSS_RUSH:
 		for row in available_bosses():
