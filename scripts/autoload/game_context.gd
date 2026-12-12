@@ -10,24 +10,7 @@ const PRESENTATION_PATH := "res://scenes/ui/GamePresentation.tscn"
 ## Starting world and fallback when a save names an unknown scene.
 const WORLD_PATH := "res://scenes/levels/Gauntlet.tscn"
 
-## The gauntlet is the active campaign; old scenes remain addressable for existing saves.
-const LEVELS := {
-	"gauntlet": WORLD_PATH,
-	"stage01": "res://scenes/levels/Stage01_Graveyard.tscn",
-	"branch01": "res://scenes/levels/Branch01_CorpsePit.tscn",
-	"stage02": "res://scenes/levels/Stage02_Conduit.tscn",
-	"branch02": "res://scenes/levels/Branch02_DiscardPit.tscn",
-	"stage03": "res://scenes/levels/Stage03_Cathedral.tscn",
-	"branch03": "res://scenes/levels/Branch03_Archive.tscn",
-	"stage04": "res://scenes/levels/Stage04_Workshop.tscn",
-	"stage04b": "res://scenes/levels/Stage04b_RainGraveyard.tscn",
-	"stage05": "res://scenes/levels/Stage05_BellFoundry.tscn",
-	"branch04": "res://scenes/levels/Branch04_BellSummit.tscn",
-	"stage06": "res://scenes/levels/Stage06_Ramparts.tscn",
-	"branch05": "res://scenes/levels/Branch05_CliffStable.tscn",
-	"stage07": "res://scenes/levels/Stage07_ForgeGate.tscn",
-	"stage08_true": "res://scenes/levels/Stage08_TrueCore.tscn",
-}
+const LEVELS := {"gauntlet": WORLD_PATH}
 
 const LEVEL_ORDER: Array[String] = ["gauntlet"]
 

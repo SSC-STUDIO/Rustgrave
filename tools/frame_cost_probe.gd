@@ -45,7 +45,7 @@ func _ready() -> void:
 	Settings.save_path = fixture + "-settings.cfg"
 	Settings.load_settings()
 	if options["performance"]:
-		Settings.set_value(&"stage_quality", Stage3DBackdrop.Quality.PERFORMANCE, false)
+		Settings.set_value(&"stage_quality", 1, false)
 	SaveData.delete_save()
 	SaveData.flags = PackedStringArray(["opening_seen", "wake", "boss_intro"])
 	var window := get_tree().root
@@ -110,7 +110,7 @@ func _ready() -> void:
 		"level": level, "room": options["room"], "variant": variant if title_mode else "gameplay",
 		"mode": mode, "window": [window.size.x, window.size.y],
 		"raster": [_raster.size.x, _raster.size.y] if is_instance_valid(_raster) else [],
-		"stage_quality": Stage3DBackdrop.Quality.keys()[Stage3DBackdrop.quality()] if not title_mode else "",
+		"stage_quality": str(Settings.value(&"stage_quality", 0)) if not title_mode else "",
 		"renderer": RenderingServer.get_current_rendering_method(),
 		"adapter": RenderingServer.get_video_adapter_name(),
 		"display_server": DisplayServer.get_name(), "vsync_mode": DisplayServer.window_get_vsync_mode(),

@@ -614,7 +614,7 @@ func prop(host: Node2D, key_or_path: String, feet: Vector2, scale_k: float = 1.0
 	if DECOR.has(key_or_path) and not prop_allowed(key_or_path):
 		push_warning("ChapterLayout: prop '%s' not in theme '%s' allowlist" % [key_or_path, theme()])
 		return null
-	var path := preload("res://scripts/levels/authored_site_art.gd").path_for(level_id(), key_or_path, PropCatalog.path_for(key_or_path, theme()))
+	var path := PropCatalog.path_for(key_or_path, theme())
 	if not DensityTextures.image_exists(path):
 		return null
 	var tex := DensityTextures.load_texture(path)
@@ -656,7 +656,7 @@ func foliage(host: Node2D, key: String, feet: Vector2, scale_k: float, shed_leav
 	if DECOR.has(key) and not prop_allowed(key):
 		push_warning("ChapterLayout: foliage '%s' not in theme '%s' allowlist" % [key, theme()])
 		return null
-	var path := preload("res://scripts/levels/authored_site_art.gd").path_for(level_id(), key, PropCatalog.path_for(key, theme()))
+	var path := PropCatalog.path_for(key, theme())
 	var spr := Level01Env.plant(decor_layer(host), path, feet, scale_k, tint, shed_leaves)
 	if spr != null:
 		spr.set_meta("prop_key", key)
@@ -673,7 +673,7 @@ func hanging(host: Node2D, key_or_path: String, top: Vector2, tint: Color = Colo
 	if DECOR.has(key_or_path) and not prop_allowed(key_or_path):
 		push_warning("ChapterLayout: hanging '%s' not in theme '%s' allowlist" % [key_or_path, theme()])
 		return null
-	var path := preload("res://scripts/levels/authored_site_art.gd").path_for(level_id(), key_or_path, PropCatalog.path_for(key_or_path, theme()))
+	var path := PropCatalog.path_for(key_or_path, theme())
 	if not DensityTextures.image_exists(path):
 		return null
 	var tex := DensityTextures.load_texture(path)

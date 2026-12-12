@@ -33,7 +33,7 @@ func _run() -> void:
 	SaveData.save_path = out.path_join("review-%d.cfg" % OS.get_process_id())
 	Settings.save_path = out.path_join("options-%d.cfg" % OS.get_process_id())
 	if "--performance" in args:
-		Settings.set_value(&"stage_quality", Stage3DBackdrop.Quality.PERFORMANCE, false)
+		Settings.set_value(&"stage_quality", 1, false)
 	SaveData.flags = PackedStringArray(["opening_seen", "wake", "boss_intro"])
 	if "--restored" in args:
 		for n in [6, 11, 16, 21, 24, 25]:

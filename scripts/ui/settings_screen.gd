@@ -1526,7 +1526,7 @@ func _display_choice(id: StringName, title: String) -> Control:
 		var labels := ["精细 · 1440p", "流畅 · 720p"] if Settings.locale().begins_with("zh") else ["Detail · 1440p", "Fast · 720p"]
 		for text in labels:
 			choice.add_item(text)
-		choice.select(Stage3DBackdrop.quality())
+		choice.select(clampi(int(Settings.value(&"stage_quality", 0)), 0, 1))
 	elif id == &"locale":
 		for text in LOCALE_LABELS:
 			choice.add_item(text)

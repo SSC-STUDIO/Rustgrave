@@ -195,8 +195,6 @@ static func is_indoor_theme(theme_id: String) -> bool:
 
 
 func build(host: Node2D, theme_id: String, _camera_top: float = -48.0, with_plates: bool = true) -> void:
-	if with_plates and preload("res://scripts/levels/authored_site_art.gd").build_backdrop(host):
-		return
 	if theme_id == "graveyard" and with_plates:
 		_build_graveyard(host)
 		return

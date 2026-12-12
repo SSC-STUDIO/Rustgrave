@@ -2507,33 +2507,9 @@ func _on_chosen(id: StringName) -> void:
 	if _intro_playing:
 		_skip_intro()
 	match id:
-		ID_NEW:
-			# 有存档时"点燃余烬"先弹确认覆盖；无存档时直接以唯一的余烬骑士启程
-			# （用户：三个角色合成一个，不再打开选人界面）。
-			if SaveData.has_save():
-				open_confirm()
-			else:
-				_menu.active = false
-				_embark_single_character()
-		ID_CONTINUE:
-			# 有结局时这一行写的是「回看余烬」：打开总结页，由总结页决定继续 / 重温 / 再入某章。
-			if _continue_opens_recap:
-				open_recap()
-			else:
-				_start(true)
-		ID_TRIAL:
-			if not _trial_ready():
-				Sfx.play(&"ui_denied")
-				return
-			if SaveData.data.is_empty() and SaveData.has_save() and not SaveData.load_game():
-				_restore_after_launch_failure(LOAD_FAILED_HINT)
-				return
-			if not _prepare_launch(TRIAL_MENU):
-				return
-			Sfx.play(&"gate")
-			_confirm_effect()
-			_play_forge_wipe(1, func() -> void: _change_from_title(TRIAL_MENU, 0.45),
-					"回火试炼 · 把命押进炉里，看看还剩多少可以烧。")
+		ID_NEW, ID_CONTINUE, ID_TRIAL:
+			_restore_after_launch_failure("战役场景重建中 · 旅程存档已保留")
+			return
 		ID_ARENA:
 			if not _prepare_launch(MobaRunScript.SCENE):
 				return

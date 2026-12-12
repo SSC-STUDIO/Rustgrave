@@ -15,8 +15,6 @@ const PLAYER_SCENE := preload("res://scenes/player/Player.tscn")
 const CAMERA_SCENE := preload("res://scenes/camera/GameCamera.tscn")
 const HUD_SCENE := preload("res://scenes/ui/HUD.tscn")
 const TrialCatalog := preload("res://scripts/data/trial_catalog.gd")
-const PERSPECTIVE := preload("res://scripts/levels/stage_perspective.gd")
-
 @export var stage_script: Script
 
 var layout: StageRoomBuilder
@@ -47,6 +45,8 @@ func save_namespace() -> String:
 
 
 func _ready() -> void:
+	if scene_file_path == GameContext.WORLD_PATH:
+		return
 	DisplayFit.apply()
 	var restored := false
 	if SaveData.has_save():
@@ -144,12 +144,7 @@ func _build_room_contents(room_id: String) -> void:
 	remove_meta(&"terrain_structure_queued")
 	remove_meta(&"terrain_structure_built")
 	layout.build_room(self, room_id)
-	if stage_id == "stage01":
-		preload("res://scripts/levels/factory_equipment.gd").decorate(layout, self, room_id, layout.east_limit())
-	WorldClock.set_zone(WorldClock.Zone.INDOORS if layout.indoors() else WorldClock.Zone.OUTDOORS)
-	var use_3d := Stage3DBackdrop.supported()
-	layout.finish(self, false) # PerspectiveStage owns the backdrop in both render paths.
-	PERSPECTIVE.apply(self, layout, use_3d)
+	WorldClock.set_zone(WorldClock.Zone.INDOORS)
 
 
 func _clear_room_children() -> void:
@@ -235,10 +230,8 @@ func _sync_camera_to_room() -> void:
 	_camera.limit_left = 0
 	_camera.limit_right = layout.east_limit()
 	_camera.limit_top = layout.camera_top()
-	_camera.limit_bottom = PERSPECTIVE.CAMERA_BOTTOM_LIMIT
-	_camera.vertical_offset = PERSPECTIVE.CAMERA_VERTICAL_OFFSET
-	if stage_id == "gauntlet" and has_node("PerspectiveStage/Stage3DBackdrop"):
-		_camera.vertical_offset = -94.0
+	_camera.limit_bottom = 360
+	_camera.vertical_offset = -96.0
 	if _player != null and is_instance_valid(_player):
 		_camera.global_position = _player.global_position + Vector2(0.0, _camera.vertical_offset)
 		if "_follow_inited" in _camera:

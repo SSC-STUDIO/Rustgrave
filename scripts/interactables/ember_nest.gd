@@ -3,7 +3,7 @@ extends Interactable
 ## Ember Nest: a weighted checkpoint. Interacting saves the game and sets this
 ## nest as the respawn point (the knight is fully restored here on death).
 
-const SCENE_PATH := "res://scenes/levels/Stage01_Graveyard.tscn"
+const SCENE_PATH := GameContext.WORLD_PATH
 const BASE_PATH := "res://assets/env/ember_nest.png"
 const COALS_PATH := "res://assets/env/ember_nest_coals.png"
 const FLAME_PATH := "res://assets/fx/shrine_flame.png"
