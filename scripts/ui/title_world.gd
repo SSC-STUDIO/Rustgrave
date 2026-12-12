@@ -62,6 +62,7 @@ const DIR := "res://assets/title/"
 ## 3 ambient + 5 lantern pools + the service board lamp = 9. The board lamp is the only
 ## new light and the only one whose shadows are on the board itself (blocky, pixel-art).
 const MAX_LIGHTS := 9
+const Route := preload("res://scripts/data/campaign_route.gd")
 const LANTERN_COUNT := 14
 const CHAPTERS := 14
 const LIGHT_POOL_FIXTURES := [1, 4, 7, 10, 13]
@@ -391,7 +392,13 @@ static func build_state(peek: Dictionary) -> Dictionary:
 			lit = lit_lantern_count(cleared)
 		VARIANT_GIVE, VARIANT_KEEP, VARIANT_TRUE_BREAK:
 			lit = LANTERN_COUNT
+	var route: Dictionary = {}
+	if variant == VARIANT_JOURNEY and chapter_id == "gauntlet" and peek.has("lit_nests"):
+		route = Route.snapshot(flags, peek.lit_nests, peek.get("extras", {}), int(peek.get("rank", 1)))
+		lit = route.lit
+		act = mini(4, 1 + route.restored.count(true))
 	return {
+		"route": route,
 		"variant": variant,
 		"has_save": has_save,
 		"ending": ending,
@@ -507,6 +514,8 @@ static func peek_save() -> Dictionary:
 		"rank": SaveData.ember_rank if in_memory else 1,
 		"points": SaveData.attribute_points if in_memory else 0,
 	}
+	out["lit_nests"] = SaveData.lit_nests.duplicate() if in_memory else []
+	out["extras"] = SaveData.extras.duplicate(true) if in_memory else {}
 	if in_memory:
 		out["scene"] = String((SaveData.data.get("meta", {}) as Dictionary).get("scene", ""))
 		var pl: Variant = SaveData.data.get("player", {})
@@ -529,6 +538,8 @@ static func peek_save() -> Dictionary:
 			if String(out["skin"]) == "":
 				out["skin"] = String(cfg.get_value("profile", "skin_id", ""))
 			if not in_memory:
+				out["lit_nests"] = cfg.get_value("lit_nests", "paths", [])
+				out["extras"] = cfg.get_value("profile", "extras", {})
 				out["rank"] = clampi(int(cfg.get_value("profile", "ember_rank", 1)), 1, 10)
 				out["points"] = maxi(0, int(cfg.get_value("profile", "attribute_points", 0)))
 	return out
@@ -1069,11 +1080,25 @@ func _build_glow_layer() -> void:
 
 # ----------------------------------------------------------------- apply -------
 
+func _lamp_on(index: int, lit: int) -> bool:
+	var mask: Array = state.get("route", {}).get("lamps", [])
+	return mask[index] if index < mask.size() else index < lit
+
+
 func _apply_state() -> void:
 	if _station != null and is_instance_valid(_station):
 		_station.apply_state(state)
 	var gid := grade_id(state)
-	_grade = GRADES[gid]
+	_grade = GRADES[gid].duplicate()
+	var route: Dictionary = state.get("route", {})
+	if not route.is_empty():
+		var repaired: Array = route.restored
+		_grade.gears = 0.76 if repaired[0] else 0.32
+		_grade.steam = 0.72 if repaired[1] else 0.18
+		_grade.shaft = 0.82 if repaired[2] else 0.38
+		_grade.embers = 0.83 if repaired[3] else 0.48
+		if repaired[4]:
+			_grade.flicker = 0.22
 	var var_id := variant()
 	_crucible.set_pouring_enabled(var_id != VARIANT_SNUFF)
 	# who stands on the bridge
@@ -1095,7 +1120,7 @@ func _apply_state() -> void:
 		var lantern := _lanterns[i]
 		lantern.tint = _grade["lantern"]
 		lantern.flicker = float(_grade["flicker"])
-		lantern.set_lit(i < lit, _intro_level >= 1.0)
+		lantern.set_lit(_lamp_on(i, lit), _intro_level >= 1.0)
 	# machines + particles
 	for g in _gears:
 		g.speed_mult = float(_grade["gears"])
@@ -1978,8 +2003,9 @@ func play_intro(stagger: float = 0.16) -> float:
 	# Short chains put their lamps higher in the hall. Reveal those distant
 	# fixtures first, then the longer chains, while retaining chapter lamp ids.
 	var order: Array[int] = []
-	for i in mini(lit, _lanterns.size()):
-		order.append(i)
+	for i in _lanterns.size():
+		if _lamp_on(i, lit):
+			order.append(i)
 	order.sort_custom(func(a: int, b: int) -> bool: return _lanterns[a].length < _lanterns[b].length)
 	for step in order.size():
 		var at := 0.30 + stagger * float(step)
@@ -2014,7 +2040,7 @@ func skip_intro() -> void:
 	_intro_level = 1.0
 	var lit := int(state.get("lit", 0))
 	for i in _lanterns.size():
-		_lanterns[i].set_lit(i < lit, true)
+		_lanterns[i].set_lit(_lamp_on(i, lit), true)
 	_refresh_grade()
 	_apply_parallax(true)
 

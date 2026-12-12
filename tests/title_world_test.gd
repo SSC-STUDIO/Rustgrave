@@ -35,6 +35,21 @@ func test_lit_lanterns_follow_cleared_chapters() -> void:
 		previous = n
 
 
+func test_campaign_lamps_follow_exact_nests_even_after_skip() -> void:
+	var peek := _peek("gauntlet", ["a6_boss_dead", "a11_boss_dead"])
+	peek.lit_nests = ["gauntlet_A5:Props/Nest", "stage01_S1:Props/Nest", "gauntlet_A24:Props/Nest"]
+	var s := TitleWorld.build_state(peek)
+	eq(s.lit, 2)
+	eq(s.act, 3)
+	var world := _make_world(s)
+	await flush(2)
+	world.play_intro()
+	world.skip_intro()
+	for i in 14:
+		eq(world.lanterns()[i].is_lit(), i in [1, 13])
+	await _free_world(world)
+
+
 func test_progress_lanterns_keep_local_light_pools_when_all_lit() -> void:
 	var world := _make_world(_state("keep"))
 	await flush(2)

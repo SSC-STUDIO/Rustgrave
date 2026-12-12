@@ -41,7 +41,32 @@ static func boss(n: int) -> String:
 	return BOSSES[n][int(LocaleCatalog.is_english())] if BOSSES.has(n) else ""
 
 
+static func snapshot(flags: Variant, paths: Variant, extras: Variant, rank: int) -> Dictionary:
+	var data: Dictionary = extras if extras is Dictionary else {}
+	var lit := nests(paths)
+	var visited := room_list(data.get("visited_rooms", []))
+	var rewards := room_list(data.get("route_rewards", []))
+	var room := number(str(data.get("saved_room", "")))
+	var restored: Array[bool] = []
+	for section_data in SECTIONS:
+		restored.append(flags.has("a%d_boss_dead" % section_data.to))
+	return {"lamps": lit, "lit": lit.count(true), "bosses": boss_count(flags),
+			"visited": visited, "rewards": rewards, "room": room, "restored": restored,
+			"complete": flags.has("gauntlet_cleared"), "rank": rank}
+
+
+static func room_list(raw: Variant) -> PackedStringArray:
+	var ids := PackedStringArray()
+	if raw is Array or raw is PackedStringArray:
+		for value in raw:
+			if number(str(value)) != 0 and not ids.has(str(value)):
+				ids.append(str(value))
+	return ids
+
+
 static func nests(paths: Variant) -> Array[bool]:
+	if not (paths is Array or paths is PackedStringArray):
+		paths = []
 	var result: Array[bool] = []
 	for n in NEST_ROOMS:
 		var lit := false

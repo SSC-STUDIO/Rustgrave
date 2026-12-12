@@ -757,15 +757,11 @@ func remember_departure() -> void:
 
 
 func campaign_rooms(key: String) -> PackedStringArray:
-	var result := PackedStringArray()
-	var raw: Variant = get_extra(key, [])
-	if raw is Array or raw is PackedStringArray:
-		for entry in raw:
-			var id := str(entry)
-			var n := int(id.trim_prefix("A"))
-			if n >= 1 and n <= 25 and id == "A%d" % n and not result.has(id):
-				result.append(id)
-	return result
+	return preload("res://scripts/data/campaign_route.gd").room_list(get_extra(key, []))
+
+
+func campaign_snapshot() -> Dictionary:
+	return preload("res://scripts/data/campaign_route.gd").snapshot(flags, lit_nests, extras, ember_rank)
 
 
 func record_campaign_room(key: String, room_id: String) -> bool:
