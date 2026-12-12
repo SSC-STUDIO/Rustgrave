@@ -682,7 +682,8 @@ func hanging(host: Node2D, key_or_path: String, top: Vector2, tint: Color = Colo
 	var spr := Sprite2D.new()
 	spr.texture = tex
 	spr.centered = false
-	spr.texture_filter = DensityTextures.preferred_canvas_filter()
+	spr.texture_filter = (CanvasItem.TEXTURE_FILTER_NEAREST if key_or_path == "chain"
+			else DensityTextures.preferred_canvas_filter())
 	spr.position = Vector2(roundf(top.x - float(tex.get_width()) * 0.5), roundf(top.y))
 	spr.modulate = tint
 	spr.set_meta("hang_top", top.round())

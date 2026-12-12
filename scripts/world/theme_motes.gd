@@ -21,6 +21,11 @@ const FLAVORS := {
 		"vel": Vector2(4.0, -30.0), "jitter": Vector2(10.0, 12.0), "gravity": 0.0, "sway": 16.0,
 		"life": Vector2(3.5, 7.0), "spawn": "bottom", "twinkle": 5.0, "glow": true,
 	},
+	"ash": {
+		"count": 18, "size": 1, "color": Color(0.78, 0.72, 0.63), "alpha": 0.48,
+		"vel": Vector2(-4.0, 13.0), "jitter": Vector2(6.0, 5.0), "gravity": 0.0, "sway": 11.0,
+		"life": Vector2(5.0, 10.0), "spawn": "top", "twinkle": 0.0, "glow": false,
+	},
 	"cinders": {
 		"count": 24, "size": 2, "color": Color(0.95, 0.4, 0.24), "alpha": 0.7,
 		"vel": Vector2(-8.0, 20.0), "jitter": Vector2(8.0, 8.0), "gravity": 0.0, "sway": 20.0,
