@@ -1880,11 +1880,7 @@ func _build_overlays() -> void:
 	_settings.closed.connect(_close_control_room)
 	add_child(_settings)
 	if _world != null:
-		_settings.bind_control_room(
-			_switch_to_controls_in_control_room,
-			_on_settings_tab_changed_in_control_room,
-			_on_control_room_scene_click
-		)
+		_settings.bind_control_room(_switch_to_controls_in_control_room)
 		_controls.bind_control_room(_switch_to_settings_in_control_room, _on_control_room_scene_click)
 	_build_recap_page()
 	_build_confirm()
@@ -2627,32 +2623,19 @@ func _enter_control_room(active: bool, mode: StringName = &"settings", dir: int 
 		_world.enter_control_room(active, mode, dir)
 
 
-func _on_settings_tab_changed_in_control_room(tab: int) -> void:
-	if _world != null and is_instance_valid(_world) and _world.has_method("focus_control_room_station"):
-		_world.focus_control_room_station(&"keys" if tab == SettingsScreen.TAB_KEYS else &"settings")
-
-
 func _on_control_room_scene_click(design_pos: Vector2) -> bool:
+	# The terminal fills the viewport. Only the wall chart exposes room hotspots.
 	if _world == null or _switching_control_room or not _world.is_in_control_room() \
-			or not Rect2(_keyart.position, _keyart.size).has_point(design_pos):
+			or not _controls.visible or not Rect2(_keyart.position, _keyart.size).has_point(design_pos):
 		return false
 	var hit := _world.hit_control_room(_design_to_world_transform() * design_pos)
 	match hit:
 		&"controls":
-			if _settings.visible:
-				_switch_to_controls_in_control_room()
-			else:
-				_world.focus_control_room_station(&"controls")
+			_world.focus_control_room_station(&"controls")
 		&"settings":
-			if _controls.visible:
-				_switch_to_settings_in_control_room()
-			else:
-				_world.focus_control_room_station(&"settings")
+			_switch_to_settings_in_control_room()
 		&"exit":
-			if _settings.visible:
-				_settings.close()
-			elif _controls.visible:
-				_controls.close()
+			_controls.close()
 	return hit != &""
 
 

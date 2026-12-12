@@ -1,6 +1,6 @@
 class_name SettingsScreen
 extends CanvasLayer
-## 设置界面：声音 / 画面 / 键位 / 辅助四根布书签，所有条目写在右页。
+## 标题控制室和暂停菜单共用声音、画面、键位与辅助设置。
 ##
 ## 一切走 Settings 自动加载：音量、震屏与闪光强度、键位改动立刻生效并落盘，
 ## 不在这里重复实现总线或键位逻辑。滑条拖动期间只改内存，松手 / 停手 SAVE_DELAY 秒后
@@ -47,8 +47,9 @@ const ROW_WIDTH := 384.0
 const KEY_COLUMN_WIDTH := ROW_WIDTH
 const BOOK_ROW_HEIGHT := 64.0
 const TICK_INTERVAL := 0.045
-const CONTROL_ROOM_DOCK_POS := Vector2(486.0, 50.0)
-const CONTROL_ROOM_DOCK_SIZE := Vector2(784.0, 650.0)
+const Terminal := preload("res://scripts/ui/title_terminal.gd")
+const TERMINAL_SIZE := Vector2(1200, 700)
+const TERMINAL_POS := (Vector2(1280, 720) - TERMINAL_SIZE) * 0.5
 
 static var _cr_boxes: Dictionary = {}
 
@@ -887,12 +888,10 @@ var _closing := false  ## 退场动画进行中：防连按 Esc 起两条 tween
 var _dock_tween: Tween
 var _control_room_mode := false
 var _open_controls_cb := Callable()
-var _on_tab_changed_cb := Callable()
-var _on_scene_click_cb := Callable()
+var _terminal: Terminal
 var _corridor_entry_dir := 0
 
 var _chassis: ControlRoomChassis
-var _rig: ControlRoomRig
 var _diorama: ControlRoomDiorama
 var _osc_spacer: Control
 var _tab_buttons: Array[Button] = []
@@ -963,13 +962,6 @@ func _build() -> void:
 		"back": "Esc 返回",
 	})
 	_root = _shell["root"] as Control
-	_root.gui_input.connect(func(event: InputEvent) -> void:
-		if not _closing and _control_room_mode and event is InputEventMouseButton and event.pressed \
-				and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
-			var mb := event as InputEventMouseButton
-			if mb.position.x < CONTROL_ROOM_DOCK_POS.x and _on_scene_click_cb.is_valid():
-				_on_scene_click_cb.call(mb.position)
-				_root.accept_event())
 	var card := _shell["card"] as Control
 	var content_node := card.get_node_or_null("Content") as Control
 	var rule_node := card.find_child("Rule", true, false) as CanvasItem
@@ -1085,12 +1077,6 @@ func _build() -> void:
 	_back.pressed.connect(close)
 	footer.add_child(_back)
 	_build_left_folio(column)
-	_rig = ControlRoomRig.new()
-	_rig.name = "ControlRoomRig"
-	_rig.target_card = _shell["card"] as Control
-	_rig.visible = _control_room_mode
-	_root.add_child(_rig)
-	_root.move_child(_rig, (_shell["card"] as Control).get_index())
 	body.resized.connect(_layout_book)
 	(_shell["card"] as Control).resized.connect(_layout_book)
 
@@ -1101,88 +1087,37 @@ func _build() -> void:
 	_layout_book.call_deferred()
 
 
-## 绑定为标题屏的「桥头控制室」场景模式：去掉弹窗遮罩与居中浮框感，把操作台贴合到房间右侧壁板，
-## 完整露出左侧桥头控制室真实像素场景与走动的余烬骑士，并支持站位与挂图双态切换。
-func bind_control_room(open_controls_cb: Callable = Callable(), on_tab_changed: Callable = Callable(), on_scene_click_cb: Callable = Callable()) -> void:
+## 标题控制室使用实体终端。暂停菜单沿用便携面板，不播放进屋过场。
+func bind_control_room(open_controls_cb: Callable = Callable()) -> void:
+	if _control_room_mode:
+		return
 	_control_room_mode = true
 	_open_controls_cb = open_controls_cb
-	_on_tab_changed_cb = on_tab_changed
-	_on_scene_click_cb = on_scene_click_cb
-	if _chassis != null:
-		_chassis.docked = true
-		_chassis.queue_redraw()
-	if _diorama != null:
-		_diorama.set_docked(true)
-	if _osc_spacer != null:
-		_osc_spacer.custom_minimum_size.x = 98.0
-	for tab in _tab_buttons:
-		if tab != null:
-			tab.custom_minimum_size = Vector2(96.0, 80.0)
-			tab.clip_text = true
-	if _book_tabs != null:
-		_book_tabs.add_theme_constant_override("separation", 4)
-	for mid in _meter_bars:
-		var bar := _meter_bars[mid] as Control
-		if bar != null:
-			bar.custom_minimum_size.x = 38.0
-		var vlbl := _meter_vals.get(mid) as Control
-		if vlbl != null:
-			vlbl.custom_minimum_size.x = 30.0
-	if _book_column != null:
-		var mgrid := _book_column.find_child("MetersGrid", true, false) as GridContainer
-		if mgrid != null:
-			mgrid.add_theme_constant_override("h_separation", 4)
-		var mhead := _book_column.find_child("SideManualHeader", true, false)
-		if mhead != null and mhead.get_child_count() >= 2:
-			(mhead.get_child(0) as Label).text = "旁侧操作说明 · 按键"
-			(mhead.get_child(1) as Label).text = "点按改键"
-	if _rig != null:
-		(_rig as ControlRoomRig).docked = true
-		_rig.visible = true
-		_rig.queue_redraw()
-	if _switch_controls_btn != null:
-		_switch_controls_btn.text = "操作说明 [Tab]"
-		_switch_controls_btn.visible = _open_controls_cb.is_valid()
-	if _book_column != null:
-		var ogap := _book_column.find_child("OpenControlsGap", true, false) as Control
-		if ogap != null:
-			ogap.visible = _open_controls_cb.is_valid()
-	if _back != null:
-		_back.text = "◀ 退出控制室 [Esc]"
-		_back.custom_minimum_size.x = 186.0
-	if _root != null:
-		for ch in _root.get_children():
-			var item := ch as CanvasItem
-			if item == null:
-				continue
-			if ch.name == "Veil" and ch is ColorRect:
-				(ch as ColorRect).color.a = 0.0
-			elif ch.name != "Card" and ch.name != "ModalEmbers" and ch.name != "ControlRoomRig":
-				item.visible = false
-		var back_lbl := _shell.get("back") as Control
-		if back_lbl != null:
-			back_lbl.visible = false
-		var kicker := _root.find_child("Kicker", true, false) as Label
-		if kicker != null:
-			kicker.text = "桥 头 控 制 室 · 古 董 机 务 终 端"
-	_apply_control_room_dock(true)
+	var card := _shell["card"] as PanelContainer
+	var veil := _shell["veil"] as ColorRect
+	veil.color = Color("#020606", 0.82)
+	for child in _root.get_children():
+		if child is CanvasItem and child != card and child != veil:
+			child.hide()
+	for child in card.get_children():
+		if child is CanvasItem:
+			child.hide()
+	card.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	_terminal = Terminal.new()
+	card.add_child(_terminal)
+	_terminal.setup(self)
+	_layout_terminal()
+	_wire_focus()
+	_wire_page_tail()
 
 
-func _apply_control_room_dock(set_pos: bool = true) -> void:
-	if not _control_room_mode or _shell.is_empty():
-		return
-	var card := _shell.get("card") as Control
-	if card == null:
-		return
-	card.anchor_left = 0.0
-	card.anchor_top = 0.0
-	card.anchor_right = 0.0
-	card.anchor_bottom = 0.0
-	card.custom_minimum_size = CONTROL_ROOM_DOCK_SIZE
-	card.size = CONTROL_ROOM_DOCK_SIZE
-	if set_pos:
-		card.position = CONTROL_ROOM_DOCK_POS
-	_layout_book()
+func _layout_terminal() -> void:
+	var card := _shell["card"] as Control
+	card.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	card.custom_minimum_size = TERMINAL_SIZE
+	card.size = TERMINAL_SIZE
+	card.position = TERMINAL_POS
+	card.pivot_offset = TERMINAL_SIZE * 0.5
 
 
 func is_control_room_mode() -> bool:
@@ -1385,32 +1320,9 @@ static func scroll_cue(offset: float, limit: float) -> String:
 ## Keep the original node paths while placing the actual tabs on the top edge
 ## and every editable entry on the right-hand folio.
 func _layout_book() -> void:
-	if _book_column == null or _page_host == null:
+	if _control_room_mode or _book_column == null or _page_host == null:
 		return
 	var card := _shell["card"] as Control
-	if _control_room_mode:
-		if card.size != CONTROL_ROOM_DOCK_SIZE:
-			card.custom_minimum_size = CONTROL_ROOM_DOCK_SIZE
-			card.size = CONTROL_ROOM_DOCK_SIZE
-		var origin := _book_column.get_global_transform().affine_inverse() * card.global_position
-		var split_x := card.size.x * 0.445
-		var right := split_x + 22.0
-		var width := card.size.x - right - 14.0
-		_hint.custom_minimum_size.x = split_x - 98.0
-		_book_tabs.position = origin + Vector2(split_x + 12.0, -34.0)
-		_book_tabs.size = Vector2(card.size.x - split_x - 16.0, 80.0)
-		_page_host.position = origin + Vector2(right + 4.0, 90.0)
-		_page_host.size = Vector2(width - 8.0, card.size.y - 168.0)
-		_book_footer.position = origin + Vector2(right + 4.0, card.size.y - 70.0)
-		_book_footer.size = Vector2(width - 8.0, 48.0)
-		var folio := _book_column.get_node("LeftFolio") as Control
-		folio.position = origin + Vector2(38.0, 133.0)
-		folio.size = Vector2(split_x - 76.0, card.size.y - 210.0)
-		if _chassis != null:
-			_chassis.queue_redraw()
-		if _rig != null:
-			_rig.queue_redraw()
-		return
 	if card.size.y > 650.0:
 		card.reset_size()
 	var origin := _book_column.get_global_transform().affine_inverse() * card.global_position
@@ -1847,6 +1759,11 @@ func _button_row(id: StringName, title: String, width: float) -> Button:
 ## 不用逐行读字 —— 键位行的键帽不染色（本色已经是琥珀），只有布尔值才需要
 ## 状态色，否则"关"字比键名还醒目，反而抢焦点。
 func _paint_toggle(label: Label, on: bool) -> void:
+	if _terminal != null:
+		label.visible = true
+		label.text = ("ON" if on else "OFF") if LocaleCatalog.is_english() else ("开" if on else "关")
+		label.modulate = Color.WHITE if on else Color("#B5CCDC")
+		return
 	label.text = "开" if on else "关"
 	label.modulate = Color("#C0392B") if on else Color(0.48, 0.42, 0.38, 0.75)
 	# 开状态的读数舱描一道朱砂印边：整页扫一眼就知道哪几项开着。
@@ -1913,18 +1830,15 @@ func _refresh_locale_texts() -> void:
 			if i < _tab_caps.size() and _tab_caps[i] != null:
 				_tab_caps[i].title_text = tr
 				_tab_caps[i].queue_redraw()
-	if _back != null:
-		if _control_room_mode:
-			_back.text = "◀ Exit control room [Esc]" if english else "◀ 退出控制室 [Esc]"
-		else:
-			_back.text = LocaleCatalog.translate("返 回")
+	if _back != null and _terminal == null:
+		_back.text = LocaleCatalog.translate("返 回")
 	if _switch_controls_btn != null:
 		_switch_controls_btn.text = "Controls [Tab]" if english else "操作说明 [Tab]"
 	if _reset_keys != null:
 		_reset_keys.text = LocaleCatalog.translate("恢复默认键位")
 	if _page_caption != null and _tab >= 0 and _tab < TAB_TITLES.size():
 		_page_caption.text = LocaleCatalog.translate(TAB_TITLES[_tab]).replace(" ", "")
-	var meters_title := _book_column.find_child("MetersTitle", true, false) as Label
+	var meters_title := _root.find_child("MetersTitle", true, false) as Label
 	if meters_title != null:
 		meters_title.text = "Mixer" if english else "混音设置"
 	var meter_names := {&"Master": "Main", &"Music": "Music", &"Sfx": "SFX", &"Ambience": "Amb"}
@@ -1932,6 +1846,8 @@ func _refresh_locale_texts() -> void:
 		var label := (_meter_bars[bus] as Control).get_parent().get_node("MeterLabel") as Label
 		label.text = meter_names[bus] if english else ("主音" if bus == &"Master" else BUS_NAMES[bus])
 	_output_meter.queue_redraw()
+	if _terminal != null:
+		_terminal.translate_panel(self)
 	_apply_hint()
 
 
@@ -2030,6 +1946,8 @@ func _sync_side_manual() -> void:
 
 
 func _set_row_focus(id: StringName, focused: bool) -> void:
+	if _terminal != null:
+		_terminal.focus_row(id, focused)
 	var accent := _row_accents.get(id) as ColorRect
 	if accent != null:
 		accent.color = UiKit.EMBER if focused else Color(0.42, 0.26, 0.16, 0.7)
@@ -2084,8 +2002,9 @@ func _show_page(index: int) -> void:
 		_pages[i].visible = is_active
 		_pages[i].get_parent().visible = is_active
 		_tab_buttons[i].set_pressed_no_signal(false)
-		_tab_buttons[i].add_theme_stylebox_override("normal", ObjectKit.ribbon_style_box(i, is_active))
-		_tab_buttons[i].custom_minimum_size.y = 84.0 if is_active else 72.0
+		if _terminal == null:
+			_tab_buttons[i].add_theme_stylebox_override("normal", ObjectKit.ribbon_style_box(i, is_active))
+			_tab_buttons[i].custom_minimum_size.y = 84.0 if is_active else 72.0
 		if i < _tab_caps.size() and _tab_caps[i] != null:
 			_tab_caps[i].active = is_active
 			_tab_caps[i].queue_redraw()
@@ -2098,9 +2017,9 @@ func _show_page(index: int) -> void:
 		dressing.call("set_active_tab", _tab)
 	if _diorama != null:
 		_diorama.pulse_terminal(_tab == TAB_KEYS)
-	if _control_room_mode and _on_tab_changed_cb.is_valid():
-		_on_tab_changed_cb.call(_tab)
 	_reset_keys.visible = _tab == TAB_KEYS
+	if _terminal != null:
+		_terminal.set_page(self)
 	_wire_page_tail()
 	_apply_hint()
 	_layout_book.call_deferred()
@@ -2174,17 +2093,16 @@ func open() -> void:
 			_diorama._running = false
 	if _control_room_mode:
 		(_shell.get("finish_instantly") as Callable).call()
-		_apply_control_room_dock(true)
-		var card := _shell.get("card") as Control
-		if card != null and DisplayServer.get_name() != "headless":
-			card.position.x = CONTROL_ROOM_DOCK_POS.x + 36.0
+		_layout_terminal()
+		var animate := DisplayServer.get_name() != "headless" and Settings.shake_scale > 0
+		_terminal.boot(animate)
+		if animate:
+			var card := _shell["card"] as Control
+			card.scale = Vector2.ONE * 0.83
 			card.modulate.a = 0.0
-			var tw := create_tween()
-			_dock_tween = tw
-			tw.set_parallel(true)
-			tw.tween_property(card, "position:x", CONTROL_ROOM_DOCK_POS.x, 0.20) \
-					.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-			tw.tween_property(card, "modulate:a", 1.0, 0.16)
+			_dock_tween = create_tween().set_parallel(true)
+			_dock_tween.tween_property(card, "scale", Vector2.ONE, 0.34).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+			_dock_tween.tween_property(card, "modulate:a", 1.0, 0.14)
 	else:
 		(_shell.get("play_intro") as Callable).call()
 	GameContext.suppress_gameplay_input()
@@ -2209,15 +2127,15 @@ func close(immediate: bool = false) -> void:
 		var card := _shell.get("card") as Control
 		if _dock_tween != null and _dock_tween.is_valid():
 			_dock_tween.kill()
-		if immediate or card == null or DisplayServer.get_name() == "headless":
+		_terminal.boot(false)
+		if immediate or DisplayServer.get_name() == "headless" or Settings.shake_scale <= 0:
 			_finish_dock_close(card)
 			return
-		var tw := create_tween()
+		var tw := create_tween().set_parallel(true)
 		_dock_tween = tw
-		tw.set_parallel(true)
-		tw.tween_property(card, "position:x", CONTROL_ROOM_DOCK_POS.x + 36.0, 0.16) \
-				.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-		tw.tween_property(card, "modulate:a", 0.0, 0.15)
+		tw.tween_method(_terminal.set_power, 1.0, 0.0, 0.22)
+		tw.tween_property(card, "scale", Vector2.ONE * 0.83, 0.28).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw.tween_property(card, "modulate:a", 0.0, 0.10).set_delay(0.18)
 		tw.chain().tween_callback(_finish_dock_close.bind(card))
 		return
 	# 退场动画播完才隐藏：卡片沉回去、纱幕收掉，然后才 emit closed。
@@ -2232,7 +2150,7 @@ func close(immediate: bool = false) -> void:
 
 func _finish_dock_close(card: Control) -> void:
 	if card != null:
-		card.position = CONTROL_ROOM_DOCK_POS
+		card.scale = Vector2.ONE
 		card.modulate.a = 1.0
 	_closing = false
 	visible = false
@@ -2450,7 +2368,13 @@ func _on_reset_keys() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if visible and handle_capture_event(event):
+	if not visible or _closing:
+		return
+	if handle_capture_event(event):
+		get_viewport().set_input_as_handled()
+	elif event is InputEventKey and event.pressed and not event.echo \
+			and event.keycode == KEY_TAB and _open_controls_cb.is_valid():
+		_trigger_open_controls()
 		get_viewport().set_input_as_handled()
 
 
@@ -2459,10 +2383,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event.is_action_pressed(&"ui_cancel"):
 		close()
-		get_viewport().set_input_as_handled()
-	elif event is InputEventKey and event.pressed and not event.echo \
-			and (event as InputEventKey).keycode == KEY_TAB and _open_controls_cb.is_valid():
-		_trigger_open_controls()
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed(&"ui_page_down") or _is_shoulder(event, JOY_BUTTON_RIGHT_SHOULDER):
 		_step_tab(1)

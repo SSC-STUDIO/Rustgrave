@@ -1794,7 +1794,9 @@ func test_wide_title_raster_and_station_hit_use_the_same_content_rect() -> void:
 	press.position = title.get_global_transform_with_canvas() * title._world_to_design(
 			terminal.to_global(TitleControlRoomStage.BOARD_RECT.get_center()))
 	title._input(press)
-	ok(title._controls.visible and not title._settings.visible, "触屏可用同一坐标命中挂图")
+	ok(title._settings.visible and not title._controls.visible, "终端接管触摸，不能点穿到挂图")
+	title._settings._switch_controls_btn.pressed.emit()
+	ok(title._controls.visible and not title._settings.visible, "终端按钮能切到挂图")
 	press.position = title.get_global_transform_with_canvas() * title._world_to_design(
 			terminal.to_global(TitleControlRoomStage.EXIT_ARCH_RECT.get_center()))
 	title._input(press)
@@ -1897,10 +1899,10 @@ func test_settings_and_controls_integrate_into_control_room() -> void:
 	ok(settings != null and settings.visible, "设置台面板已打开")
 	if settings != null:
 		ok(settings.is_control_room_mode(), "设置台绑定了控制室模式")
-		var rig := settings.find_child("ControlRoomRig", true, false) as Control
+		var terminal := settings.find_child("Terminal", true, false) as Control
 		var meters := settings.find_child("ControlRoomMeters", true, false) as Control
-		ok(rig != null and rig.visible, "设置台内显示控制室机架")
-		ok(meters != null and meters.visible, "设置台内显示实时荧光电平表")
+		ok(terminal != null and terminal.is_visible_in_tree(), "控制室使用显像管终端")
+		ok(meters != null and meters.is_visible_in_tree(), "设置台内显示实时荧光电平表")
 		var open_ctrl := settings.find_child("OpenControlsButton", true, false) as Button
 		ok(open_ctrl != null and open_ctrl.visible, "设置台提供切入操作说明挂图按钮")
 		if open_ctrl != null:
@@ -1950,13 +1952,15 @@ func test_control_room_run_direction() -> void:
 		await get_tree().process_frame
 		ok(title._settings.visible and not title._controls.visible, "点按左侧实景古董终端直接切至设置台")
 		var s_veil := title._settings.find_child("Veil", true, false) as ColorRect
-		ok(s_veil != null and s_veil.color.a <= 0.01, "古董终端模式撤除弹窗暗纱幕以露出现场")
+		ok(s_veil != null and s_veil.color.a > 0.7, "操作终端时房间退入暗处")
 		var s_card := title._settings._shell.get("card") as Control
-		ok(s_card != null and s_card.position.x >= 450.0 and s_card.size.x <= 800.0, "古董终端贴合右侧控制室壁面非居中弹窗")
-		# 点击左侧退出拱门热区，退回主菜单
-		title._on_control_room_scene_click(Vector2(30.0 * 2.0, 215.0 * 2.0))
+		eq(s_card.get_rect().get_center(), Vector2(640, 360), "终端在设计画面中心")
+		ok(s_card.size.x > 1100 and s_card.size.y > 640, "旧式显像管覆盖画面")
+		ok(not title._on_control_room_scene_click(Vector2(60, 430)), "终端后方的拱门不能点穿")
+		ok(title._settings.visible and world.is_in_control_room(), "仍在操作终端")
+		title._settings.close()
 		await get_tree().process_frame
-		ok(not title._settings.visible and not world.is_in_control_room(), "点按左侧拱门热区退出控制室")
+		ok(not title._settings.visible and not world.is_in_control_room(), "退出终端返回桥上")
 
 	title._on_chosen(TitleScreen.ID_SETTINGS)
 	await get_tree().process_frame
