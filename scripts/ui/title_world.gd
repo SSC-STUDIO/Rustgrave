@@ -73,6 +73,8 @@ const KNIGHT_X := 326.0
 const KEEP_X := 368.0
 const FEET := Vector2(KNIGHT_X, DECK_Y)
 const BRIDGE_POS := Vector2(24.0, DECK_Y - 29.0)
+## 桥面延伸进左侧桥台后方，在遮挡处切换到控制室。
+const LEFT_PASSAGE_END_X := BRIDGE_POS.x + 24.0
 const MASS_LEFT_POS := Vector2(-16.0, -8.0)
 const MASS_RIGHT_POS := Vector2(400.0, -8.0)
 const MOUTH_IN_MASS := Vector2(50.0, 210.0)
@@ -1921,7 +1923,7 @@ func react_to(menu_id: StringName) -> bool:
 	return true
 
 
-## 从桥上穿过机务台前方，走进左侧门洞。
+## 沿桥面向左走到通道尽头，再切到控制室。
 func walk_to_control_room(mode: StringName, arrive_cb: Callable) -> void:
 	_walk_room_seq += 1
 	_control_room_mode = mode
@@ -1930,42 +1932,29 @@ func walk_to_control_room(mode: StringName, arrive_cb: Callable) -> void:
 	if not is_instance_valid(_knight_anim) or not _knight_visual.visible:
 		arrive_cb.call()
 		return
-	var station_x := _bridge_door_x()
+	var passage_x := _left_passage_x()
 	if DisplayServer.get_name() == "headless" or Settings.shake_scale <= 0.0:
-		_knight_visual.position.x = station_x
+		_knight_visual.position.x = passage_x
 		arrive_cb.call()
 		return
 	_walking_to_control_room = true
 	_gaze_hold = 0.0
 	_cloud_target = CLOUD_SLOW
-	_walk_bridge_to(station_x, true)
-	_knight_walk.tween_method(_cross_threshold, 0.0, 1.0, 0.18)
+	_walk_bridge_to(passage_x, -1)
 	_knight_walk.tween_callback(arrive_cb)
 
 
-func _bridge_door_x() -> float:
-	return _knight.to_local(_station.to_global(TitleMachineStation.THRESHOLD)).x
+func _left_passage_x() -> float:
+	return LEFT_PASSAGE_END_X - _knight.position.x
 
 
-func _cross_threshold(depth: float) -> void:
-	_knight.position.y = DECK_Y - 6.0 * depth
-	_knight_visual.scale = Vector2(knight_facing(), 1) * lerpf(1.0, 0.74, depth)
-	_knight_visual.modulate = Color.WHITE.lerp(Color(0.28, 0.35, 0.38, 0.05), depth)
-
-
-func _walk_bridge_to(target: float, entering: bool) -> void:
+func _walk_bridge_to(target: float, facing: int) -> void:
 	if _knight_walk != null and _knight_walk.is_valid():
 		_knight_walk.kill()
-	# Pass in front of the service board (z 40), below the heat haze (z 42).
-	_knight.z_index = 41 - _stage.z_index
-	_station.passage_open = true
-	_set_facing(-1 if entering else 1)
+	_set_facing(facing)
 	_play_knight_frames(true)
-	var duration := clampf(absf(target - _knight_visual.position.x) / 235.0, 0.05, 0.80)
+	var duration := maxf(absf(target - _knight_visual.position.x) / 235.0, 0.05)
 	_knight_walk = create_tween()
-	if not entering:
-		_cross_threshold(1.0)
-		_knight_walk.tween_method(_cross_threshold, 1.0, 0.0, 0.14)
 	_knight_walk.tween_property(_knight_visual, "position:x", target, duration)
 	for i in range(ceili(duration / 0.22)):
 		_knight_walk.parallel().tween_callback(Sfx.play.bind(&"step", 0.06, -15.0)).set_delay(i * 0.22)
@@ -1986,16 +1975,12 @@ func _return_to_bridge(seq: int, on_done := Callable(), skip := false) -> void:
 		_finish_return(on_done)
 		return
 	_walking_to_control_room = true
-	_walk_bridge_to(_knight_home_x, false)
+	_walk_bridge_to(_knight_home_x, 1)
 	_knight_walk.tween_callback(_finish_return.bind(on_done))
 
 
 func _finish_return(on_done: Callable) -> void:
 	_walking_to_control_room = false
-	_station.passage_open = false
-	if is_instance_valid(_knight_anim):
-		_cross_threshold(0.0)
-		_knight.z_index = 0
 	_set_facing(rest_facing_for(variant()))
 	_end_knight_walk()
 	if on_done.is_valid():
@@ -2016,14 +2001,11 @@ func is_walking_to_control_room() -> bool:
 	return _walking_to_control_room
 
 
-## 进入 / 离开桥头控制室（设置仪表台与旁侧操作说明）：
-## 机务台和室内各绘制一名角色，在门口交接。
+## 桥上和控制室各有一名骑士，由左侧通道衔接。
 func enter_control_room(active: bool, mode: StringName = &"settings", dir: int = 1,
 		on_done := Callable(), skip := false) -> void:
 	if _walking_to_control_room and _knight_walk != null and _knight_walk.is_valid():
 		_knight_walk.kill()
-		if active and is_instance_valid(_knight_anim):
-			_knight_visual.position.x = _bridge_door_x()
 	_walking_to_control_room = false
 	_control_room_open = active
 	_control_room_mode = mode if active else &""
@@ -2038,6 +2020,7 @@ func enter_control_room(active: bool, mode: StringName = &"settings", dir: int =
 			_glow_layer.hide()
 			var has_actor := is_instance_valid(_knight_anim)
 			if has_actor:
+				_knight_visual.position.x = _left_passage_x()
 				_knight_visual.hide()
 			_control_room_stage.set_actor(has_actor, _knight_anim.modulate if has_actor else Color.WHITE)
 			_control_room_stage.enter(true, mode, _corridor_dir, on_done, skip)
