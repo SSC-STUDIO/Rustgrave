@@ -2440,7 +2440,7 @@ func _on_focus_changed(id: StringName) -> void:
 ## 不认识的 id 返回空串。
 static func hint_for(id: StringName, recap_row: bool = false) -> String:
 	if id == ID_NEW and SampleGraph.PREVIEW:
-		return "三处样板   ·   F1 / F2 / F3 切换   ·   正式存档不变"
+		return "三处样板 · F1–F3 切换 · 正式存档不变"
 	if id == ID_CONTINUE and recap_row:
 		return LocaleCatalog.translate(RECAP_HINT)
 	return LocaleCatalog.translate(String(MENU_HINTS.get(id, "")))
