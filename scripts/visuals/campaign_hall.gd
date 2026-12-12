@@ -59,7 +59,7 @@ const UNIT := 0.02
 
 const COALS := preload("res://assets/shaders/hall_coals.gdshader")
 var _moving: Array[Dictionary] = []
-var _water: ORMMaterial3D
+var _water: ShaderMaterial
 var _burner: ShaderMaterial
 var _river: ShaderMaterial
 var _power := 0.0
@@ -115,9 +115,9 @@ func palette(cfg: Dictionary) -> Dictionary:
 	_burner = ShaderMaterial.new()
 	_burner.shader = COALS
 	_burner.set_shader_parameter("clinker", preload("res://assets/hd/title/molten_pool.png"))
-	_water = Paint.surface("stone", Color("#719896"), 0.7)
-	_water.emission_enabled = true
-	_water.emission = Color("#203d48")
+	_water = ShaderMaterial.new()
+	_water.shader = preload("res://assets/shaders/spillway.gdshader")
+	_water.set_shader_parameter("foam", preload("res://assets/textures/foundry/stone_color.webp"))
 	return {
 		"water": _water,
 		"glass": Paint.light(Color("#6fb8c3"), 0.48),
@@ -162,7 +162,7 @@ func advance(delta: float) -> void:
 	_burner.set_shader_parameter("seconds", _clock)
 	if _river:
 		_river.set_shader_parameter("seconds", _clock)
-	_water.uv1_offset.y = fposmod(_clock * 0.75, 1.0)
+	_water.set_shader_parameter("seconds", _clock)
 	for joint in _moving:
 		match joint.type:
 			"wheel":
@@ -186,23 +186,23 @@ func _vista() -> void:
 		sky.albedo_color = Color("#c2c5cf")
 		var width := 3140.0 + (_room % 3) * 140
 		var x := (_room % 5 - 2) * 95.0
-		_panel("Horizon", Vector3(x, 92, -1100), Vector2(width, width * 0.5625), sky)
+		panel("Horizon", Vector3(x, 92, -1100), Vector2(width, width * 0.5625), sky)
 		return
 	sky.albedo_texture = preload("res://assets/hd/title/foundry_vault.png")
 	sky.albedo_color = Color("#a89b92")
 	sky.texture_repeat = true
 	sky.uv1_scale = Vector3(3, 1, 1)
-	_panel("Clerestory", Vector3(-118, -135, -1050), Vector2(2940, 1470), sky)
+	panel("Clerestory", Vector3(-118, -135, -1050), Vector2(2940, 1470), sky)
 
 
 func river() -> void:
 	_river = _burner.duplicate()
 	_river.set_shader_parameter("river", true)
-	var pool := _panel("Crucible", Vector3(0, -104, -328), Vector2(1980, 910), _river)
+	var pool := panel("Crucible", Vector3(0, -104, -328), Vector2(1980, 910), _river)
 	pool.rotation.x = -PI * 0.5
 
 
-func _panel(label: String, center: Vector3, size: Vector2, mat: Material) -> MeshInstance3D:
+func panel(label: String, center: Vector3, size: Vector2, mat: Material) -> MeshInstance3D:
 	var node := MeshInstance3D.new()
 	node.name = label
 	var quad := QuadMesh.new()

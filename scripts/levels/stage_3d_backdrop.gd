@@ -442,7 +442,7 @@ func _build_campaign_hall(cfg: Dictionary) -> void:
 	environment.fog_light_color = Color("#22293a")
 	environment.fog_sky_affect = 0.22
 	if _room == 16 or _room == 14:
-		_hall._panel("VotiveWindow", Vector3(0, 201, -501), Vector2(227, 341), _glass)
+		_hall.panel("VotiveWindow", Vector3(0, 201, -501), Vector2(227, 341), _glass)
 
 
 func _exit_tree() -> void:

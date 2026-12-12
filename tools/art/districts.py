@@ -75,10 +75,20 @@ class Hall:
         rivets(m,p+Z*14,r,20,r*.032)
         for i in range(-4,5):
             m.box(p+X*(i*r*.189)+Z*3,(r*.045,r*1.91*(1-(i*.19)**2)**.5,11),"steel",1)
-        for i in range(-3,4):
-            xx = x+i*r*.115
-            m.tube([(xx,y-r*.58,z+6),(xx,y-r*.59,z+28),(xx,y-r*.68,z+49),
-                    (xx,y-r*.88,z+61),(xx,-155,z+82)],r*.062,"water",8)
+        # A continuous weir lip, accelerating into a rippled free sheet.
+        for j in range(19):
+            v = j / 18
+            row = []
+            for i in range(25):
+                u = i/12 - 1
+                xx = x+u*r*(.40+.055*v)
+                yy = y-r*.55-(y-r*.55+169)*v*v
+                zz = z+6+102*v+3.3*sin(u*13+2*v)+2.5*cos(u*29-v)
+                row.append((xx,yy,zz))
+            ribbon = m.points(row)
+            if j:
+                m.bridge(ribbon, previous, "water", True, False)
+            previous = ribbon
         self.beacon(x,y-r*.6,z+60,True)
 
     def sluice(self, x, z, w=240):
@@ -96,6 +106,19 @@ class Hall:
         gate.ring(Y*76+Z*21,51,8,7)
         gate.box(Y*76+Z*21,(8,100,6),"brass")
         gate.box(Y*76+Z*21,(100,8,6),"brass")
+
+    def lancet(self):
+        m = self.body
+        for s in [-1,1]:
+            x = s*121
+            pier(m,x,-499,24,383,"stone")
+            m.drum((s*109,187,-486),5,346,"brass",Y,12)
+            m.prism([(s*109,377),(s*109,280),(0,372)][::-s],-487,13,"stone")
+            m.beam((s*111,286,-475),(0,371,-475),13,12,"brass",2)
+        for y in [21,379]:
+            m.box((0,y,-499),(297,24,61),"stone",3)
+        m.box((0,382,-499),(23,70,66),"brass",2)
+        m.box((0,0,-513),(267,35,92),"stone",3)
 
     def organ(self, x, z, n, h, slope):
         m = self.body
@@ -249,6 +272,7 @@ class Hall:
             for x in [-386,290]:
                 pier(m,x,-509,81,470)
         elif n == 14:
+            self.lancet()
             for x,r in [(-301,95),(302,129)]:
                 chain(m,x,476,243,-337,5)
                 drive(self.scene,m,x,193,-459,r,"Counter" if x<0 else "Rotor")
@@ -262,6 +286,7 @@ class Hall:
                 self.candles(s*311,83,-279,13)
                 pier(m,s*414,-349,66)
         elif n == 16:
+            self.lancet()
             self.organ(-472,-371,12,453,-24)
             self.organ(131,-371,12,189,24)
             for s in [-1,1]:
