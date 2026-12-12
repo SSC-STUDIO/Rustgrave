@@ -1,6 +1,7 @@
 extends VBoxContainer
 
 signal back_requested
+const Story := preload("res://scripts/data/campaign_story.gd")
 const Route := preload("res://scripts/data/campaign_route.gd")
 const Challenge := preload("res://scripts/levels/stages/route_ember.gd")
 const AMBER := Color("#ffbf68")
@@ -123,7 +124,7 @@ func build(view: Control) -> void:
 	right.custom_minimum_size.x = 328
 	right.add_theme_constant_override("separation", 10)
 	middle.add_child(right)
-	_detail = _text(right, "", IVORY, 20)
+	_detail = _text(right, "", IVORY, 17)
 	_detail.custom_minimum_size.y = 130
 	_detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_detail.vertical_alignment = VERTICAL_ALIGNMENT_TOP
@@ -281,8 +282,14 @@ func select(n: int) -> void:
 		var lit := Route.nests(SaveData.lit_nests)[Route.NEST_ROOMS.find(_selected)]
 		lines.append(("Nest lit" if en else "余烬巢已点燃") if lit else ("Nest" if en else "余烬巢"))
 	if Challenge.ROUTES.has(id):
-		lines.append(Challenge.description(id))
-		lines.append(("Claimed" if en else "奖励已领取") if SaveData.campaign_rooms("route_rewards").has(id) else "+30 XP")
+		if _progress.rewards.has(id):
+			lines.append(Story.relic(id))
+			lines.append(Story.relic(id, true))
+		else:
+			lines.append(Challenge.description(id))
+			lines.append("+30 XP")
+	elif Story.MOTTO.has(_selected) and not en:
+		lines.append(Story.MOTTO[_selected])
 	if _selected in Side.HOSTS and not TrialRun.active():
 		lines.append(("Side door · " if en else "岔路入口 · ") + "B%d" % Side.first(_zone))
 	if lines.size() == 1:

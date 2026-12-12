@@ -177,7 +177,7 @@ func finish_campaign(first: bool) -> void:
 	get_tree().paused = true
 	layer = 48
 	add_to_group("campaign_finish")
-	var recap := {"route": SaveData.campaign_snapshot(), "flags": SaveData.flags,
+	var recap := {"ending": SaveData.ending, "route": SaveData.campaign_snapshot(), "flags": SaveData.flags,
 			"has_save": true, "trial_ready": true, "field": true}
 	continue_requested.connect(_leave_field.bind(""))
 	trial_requested.connect(_leave_field.bind("res://scenes/ui/TrialMenu.tscn"))
@@ -398,6 +398,8 @@ func _fill_dossier(ending: String, flags: Variant) -> void:
 		var progress: Dictionary = _info.route
 		var en := LocaleCatalog.is_english()
 		_heading.text = ("Furnace rekindled" if en else "炉心重燃") if progress.complete else ("Journey" if en else "行程")
+		if progress.complete and ending in ["rest", "keep"]:
+			_heading.text = preload("res://scripts/data/campaign_story.gd").ending_name(ending)
 		_heading.add_theme_font_size_override("font_size", 22)
 		var line := "Rooms   %d / 50\nBosses   %d / 6\nRelics   %d / 5\nDetours   %d / 5\nRank   %d" if en else "探索房间   %d / 50\n战胜首领   %d / 6\n罪证遗物   %d / 5\n探索岔路   %d / 5\n余烬等级   %d"
 		_summary.text = line % [progress.visited.size(), progress.bosses, progress.rewards.size(), progress.get("excursions", 0), progress.rank]

@@ -1,6 +1,7 @@
 extends StageRoomBuilder
 ## A1–A25 remain the main route. Each optional passage returns to its own entrance.
 
+const Narration := preload("res://scripts/levels/campaign_narration.gd")
 const Side := preload("res://scripts/data/side_routes.gd")
 const Passages := preload("res://scripts/levels/stages/side_passages.gd")
 const ROOM_WIDTHS := [880, 768, 1024, 864, 896, 1152, 768, 880, 928, 880, 960,
@@ -81,6 +82,10 @@ func room_ids() -> Array[String]:
 		for n in range(1, Side.ROOMS.size() + 1):
 			ids.append("B%d" % n)
 	return ids
+
+func on_room_entered(_host: Node2D, id: String) -> void:
+	Narration.enter(id)
+
 
 func default_room() -> String:
 	return "A1"
@@ -242,17 +247,13 @@ class CompletionGate extends RoomGate:
 			return
 		if not is_inside_tree() or get_tree().has_group("campaign_finish"):
 			return
-		var clear_flag := StoryFlow.done_flag("gauntlet")
-		var first := not SaveData.has_flag(clear_flag)
-		if first:
-			SaveData.mark_flag(clear_flag)
-			if not SaveData.persist_progress(actor):
-				SaveData.flags.remove_at(SaveData.flags.find(clear_flag))
-				GameEvents.announcement.emit("Save failed · try the gate again" if LocaleCatalog.is_english() else "未能保存 · 请再次使用终门")
-				return
+		var result := Narration.settle(actor)
+		if result == "":
+			GameEvents.announcement.emit("Save failed · try the gate again" if LocaleCatalog.is_english() else "未能保存 · 请再次使用终门")
+			return
 		var report := preload("res://scripts/ui/ember_recap.gd").new()
 		GameContext.ui_host(self).add_child(report)
-		report.finish_campaign(first)
+		report.finish_campaign(result != "repeat")
 
 
 func _completion_gate(host: Node2D) -> CompletionGate:
@@ -274,6 +275,10 @@ func _gauntlet_boss(host: Node2D, n: int, boss_name: String, kind: String,
 		StageRoomMemory.mark_cleared(stage_id_val, id)
 	var foe := stage_boss(host, id, boss_name, kind, pos, left, right, gates, arrows, flag, "")
 	if foe != null and foe.has_signal("slain"):
+		var arena := boss_arena(host, boss_name) as BossArena
+		if arena != null and Narration.Text.WHISPER.has(n):
+			arena.arena_started.connect(Narration.whisper.bind(n), CONNECT_ONE_SHOT)
+		foe.connect("slain", Narration.judgment.bind(n), CONNECT_ONE_SHOT)
 		# stage_boss records its flag first; persist it even before the next room swap.
 		foe.connect("slain", func() -> void: SaveData.persist_progress(), CONNECT_ONE_SHOT)
 	return foe

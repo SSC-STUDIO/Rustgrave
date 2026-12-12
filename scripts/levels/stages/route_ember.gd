@@ -2,6 +2,7 @@ extends Node2D
 ## Optional room-local skill checks. The marker has no collision and cannot
 ## intercept a normal jump, gate or interact prompt.
 const XP := 30
+const Narration := preload("res://scripts/levels/campaign_narration.gd")
 const ICON := preload("res://assets/env/kit/interact/route_ember.png")
 const PARTICLES := preload("res://scripts/fx/fx_particles.gd")
 const ICON_SIZE := Vector2(22, 32)
@@ -88,7 +89,9 @@ func _claim() -> void:
 	EmberProgress.award_xp(XP, &"route")
 	Sfx.play(&"pickup")
 	Fx.hit_sparks(global_position)
-	var label := "Challenge" if Settings.locale().begins_with("en") else "支路完成"
+	var label := Narration.Text.relic(room_id)
+	if room_id != "A22":
+		Narration.read_relic(room_id)
 	GameEvents.announcement.emit("%s  %s  ·  +%d XP" % [room_id, label, XP])
 	queue_free()
 

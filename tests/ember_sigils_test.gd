@@ -146,7 +146,7 @@ func test_title_stays_quiet_without_any_sigils() -> void:
 	await get_tree().process_frame
 	var ring := title.find_child("SigilRing", true, false) as TitleSigilRing
 	ok(ring != null and not ring.has_marks(), "冷启动环是空的")
-	eq(int(title._ep_lines.size()), 1 + ChapterText.TITLE_LINES.size(),
+	eq(int(title._ep_lines.size()), 1 + preload("res://scripts/data/campaign_story.gd").EPITAPHS.size(),
 			"没有记录就不加私人墓志")
 	var sigil := title.find_child("DossierSigil", true, false) as Label
 	ok(sigil != null and sigil.text.contains("尚无印记"), "档案卡印记行有占位")

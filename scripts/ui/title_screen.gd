@@ -693,7 +693,7 @@ func _personal_epitaph_lines() -> PackedStringArray:
 
 func _base_epitaph_lines() -> PackedStringArray:
 	var lines := PackedStringArray([LocaleCatalog.translate(EPITAPH)])
-	for line in ChapterText.TITLE_LINES:
+	for line in preload("res://scripts/data/campaign_story.gd").EPITAPHS:
 		lines.append(LocaleCatalog.translate(line))
 	lines.append_array(_personal_epitaph_lines())
 	return lines
@@ -1512,6 +1512,8 @@ func _ending_name(kind: String) -> String:
 
 ## 结局的短名。静态版给「继续」行的行内小注 / 页脚说明用。
 static func ending_name(kind: String) -> String:
+	if kind in ["rest", "keep"]:
+		return preload("res://scripts/data/campaign_story.gd").ending_name(kind)
 	var summary := ChapterText.ending_summary_of(kind)
 	var cut := summary.find("：")
 	if cut < 0:
