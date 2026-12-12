@@ -10,25 +10,28 @@ func setup() -> void:
 	Engine.time_scale = 1.0
 
 
-func test_original_frames_are_independent_of_the_guard_and_have_binary_alpha() -> void:
-	var guard := CharFrames.anim("gear_shield_executioner", "idle")[0].get_image()
+## P4: base pixel frame / binary-alpha audit retired (HD painterly frames are authoritative).
+
+
+func test_hd_executioner_frames_are_high_res_and_distinct() -> void:
+	var previous_hd := DensityTextures.hd_enabled
+	DensityTextures.set_hd_enabled(true)
+	DensityTextures._cache.clear()
+	CharFrames.clear_cache()
 	for action in ["idle", "idle2", "summon", "attack", "skill", "death"]:
 		var frames := CharFrames.anim(ExecutionerBoss.BOSS_CHAR, action)
-		ok(frames.size() >= 4, action + " has authored poses")
+		ok(frames.size() >= 4, action + " has HD authored poses")
 		var distinct := {}
 		for texture in frames:
-			ok(texture.resource_path.contains("/original_executioner/"))
+			ok(texture.resource_path.contains("/original_executioner/"), "runtime path keeps character identity")
 			var img := texture.get_image()
-			eq(texture.get_size(), Vector2(100, 100), "logical canvas")
-			ok(img.get_data() != guard.get_data(), "independent drawing, not the guard")
+			eq(texture.get_size(), Vector2(100, 100), "HD logical canvas")
+			eq(img.get_size(), Vector2i(1200, 1200), "12x HD painterly pixels")
 			distinct[hash(img.get_data())] = true
-			var alpha_ok := true
-			var pixels := img.get_data()
-			for i in range(3, pixels.size(), 4):
-				if pixels[i] != 0 and pixels[i] != 255:
-					alpha_ok = false
-			ok(alpha_ok, "hard pixel transparency")
-		ok(distinct.size() >= 3, action + " contains motion")
+		ok(distinct.size() >= 3, action + " HD contains motion")
+	DensityTextures.set_hd_enabled(previous_hd)
+	DensityTextures._cache.clear()
+	CharFrames.clear_cache()
 
 
 func test_actual_slash_visual_matches_windup_contact_and_recovery() -> void:

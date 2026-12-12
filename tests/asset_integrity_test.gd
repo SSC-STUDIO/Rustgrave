@@ -7,9 +7,14 @@ extends TestCase
 const CHAR_ACTIONS := {
 	"player_ember_knight": ["idle", "run", "jump", "fall", "dash", "hurt",
 		"death", "turn", "attack1", "attack2", "attack_combo"],
-	"spitter_hell_beast": ["idle", "attack", "death", "projectile"],
-	"scrapper_hell_hound": ["idle", "walk", "run", "jump"],
-	"gear_shield_executioner": ["idle", "idle2", "summon", "death", "attack", "skill"],
+	"ember_doll_knight": ["idle", "walk", "attack", "dash", "death", "seated"],
+	"skeleton": ["rise", "walk", "idle", "attack", "hurt", "death"],
+	"fire_skull": ["fly", "attack", "hurt", "death"],
+	"ghost": ["appear", "idle", "attack", "hurt", "vanish", "death"],
+	"flying_demon_px": ["idle", "attack", "hurt", "death"],
+	"spitter_hell_beast": ["idle", "walk", "attack", "hurt", "death", "projectile"],
+	"scrapper_hell_hound": ["idle", "walk", "run", "jump", "attack", "hurt", "death"],
+	"gear_shield_executioner": ["idle", "walk", "idle2", "summon", "hurt", "death", "attack", "skill"],
 	"fx_enemy_death": ["death"],
 }
 

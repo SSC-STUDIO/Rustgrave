@@ -11,7 +11,7 @@ func setup() -> void:
 
 
 func test_original_reliquary_horse_has_independent_art_and_full_moves() -> void:
-	var previous := CharFrames.anim("boss_nightmare", "idle")[0].get_image().get_data()
+	ok(not CharFrames.available("boss_nightmare", "idle"), "obsolete horse removed")
 	for action in ["idle", "gallop", "windup", "rest", "neigh", "quake", "heat_wave", "death"]:
 		var frames := CharFrames.anim("original_nightmare", action)
 		ok(frames.size() >= 5, action)
@@ -20,7 +20,8 @@ func test_original_reliquary_horse_has_independent_art_and_full_moves() -> void:
 			ok(tex.resource_path.contains("/original_nightmare/"))
 			var im := tex.get_image()
 			eq(tex.get_size(), Vector2(128,96))
-			ok(im.get_data() != previous, "new drawing has no legacy horse pixels")
+			eq(im.get_size(), Vector2i(128,96) * 4, "HD 4x physical canvas")
+			ok(str(tex.get_meta("hd_path", "")).contains("/hd/characters/original_nightmare/"), "uses the new horse")
 			poses[hash(im.get_data())] = true
 		ok(poses.size() >= 3, "motion in " + action)
 

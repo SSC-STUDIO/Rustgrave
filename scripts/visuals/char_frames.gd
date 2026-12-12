@@ -1,5 +1,5 @@
 class_name CharFrames
-## assets/characters/ 切帧序列的加载器（进程内缓存）。
+## 角色帧使用逻辑路径，实际资源位于 assets/hd/characters/。
 ## 目录约定：assets/characters/<角色>/<动作>/<动作>_<i>.png，i 从 0 连续递增。
 ## headless 下 ResourceLoader 照常工作；缺目录/缺帧返回空数组，调用方自行回退。
 

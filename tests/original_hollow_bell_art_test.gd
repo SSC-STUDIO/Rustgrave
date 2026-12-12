@@ -1,4 +1,19 @@
 extends TestCase
+
+## HD 基线（P4 像素退役后）：assets/hd/characters 的角色帧以 4× 逻辑画布重绘，
+## DensityTextures 用 size_override 保持逻辑尺寸不变、物理像素是高清细节。
+## S3TC 压缩的帧必须先解压副本再 get_pixel/get_used_rect：Godot 对压缩图这两个
+## 接口会报 engine error 并返回默认 Color()（alpha=1），把「压缩」误读成「不透明」。
+const HD_SCALE := 4
+
+
+static func _pixels(tex: Texture2D) -> Image:
+	var image := tex.get_image()
+	if image != null and image.is_compressed():
+		image = image.duplicate()
+		image.decompress()
+	return image
+
 ## Original art integration: assets, actual attack-step pinning, and weakpoint alignment.
 
 const BOSS := preload("res://scenes/enemies/HollowBell.tscn")
@@ -11,9 +26,11 @@ func test_complete_original_transparent_frame_sets() -> void:
 			var frames := CharFrames.anim("original_hollow_bell", key)
 			eq(frames.size(), 4 if action in ["idle", "stagger", "hammer"] else 6, key + " frame count")
 			if not frames.is_empty():
-				var image := frames[0].get_image()
+				var image := _pixels(frames[0])
 				var logical := Vector2i(40, 64) if action == "hammer" else Vector2i(160, 336)
 				eq(Vector2i(frames[0].get_size()), logical, key + " logical canvas")
+				eq(image.get_size(), logical * HD_SCALE, key + " HD 4x physical canvas")
+				ok(bool(frames[0].get_meta("hd_active", false)), key + " HD companion is the live texel source")
 				almost(image.get_pixel(0, 0).a, 0.0, 0.001, key + " transparent corner")
 				ok(image.get_used_rect().has_area(), key + " visible pixels")
 

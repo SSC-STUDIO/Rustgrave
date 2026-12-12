@@ -1,5 +1,20 @@
 extends TestCase
 
+## HD 基线（P4 像素退役后）：assets/hd/characters 的角色帧以 4× 逻辑画布重绘，
+## DensityTextures 用 size_override 保持逻辑尺寸不变、物理像素是高清细节。
+## S3TC 压缩的帧必须先解压副本再 get_pixel/get_used_rect：Godot 对压缩图这两个
+## 接口会报 engine error 并返回默认 Color()（alpha=1），把「压缩」误读成「不透明」。
+const HD_SCALE := 4
+
+
+static func _pixels(tex: Texture2D) -> Image:
+	var image := tex.get_image()
+	if image != null and image.is_compressed():
+		image = image.duplicate()
+		image.decompress()
+	return image
+
+
 const BOSS := preload("res://scenes/enemies/BellFounder.tscn")
 
 
@@ -11,8 +26,10 @@ func test_complete_body_and_segmented_tool_frames() -> void:
 				var frames := CharFrames.anim("original_bell_founder", key)
 				eq(frames.size(), 4 if action in ["idle", "stagger"] else 6, key + " complete")
 				if not frames.is_empty():
-					var image := frames[0].get_image()
+					var image := _pixels(frames[0])
 					eq(frames[0].get_size(), Vector2(128, 112), key + " logical canvas")
+					eq(image.get_size(), Vector2i(128, 112) * HD_SCALE, key + " HD 4x physical canvas")
+					ok(bool(frames[0].get_meta("hd_active", false)), key + " HD companion is the live texel source")
 					almost(image.get_pixel(0, 0).a, 0.0, 0.001, key + " transparent background")
 					ok(image.get_used_rect().has_area(), key + " original visible pixels")
 

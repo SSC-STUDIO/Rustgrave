@@ -7,7 +7,7 @@ extends RefCounted
 static var _cache: Dictionary = {}
 ## 当前世界栅格密度：4 = QHD 伴生图，6 = 4K。由 configure_world 写入。
 static var world_density: int = 4
-## 基线 v2：优先从 res://assets/hd/<relpath> 加载 ≥2K/4K HD 贴图；可关闭回退旧像素链路（P4 前保留）。
+## HD-only artwork remains available when optional detail is disabled.
 static var hd_enabled: bool = true
 ## 4K 伴生图：world_density>=6（3840x2160 窗口）时优先 res://assets/hd4k/<relpath>。
 ## 角色序列帧不接 4K（CharFrames 256MiB 缓存预算），仍用 assets/hd 的 12x 帧。
@@ -182,7 +182,7 @@ static func load_texture(path: String) -> Texture2D:
 	if original != null and not original.has_meta("source_path"):
 		# 直读的 ImageTexture 没有 resource_path，补上 source_path，关卡/测试都靠它认贴图。
 		original.set_meta("source_path", path)
-	if hd_enabled:
+	if hd_enabled or original == null:
 		var resolved_hd := hd_path(path)
 		if resolved_hd != "":
 			var hd_image := _load_image_from_path(resolved_hd)

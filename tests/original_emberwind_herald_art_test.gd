@@ -1,5 +1,20 @@
 extends TestCase
 
+## HD 基线（P4 像素退役后）：assets/hd/characters 的角色帧以 4× 逻辑画布重绘，
+## DensityTextures 用 size_override 保持逻辑尺寸不变、物理像素是高清细节。
+## S3TC 压缩的帧必须先解压副本再 get_pixel/get_used_rect：Godot 对压缩图这两个
+## 接口会报 engine error 并返回默认 Color()（alpha=1），把「压缩」误读成「不透明」。
+const HD_SCALE := 4
+
+
+static func _pixels(tex: Texture2D) -> Image:
+	var image := tex.get_image()
+	if image != null and image.is_compressed():
+		image = image.duplicate()
+		image.decompress()
+	return image
+
+
 const BOSS := preload("res://scenes/enemies/EmberwindHerald.tscn")
 
 
@@ -11,8 +26,10 @@ func test_original_mechanical_bird_frames_have_motion_and_transparency() -> void
 			eq(frames.size(), 4 if action == "downed" else 6, key)
 			var poses := {}
 			for texture in frames:
-				var im := texture.get_image()
+				var im := _pixels(texture)
 				eq(texture.get_size(), Vector2(192, 144))
+				eq(im.get_size(), Vector2i(192, 144) * HD_SCALE, "HD 4x physical canvas")
+				ok(bool(texture.get_meta("hd_active", false)), "HD companion is the live texel source")
 				almost(im.get_pixel(0, 0).a, 0.0, 0.001)
 				ok(im.get_used_rect().has_area())
 				poses[hash(im.get_data())] = true
@@ -57,8 +74,9 @@ func test_real_yank_folds_wings_above_the_floor() -> void:
 	boss.call("_update_visuals", 0.1)
 	var frames := boss.get_node("Visual/HeraldShell/OriginalHeraldFrames") as FrameAnimSprite
 	eq(frames.current(), "downed", "actual hook window uses folded wings")
-	var used := frames.texture.get_image().get_used_rect()
-	var lowest := float(used.end.y) / 4.0 - 72.0 + frames.position.y
+	# 解压后再量 alpha 包围盒：压缩图的 get_used_rect() 会退化成整张画布。
+	var used := _pixels(frames.texture).get_used_rect()
+	var lowest := float(used.end.y) / float(HD_SCALE) - 72.0 + frames.position.y
 	ok(lowest <= 1.0, "folded hull stays above actual ground; bottom=%f" % lowest)
 	eq(frames.scale, Vector2.ONE, "native authored pixel size")
 	host.queue_free()
