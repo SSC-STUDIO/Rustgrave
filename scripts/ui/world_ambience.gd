@@ -11,6 +11,10 @@ const HAMMER_DB := -22.0
 var _drone: AudioStreamPlayer
 var _hammer: AudioStreamPlayer
 var _timer := 4.0
+var _region := 0
+const Route := preload("res://scripts/data/campaign_route.gd")
+const PITCH := [1.0, 0.78, 1.2, 0.88, 0.67]
+const PERIOD := [8.0, 12.0, 17.0, 6.0, 10.0]
 var _rng := RandomNumberGenerator.new()
 
 
@@ -24,6 +28,8 @@ func _ready() -> void:
 	_drone.bus = &"Ambience" if AudioServer.get_bus_index(&"Ambience") >= 0 else &"Master"
 	add_child(_drone)
 	_drone.play()
+	GameEvents.room_entered.connect(_room)
+	GameEvents.battle_room_cleared.connect(_cleared)
 	_hammer = AudioStreamPlayer.new()
 	_hammer.name = "FarHammer"
 	_hammer.stream = _build_hammer()
@@ -32,14 +38,35 @@ func _ready() -> void:
 	add_child(_hammer)
 
 
+func _room(stage: String, id: String) -> void:
+	if stage != "gauntlet" or Route.number(id) == 0:
+		return
+	_region = Route.section_index(Route.number(id))
+	_drone.pitch_scale = PITCH[_region]
+	_timer = minf(_timer, PERIOD[_region])
+	_cleared(id)
+
+
+func _cleared(_room_id: String) -> void:
+	var restored := not TrialRun.active() and SaveData.has_flag("a%d_boss_dead" % Route.SECTIONS[_region].to)
+	_drone.volume_db = DRONE_DB - (6.0 if restored else 0.0)
+
+
+func _exit_tree() -> void:
+	for voice in [_drone, _hammer]:
+		if is_instance_valid(voice):
+			voice.stop()
+			voice.stream = null
+
+
 func _process(delta: float) -> void:
 	_timer -= delta
 	if _timer > 0.0 or _hammer == null:
 		return
-	_hammer.pitch_scale = _rng.randf_range(0.82, 1.02)
+	_hammer.pitch_scale = PITCH[_region] * _rng.randf_range(0.96, 1.04)
 	_hammer.volume_db = HAMMER_DB + _rng.randf_range(-3.0, 1.0)
 	_hammer.play()
-	_timer = _rng.randf_range(7.0, 13.0)
+	_timer = PERIOD[_region] * _rng.randf_range(0.94, 1.06)
 
 
 func hits() -> int:
@@ -51,7 +78,7 @@ func _build_drone() -> AudioStreamWAV:
 	var frames := int(RATE * DRONE_SECONDS)
 	var data := PackedByteArray()
 	data.resize(frames * 2)
-	var freqs := [41.6667, 62.5, 83.3333, 125.0]
+	var freqs := [41.625, 62.5, 83.25, 125.0]
 	var amps := [0.50, 0.24, 0.12, 0.05]
 	var phases := [0.0, 2.1, 4.3, 1.2]
 	for i in frames:

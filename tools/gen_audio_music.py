@@ -733,6 +733,27 @@ BOSSES = {
             "rasp": lane("rasp", ["x...............", "........x......."], 0.6, -0.2, f=104, dur=0.45),
         },
     ),
+    # Furnace Mother. A breathing piston in D, four descending chords and a
+    # cross-rhythm of metal answers. 96 bpm resolves exactly at 16 bars.
+    "boss_furnace_mother": dict(
+        drone=[26, 33, 38, 45], drone_kw=dict(voices=3, cents=9.0, tilt=0.88, lfo_depth=0.58),
+        pad=[[50, 53, 57], [48, 52, 57], [46, 50, 53], [45, 49, 55]], pad_db=-5.0,
+        layers=[L_("roar", -11.0, kw=dict(mid_gain=0.4, hiss_gain=0.04, crackle_rate=9.0, crackle_gain=0.3)),
+                L_("heartbeat", -8.0, bpm=48.0, f=49.0)],
+        bed_rt60=4.4, bed_wet=0.27,
+        bpm=96,
+        lanes={
+            "kick": kick_lane(["x.....x.x...x...", "x.....x.x..x..x."], 0.9, f_hi=118, f_lo=37, decay=0.36, drive=2.6),
+            "anvil": lane("anvil", ["x...............", "........x......."], 0.62, 0.24, f=293.66, decay=1.6),
+            "tom": lane("tom", ["....x.....x...x.", "....x..x....x..."], 0.68, -0.3, f=110),
+        },
+        hi_lanes={
+            "snare": lane("snare", ["....x.......x...", "....x....o..x.oo"], 0.46, 0.05, body=185),
+            "chug": lane("chug", ["xx.x..x.xx.x..x.", "xx.x..x.xx.xx.xx"], 0.62, 0.0, midi=26, dur=0.19),
+            "clank": lane("clank", ["..x..x..x..x..x.", ".x..x..x..x..x.."], 0.3, -0.35, f=1174),
+            "anvil": lane("anvil", ["........x.......", "....x.........x."], 0.5, 0.32, f=440, decay=0.7),
+        },
+    ),
     "boss_nightmare": dict(
         drone=[25, 31, 37, 43], drone_kw=dict(voices=3, cents=16.0, tilt=0.95, lfo_depth=0.7),
         pad=[[49, 52, 55], [50, 53, 56], [47, 50, 54], [49, 52, 55]], pad_db=-8.0,

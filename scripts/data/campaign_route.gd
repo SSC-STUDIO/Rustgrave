@@ -16,7 +16,7 @@ const BOSSES := {
 	16: ["缄默唱诗班", "Silent Choir", &"boss_choir", "silent_choir"],
 	21: ["铸钟师", "Bell Founder", &"boss_bell_founder", "bell_founder"],
 	24: ["梦魇", "Nightmare", &"boss_nightmare", "nightmare_boss"],
-	25: ["熔炉之母", "Furnace Mother", &"boss_nightmare", "furnace_mother"],
+	25: ["熔炉之母", "Furnace Mother", &"boss_furnace_mother", "furnace_mother"],
 }
 
 

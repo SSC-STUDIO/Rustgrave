@@ -401,14 +401,16 @@ func test_campaign_five_regions_boss_layers_and_backtracking() -> void:
 		GameEvents.room_entered.emit("gauntlet", pair[0])
 		eq(Music.desired_track(), pair[1])
 	for pair in [["A6", &"boss_executioner"], ["A11", &"boss_capstan"], ["A16", &"boss_choir"],
-			["A21", &"boss_bell_founder"], ["A24", &"boss_nightmare"], ["A25", &"boss_nightmare"]]:
+			["A21", &"boss_bell_founder"], ["A24", &"boss_nightmare"], ["A25", &"boss_furnace_mother"]]:
 		GameEvents.room_entered.emit("gauntlet", pair[0])
 		var bed := Music.desired_track()
 		Music._on_boss_appeared("boss", 1, 1)
 		eq(Music.desired_track(), pair[1])
 		var layer := Music.slot_target(pair[1], 1)
-		eq(layer, 0.45 if pair[0] == "A25" else 0.0)
+		eq(layer, 0.0)
 		Music._on_boss_phase("boss", 2)
+		eq(Music.slot_target(pair[1], 1), 0.56 if pair[0] == "A25" else 1.0)
+		Music._on_boss_phase("boss", 3)
 		eq(Music.slot_target(pair[1], 1), 1.0)
 		Music._on_boss_defeated()
 		eq(Music.desired_track(), bed)

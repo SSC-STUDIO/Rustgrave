@@ -376,11 +376,13 @@ func slot_target(track: StringName, slot: int) -> float:
 		KIND_BOSS:
 			if slot == 0:
 				return 1.0
-			if slot == 1 and boss_level == "gauntlet_A25" and _boss_phase < 2:
-				return 0.45
+			if slot == 1 and track == &"boss_furnace_mother":
+				return [0.0, 0.56, 1.0][clampi(_boss_phase - 1, 0, 2)]
 			return 1.0 if (slot == 1 and _boss_phase >= 2) else 0.0
 		KIND_ENDING:
 			return 1.0 if slot < 2 else 0.0
+	if track == &"title" and slot == 1 and _title_restored:
+		return 0.68
 	return DANGER_MIX[slot] if state_id == &"danger" else CALM_MIX[slot]
 
 
@@ -650,7 +652,12 @@ func _on_world_loaded(world: Node) -> void:
 
 
 ## Title screen: its own theme, a clean slate (no boss / danger / death latch / ending).
+var _title_restored := false
+
+
 func enter_title() -> void:
+	var peek := TitleWorld.peek_save()
+	_title_restored = peek.flags.has("gauntlet_cleared") and peek.ending == ""
 	reset_transient(true)
 	boss_level = ""
 	boss_level_track = &""
