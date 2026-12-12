@@ -9,6 +9,17 @@ extends Sprite2D
 
 signal finished(anim: StringName)
 
+const SURFACE_SHADER := preload("res://assets/shaders/character_surfaces.gdshader")
+const SURFACE_ATLAS := preload("res://assets/textures/character_surfaces.webp")
+# Only the flat, palette-authored sets need a second material pass.
+const SURFACE_WEIGHT := {
+	"original_silent_choir": 1.0, "original_bell_founder": 0.96,
+	"original_capstan_warden": 0.98, "original_nightmare": 0.95,
+	"original_hollow_bell": 0.96, "original_emberwind_herald": 0.95,
+	"gear_shield_executioner": 0.86, "flying_demon_px": 0.74,
+	"ghost": 0.52, "fire_skull": 0.46,
+}
+
 var _anims: Dictionary = {}
 var _current: String = ""
 var _t: float = 0.0
@@ -21,9 +32,27 @@ func _init() -> void:
 	texture_filter = DensityTextures.preferred_canvas_filter()
 
 
+## The original alpha, registration, frame timing and combat tint remain authoritative.
+static func apply_surface(sprite: Sprite2D, frame: Texture2D) -> void:
+	if not DensityTextures.hd_enabled or sprite.material != null or frame == null:
+		return
+	var path := DensityTextures.source_path(frame)
+	var family := path.trim_prefix(CharFrames.BASE).get_slice("/", 0)
+	if not SURFACE_WEIGHT.has(family):
+		return
+	var paint := ShaderMaterial.new()
+	paint.shader = SURFACE_SHADER
+	paint.set_shader_parameter("surfaces", SURFACE_ATLAS)
+	paint.set_shader_parameter("strength", SURFACE_WEIGHT[family])
+	paint.set_shader_parameter("canvas", frame.get_size())
+	sprite.material = paint
+
+
 func register(anim: String, frames: Array[Texture2D], fps: float, loop: bool, pos: Vector2 = Vector2.ZERO) -> void:
 	if frames.is_empty():
 		return
+	if _anims.is_empty():
+		apply_surface(self, frames[0])
 	_anims[anim] = {"frames": frames, "fps": maxf(fps, 0.001), "loop": loop, "pos": pos}
 
 

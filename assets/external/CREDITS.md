@@ -182,6 +182,10 @@
   magenta plates (with the old violet cloud tint) when a derived PNG is absent.
 
 ## AI-generated art (project-original)
+- `assets/textures/character_surfaces.webp` is an original 1024 × 1024
+  material atlas of hammered iron, aged brass, ivory and indigo cloth.
+  Generated on 2026-12-12 with `gpt-image-2.6` at high quality via RelayCore.
+  The canvas shader shades existing animation frames in their local space.
 - The cathedral panel in `assets/textures/pbr3d/gauntlet_glass.webp` was
   generated for Rustgrave on 2026-12-12 with `gpt-image-2.6` at high quality
   via RelayCore. Its 1024 × 1536 painting was reduced to 512 × 768 and

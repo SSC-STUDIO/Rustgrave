@@ -38,11 +38,15 @@ func test_live_conductor_and_cantors_use_their_original_pose_sources() -> void:
 	boss.set_physics_process(false)
 	var anim := boss.get_node("Visual/BodySprite") as FrameAnimSprite
 	eq(anim.scale,Vector2.ONE)
+	eq(anim.material.shader, FrameAnimSprite.SURFACE_SHADER)
+	eq(anim.material.get_shader_parameter("canvas"), anim.texture.get_size())
 	boss._drive = SilentChoirBoss.Drive.ACTIVE
 	boss._after_move()
 	eq(anim.current(),"cast")
 	for i in 3:
 		var shell: Node = boss._shells[i]
+		eq(shell._sprite.material.shader, FrameAnimSprite.SURFACE_SHADER)
+		eq(shell._sprite.material.get_shader_parameter("canvas"), shell._sprite.texture.get_size())
 		shell.sing_pulse()
 		shell._process(0.01)
 		ok(shell._sprite.texture.resource_path.contains("/cantor_%d/sing/" % i))

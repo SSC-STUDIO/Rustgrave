@@ -702,6 +702,7 @@ class ChoirShell extends Node2D:
 		_sprite = Sprite2D.new()
 		if not _frames.is_empty():
 			_sprite.texture = _frames[0]
+			FrameAnimSprite.apply_surface(_sprite, _frames[0])
 		_sprite.centered = true
 		_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		_sprite.modulate = tint
