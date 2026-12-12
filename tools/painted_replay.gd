@@ -13,6 +13,10 @@ var caption: Label
 var before := 0
 var times: Array[float] = []
 var measuring := false
+var readback := false
+var previous_pixel := Color.BLACK
+var changes := 0
+var viewport:SubViewport
 
 func _ready() -> void:
 	get_window().content_scale_size = Vector2i(1280,720)
@@ -25,7 +29,9 @@ func _ready() -> void:
 	id = room.current_room_id
 	actor = room._player
 	if mode=="perf":
-		Engine.max_fps = 0
+		readback = "--readback" in OS.get_cmdline_user_args()
+		viewport = shell.world_viewport
+		Engine.max_fps = 120 if readback else 0
 		RenderingServer.frame_post_draw.connect(_measure)
 	if mode!="play" and mode!="perf":
 		room._hud.hide()
@@ -48,6 +54,16 @@ func _ready() -> void:
 	call_deferred("_run")
 
 func _measure() -> void:
+	if readback:
+		# Synchronize with the completed world texture before counting a frame.
+		var frame := viewport.get_texture().get_image()
+		if frame==null or frame.get_size()!=viewport.size:
+			failed = true
+			return
+		var at := frame.get_pixel(frame.get_width()/2,frame.get_height()/2)
+		if measuring and previous_pixel!=at:
+			changes += 1
+		previous_pixel = at
 	var now := Time.get_ticks_usec()
 	if measuring and before>0:
 		times.append((now-before)/1000.)
@@ -60,12 +76,14 @@ func _report() -> void:
 	_check(times.size()>100,"presented frames")
 	if times.is_empty():
 		return
+	if readback:
+		_check(changes>50,"distinct centre samples "+str(changes))
 	var total := 0.
 	for t in times:
 		total += t
 	times.sort()
 	var n := times.size()
-	print("PERF ",JSON.stringify({"room":id,"frames":n,"elapsed_ms":total,"fps":1000*n/total,
+	print("PERF ",JSON.stringify({"room":id,"readback":readback,"changes":changes,"frames":n,"elapsed_ms":total,"fps":1000*n/total,
 		"p50_ms":times[n/2],"p95_ms":times[ceili(n*.95)-1],"p99_ms":times[ceili(n*.99)-1],"max_ms":times[-1]}))
 
 func _check(ok:bool,what:String) -> void:
