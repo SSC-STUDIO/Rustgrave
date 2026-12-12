@@ -51,14 +51,27 @@ const Terminal := preload("res://scripts/ui/title_terminal.gd")
 const TERMINAL_SIZE := Terminal.CASE_SIZE
 const TERMINAL_POS := (Vector2(1280, 720) - TERMINAL_SIZE) * 0.5
 
+const CR_PLATES := {
+	"cr_chassis.png": "res://assets/ui/unified/ui_ledger_hd.png",
+	"cr_bay.png": UiKit.TEX_FORGED_INSET,
+	"cr_breaker_active.png": UiKit.TEX_FORGED_TAB_ACTIVE,
+	"cr_breaker_idle.png": UiKit.TEX_FORGED_TAB,
+	"cr_keycap.png": UiKit.TEX_FORGED_KEYCAP,
+	"cr_keycap_lit.png": UiKit.TEX_FORGED_KEYCAP,
+	"cr_brass_plaque.png": UiKit.TEX_FORGED_TOAST,
+	"cr_rack_unit.png": UiKit.TEX_FORGED_INSET,
+	"cr_rack_unit_lit.png": UiKit.TEX_FORGED_TAB_ACTIVE,
+	"cr_nixie_well.png": UiKit.TEX_FORGED_INSET,
+	"cr_crt_frame.png": UiKit.TEX_FORGED_INSET,
+	"cr_diorama_frame.png": UiKit.TEX_FORGED_INSET,
+	"cr_paper_tape.png": UiKit.TEX_FORGED_TOAST,
+}
+
 static var _cr_boxes: Dictionary = {}
 
 static func _cr_tex(tex_name: String) -> Texture2D:
-	var path := "res://assets/ui/" + tex_name
-	var tex := GlassKit._tex(path)
-	if tex == null:
-		tex = DensityTextures.load_texture(path)
-	return tex
+	return GlassKit._tex(CR_PLATES[tex_name])
+
 
 static func _cr_box(tex_name: String, margin: float, modulate: Color = Color.WHITE) -> StyleBoxTexture:
 	var key := "%s:%.1f:%s" % [tex_name, margin, modulate.to_html()]

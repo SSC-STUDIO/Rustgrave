@@ -1982,11 +1982,6 @@
 "h": 368,
 "mode": "RGBA"
 },
-"title/gear_small.png": {
-"w": 360,
-"h": 240,
-"mode": "RGBA"
-},
 "title/hall_far.png": {
 "w": 704,
 "h": 368,
@@ -2097,160 +2092,90 @@
 "h": 32,
 "mode": "RGBA"
 },
-"title/title_signboard.png": {
-"w": 394,
-"h": 85,
-"mode": "RGBA"
-},
 "title/vignette.png": {
 "w": 640,
 "h": 360,
 "mode": "RGBA"
 },
 "ui/band_edge.png": {
-"w": 28,
 "h": 30,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 28
 },
 "ui/banner.png": {
-"w": 48,
 "h": 42,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 48
 },
 "ui/bar_track.png": {
-"w": 16,
 "h": 16,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 16
 },
 "ui/btn_disabled.png": {
-"w": 20,
 "h": 20,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 20
 },
 "ui/btn_hover.png": {
-"w": 20,
 "h": 20,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 20
 },
 "ui/btn_normal.png": {
-"w": 20,
 "h": 20,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 20
 },
 "ui/btn_pressed.png": {
-"w": 20,
 "h": 20,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 20
 },
 "ui/corner_bracket.png": {
-"w": 40,
 "h": 40,
-"mode": "RGBA"
-},
-"ui/cr_bay.png": {
-"w": 40,
-"h": 40,
-"mode": "RGBA"
-},
-"ui/cr_brass_plaque.png": {
-"w": 40,
-"h": 24,
-"mode": "RGBA"
-},
-"ui/cr_breaker_active.png": {
-"w": 36,
-"h": 36,
-"mode": "RGBA"
-},
-"ui/cr_breaker_idle.png": {
-"w": 36,
-"h": 36,
-"mode": "RGBA"
-},
-"ui/cr_chassis.png": {
-"w": 48,
-"h": 48,
-"mode": "RGBA"
-},
-"ui/cr_crt_frame.png": {
-"w": 48,
-"h": 48,
-"mode": "RGBA"
-},
-"ui/cr_diorama_frame.png": {
-"w": 40,
-"h": 32,
-"mode": "RGBA"
-},
-"ui/cr_keycap.png": {
-"w": 36,
-"h": 24,
-"mode": "RGBA"
-},
-"ui/cr_keycap_lit.png": {
-"w": 36,
-"h": 24,
-"mode": "RGBA"
-},
-"ui/cr_nixie_well.png": {
-"w": 36,
-"h": 24,
-"mode": "RGBA"
-},
-"ui/cr_paper_tape.png": {
-"w": 40,
-"h": 24,
-"mode": "RGBA"
-},
-"ui/cr_rack_unit.png": {
-"w": 40,
-"h": 28,
-"mode": "RGBA"
-},
-"ui/cr_rack_unit_lit.png": {
-"w": 40,
-"h": 28,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 40
 },
 "ui/cursor_spike.png": {
-"w": 18,
 "h": 28,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 18
 },
 "ui/divider.png": {
-"w": 192,
 "h": 14,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 192
 },
 "ui/ember_motes.png": {
-"w": 48,
 "h": 6,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 48
 },
 "ui/forge_tablet.png": {
-"w": 64,
 "h": 64,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 64
 },
 "ui/hud_backing.png": {
-"w": 40,
 "h": 32,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 40
 },
 "ui/panel_hud.png": {
-"w": 20,
 "h": 20,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 20
 },
 "ui/panel_ornate.png": {
-"w": 40,
 "h": 40,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 40
 },
 "ui/title_logo.png": {
-"w": 726,
 "h": 110,
-"mode": "RGBA"
+"mode": "RGBA",
+"w": 726
 },
 "env/authored/bell_suspended_hd.png": {
 "h": 104,
@@ -8291,6 +8216,81 @@
 "w": 48,
 "h": 48,
 "mode": "RGBA"
+},
+"ui/vignette_blood.png": {
+"w": 320,
+"h": 180,
+"mode": "RGBA"
+},
+"ui/panel_stone.png": {
+"w": 24,
+"h": 24,
+"mode": "RGBA"
+},
+"ui/bar_fill_toxin.png": {
+"w": 16,
+"h": 16,
+"mode": "RGBA"
+},
+"ui/bar_fill_ember.png": {
+"w": 16,
+"h": 16,
+"mode": "RGBA"
+},
+"ui/socket_gem.png": {
+"w": 26,
+"h": 26,
+"mode": "RGBA"
+},
+"ui/socket_ring.png": {
+"w": 26,
+"h": 26,
+"mode": "RGBA"
+},
+"ui/heart_slot.png": {
+"w": 26,
+"h": 22,
+"mode": "RGBA"
+},
+"env/hud_heart_empty.png": {
+"w": 11,
+"h": 9,
+"mode": "RGBA"
+},
+"env/hud_heart_full.png": {
+"w": 11,
+"h": 9,
+"mode": "RGBA"
+},
+"ui/unified/ui_toast_bar_hd.png": {
+"h": 96,
+"mode": "RGBA",
+"w": 768
+},
+"ui/unified/ui_keycap_hd.png": {
+"h": 128,
+"mode": "RGBA",
+"w": 128
+},
+"ui/unified/ui_tab_idle_hd.png": {
+"h": 128,
+"mode": "RGBA",
+"w": 256
+},
+"ui/unified/ui_tab_active_hd.png": {
+"h": 128,
+"mode": "RGBA",
+"w": 256
+},
+"ui/unified/ui_inset_dark_hd.png": {
+"h": 512,
+"mode": "RGBA",
+"w": 512
+},
+"ui/unified/ui_ledger_hd.png": {
+"h": 512,
+"mode": "RGBA",
+"w": 768
 }
 }
 }

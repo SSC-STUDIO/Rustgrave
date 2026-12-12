@@ -35,6 +35,11 @@ const FORGED_ASH := Color("#AEA08E")
 const TOUCH_MIN := 52.0
 
 ## 余烬帧表：由 CC0 的 CodeManu 火焰帧生成，配合线性滤波绘制。
+const TEX_FORGED_INSET := "res://assets/ui/unified/ui_inset_dark_hd.png"
+const TEX_FORGED_TAB := "res://assets/ui/unified/ui_tab_idle_hd.png"
+const TEX_FORGED_TAB_ACTIVE := "res://assets/ui/unified/ui_tab_active_hd.png"
+const TEX_FORGED_KEYCAP := "res://assets/ui/unified/ui_keycap_hd.png"
+const TEX_FORGED_TOAST := "res://assets/ui/unified/ui_toast_bar_hd.png"
 const TEX_EMBER_MOTES := "res://assets/ui/ember_motes.png"
 const MOTE_FRAMES := 8
 

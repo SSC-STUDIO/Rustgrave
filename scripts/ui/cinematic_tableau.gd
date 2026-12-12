@@ -7,7 +7,7 @@ extends Control
 ## 下加一枚相数刻度，二阶段换刻度，玩家抬头就知道对手升级了。能力卡不压暗世界，
 ## 只报名那个新动词；三者共用同一张 640×360 画布。
 
-const FONT := preload("res://assets/fonts/fusion-pixel-12px-proportional-zh_hans.ttf")
+const FONT := preload("res://assets/fonts/NotoSerifCJKsc-Regular.otf")
 const INK := Color("100e18")
 const RUST := Color("975336")
 const EMBER := Color("ffc174")

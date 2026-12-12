@@ -6,9 +6,9 @@ extends SceneTree
 ## 重新生成： & Godot --headless --path . --script res://tools/gen_theme.gd
 
 const OUT_PATH := "res://assets/ui/theme_rust.tres"
-const FONT_PATH := "res://assets/fonts/fusion-pixel-12px-proportional-zh_hans.ttf"
+const FONT_PATH := "res://assets/fonts/NotoSerifCJKsc-Regular.otf"
 
-## 缝合像素字体的设计尺寸是 12px；只允许整数倍，否则字形会被重采样糊掉。
+## 主题字号独立于高清贴图密度。
 const SIZE_SMALL := 12
 const SIZE_BODY := 24
 const SIZE_HEAD := 36
@@ -133,17 +133,17 @@ func _setup_labels(theme: Theme) -> void:
 
 func _setup_panels(theme: Theme) -> void:
 	## 面板内腔是抖动斑点，所以中段同样要平铺。
-	var stone := _row("res://assets/ui/panel_stone.png",
+	var stone := _row("res://assets/hd/ui/panel_stone.png",
 			Vector4(10, 10, 10, 10), Vector4(18, 14, 18, 14))
-	var ornate := _row("res://assets/ui/panel_ornate.png",
+	var ornate := _row("res://assets/hd/ui/panel_ornate.png",
 			Vector4(18, 18, 18, 18), Vector4(34, 30, 34, 30))
-	var hud := _row("res://assets/ui/panel_hud.png",
+	var hud := _row("res://assets/hd/ui/panel_hud.png",
 			Vector4(8, 8, 8, 8), Vector4(14, 10, 14, 10))
-	var banner := _sb("res://assets/ui/banner.png",
+	var banner := _sb("res://assets/hd/ui/banner.png",
 			Vector4(22, 0, 22, 0), Vector4(28, 4, 28, 4))
 	banner.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_STRETCH
 	## 底部装饰带：锈色发丝线压住上沿，铆钉留在左右两片切图里。
-	var band := _sb("res://assets/ui/band_edge.png",
+	var band := _sb("res://assets/hd/ui/band_edge.png",
 			Vector4(10, 6, 10, 2), Vector4(24, 10, 24, 6))
 
 	theme.set_stylebox("panel", "Panel", stone)
@@ -160,10 +160,10 @@ func _setup_buttons(theme: Theme) -> void:
 	## 菜单项左侧要留出余烬光标与小火盆的位置，所以左内边距比右侧宽得多。
 	var content := Vector4(64, 12, 28, 12)
 	var margin := Vector4(8, 8, 8, 8)
-	var normal := _row("res://assets/ui/btn_normal.png", margin, content)
-	var hover := _row("res://assets/ui/btn_hover.png", margin, content)
-	var pressed := _row("res://assets/ui/btn_pressed.png", margin, content)
-	var disabled := _row("res://assets/ui/btn_disabled.png", margin, content)
+	var normal := _row("res://assets/hd/ui/btn_normal.png", margin, content)
+	var hover := _row("res://assets/hd/ui/btn_hover.png", margin, content)
+	var pressed := _row("res://assets/hd/ui/btn_pressed.png", margin, content)
+	var disabled := _row("res://assets/hd/ui/btn_disabled.png", margin, content)
 	theme.set_stylebox("normal", "Button", normal)
 	theme.set_stylebox("hover", "Button", hover)
 	theme.set_stylebox("pressed", "Button", pressed)
@@ -186,18 +186,18 @@ func _setup_buttons(theme: Theme) -> void:
 
 func _setup_bars(theme: Theme) -> void:
 	## 槽的中段平铺而不是拉伸，贴图里那一道刻度就变成整条分段标尺。
-	var track := _sb("res://assets/ui/bar_track.png",
+	var track := _sb("res://assets/hd/ui/bar_track.png",
 			Vector4(4, 4, 4, 4), Vector4(0, 0, 0, 0))
 	track.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_TILE
 	theme.set_stylebox("background", "ProgressBar", track)
 	theme.set_stylebox("fill", "ProgressBar",
-			_sb("res://assets/ui/bar_fill_toxin.png", Vector4(4, 4, 4, 4), Vector4(0, 0, 0, 0)))
+			_sb("res://assets/hd/ui/bar_fill_toxin.png", Vector4(4, 4, 4, 4), Vector4(0, 0, 0, 0)))
 	theme.set_font_size("font_size", "ProgressBar", SIZE_SMALL)
 	theme.set_color("font_color", "ProgressBar", BONE_DIM)
 
 	theme.set_type_variation("EmberBar", "ProgressBar")
 	theme.set_stylebox("fill", "EmberBar",
-			_sb("res://assets/ui/bar_fill_ember.png", Vector4(4, 4, 4, 4), Vector4(0, 0, 0, 0)))
+			_sb("res://assets/hd/ui/bar_fill_ember.png", Vector4(4, 4, 4, 4), Vector4(0, 0, 0, 0)))
 
 
 func _setup_containers(theme: Theme) -> void:
