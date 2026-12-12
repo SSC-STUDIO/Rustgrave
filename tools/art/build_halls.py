@@ -67,7 +67,7 @@ def catwalk(m, x, y, z, length, depth=58, rail=True):
             m.box((k, y+14, z+depth/2-3), (4, 39, 4), "iron")
         if not i % 2:
             m.beam((k, y-53, z-depth/2), (k, y-8, z+depth/2), 9, 9, "steel")
-            m.box((k, y-35, z-depth/2), (12, 77, 12), "dark")
+            m.box((k, (y-125)/2, z-depth/2), (12, y+125, 12), "dark")
         m.drum((k, y-9, z+depth/2+1), 2.5, 2, "brass", n=6)
 
 
@@ -100,7 +100,7 @@ def stacks(m, seed, z, spacing=175):
 
 
 def lamp(m, x, y, z, length, mat="gold"):
-    m.drum((x, y+length/2+10, z), 1.7, length, "iron", Y, 6)
+    m.drum((x, y+length/2+10, z), 1.7, length+6, "iron", Y, 6)
     m.lathe((x, y, z), [(-16, 2), (-10, 10), (9, 10), (17, 3)], mat, n=6)
     for h in [-11, 10]:
         m.drum((x, y+h, z), 11, 4, "brass", Y, 8, 1)
@@ -113,6 +113,11 @@ def boiler(m, x, z, r, h):
     m.lathe(p, [(-85, r*1.23), (25, r*1.23), (57, r), (.70*h, r),
                 (.81*h, .91*r), (.90*h, r*.66), (.94*h, r*.46), (h, r*.42),
                 (h+6, r*.55), (h+14, r*.55), (h+15, r*.41), (h+300, r*.41)], "iron", n=32)
+    for i in range(15):
+        a = tau*i/15
+        for py in [67, h*.64]:
+            m.drum(p + V((sin(a)*r,py,cos(a)*r)),2.8,5,"steel",V((sin(a),0,cos(a))),8)
+        m.drum(p+V((sin(a)*r, h*.33+27, cos(a)*r)),2.4,h*.66-53,"steel",Y,8)
     for y, scale in [(22, 1.25), (53, 1.08), (.66*h, 1.045), (.72*h, 1.03), (.92*h, .63)]:
         m.drum(p+Y*y, r*scale, 9, "steel", Y, 32, 2)
         m.drum(p+Y*(y+4), r*scale+1, 2, "brass", Y, 32)
@@ -183,6 +188,12 @@ def a01(scene):
     boiler(m, 561, -556, 121, 411)
     catwalk(m, -102, 49, -610, 1390, 43)
     catwalk(m, 421, 170, -438, 345)
+    m.box((-94,219,-399),(856,8,12),"iron",1)
+    m.box((-83,282,-382),(963,9,17),"steel",1)
+    for x in [-414, 269]:
+        m.drum((x,246,-390),6,89,"iron",Y,10)
+        m.drum((x,219,-399),12,21,"brass",n=10)
+    chain(m, -31, 440, 283, -382, 4)
     for i in range(2):
         conduit(m, -382+36*i, 121+42*i, -291, -1, 395, 16)
         conduit(m, 339+48*i, 55+40*i, -269, 1, 402, 17)

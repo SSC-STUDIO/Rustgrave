@@ -68,6 +68,11 @@ class Hall:
     def spillway(self, x, y, z, r):
         m = self.body
         p = V((x,y,z))
+        # Recess the culvert into a dressed headwall with feet below the water.
+        m.box(p-Z*114-Y*(y*.5),(2.24*r,y+1.14*r+128,105),"stone",6)
+        for side in (-1, 1):
+            pier(m,x+side*r*.95,z-61,r*.25,y+r,"stone")
+        m.box(p+Y*(r*1.1)-Z*99,(r*2.38,17,156),"steel",3)
         m.drum(p-Z*126,r,242,"stone",bevel=8)
         m.drum(p-Z*2,r*.91,6,"dark")
         m.ring(p,r*1.1,r*.20,24,"iron")
@@ -129,12 +134,21 @@ class Hall:
             m.box(p+Y*134+Z*13,(14,28,3),"dark")
             for high in [46,117,151,top-5]:
                 m.drum(p+Y*high,15,6,"brass",Y,14,1)
-        catwalk(m,x+(n-1)*15.5,57,z+40,n*31+18,54,False)
+        # Pipe feet sit in the wind chest. Brackets carry the high rack.
+        mid = x + (n-1)*15.5
+        m.box((mid,-12,z),(n*31+28,125,84),"dark",4)
+        for xp in (x-15, x+(n-1)*31+15):
+            pier(m,xp,z-24,28,177,"iron")
+        for y in (26, 104, 158):
+            m.box((mid,y,z-20),(n*31+44,10,37),"iron",2)
+        catwalk(m,mid,57,z+40,n*31+18,54,False)
 
     def candles(self, x, y, z, count):
         m = self.body
         m.box((x,y-8,z),(count*14+24,15,44),"stone",2)
-        m.box((x,y-95,z),(count*14+6,166,34),"dark",3)
+        pier(m,x,z,count*9+16,y-15,"stone")
+        for dy in [16, 26]:
+            m.box((x,y-dy,z),(count*11+16,6,39),"iron",1)
         for i in range(count):
             p = V((x+14*(i-count*.5+.5),y,z+self.rng.randint(-13,13)))
             h = self.rng.randint(11,41)
@@ -144,7 +158,14 @@ class Hall:
 
     def bell(self, x, y, z, r, name="Bell"):
         m = self.body
-        chain(m,x,565,y,z,6)
+        # The hanger passes through the crown ring under a timber-sized yoke.
+        m.box((x,y+89,z),(max(152,2.75*r),15,33),"iron",2)
+        for s in (-1,1):
+            dx = s*max(63,1.19*r)
+            chain(m,x+dx,625,y+89,z,5)
+            m.box((x+dx,y+89,z),(17,24,36),"steel",2)
+        chain(m,x,y+89,y+r*.18,z,6)
+        m.drum((x,y+r*.18,z),5,21,"brass",X,10)
         b = self.scene.part(name,(x,y,z))
         b.torus(O,r*.21,r*.08,"steel")
         b.lathe(O,[(d*r,w*r) for d,w in [(-1.64,1),(-1.56,1),(-1.41,.83),(-1.23,.73),
@@ -159,6 +180,16 @@ class Hall:
     def dial(self, x, y, z, r, core=False):
         m = self.body
         p = V((x,y,z))
+        # Independent back frame, axle, bushings and feet behind the moving hands.
+        for s in (-1,1):
+            dx = s*r*.78
+            pier(m,x+dx,z-67,r*.22,y+r*.72,"iron")
+            m.beam((x+dx,y-r*.68,z-65),(x,y,z-65),r*.14,32,"steel",2)
+            for dy in [-.67, .67]:
+                m.drum(p+V((dx,dy*r,-29)),r*.078,78,"iron",n=12)
+        m.box(p-Z*66,(r*1.96,r*.15,35),"steel",2)
+        m.drum(p-Z*11,r*.091,143,"iron",n=16)
+        m.drum(p-Z*26,r*.24,51,"brass",n=20,bevel=3)
         m.ring(p,r*1.12,r*.15,43,"iron",n=72)
         for k in [.84,.96,1.11]:
             m.torus(p+Z*23,r*k,4,"brass",n=64)
@@ -189,7 +220,15 @@ class Hall:
             m.beam((x,y+i,z),(x+length*side,y+i+rise,z),12,49,"iron",1)
         for j in range(13):
             m.box((x+side*j*length/12,y+16+j*rise/12,z),(6,33,9),"steel")
-        chain(m,x+side*length,505,y+rise+34,z,4)
+        for j in range(12):
+            a = j / 12
+            b = (j+1) / 12
+            m.beam((x+side*a*length,y+a*rise+3,z+14),
+                   (x+side*b*length,y+b*rise+29,z+14),4,8,"steel")
+        pier(m,x,z-18,33,y+19,"iron")
+        m.drum((x,y+16,z),16,67,"steel",n=12,bevel=2)
+        chain(m,x+side*length,605,y+rise+29,z,4)
+        m.drum((x+side*length,y+rise+29,z),8,54,"brass",n=10)
 
     def hoard(self, x, z, rows, span):
         m = self.body
@@ -215,11 +254,10 @@ class Hall:
                 casket(m,286+i*68,38,-321)
             catwalk(m,366,37,-314,456,75,False)
         elif n == 4:
-            self.ladle(-313,171,-330,114)
-            self.ladle(315,210,-390,153)
-            for s in [-1,1]:
+            for x,y,z,r in [(-313,171,-330,114), (315,210,-390,153)]:
+                self.ladle(x,y,z,r)
                 for off in [-1,1]:
-                    chain(m,s*(315+off*92),475,148,-300,6)
+                    chain(m,x+off*r*1.1,550,y-14,z,6)
             catwalk(m,0,23,-594,1320)
         elif n == 5:
             arch(m,95,88,-530,277)
@@ -293,8 +331,18 @@ class Hall:
                 self.candles(s*146,42,-215,9)
         elif n == 17:
             self.bridge(-600,14,-509,1,1170,208)
-            for i in range(5):
-                self.bell(i*173-359,177+i*34,-422,42,"Bell%d"%i)
+            # A17 is the blade conveyor shown in the title hall, upstream
+            # from the scrap yard. Reserve the finished bells for the shaft.
+            for i in range(7):
+                x = i*132-396
+                y = 178+i*18
+                chain(m,x,590,y+40,-327,4)
+                m.drum((x,y+39,-327),10,17,"steel",bevel=2)
+                m.box((x,y+12,-327),(9,52,9),"iron",2)
+                m.box((x,y,-327),(52,9,14),"brass",1)
+                m.prism([(x-15,y-7),(x-13,y-108),(x,y-144),(x+13,y-108),(x+15,y-7)],-327,8,"steel")
+                m.box((x,y-53,-322),(3,91,2),"iron")
+            m.beam((-620,186,-327),(620,355,-327),17,37,"iron",2)
         elif n == 18:
             self.hoard(-492,-335,4,6)
             self.hoard(224,-287,3,4)
@@ -318,6 +366,8 @@ class Hall:
                 conduit(m,-150-i*57,35+i*66,-336,-1,555,24)
         elif n == 23:
             for s in [-1,1]:
+                for xx in [175, 460]:
+                    pier(m,s*xx,-271,24,235,"iron")
                 boiler(m,399*s,-405,121,351)
                 catwalk(m,s*317,235,-253,346)
                 self.beacon(s*399,150,-248)
@@ -334,5 +384,7 @@ class Hall:
                 for i in range(3):
                     conduit(m,s*(278+65*i),217-73*i,-364,s,442,25)
                 self.ladle(s*317,28,-233,58)
+                for off in [-64,64]:
+                    pier(m,s*317+off,-233,13,14,"iron")
         else:
             raise ValueError(n)
