@@ -597,8 +597,11 @@ func _build() -> void:
 	add_child(far_vault)
 	_far_vault = far_vault
 	_register(far_vault, Vector2.ZERO, -0.45, CENTER)
-	# The painted arch has real openings onto the independently scrolling vault.
-	_layer("HallFar", "hall_far.png", Vector2(-32.0, -4.0), -0.30, 0, self)
+	# Keep the side walls in front of the recessed windows as the camera moves.
+	var wall := _layer("HallFar", "hall_far.png", Vector2(-32.0, -4.0), -0.30, 0, self)
+	var opening := ShaderMaterial.new()
+	opening.shader = preload("res://assets/shaders/title_vault_opening.gdshader")
+	wall.material = opening
 	var soft_glow := FxParticles.soft_glow()
 	var base_glow := _tex("glow.png")
 	var glow_tex: Texture2D = soft_glow if soft_glow != null else base_glow

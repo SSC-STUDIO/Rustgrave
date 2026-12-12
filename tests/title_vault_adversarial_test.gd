@@ -122,7 +122,20 @@ func test_heat_props_unpolluted_and_size_strictly_seven() -> void:
 # Test 5: FarVault window and shaft geometry
 # -----------------------------------------------------------------------------------------
 func test_far_vault_geometry_uses_valid_windows_and_shafts() -> void:
+	var plate := FarVaultScript.PLATE
+	var image := FarVaultScript.VAULT.get_image()
+	ok(image != null, "远厅彩窗随游戏打包")
+	if image == null:
+		return
+	var scale_px := Vector2(image.get_size()) / plate.size
 	for window in FarVaultScript.WINDOWS:
+		# Sample the pane between the mullions just above each shaft, then the masonry beside it.
+		var sill := Vector2(window[0], window[2])
+		var pane := sill + Vector2(float(window[3]) * 0.25, -5.0)
+		var stone := pane + Vector2(float(window[3]) * 0.55, 0.0)
+		var glass := image.get_pixelv(Vector2i((pane - plate.position) * scale_px))
+		var jamb := image.get_pixelv(Vector2i((stone - plate.position) * scale_px))
+		ok(glass.g > jamb.g + 0.12, "光束从透光的窗格下方出发 %s" % sill)
 		ok(float(window[3]) > 0.0, "window has positive width")
 		ok(float(window[2]) > float(window[1]), "sill sits below the window top")
 	for shaft in FarVaultScript.SHAFTS:

@@ -182,6 +182,9 @@
   magenta plates (with the old violet cloud tint) when a derived PNG is absent.
 
 ## AI-generated art (project-original)
+- The distant title hall in `assets/hd/title/foundry_vault.png` was generated
+  for Rustgrave on 2026-12-12 with `gpt-image-2.6` at high quality through RelayCore.
+  The game adds moving shafts of light and dust over the painted windows.
 - Title screen keyart — generated with the built-in AI image tool for this project,
   converted in tools/slice_ai_sprites.ps1. The former AI player/enemy sprites were
   replaced by the pixel character art above and removed.
