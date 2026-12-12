@@ -8,6 +8,7 @@ extends RefCounted
 ##   3. 记录玩家当前所在房间与入口标签，实现《ICEY》式当房满血零跑尸重试。
 
 static var _cleared_rooms: Dictionary = {}
+static var defeated_here := false
 static var current_stage: String = ""
 static var current_room: String = ""
 static var current_spawn_tag: String = "west"
@@ -34,6 +35,8 @@ static func mark_cleared(stage_id: String, room_id: String) -> void:
 
 
 static func set_checkpoint(stage_id: String, room_id: String, spawn_tag: String = "west") -> void:
+	if stage_id != current_stage or room_id != current_room:
+		defeated_here = false
 	current_stage = stage_id
 	current_room = room_id
 	current_spawn_tag = spawn_tag if spawn_tag != "" else "west"
@@ -74,6 +77,7 @@ static func clear_stage(stage_id: String) -> void:
 
 
 static func clear_all() -> void:
+	defeated_here = false
 	_cleared_rooms.clear()
 	current_stage = ""
 	current_room = ""

@@ -1018,7 +1018,6 @@ func _on_died() -> void:
 	GameEvents.player_died.emit()
 	if TrialRun.active():
 		return
-	GameEvents.announcement.emit("余烬熄灭… · 按确认立即重燃")
 	var wait := Timer.new()
 	_respawn_wait = wait
 	wait.one_shot = true

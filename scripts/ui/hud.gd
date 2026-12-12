@@ -114,6 +114,9 @@ var _banner: PanelContainer
 var _announce_label: Label
 var _vignette: TextureRect
 var _death_overlay: Control
+var _advice := preload("res://scripts/ui/defeat_advice.gd").new()
+var _death_tip: Label
+var _hearts_lost := 0
 var _pause: PauseMenu
 var _hints: HintService
 var _tracker := ObjectiveTracker.new()
@@ -175,6 +178,7 @@ func _ready() -> void:
 	GameEvents.toxin_changed.connect(_on_toxin)
 	GameEvents.interact_prompt.connect(_on_prompt)
 	GameEvents.announcement.connect(_on_announce)
+	GameEvents.hit.connect(_on_damage_source)
 	GameEvents.player_died.connect(_on_player_died)
 	GameEvents.core_inserted.connect(_on_core_inserted)
 	GameEvents.core_acquired.connect(_on_core_acquired)
@@ -588,10 +592,22 @@ func _build_death_overlay(root: Control) -> void:
 	column.grow_vertical = Control.GROW_DIRECTION_BOTH
 	column.alignment = BoxContainer.ALIGNMENT_CENTER
 	_death_overlay.add_child(column)
-	column.add_child(UiKit.label("余 烬 熄 灭", &"HeadLabel", HORIZONTAL_ALIGNMENT_CENTER))
+	var english := LocaleCatalog.is_english()
+	column.add_child(UiKit.label("Ember faded" if english else "余 烬 熄 灭", &"HeadLabel", HORIZONTAL_ALIGNMENT_CENTER))
 	column.add_child(UiKit.divider())
-	column.add_child(UiKit.label("在最后点亮的余烬巢重燃… · 按确认立即重燃", &"DimLabel",
+	_death_tip = UiKit.label("", &"PromptLabel", HORIZONTAL_ALIGNMENT_CENTER)
+	_death_tip.name = "DamageAdvice"
+	column.add_child(_death_tip)
+	column.add_child(UiKit.label("Confirm to rekindle now" if english else "按确认立即重燃", &"DimLabel",
 			HORIZONTAL_ALIGNMENT_CENTER))
+
+
+func _on_damage_source(attacker: Node, target: Node, amount: int) -> void:
+	if target is Player:
+		# Health.changed fires before GameEvents.hit, so overkill only
+		# contributes the hearts that were still on the HUD.
+		_advice.record(attacker, target, mini(amount, _hearts_lost))
+		_hearts_lost = 0
 
 
 func _process(delta: float) -> void:
@@ -765,7 +781,9 @@ func _fit_wrapped(label: Label, text: String, max_width: float) -> void:
 	label.custom_minimum_size.x = minf(width, max_width)
 
 
-func _on_route_room(stage: String, _room: String) -> void:
+func _on_route_room(stage: String, room: String) -> void:
+	_advice.enter(stage, room)
+	_hearts_lost = 0
 	if _hints != null:
 		_hints.enter_room()
 	_tracker = ObjectiveTracker.new()
@@ -779,6 +797,8 @@ func _on_route_wave(_wave: int, _count: int) -> void:
 
 
 func _on_route_clear(_room: String) -> void:
+	if _advice.room > 0:
+		StageRoomMemory.defeated_here = false
 	_show_objective()
 
 
@@ -819,6 +839,7 @@ func _on_hp(current: int, maximum: int) -> void:
 		var extra := _hearts_row.get_child(_hearts_row.get_child_count() - 1)
 		_hearts_row.remove_child(extra)
 		extra.queue_free()
+	_hearts_lost = maxi(0, _hp_shown - current)
 	var lost := _hp_shown > current
 	for i in _hearts_row.get_child_count():
 		var icon := _hearts_row.get_child(i).get_node_or_null("Icon") as TextureRect
@@ -1082,6 +1103,13 @@ func _on_player_died() -> void:
 		return
 	if _pause != null and _pause.is_open():
 		_pause.close()
+	var tip := _advice.line(StageRoomMemory.defeated_here, LocaleCatalog.is_english())
+	_death_tip.text = tip
+	_death_tip.visible = not tip.is_empty()
+	if _death_tip.visible:
+		_fit_single_line(_death_tip, tip, BANNER_MAX_WIDTH)
+	if _advice.room > 0 and not SaveData.campaign_read_only():
+		StageRoomMemory.defeated_here = true
 	_death_overlay.visible = true
 	_sync_prompt()
 	var tween := create_tween()
@@ -1103,6 +1131,7 @@ func _lift_caption(on: bool) -> void:
 func _exit_tree() -> void:
 	# Director 常驻：本 HUD 抬起的字幕在离场（死亡重载 / 换章 / 回标题）时放回原位。
 	_lift_caption(false)
+	_disconnect_if(GameEvents.hit, _on_damage_source)
 	_disconnect_if(GameEvents.room_entered, _on_route_room)
 	_disconnect_if(GameEvents.battle_wave_started, _on_route_wave)
 	_disconnect_if(GameEvents.battle_room_cleared, _on_route_clear)

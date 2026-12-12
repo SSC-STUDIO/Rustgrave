@@ -13,6 +13,23 @@ func teardown() -> void:
 	SaveData.lit_nests.clear()
 
 
+func test_main_cause_uses_room_damage_and_retry_teaches_the_boss_opening() -> void:
+	var advice := preload("res://scripts/ui/defeat_advice.gd").new()
+	var hero := Player.new()
+	var bolt := Projectile.new()
+	advice.enter("gauntlet", "A16")
+	advice.record(bolt, hero, 2)
+	advice.record(hero, hero, 1)
+	ok(advice.line(false, false).contains("飞弹"))
+	ok(advice.line(true, true).contains("conductor"))
+	advice.record(hero, hero, 1)
+	ok(advice.line(false, true).contains("Toxin"))
+	advice.enter("gauntlet", "A15")
+	eq(advice.line(false, false), "")
+	hero.free()
+	bolt.free()
+
+
 func test_pending_spawn_is_consumed_once() -> void:
 	ok(not SaveData.has_pending_spawn())
 	SaveData.pending_spawn = Vector2(150, 290)
