@@ -40,7 +40,7 @@ func setup(room_id: String) -> void:
 func _player(label: String, db: float) -> AudioStreamPlayer:
 	var voice := AudioStreamPlayer.new()
 	voice.name = label
-	voice.bus = &"Master"
+	voice.bus = &"Ambience" if label=="Ambience" else &"Sfx"
 	voice.volume_db = db
 	add_child(voice)
 	return voice

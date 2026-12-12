@@ -72,9 +72,9 @@ func _build_hud() -> void:
 	_hud = CanvasLayer.new()
 	_hud.layer = 8
 	GameContext.ui_host(self).add_child(_hud)
-	heading = _label(Rect2(40,24,680,46),33,Color("ffe2a9"))
+	heading = _label(Rect2(40,24,680,46),30,Color("ffe2a9"))
 	goal = _label(Rect2(42,71,730,32),20,Color("d2d9dc"))
-	keys = _label(Rect2(540,26,699,36),18,Color("e1d6c4"),HORIZONTAL_ALIGNMENT_RIGHT)
+	keys = _label(Rect2(540,26,699,36),17,Color("e1d6c4"),HORIZONTAL_ALIGNMENT_RIGHT)
 	keys.text = "%s %s  移动   %s  跳跃   %s  交互   F1–F3  选关   H  界面   退格  重试   Esc  返回" % [
 		KeyLabels.label(&"move_left"),KeyLabels.label(&"move_right"),KeyLabels.label(&"jump"),KeyLabels.label(&"interact")]
 	hint = _label(Rect2(150,588,980,46),25,Color("ffdd96"),HORIZONTAL_ALIGNMENT_CENTER)
@@ -131,7 +131,7 @@ func load_room_immediate(id:String, tag:String="west") -> void:
 	var data := set_piece.spec
 	heading.text = "%s   ·   %s   /   %s" % [id, data.district,data.title]
 	if journal.get_value(id,"read",false):
-		heading.text += "   ◇"
+		heading.text += "  ◇"
 	goal.text = data.goal
 	hint.text = ""
 	_message(STARTS[id],4.5)
