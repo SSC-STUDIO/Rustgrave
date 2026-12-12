@@ -2,6 +2,10 @@ class_name GameContext
 extends RefCounted
 ## The authored level owns physics and save paths; presentation owns screen UI.
 
+static var _drain_timer: SceneTreeTimer
+static var audio_draining: bool:
+	get: return _drain_timer != null
+
 const PRESENTATION_PATH := "res://scenes/ui/GamePresentation.tscn"
 ## Starting world and fallback when a save names an unknown scene.
 const WORLD_PATH := "res://scenes/levels/Gauntlet.tscn"
@@ -156,6 +160,11 @@ static func route_scene(path: String) -> String:
 static func drain_audio(tree: SceneTree) -> void:
 	if DisplayServer.get_name() == "headless":
 		return
+	if audio_draining:
+		# A close request can overlap the last frame of the title exit.
+		if _drain_timer.time_left > 0:
+			await _drain_timer.timeout
+		return
 	Music.set_process(false)
 	Sfx.set_process(false)
 	for kind in ["AudioStreamPlayer", "AudioStreamPlayer2D", "AudioStreamPlayer3D"]:
@@ -164,4 +173,5 @@ static func drain_audio(tree: SceneTree) -> void:
 			player.stream = null
 	# Give the mixer several buffers, even with VSync off or slow motion active.
 	var seconds := clampf(4.0 * AudioServer.get_time_to_next_mix(), 0.10, 0.25)
-	await tree.create_timer(seconds, true, false, true).timeout
+	_drain_timer = tree.create_timer(seconds, true, false, true)
+	await _drain_timer.timeout

@@ -288,7 +288,7 @@ func stinger(id: StringName) -> void:
 		_stinger_until = now + stream.get_length()
 		_stinger_prio = int(rule[0])
 	duck(float(rule[1]), float(rule[2]))
-	if _headless or stream == null:
+	if _headless or GameContext.audio_draining or stream == null:
 		return
 	var voice: AudioStreamPlayer = _sting_players[0]
 	for p in _sting_players:
@@ -452,7 +452,7 @@ func _start_deck(deck: Deck, track: StringName) -> void:
 	for s in SLOTS:
 		deck.last_db[s] = -99.0
 		deck.layer[s] = slot_target(track, s)
-		if deck.players.is_empty():
+		if deck.players.is_empty() or GameContext.audio_draining:
 			continue
 		var p := deck.players[s]
 		p.stream = null

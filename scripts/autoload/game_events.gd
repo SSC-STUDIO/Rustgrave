@@ -37,3 +37,17 @@ signal voice_triggered(clip_id: String, force_interrupt: bool)
 signal disobedience_triggered(branch_id: String, step: int)
 signal truth_fragment_acquired(fragment_id: String)
 signal stage_node_unlocked(node_id: String)
+
+
+func _ready() -> void:
+	if DisplayServer.get_name() != "headless" and OS.has_feature("pc"):
+		# Desktop window close can arrive during a fight, pause or menu fade.
+		get_tree().auto_accept_quit = false
+		get_tree().root.close_requested.connect(_close_window, CONNECT_ONE_SHOT)
+
+
+func _close_window() -> void:
+	var tree := get_tree()
+	tree.paused = true
+	await GameContext.drain_audio(tree)
+	tree.quit()

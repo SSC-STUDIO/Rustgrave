@@ -594,7 +594,7 @@ func _play_voice(key: StringName, pitch_jitter: float, volume_db: float, bus: St
 	last_db = db
 	last_bus = bus
 	last_pan = pan
-	if _headless or slot >= _pool.size():
+	if _headless or GameContext.audio_draining or slot >= _pool.size():
 		return
 	var p := _pool[slot]
 	p.stream = stream
