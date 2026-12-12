@@ -35,7 +35,7 @@ func _ready() -> void:
 		viewport = shell.world_viewport
 		Engine.max_fps = 120 if readback else 0
 		RenderingServer.frame_post_draw.connect(_measure)
-	if mode!="play" and mode!="perf":
+	if mode!="play" and mode!="perf" and mode!="route":
 		room._hud.hide()
 	if mode in ["collision","layers"]:
 		caption = room._label(Rect2(40,24,1170,55),27,Color("ffe3a5"))
@@ -127,6 +127,10 @@ func _run() -> void:
 	measuring = true
 	if mode=="horizon":
 		await _horizon()
+	elif mode=="route":
+		await _route()
+	elif room.foundry and mode!="layers":
+		await _foundry()
 	elif mode=="layers":
 		await _layers()
 	else:
@@ -208,7 +212,7 @@ func _traverse() -> void:
 	_check(room.recovered,"read")
 	await _wait(425 if main else 81)
 	await _walk(978)
-	_check(room._offer() in ["进入下一处样板","返回炉厅"],"exit in reach")
+	_check(room._offer() in ["进入下一处样板","返回炉厅","前往A2 · 装卸坡道"],"exit in reach")
 	await _wait(93)
 
 func _layers() -> void:
@@ -295,3 +299,149 @@ func _horizon() -> void:
 		room.camera.position.x = 320+offset
 		stage.follow(offset,actor,1./60.,false)
 		await _wait(1)
+
+func _fight() -> void:
+	var age := ticks
+	var dodge := -1000
+	var parried := false
+	var faced_rage := false
+	var roster = room.foundry.arena
+	while is_instance_valid(actor) and not roster.cleared and ticks-age<2010:
+		for key in ["move_left","move_right","attack","dash"]:
+			Input.action_release(key)
+		if not roster.fighters.is_empty():
+			var foe = roster.fighters[0]
+			var gap:float = foe.position.x-actor.position.x
+			if id=="A3":
+				if actor.position.x<423.:
+					Input.action_press("move_right")
+				for bolt in roster.get_children():
+					if bolt.has_method("can_deflect"):
+						if bolt.deflected:
+							parried = true
+						elif absf(bolt.position.x-actor.position.x-50.)<=1.1:
+							Input.action_press("attack")
+			else:
+				if foe.enraged:
+					faced_rage = true
+				if "地面开裂" in roster.hint() and ticks-dodge>100:
+					Input.action_press("dash")
+					dodge = ticks
+				if gap>33. or ticks-dodge<34:
+					Input.action_press("move_right")
+				elif gap < -33. and ticks-dodge>70:
+					Input.action_press("move_left")
+				if absf(gap)<40 and (ticks-age)%20==0 and (not faced_rage or dodge>0) and ticks-dodge>70:
+					Input.action_press("attack")
+		await _wait(1)
+	for key in ["move_left","move_right","attack","dash"]:
+		Input.action_release(key)
+	if not is_instance_valid(actor):
+		printerr("Actor died in ",id)
+		get_tree().quit(3)
+		await get_tree().process_frame
+		return
+	_check(roster.cleared and actor.health.current>0,"clear wave %d hp=%d"%( [roster.wave,actor.health.current] ))
+	if id=="A3":
+		_check(parried,"deflected")
+	if id=="A6":
+		_check(faced_rage and dodge>0,"second phase fissure")
+	await _wait(115)
+
+func _foundry() -> void:
+	if id in ["A5","A6"]:
+		await _walk(166. if id=="A5" else 180.)
+		await _use()
+		_check(room.foundry.lit,"light nest")
+		await _wait(85)
+	if not room.foundry.arena.cleared:
+		await _fight()
+	match id:
+		"A4":
+			await _walk(395)
+			await _use()
+			await _wait(63)
+			await _walk(465)
+			await _wait(160)
+			_check(actor.position.x>535. and actor.is_on_floor(),"rode the carriage")
+		"B1":
+			await _walk(520)
+			var limit := ticks+530
+			while not room.foundry.machines.completed and ticks<limit:
+				if not room.foundry.machines.prompt().is_empty():
+					await _wait(8)
+					if not room.foundry.machines.prompt().is_empty():
+						await _use()
+				await _wait(1)
+			await _wait(95)
+		"B2":
+			for x in [307,723]:
+				await _walk(x)
+				await _wait(34)
+				await _use()
+				await _wait(67)
+		"B3":
+			await _walk(360)
+			await _use()
+			await _wait(145)
+			await _walk(640)
+			_check(actor.is_on_floor(),"casting table latched")
+		"B5":
+			for x in [203,491]:
+				await _walk(x)
+				await _use()
+				await _wait(107)
+	if id not in ["B1","B2","B3"]:
+		await _walk({"A5":962,"B4":878}.get(id,857))
+		await _wait(54)
+		await _use()
+	await _wait(266 if mode in ["play","perf"] else 81)
+	_check(room.recovered,"objective")
+	await _walk(990)
+	_check(not room._offer().is_empty(),"exit "+room._offer())
+	await _wait(96)
+
+func _next(dest:String) -> void:
+	await _use()
+	await _wait(55)
+	id = room.current_room_id
+	actor = room._player
+	_check(id==dest,"arrive "+dest)
+	if id!=dest:
+		get_tree().quit(4)
+
+func _route() -> void:
+	await _traverse()
+	await _next("A2")
+	await _foundry()
+	await _next("A3")
+	await _foundry()
+	await _next("A4")
+	await _foundry()
+	await _next("A5")
+	# Walk back on foot, then take the detour with the A5 side already visited.
+	await _walk(34)
+	await _next("A4")
+	await _walk(625)
+	await _use()
+	await _wait(135)
+	if not room._offer().is_empty():
+		await _use()
+	await _walk(555)
+	await _wait(145)
+	await _walk(37)
+	await _next("A3")
+	_check(room.foundry.arena.cleared,"tomb remains peaceful")
+	await _walk(37)
+	await _next("A2")
+	_check(room.foundry.arena.cleared,"return through loading ramp")
+	await _walk(150)
+	for i in range(1,6):
+		await _next("B%d"%i)
+		await _foundry()
+	await _next("A5")
+	_check(room.foundry.known("B5","read") and room.foundry.known("A4","read"),"two separate records")
+	await _foundry()
+	await _next("A6")
+	await _foundry()
+	_check(room.foundry.known("A6","read"),"judgment")
