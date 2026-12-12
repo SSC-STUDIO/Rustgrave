@@ -4,14 +4,13 @@ extends Control
 
 const SHELL := preload("res://assets/hd/title/terminal_shell.webp")
 const GLASS := preload("res://assets/shaders/title_terminal.gdshader")
-const FONT := preload("res://assets/fonts/terminal_type.ttf")
+const FONT := preload("res://assets/fonts/NotoSansCJK-Medium.ttc")
 const CASE_SIZE := Vector2(1024, 700)
 const MATCH_SCALE := 0.54
 const FACE := Rect2(146, 54, 732, 548)
-const INK := Color("#A3F5A9")
-const DIM := Color("#76BC82")
-const PAPER := Color("#092214")
-const SELECT := Color("#1A4528")
+const INK := Color("#AACBA0")
+const DIM := Color("#829F79")
+const PAPER := Color("#0C1810")
 const ROW_Y := 194.0
 const ROW_H := 277.0
 const LEFT := 192.0
@@ -50,7 +49,7 @@ func setup(s: SettingsScreen) -> void:
 	frame.size = CASE_SIZE
 	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(frame)
-	_tube = _glass(false)
+	_tube = _glass()
 	_ui = Control.new()
 	_ui.size = CASE_SIZE
 	_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -91,12 +90,11 @@ func setup(s: SettingsScreen) -> void:
 		bar.custom_minimum_size.x = 6
 		bar.value_changed.connect(_update_cue.unbind(1))
 		bar.changed.connect(_update_cue)
-	_glass(true)
 	set_page(s)
 	translate_panel(s)
 
 
-func _glass(overlay: bool) -> ShaderMaterial:
+func _glass() -> ShaderMaterial:
 	var rect := ColorRect.new()
 	rect.position = FACE.position
 	rect.size = FACE.size
@@ -104,7 +102,6 @@ func _glass(overlay: bool) -> ShaderMaterial:
 	var mat := ShaderMaterial.new()
 	mat.shader = GLASS
 	mat.set_shader_parameter("face_size", FACE.size)
-	mat.set_shader_parameter("overlay", overlay)
 	rect.material = mat
 	add_child(rect)
 	return mat
@@ -130,8 +127,8 @@ func _text(bounds: Rect2, points: int, col: Color, right := false) -> Label:
 
 
 func _draw_rules() -> void:
-	for y in [120.0, 184.0, 476.0]:
-		_ui.draw_rect(Rect2(LEFT, y, WIDTH, 2), Color(DIM, 0.64))
+	for y in [184.0, 476.0]:
+		_ui.draw_rect(Rect2(LEFT, y, WIDTH, 1), Color(DIM, 0.55))
 
 
 func _place(item: Control, bounds: Rect2) -> void:
@@ -157,15 +154,16 @@ func _button(b: Button, points: int) -> void:
 			decoration.hide()
 	_type(b, points, INK)
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	b.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
-	b.add_theme_stylebox_override("hover", _style(SELECT))
-	b.add_theme_stylebox_override("pressed", _style(INK))
-	b.add_theme_stylebox_override("hover_pressed", _style(INK))
-	b.add_theme_stylebox_override("focus", _style(Color.TRANSPARENT, DIM))
-	for key in ["font_focus_color", "font_hover_color"]:
+	for state in ["normal", "pressed", "hover_pressed", "hover"]:
+		b.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+	var underline := StyleBoxFlat.new()
+	underline.draw_center = false
+	underline.border_width_bottom = 1
+	underline.border_color = DIM
+	for state in ["hover", "hover_pressed", "focus"]:
+		b.add_theme_stylebox_override(state, underline)
+	for key in ["font_focus_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color"]:
 		b.add_theme_color_override(key, INK)
-	for key in ["font_pressed_color", "font_hover_pressed_color"]:
-		b.add_theme_color_override(key, PAPER)
 
 
 func _choice(opt: OptionButton) -> void:
@@ -179,12 +177,12 @@ func _choice(opt: OptionButton) -> void:
 	var menu := opt.get_popup()
 	menu.add_theme_font_override("font", FONT)
 	# Leave space below the first row for all nine desktop resolutions.
-	menu.add_theme_font_size_override("font_size", 20)
+	menu.add_theme_font_size_override("font_size", 18)
 	menu.add_theme_stylebox_override("panel", _style(PAPER, DIM))
 	menu.add_theme_stylebox_override("hover", _style(INK))
 	menu.add_theme_color_override("font_color", INK)
 	menu.add_theme_color_override("font_hover_color", PAPER)
-	menu.add_theme_constant_override("v_separation", 7)
+	menu.add_theme_constant_override("v_separation", 3)
 	for i in menu.item_count:
 		menu.set_item_as_radio_checkable(i, false)
 
@@ -199,7 +197,6 @@ func _restyle_row(s: SettingsScreen, id: StringName) -> void:
 	cursor.text = ">"
 	cursor.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	cursor.set_anchors_preset(Control.PRESET_FULL_RECT)
-	cursor.add_theme_stylebox_override("normal", _style(SELECT))
 	_type(cursor, 24, INK)
 	row.add_child(cursor)
 	row.move_child(cursor, 0)
@@ -238,33 +235,23 @@ func _restyle_row(s: SettingsScreen, id: StringName) -> void:
 
 
 func _draw_slider(slider: HSlider) -> void:
-	# One cell per 5% volume step. Other ranges keep their exact numeric readout.
-	const CELLS := 20
-	var mid := slider.size.y * 0.5
-	var pitch := floorf((slider.size.x - 28.0) / CELLS)
-	var start := (slider.size.x - pitch * CELLS) * 0.5
-	for x in [start - 12, slider.size.x - start + 10]:
-		var side := 1 if x < start else -1
-		slider.draw_rect(Rect2(x, mid - 13, 2, 26), DIM)
-		for y in [mid - 13, mid + 11]:
-			slider.draw_rect(Rect2(x + side * 2, y, 4, 2), DIM)
-	if slider.min_value > 0:
-		# Multipliers have different lower bounds. Show the current position on a scale.
-		var marker := roundi(slider.ratio * (CELLS - 1))
-		for i in CELLS:
-			var x := floorf(start + (i + 0.5) * pitch)
-			if i == marker:
-				slider.draw_rect(Rect2(x - 4, mid - 10, 8, 20), INK)
-			else:
-				slider.draw_rect(Rect2(x - 2, mid - 2, 4, 4), DIM)
-		return
-	var filled := roundi(slider.ratio * CELLS)
-	for i in CELLS:
-		var x := start + i * pitch
-		if i < filled:
-			slider.draw_rect(Rect2(x + 1, mid - 9, pitch - 2, 18), INK)
-		else:
-			slider.draw_rect(Rect2(x + floorf(pitch * 0.5) - 2, mid - 2, 4, 4), DIM)
+	# A typewriter scale. Match the endpoints to the native ten-unit grabber.
+	var span := slider.size.x - 10.0
+	var intervals := maxi(1, floori(span / 15.0))
+	var tick := roundi(slider.ratio * intervals)
+	var baseline := floorf(slider.size.y * 0.5) + 7
+	for i in intervals + 1:
+		var pos := Vector2(roundf(5 + i * span / intervals) - 6, baseline)
+		slider.draw_string(FONT, pos, "|" if i == tick else "-", HORIZONTAL_ALIGNMENT_CENTER,
+				12, 22, INK if i == tick else DIM)
+
+
+func _mark_tab(s: SettingsScreen) -> void:
+	for i in s._tab_buttons.size():
+		var tab := s._tab_buttons[i]
+		var caption := LocaleCatalog.translate(s.TAB_TITLES[i])
+		tab.text = "[ %s ]" % caption if i == s._tab else caption
+		tab.add_theme_color_override("font_color", DIM)
 
 
 func focus_row(id: StringName, focused: bool) -> void:
@@ -273,6 +260,7 @@ func focus_row(id: StringName, focused: bool) -> void:
 
 
 func set_page(s: SettingsScreen) -> void:
+	_mark_tab(s)
 	_status.text = "%02d/%02d" % [s._tab + 1, s._pages.size()]
 	_scroll = s._pages[s._tab].get_parent() as ScrollContainer
 	_update_cue()
@@ -293,6 +281,7 @@ func fit_hint(hint: Label) -> void:
 
 func translate_panel(s: SettingsScreen) -> void:
 	var en := LocaleCatalog.is_english()
+	_mark_tab(s)
 	_header.text = "RG-04  BRIDGE SETUP" if en else "RG-04  桥头控制室"
 	s._back.text = "[Esc] Exit" if en else "[Esc] 退出终端"
 	s._switch_controls_btn.text = "[Tab] Controls" if en else "[Tab] 操作说明"

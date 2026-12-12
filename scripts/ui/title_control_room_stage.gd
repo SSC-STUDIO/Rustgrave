@@ -379,13 +379,12 @@ func _draw_boot() -> void:
 	var half := (TERMINAL.FACE.size * 0.5 - Vector2(20, 16)) * DESK_SCALE
 	half.y = lerpf(0.12, half.y, smoothstep(0.22, 1.0, _power))
 	var lit := Rect2(GLASS - half, half * 2)
-	draw_rect(lit, Color("#0C2C1B", 0.85 * _power))
-	draw_texture_rect(FxParticles.soft_glow(), lit, false, Color("#64ED8A", 0.14))
+	draw_rect(lit, Color("#0C1810", 0.85 * _power))
 	draw_line(GLASS + Vector2.LEFT * half.x, GLASS + Vector2.RIGHT * half.x,
-			Color("#BAFFCF", 1.0 - _power), 0.17, true)
+			Color("#AACBA0", 1.0 - _power), 0.17, true)
 	if _power > 0.80:
 		draw_set_transform(GLASS + Vector2(-284, -92) * DESK_SCALE, 0, Vector2.ONE * DESK_SCALE)
-		draw_string(TERMINAL.FONT, Vector2.ZERO, "RG-04   RAM ... OK", HORIZONTAL_ALIGNMENT_LEFT, -1, 36, green)
-		draw_rect(Rect2(0, 29, 20, 32), green)
+		draw_string(TERMINAL.FONT, Vector2.ZERO, "RG-04", HORIZONTAL_ALIGNMENT_LEFT, -1, 36, green)
+		draw_rect(Rect2(0, 52, 18, 3), green)
 		draw_set_transform(Vector2.ZERO)
 	FxParticles.draw_glow(self, SWITCH, 1.1, Color("#FFAC55", _power * 0.4))

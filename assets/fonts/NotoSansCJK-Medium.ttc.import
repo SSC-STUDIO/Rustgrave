@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://dtyeqmxnwoucv"
-path="res://.godot/imported/terminal_type.ttf-a66b51c602c54a9ce2b791c9e19c18f7.fontdata"
+uid="uid://cfbvucd87a4ol"
+path="res://.godot/imported/NotoSansCJK-Medium.ttc-b36ecffba4e43d5f81df0d824e2f4d4b.fontdata"
 
 [deps]
 
-source_file="res://assets/fonts/terminal_type.ttf"
-dest_files=["res://.godot/imported/terminal_type.ttf-a66b51c602c54a9ce2b791c9e19c18f7.fontdata"]
+source_file="res://assets/fonts/NotoSansCJK-Medium.ttc"
+dest_files=["res://.godot/imported/NotoSansCJK-Medium.ttc-b36ecffba4e43d5f81df0d824e2f4d4b.fontdata"]
 
 [params]
 
@@ -22,8 +22,8 @@ msdf_size=48
 allow_system_fallback=true
 force_autohinter=false
 modulate_color_glyphs=false
-hinting=0
-subpixel_positioning=0
+hinting=3
+subpixel_positioning=4
 keep_rounding_remainders=true
 oversampling=0.0
 Fallbacks=null
