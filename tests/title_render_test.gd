@@ -27,19 +27,24 @@ func test_control_room_tracking_shot_and_interruptions() -> void:
 
 	title._open_control_room(&"settings")
 	ok(world.is_walking_to_control_room() and not title._menu.active, "上桥后锁住菜单")
-	world._knight_walk.custom_step(0.84)
-	var station := world.station() as TitleMachineStation
-	var sill := station.to_global(TitleMachineStation.THRESHOLD)
-	almost(world._knight_visual.global_position.x, sill.x, 0.01, "走到机务台左侧拱门内")
-	ok(station.passage_open and world._knight_visual.modulate.a < 1.0, "跨过门槛进入暗处")
+	world._knight_walk.custom_step(0.30)
+	ok(world._knight_visual.position.x < world._knight_home_x and world.knight_facing() == -1,
+			"骑士沿桥面向左走")
+	var stage := world.knight().get_parent() as Node2D
+	var feet := stage.to_local(world._knight_visual.global_position)
+	almost(feet.y, TitleWorld.DECK_Y, 0.01, "骑士沿桥面高度行走")
+	var rail := stage.get_node("BridgeFront") as Sprite2D
+	ok(world.knight().z_index < rail.z_index and not room.visible, "行走时位于近侧栏杆后方")
 	title._input(cancel)
 	ok(title._menu.active and not room.visible, "桥上取消恢复主菜单")
 	eq(world._knight_visual.position.x, world._knight_home_x, "骑士回到桥中央")
-	eq(world._knight_visual.modulate, Color.WHITE, "取消后不残留暗影")
-	ok(not station.passage_open and world._knight.z_index == 0, "恢复桥上遮挡关系和门灯")
 
 	title._open_control_room(&"settings")
-	world._knight_walk.custom_step(1.0)
+	world._knight_walk.custom_step(2.0)
+	var end_x := stage.to_local(world._knight_visual.global_position).x
+	almost(end_x, TitleWorld.LEFT_PASSAGE_END_X, 0.01, "到达桥左侧通道尽头后切入控制室")
+	var station_x := stage.to_local(world.station().global_position).x
+	ok(end_x < station_x, "通道尽头在机务台左侧")
 	eq(room._knight_root.position, TitleControlRoomStage.DOOR, "骑士从门洞深处出现")
 	ok(not world._knight_visual.visible and not world._glow_layer.visible, "室内不透出桥上骑士和火星")
 	room._sequence.custom_step(0.75)
@@ -63,9 +68,13 @@ func test_control_room_tracking_shot_and_interruptions() -> void:
 	ok(title._settings.visible and not title._control_room_pending, "确认键直达设置")
 	title._settings.close(true)
 	room._sequence.custom_step(1.1)
-	ok(not room.visible and world.is_walking_to_control_room(), "离开拱门后接续桥上步伐")
-	world._knight_walk.custom_step(1.0)
-	ok(title._menu.active and not station.passage_open, "走回桥中央后恢复菜单并熄灭门灯")
+	ok(not room.visible and world.is_walking_to_control_room(), "离开室内后接续桥上步伐")
+	almost(stage.to_local(world._knight_visual.global_position).x, end_x, 0.01, "从左侧通道原路返回")
+	world._knight_walk.custom_step(0.30)
+	ok(world.knight_facing() == 1 and stage.to_local(world._knight_visual.global_position).x > end_x,
+			"返回时沿桥面向右走")
+	world._knight_walk.custom_step(2.0)
+	ok(title._menu.active, "走回桥中央后恢复菜单")
 	eq(world._knight_visual.position.x, world._knight_home_x, "返回桥中央后站定")
 	Settings.set_shake_scale(0.0, false)
 	title._open_control_room(&"settings")
