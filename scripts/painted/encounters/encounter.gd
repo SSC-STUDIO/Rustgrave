@@ -3,7 +3,7 @@ extends Node2D
 const Fighter := preload("fighter.gd")
 const WAVES := {
 	"A2": [[["scrap", 576, 5]]],
-	"A3": [[["flue", 660, 2]]],
+	"A3": [[["flue", 660, 2]], [["scrap", 690, 2]]],
 	"A5": [[["scrap", 540, 6]], [["scrap", 526, 5], ["flue", 743, 2]]],
 	"A6": [[["judge", 622, 22]]],
 	"B4": [[["scrap", 520, 4], ["scrap", 738, 4]]],
@@ -77,7 +77,7 @@ func hint() -> String:
 	var attack := KeyLabels.label(&"attack")
 	var dash := KeyLabels.label(&"dash")
 	if _pause > 0.0:
-		return "第二拨守军正在靠近，避开地上的光圈"
+		return "石像后的守军听到了响声" if _id=="A3" else "第二拨守军正在靠近，避开地上的光圈"
 	if _id == "A6" and not fighters.is_empty():
 		var boss := fighters[0]
 		if boss.state == Fighter.Move.WINDUP:
@@ -91,7 +91,7 @@ func hint() -> String:
 		return "处刑者 · 熔炉复燃　留意脚下" if boss.enraged else "处刑者 · 近身交锋，远处弹反"
 	match _id:
 		"A2": return "靠近后连按 %s 挥砍，红线亮起时按 %s 冲刺" % [attack, dash]
-		"A3": return "面向青环，距两步时按 %s 弹反，也可近身攻击" % attack
+		"A3": return "靠近守军，按 %s 挥砍" % attack if wave==2 else "面向青环，距两步时按 %s 弹反，也可近身攻击" % attack
 		"A5": return "刑场前廊 · 第一拨　留意铁拳落点" if wave == 1 else "刑场前廊 · 第二拨　按 %s 弹回青环" % attack
 		"B4": return "逐个引开守军，按 %s 冲过红线" % dash
 	return ""

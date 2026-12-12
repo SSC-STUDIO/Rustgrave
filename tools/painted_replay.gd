@@ -312,7 +312,7 @@ func _fight() -> void:
 		if not roster.fighters.is_empty():
 			var foe = roster.fighters[0]
 			var gap:float = foe.position.x-actor.position.x
-			if id=="A3":
+			if id=="A3" and roster.wave==1:
 				if actor.position.x<423.:
 					Input.action_press("move_right")
 				for bolt in roster.get_children():
@@ -349,8 +349,8 @@ func _fight() -> void:
 	await _wait(115)
 
 func _foundry() -> void:
-	if id in ["A5","A6"]:
-		await _walk(166. if id=="A5" else 180.)
+	if id=="A5":
+		await _walk(166.)
 		await _use()
 		_check(room.foundry.lit,"light nest")
 		await _wait(85)
@@ -395,6 +395,11 @@ func _foundry() -> void:
 		await _walk({"A5":962,"B4":878}.get(id,857))
 		await _wait(54)
 		await _use()
+	if id=="A6":
+		await _wait(190)
+		await _walk(932.)
+		await _use()
+		_check(room.foundry.lit,"light court after judgment")
 	await _wait(266 if mode in ["play","perf"] else 81)
 	_check(room.recovered,"objective")
 	await _walk(990)

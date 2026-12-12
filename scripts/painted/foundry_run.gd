@@ -48,7 +48,7 @@ func setup(level) -> void:
 	else:
 		arena.setup(id,actor,s.floor_y)
 	if id in ["A5","A6"]:
-		var x := 166. if id=="A5" else 180.
+		var x := 166. if id=="A5" else 932.
 		nest_light = s.glow(s.layers[7],Vector2(x,Rooms.level(id,x)-23),Vector2(92,107),Color("ff9b42"),.9)
 		lit = known(id,"lamp")
 		nest_light.visible = lit
@@ -103,7 +103,7 @@ func destination() -> String:
 		return "B5"
 	if x>966. and cleared and arena.cleared:
 		if id=="A6":
-			return "title"
+			return "title" if lit else ""
 		if options.size()>1:
 			return options[1]
 		if id=="B5":
@@ -121,7 +121,7 @@ func offer() -> String:
 	if not dest.is_empty():
 		return ("返回" if actor.position.x<62 else "前往")+dest+" · "+Rooms.DATA[dest].title
 	var x := actor.position.x
-	if nest_light and absf(x-nest_light.position.x)<34.:
+	if nest_light and (id!="A6" or cleared) and absf(x-nest_light.position.x)<34.:
 		return "在巢火旁休息" if lit else "点燃余烬巢"
 	var task := machines.prompt()
 	if task!="":
@@ -196,7 +196,7 @@ func goal() -> String:
 		match id:
 			"A2": return "右端通往陵墓外廊　·　左侧检修门通往运煤坡道"
 			"A5": return "前往刑庭　·　登记窗旁的捷径已开" if "B5" in exits() else "前往右端的刑庭"
-			"A6": return "处刑者已安息　·　右端返回炉厅，左端可继续探索"
+			"A6": return "处刑者已安息　·　右端返回炉厅，左端可继续探索" if lit else "点燃刑印右侧的余烬巢，安放降卒的名字"
 			"B5": return "体力上限 +1　·　右端可前往刑场前廊" if "A5" in exits() else "体力上限 +1　·　右端乘工班车返回装卸坡道"
 		return "前往右端出口　·　也可以从左端原路返回"
 	if id=="B5":

@@ -65,7 +65,7 @@ func run() -> void:
 			Input.action_release(&"attack")
 			if arena.fighters.is_empty():
 				first_gap = true
-			elif id == "A3":
+			elif id == "A3" and arena.wave == 1:
 				# At 126/s, 50 pixels allows the opening 180ms of windup.
 				if player.position.x < 423.0:
 					Input.action_press(&"move_right")

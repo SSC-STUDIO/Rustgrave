@@ -20,7 +20,7 @@ const LAYOUT := {
 		[["cage",37,87],["nest",166,32],["hatch",393,48],["cage",794,78],["book",962,39]],[308,910],[110,511,830]],
 	"A6":[[28,720,842],[["glass_angel",98,64],["seal",187,61],["seal",615,61],["glass_angel",780,64]],
 		[["iron_standard",122,194],["iron_standard",182,153],["iron_standard",642,153],["iron_standard",702,194]],
-		[["seal",57,59],["nest",180,32],["rubble",475,47],["seal",857,60],["rubble",992,76]],[278,792],[64,948]],
+		[["seal",57,59],["nest",932,32],["rubble",475,47],["seal",857,60],["rubble",992,76]],[278,792],[64,948]],
 	"B1":[[20,182,775],[["coal",106,101],["cask",664,66],["coal",812,110]],
 		[["chain",147,129],["iron_hook",268,91],["chain",723,68],["iron_hook",869,113]],
 		[["rubble",42,71],["coal",275,60],["cask",823,68],["coal",954,85]],[129,758],[37,697,1038]],
@@ -128,18 +128,16 @@ static func _span(s,a:Array,base:String,support:Node2D,deck:Node2D,rail:Node2D) 
 		if base=="ground1":
 			s.place(support,"iron_pier",x,top+203,45,178,Color("797680"))
 
-class Lava extends Node2D:
-	var half_width: float
+class Lava extends Sprite2D:
+	var half_width:float
 	var age := 0.
+	func _ready() -> void:
+		texture = preload("res://assets/painted/rooms/draft.png")
+		material = ShaderMaterial.new()
+		material.shader = preload("res://assets/shaders/painted/slag.gdshader")
+		material.set_shader_parameter("draft",texture)
+		scale = Vector2(half_width*2.,32.)/texture.get_size()
+		position.y += 11.
 	func _process(dt:float) -> void:
 		age += dt
-		queue_redraw()
-	func _draw() -> void:
-		draw_rect(Rect2(-half_width,1,half_width*2,26),Color("91300e"))
-		for i in 24:
-			var stream := PackedVector2Array()
-			for j in 71:
-				var x := half_width*(j/35.-1.)
-				var y := i+1.3*sin(.23*x-age*3.+i*.4)+.7*cos(.6*x-age*1.5+i*.9)
-				stream.append(Vector2(x,y))
-			draw_polyline(stream,Color("ffad32").lerp(Color("7a1a08"),.45+.41*sin(i*2.+age*2.)),1.6,true)
+		material.set_shader_parameter("age",age)
