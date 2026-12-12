@@ -200,6 +200,36 @@ func test_suspended_swords_reflect_ambient_light_without_a_halo() -> void:
 	viewport.queue_free()
 
 
+func test_knight_skylight_catches_the_raised_edge_without_lighting_the_floor() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var view := _make_viewport(false)
+	view.transparent_bg = true
+	var plate := Image.create(16, 16, false, Image.FORMAT_RGBA8)
+	plate.fill_rect(Rect2i(2, 2, 12, 14), Color(0.08, 0.08, 0.08))
+	plate.fill_rect(Rect2i(5, 2, 6, 14), Color(0.26, 0.26, 0.26))
+	var sprite := Sprite2D.new()
+	sprite.centered = false
+	sprite.texture = ImageTexture.create_from_image(plate)
+	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	var material := ShaderMaterial.new()
+	material.shader = preload("res://assets/shaders/title_knight_rim.gdshader")
+	material.set_shader_parameter("logical_texel", Vector2.ONE / Vector2(SWATCH_SIZE))
+	material.set_shader_parameter("furnace_heat", 0.0)
+	material.set_shader_parameter("shaft_level", 0.55)
+	sprite.material = material
+	view.add_child(sprite)
+	for facing in [1.0, -1.0]:
+		material.set_shader_parameter("facing_sign", facing)
+		var image := await _draw_viewport(view)
+		var bevel := image.get_pixel(5 if facing > 0.0 else 10, 6)
+		var flat := image.get_pixel(8, 6)
+		ok(bevel.b > flat.b + 0.04 and bevel.b > bevel.r, "转身后仍从天窗一侧照亮甲片")
+		almost(image.get_pixel(5, 15).b, 0.26, 0.02, "靴底不受顶光影响")
+		almost(image.get_pixel(1, 6).a, 0.0, 0.01, "轮廓外保持透明")
+	view.queue_free()
+
+
 func _draw_viewport(viewport: SubViewport) -> Image:
 	await get_tree().process_frame
 	RenderingServer.force_draw(false)
