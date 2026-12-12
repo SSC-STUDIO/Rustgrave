@@ -1444,7 +1444,7 @@ func _refresh_dossier() -> void:
 	var room := int(route.get("room", 0))
 	var chapter_id := String(_look.get("chapter_id", ""))
 	if not route.is_empty():
-		chapter_text = _route_location(room) if room > 0 else LocaleCatalog.translate("余烬巢")
+		chapter_text = _route_location(room, route.get("room_id", "")) if room > 0 else LocaleCatalog.translate("余烬巢")
 	elif has_save and chapter_id != "":
 		chapter_text = ChapterText.title_of(chapter_id)
 		recap = ChapterText.recap_of(chapter_id)
@@ -1497,7 +1497,9 @@ func _refresh_dossier() -> void:
 	_journey_chapter.modulate = Color(0.75, 0.73, 0.71) if cold else Color(0.92, 0.86, 0.78)
 
 
-static func _route_location(room: int) -> String:
+static func _route_location(room: int, id := "") -> String:
+	if TitleWorld.Route.Side.number(id):
+		return "%s · %s" % [TitleWorld.Route.section(room), id]
 	return "%s · A%d" % [TitleWorld.Route.section(room), room]
 
 
@@ -1527,7 +1529,7 @@ static func continue_note(look: Dictionary) -> String:
 	if route.get("complete", false):
 		return LocaleCatalog.translate("已通关")
 	if int(route.get("room", 0)) > 0:
-		return _route_location(route.room)
+		return _route_location(route.room, route.get("room_id", ""))
 	var number := ChapterText.number_of(String(look.get("chapter_id", "")))
 	if number == "":
 		return LocaleCatalog.translate("继续上次旅程")

@@ -23,9 +23,10 @@ func _run() -> void:
 			out = arg.trim_prefix("--out=")
 		elif arg.begins_with("--rooms="):
 			for id in arg.trim_prefix("--rooms=").split(",", false):
-				rooms.append(int(id.trim_prefix("A")))
+				rooms.append(id if id.begins_with("B") else "A%d" % int(id.trim_prefix("A")))
 	if rooms.is_empty():
-		rooms = range(1, 26)
+		for n in range(1, 26):
+			rooms.append("A%d" % n)
 	if DisplayServer.get_name() == "headless" or DirAccess.make_dir_recursive_absolute(out) != OK:
 		get_tree().quit(2)
 		return
@@ -48,23 +49,22 @@ func _run() -> void:
 	hero.set_physics_process(false)
 	cam.set_physics_process(false)
 	print("Review ", RenderingServer.get_video_adapter_name(), " ", RenderingServer.get_current_rendering_method())
-	for n in rooms:
-		if n < 1 or n > 25:
+	for room: String in rooms:
+		if not stage.layout.room_ids().has(room):
 			get_tree().quit(2)
 			return
 		var start := Time.get_ticks_msec()
-		var room := "A%d" % n
 		stage.load_room_immediate(room)
 		Director.abort()
 		Director.set_letterbox(false, true)
 		var width := float(stage.layout.room_info(room).width)
-		cam.global_position.x = width * 0.5 if "--center" in args else 320.0
+		cam.global_position.x = width * 0.5 if "--center" in args else (width - 320.0 if "--east" in args else 320.0)
 		cam.force_update_scroll()
 		await RenderingServer.frame_post_draw
 		var first := Time.get_ticks_msec() - start
 		for i in 12:
 			await RenderingServer.frame_post_draw
-		var stem := out.path_join("A%02d" % n)
+		var stem := out.path_join("%s%02d" % [room.left(1), room.to_int()])
 		var ui := get_window().get_texture().get_image()
 		var bare := shell.world_viewport.get_texture().get_image()
 		if ui.save_png(stem + "-hud.png") != OK or bare.save_png(stem + "-world.png") != OK:

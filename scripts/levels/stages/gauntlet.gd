@@ -1,6 +1,8 @@
 extends StageRoomBuilder
-## One linear, room-local campaign. The source rooms retain their terrain and encounters.
+## A1–A25 remain the main route. Each optional passage returns to its own entrance.
 
+const Side := preload("res://scripts/data/side_routes.gd")
+const Passages := preload("res://scripts/levels/stages/side_passages.gd")
 const ROOM_WIDTHS := [880, 768, 1024, 864, 896, 1152, 768, 880, 928, 880, 960,
 	768, 912, 896, 832, 960, 768, 960, 864, 896, 960, 768, 928, 960, 960]
 const FILTER_SCENE := preload("res://scenes/interactables/FilterGear.tscn")
@@ -45,7 +47,12 @@ const SECTIONS := Route.SECTIONS
 
 ## 房号 → 元数据：段落名、是否 Boss 房 / 有余烬巢 / 有竞技场。
 static func room_info(room_id: String) -> Dictionary:
-	var n := clampi(int(room_id.trim_prefix("A")), 1, 25)
+	var side := Side.number(room_id)
+	if side:
+		return {"number": side, "section": Route.section(Route.anchor(room_id)),
+				"boss": false, "nest": false, "arena": side in Side.ARENAS,
+				"challenge": Side.label(side), "width": float(Side.width(side))}
+	var n := clampi(Route.number(room_id), 1, 25)
 	var section := Route.section(n)
 	return {
 		"number": n,
@@ -70,6 +77,9 @@ func room_ids() -> Array[String]:
 	var ids: Array[String] = []
 	for n in range(1, 26):
 		ids.append("A%d" % n)
+	if not TrialRun.active():
+		for n in range(1, Side.ROOMS.size() + 1):
+			ids.append("B%d" % n)
 	return ids
 
 func default_room() -> String:
@@ -79,7 +89,7 @@ func boss_room() -> String:
 	return "A25"
 
 func theme() -> String:
-	var n := int(_active_room.trim_prefix("A"))
+	var n := Route.anchor(_active_room)
 	if n <= 6: return "industrial"
 	if n <= 11: return "undercroft"
 	if n <= 16: return "cathedral"
@@ -93,7 +103,12 @@ func motes() -> String:
 		_: return "sparks"
 
 func spawn_for_room(id: String, tag: String) -> Vector2:
-	var n := clampi(int(id.trim_prefix("A")), 1, ROOM_WIDTHS.size())
+	var side := Side.number(id)
+	if side:
+		return Vector2(Side.width(side) - 88 if tag == "east" else 88, FLOOR_Y)
+	var n := clampi(Route.number(id), 1, ROOM_WIDTHS.size())
+	if tag == "passage" and n in Side.HOSTS:
+		return Vector2(Side.DOORS[Side.HOSTS.find(n)], FLOOR_Y)
 	if tag == "east":
 		return Vector2(float(ROOM_WIDTHS[n - 1]) - 88.0, FLOOR_Y - 56.0 if n == 9 else FLOOR_Y)
 	return Vector2(88.0, FLOOR_Y)
@@ -109,6 +124,10 @@ func _room_gates(host: Node2D, n: int) -> Array:
 
 func build_room(host: Node2D, id: String) -> void:
 	_active_room = id
+	var side := Side.number(id)
+	if side:
+		Passages.build(self, host, side)
+		return
 	match id:
 		"A1": _build_a1(host)
 		"A2": _build_a2(host)
@@ -135,6 +154,9 @@ func build_room(host: Node2D, id: String) -> void:
 		"A23": _build_a23(host)
 		"A24": _build_a24(host)
 		"A25": _build_a25(host)
+	var zone := Side.HOSTS.find(Route.number(id))
+	if zone >= 0 and not TrialRun.active():
+		Passages.entrance(self, host, zone)
 	if not SaveData.campaign_read_only() and RouteEmber.ROUTES.has(id):
 		_build_challenge(host, id)
 

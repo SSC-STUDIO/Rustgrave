@@ -39,9 +39,9 @@ func _ready() -> void:
 
 
 func _room(stage: String, id: String) -> void:
-	if stage != "gauntlet" or Route.number(id) == 0:
+	if stage != "gauntlet" or Route.anchor(id) == 0:
 		return
-	_region = Route.section_index(Route.number(id))
+	_region = Route.section_index(Route.anchor(id))
 	_drone.pitch_scale = PITCH[_region]
 	_timer = minf(_timer, PERIOD[_region])
 	_cleared(id)

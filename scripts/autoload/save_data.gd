@@ -757,7 +757,7 @@ func remember_departure() -> void:
 
 
 func campaign_rooms(key: String) -> PackedStringArray:
-	return preload("res://scripts/data/campaign_route.gd").room_list(get_extra(key, []))
+	return preload("res://scripts/data/campaign_route.gd").room_list(get_extra(key, []), key in ["visited_rooms", "excursions"])
 
 
 func campaign_snapshot() -> Dictionary:

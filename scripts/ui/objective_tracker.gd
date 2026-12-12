@@ -195,6 +195,9 @@ func _route_goal(hero: Player, id: String) -> String:
 	if is_instance_valid(_wave) and _wave.is_active():
 		var wave_text := "Wave %d/%d" if en else "清除敌群 %d/%d"
 		return prefix + wave_text % [_wave.current_wave, _wave.waves.size()]
+	var side := Route.Side.number(id)
+	if side:
+		return prefix + Route.Side.label(side) + " · " + Route.Side.goal(side)
 	var cleared := StageRoomMemory.is_cleared("gauntlet", id) if TrialRun.active() else SaveData.has_flag("a%d_boss_dead" % n)
 	if Route.BOSSES.has(n) and not cleared:
 		return prefix + ("Defeat " if en else "击败") + Route.boss(n)

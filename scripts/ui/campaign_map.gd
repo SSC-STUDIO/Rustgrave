@@ -6,6 +6,10 @@ const Challenge := preload("res://scripts/levels/stages/route_ember.gd")
 const AMBER := Color("#ffbf68")
 const IVORY := Color("#efe3cc")
 const DIM := Color("#a39e97")
+const Side := Route.Side
+var _passages: Array[Button] = []
+var _zone := -1
+var _entry: Label
 var _stage: StageLevel
 var _hero: Player
 var _rooms: Array[Button] = []
@@ -98,6 +102,16 @@ func build(view: Control) -> void:
 			_rooms.append(b)
 			if reverse:
 				row.move_child(b, 2)
+	var branch := _row(left, 12)
+	branch.visible = not TrialRun.active()
+	_entry = _text(branch, "", AMBER, 16)
+	_entry.custom_minimum_size.x = 112
+	_entry.size_flags_horizontal = Control.SIZE_FILL
+	for j in Side.LENGTH:
+		var button := _button(branch, "", 74)
+		button.pressed.connect(_inspect.bind(j))
+		button.focus_entered.connect(_inspect.bind(j))
+		_passages.append(button)
 	resized.connect(queue_redraw)
 	_location = _text(left, "", AMBER)
 	_view = view
@@ -134,11 +148,12 @@ func show_route(stage: StageLevel, hero: Player, snapshot: Dictionary) -> void:
 	_hero = hero
 	_pouch_index = 0
 	_progress = SaveData.campaign_snapshot()
+	_zone = -1
 	var visited: PackedStringArray = _progress.visited
 	var rewards: PackedStringArray = _progress.rewards
 	_summary.text = Route.progress_line(SaveData.flags, _progress.lit, rewards.size())
 	for i in _zones.size():
-		_zones[i].text = Route.section(Route.SECTIONS[i].from) if visited.has("A%d" % Route.SECTIONS[i].from) or Route.section_index(Route.number(stage.current_room_id)) == i else "—  0%d" % (i + 1)
+		_zones[i].text = Route.section(Route.SECTIONS[i].from) if visited.has("A%d" % Route.SECTIONS[i].from) or Route.section_index(Route.anchor(stage.current_room_id)) == i else "—  0%d" % (i + 1)
 	for i in _rooms.size():
 		var b := _rooms[i]
 		var id := "A%d" % (i + 1)
@@ -155,7 +170,7 @@ func show_route(stage: StageLevel, hero: Player, snapshot: Dictionary) -> void:
 		style.bg_color = Color("#52361e") if here else (Color("#201f20") if known else Color("#15151855"))
 		style.border_color = AMBER if here else (Color("#755d43") if known else Color("#484343"))
 	queue_redraw()
-	_location.text = "%s   ·   %s" % [stage.current_room_id, Route.section(Route.number(stage.current_room_id))]
+	_location.text = "%s   ·   %s" % [stage.current_room_id, Route.section(Route.anchor(stage.current_room_id))]
 	var local := snapshot.duplicate()
 	var surfaces: Array[Rect2] = []
 	for rect: Rect2 in snapshot.platforms:
@@ -169,8 +184,60 @@ func show_route(stage: StageLevel, hero: Player, snapshot: Dictionary) -> void:
 	_view.setup(local)
 	_view.running = true
 	_refresh_cores()
-	select(Route.number(stage.current_room_id))
-	_rooms[_selected - 1].grab_focus()
+	select(Route.anchor(stage.current_room_id))
+	var side := Side.number(stage.current_room_id)
+	if side:
+		var index := (side - 1) % Side.LENGTH
+		_inspect(index)
+		_passages[index].grab_focus()
+	else:
+		_rooms[_selected - 1].grab_focus()
+
+
+func _side_row(zone: int) -> void:
+	if _zone == zone:
+		return
+	_zone = zone
+	var first := Side.first(zone)
+	var home := Side.home(first)
+	_entry.text = ("From " if LocaleCatalog.is_english() else "岔路 · ") + home
+	for i in Side.LENGTH:
+		var id := "B%d" % (first + i)
+		var here := id == _stage.current_room_id
+		var known: bool = here or _progress.visited.has(id)
+		var b := _passages[i]
+		b.name = id
+		b.text = id if known or (i == 0 and _progress.visited.has(home)) else "·"
+		if SaveData.campaign_rooms("excursions").has(id):
+			b.text += " *"
+		b.add_theme_color_override("font_color", AMBER if here else (IVORY if known else DIM))
+		var style := b.get_theme_stylebox("normal") as StyleBoxFlat
+		style.bg_color = Color("#52361e") if here else Color("#152226")
+		style.border_color = AMBER if here else Color("#456168")
+
+
+func _inspect(index: int) -> void:
+	if _zone < 0:
+		return
+	var n := Side.first(_zone) + index
+	var id := "B%d" % n
+	_selected = 25 + n
+	var en := LocaleCatalog.is_english()
+	var home := Side.home(n)
+	var here := id == _stage.current_room_id
+	var known: bool = here or _progress.visited.has(id)
+	var title := Side.label(n) if known else ("Unexplored" if en else "尚未探索")
+	var lines := PackedStringArray(["%s · %s" % [id, title]])
+	if here:
+		lines.append("Current room" if en else "当前位置")
+	lines.append(("Entrance & return · " if en else "入口与回程 · ") + home)
+	if known and n in Side.ARENAS:
+		lines.append("Wave arena" if en else "波次战区")
+	var end := "B%d" % (Side.first(_zone) + Side.LENGTH - 1)
+	var claimed := SaveData.campaign_rooms("excursions").has(end)
+	var status := ("Claimed" if en else "已领取") if claimed else "+%d XP" % Side.XP[_zone]
+	lines.append(("Exit %s · " if en else "走出 %s · ") % end + status)
+	_detail.text = "\n".join(lines)
 
 
 func _draw() -> void:
@@ -195,6 +262,7 @@ func select(n: int) -> void:
 	if not is_instance_valid(_stage):
 		return
 	_selected = clampi(n, 1, 25)
+	_side_row(Route.section_index(_selected))
 	var en := LocaleCatalog.is_english()
 	var id := "A%d" % _selected
 	if id != _stage.current_room_id and not _progress.visited.has(id):
@@ -215,6 +283,8 @@ func select(n: int) -> void:
 	if Challenge.ROUTES.has(id):
 		lines.append(Challenge.description(id))
 		lines.append(("Claimed" if en else "奖励已领取") if SaveData.campaign_rooms("route_rewards").has(id) else "+30 XP")
+	if _selected in Side.HOSTS and not TrialRun.active():
+		lines.append(("Side door · " if en else "岔路入口 · ") + "B%d" % Side.first(_zone))
 	if lines.size() == 1:
 		lines.append("Passage" if en else "通道")
 	_detail.text = "\n".join(lines)

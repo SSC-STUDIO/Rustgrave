@@ -353,7 +353,7 @@ func setup(
 ) -> void:
 	_host = host
 	if host is StageLevel and host.stage_id == "gauntlet":
-		_room = preload("res://scripts/data/campaign_route.gd").number(host.current_room_id)
+		_room = preload("res://scripts/data/campaign_route.gd").set_number(host.current_room_id)
 	_performance = quality() == Quality.PERFORMANCE
 	_theme_id = theme_id
 	_ground_mode = ground_mode

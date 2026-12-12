@@ -1,5 +1,6 @@
 extends RefCounted
 ## Shared by room construction, the field guide, music and the title save preview.
+const Side := preload("res://scripts/data/side_routes.gd")
 const BOSS_ROOMS := [6, 11, 16, 21, 24, 25]
 const NEST_ROOMS := [1, 5, 6, 7, 10, 12, 15, 17, 18, 19, 20, 22, 23, 24]
 const ARENA_ROOMS := [3, 5, 8, 10, 13, 15, 19, 20, 23]
@@ -25,6 +26,16 @@ static func number(id: String) -> int:
 	return n if n >= 1 and n <= 25 and id == "A%d" % n else 0
 
 
+static func anchor(id: String) -> int:
+	var n := Side.number(id)
+	return Side.HOSTS[Side.district(n)] if n else number(id)
+
+
+static func set_number(id: String) -> int:
+	var n := Side.number(id)
+	return 25 + n if n else number(id)
+
+
 static func section_index(n: int) -> int:
 	for i in SECTIONS.size():
 		if n <= int(SECTIONS[i].to):
@@ -44,22 +55,23 @@ static func boss(n: int) -> String:
 static func snapshot(flags: Variant, paths: Variant, extras: Variant, rank: int) -> Dictionary:
 	var data: Dictionary = extras if extras is Dictionary else {}
 	var lit := nests(paths)
-	var visited := room_list(data.get("visited_rooms", []))
+	var visited := room_list(data.get("visited_rooms", []), true)
 	var rewards := room_list(data.get("route_rewards", []))
-	var room := number(str(data.get("saved_room", "")))
+	var id := str(data.get("saved_room", ""))
+	var room := anchor(id)
 	var restored: Array[bool] = []
 	for section_data in SECTIONS:
 		restored.append(flags.has("a%d_boss_dead" % section_data.to))
 	return {"lamps": lit, "lit": lit.count(true), "bosses": boss_count(flags),
-			"visited": visited, "rewards": rewards, "room": room, "restored": restored,
+			"visited": visited, "rewards": rewards, "room": room, "room_id": id if room else "", "restored": restored,
 			"complete": flags.has("gauntlet_cleared"), "rank": rank}
 
 
-static func room_list(raw: Variant) -> PackedStringArray:
+static func room_list(raw: Variant, include_side := false) -> PackedStringArray:
 	var ids := PackedStringArray()
 	if raw is Array or raw is PackedStringArray:
 		for value in raw:
-			if number(str(value)) != 0 and not ids.has(str(value)):
+			if (number(str(value)) != 0 or (include_side and Side.number(str(value)) != 0)) and not ids.has(str(value)):
 				ids.append(str(value))
 	return ids
 

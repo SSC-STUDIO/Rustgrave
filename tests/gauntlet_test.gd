@@ -79,7 +79,7 @@ func test_campaign_rooms_and_encounters() -> void:
 	if stage.layout == null:
 		_fail("setup", "layout did not load")
 		return
-	if stage.layout.room_ids().size() != 25 or GameContext.WORLD_PATH != "res://scenes/levels/Gauntlet.tscn" \
+	if stage.layout.room_ids().size() != 50 or GameContext.WORLD_PATH != "res://scenes/levels/Gauntlet.tscn" \
 			or TitleScreen.LEVEL_PATH != GameContext.WORLD_PATH or GameContext.LEVEL_ORDER != ["gauntlet"]:
 		_fail("setup", "campaign registration or room count")
 	var use_3d := Stage3DBackdrop.supported()

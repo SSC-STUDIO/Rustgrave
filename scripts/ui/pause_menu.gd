@@ -516,9 +516,13 @@ func _refresh_dossier() -> void:
 		return
 	var world := GameContext.world_root(self) as StageLevel
 	if world != null and world.stage_id == "gauntlet":
-		var n := Route.number(world.current_room_id)
+		var n := Route.anchor(world.current_room_id)
 		var lit := Route.nests(SaveData.lit_nests)
-		_set_heading("%s  /  A25" % world.current_room_id, Route.section(n), -1)
+		var side := Route.Side.number(world.current_room_id)
+		var location := "%s  /  A25" % world.current_room_id
+		if side:
+			location = "%s · %s" % [world.current_room_id, Route.Side.label(side)]
+		_set_heading(location, Route.section(n), -1)
 		_chapter_rail.set_journey(lit, Route.NEST_ROOMS.find(n))
 		_set_dossier(&"journey_chapter", Route.section(n))
 		_set_dossier(&"objective", _objective_line())

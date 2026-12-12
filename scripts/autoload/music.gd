@@ -669,7 +669,7 @@ func enter_title() -> void:
 func _on_room_entered(stage: String, room: String) -> void:
 	if stage != "gauntlet":
 		return
-	var n := CampaignRoute.number(room)
+	var n := CampaignRoute.anchor(room)
 	if n == 0:
 		return
 	var world := get_tree().get_first_node_in_group("game_world")
