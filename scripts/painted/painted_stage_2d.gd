@@ -104,12 +104,13 @@ func build(id: String) -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_mat_add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 	_mat_sub.blend_mode = CanvasItemMaterial.BLEND_MODE_MUL
-	deck_normal = load(ROOT+room.to_lower()+"_relief.webp")
+	var surface_id:String = {"iron":"a1","water":"a9","glass":"a14"}[spec.kit]
+	deck_normal = load(ROOT+surface_id+"_relief.webp")
 	var deep := layer(spec.landmark,-40,.29)
 	# 640 visible + 384 * .29 parallax + bleed. Crop sky and cellar per
 	# composition. Never scale one axis independently of the other.
 	plate = place(deep,room.to_lower()+"_depth",381,0,768)
-	var crop := float({"A1":3,"A9":110,"A14":5}.get(room,0))
+	var crop := float({"A1":3,"A9":110,"A14":5}.get(room,spec.get("crop",0)))
 	plate.position.y = plate.texture.get_height()*plate.scale.y*.5-crop
 	var sky := ShaderMaterial.new()
 	sky.shader = DISTANT
@@ -119,6 +120,26 @@ func build(id: String) -> void:
 	deep.add_child(horizon)
 	horizon.position = Vector2(-3.,-crop)
 	horizon.setup(id)
+	if spec.has("profile"):
+		preload("foundry_set.gd").build(self)
+	else:
+		_sample_set()
+	shadow = Sprite2D.new()
+	shadow.texture = GLOW
+	shadow.scale = Vector2(49,6)/GLOW.get_size()
+	shadow.z_index = -1
+	shadow.modulate = Color(0,0,0,.87)
+	add_child(shadow)
+	hero_light = lamp(Vector2.ZERO,Color("ffe1b8"),.92,97)
+	if room=="A14":
+		focal_light = lamp(Vector2(535,180),Color("ffb663"),1.2,194)
+		lamp(Vector2(805,140),Color("b5ceff"),.36,216)
+	dust = Motes.new()
+	dust.z_index = 3
+	add_child(dust)
+	dust.call("seed_room",id,55 if _low else 118)
+
+func _sample_set() -> void:
 	var rear := layer("远层支廊",-33,.56)
 	var kit := str(spec.kit)
 	var pitch := [0,287,735,898] if room=="A1" else ([28,237,732,896] if room=="A9" else [35,244,781,870])
@@ -233,20 +254,6 @@ func build(id: String) -> void:
 		mat.set_shader_parameter("glint",Color("6fb8b6") if room=="A9" else Color("7189cf"))
 		water.material = mat
 		basin.add_child(water)
-	shadow = Sprite2D.new()
-	shadow.texture = GLOW
-	shadow.scale = Vector2(49,6)/GLOW.get_size()
-	shadow.z_index = -1
-	shadow.modulate = Color(0,0,0,.87)
-	add_child(shadow)
-	hero_light = lamp(Vector2.ZERO,Color("ffe1b8"),.92,97)
-	if room=="A14":
-		focal_light = lamp(Vector2(535,180),Color("ffb663"),1.2,194)
-		lamp(Vector2(805,140),Color("b5ceff"),.36,216)
-	dust = Motes.new()
-	dust.z_index = 3
-	add_child(dust)
-	dust.call("seed_room",id,55 if _low else 118)
 
 func _bank(bank:Vector2,footing:Node2D,deck:Node2D,rail:Node2D) -> void:
 	var end := bank.y
@@ -334,7 +341,7 @@ class Motes extends Node2D:
 	var shade : Color
 	var age := 0.0
 	func seed_room(id:String,n:int) -> void:
-		shade = {"A1":Color("ff9939"),"A9":Color("8dc5d5"),"A14":Color("f8ddaf")}[id]
+		shade = {"A1":Color("ff9939"),"A9":Color("8dc5d5"),"A14":Color("f8ddaf")}.get(id,Color("ffca82"))
 		var rng := RandomNumberGenerator.new()
 		rng.seed = id.hash()
 		for i in n:
