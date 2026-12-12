@@ -90,6 +90,10 @@ func _layout() -> void:
 	var metrics := PresentationMetrics.for_window(get_tree().root)
 	PresentationMetrics.configure_world(world_viewport, metrics)
 	DensityTextures.set_world_density(mini(PresentationMetrics.MAX_WORLD_DENSITY, int(metrics["scale"])))
+	world_viewport.snap_2d_transforms_to_pixel = not DensityTextures.hd_enabled
+	world_viewport.canvas_item_default_texture_filter = DensityTextures.preferred_viewport_filter()
+	world_image.texture_filter = DensityTextures.preferred_canvas_filter()
+	world_image.material = null if DensityTextures.hd_enabled else _smooth_material
 	var rect: Rect2 = metrics["canvas_rect"]
 	world_image.position = rect.position
 	world_image.size = rect.size

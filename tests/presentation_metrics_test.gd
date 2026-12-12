@@ -91,6 +91,8 @@ func test_world_image_runs_the_pixel_smoothing_shader() -> void:
 	ok(code.contains("uniform bool smoothing"), "shader exposes the smoothing toggle")
 	ok(code.contains("uniform int scale_hint"), "shader is told the integer content scale")
 	ok(code.contains("scale_hint == 3"), "3x (1080p) uses the Scale3x rule set")
+	var was_hd := DensityTextures.hd_enabled
+	DensityTextures.set_hd_enabled(false)
 	var was := GamePresentation.pixel_smoothing
 	GamePresentation.pixel_smoothing = true
 	var presentation := GamePresentation.new()
@@ -111,6 +113,11 @@ func test_world_image_runs_the_pixel_smoothing_shader() -> void:
 		GamePresentation.set_pixel_smoothing(true)
 		eq(GamePresentation.pixel_smoothing_label(), "像 素 平 滑: 开")
 	GamePresentation.pixel_smoothing = was
+	DensityTextures.set_hd_enabled(true)
+	presentation._layout()
+	eq(image.material, null, "native HD bypasses pixel reconstruction")
+	eq(image.texture_filter, DensityTextures.preferred_canvas_filter())
+	DensityTextures.set_hd_enabled(was_hd)
 	presentation.queue_free()
 
 
@@ -160,13 +167,14 @@ func test_level_registers_as_the_game_world() -> void:
 	eq(GameContext.world_scene_path(level), GameContext.WORLD_PATH)
 	eq(GameContext.route_scene(GameContext.world_scene_path(level)), GameContext.PRESENTATION_PATH)
 
-func test_native_ui_uses_pixel_filter_and_automatic_font_raster_size() -> void:
-	ok(get_tree().root.canvas_item_default_texture_filter in [
-		CanvasItem.TEXTURE_FILTER_NEAREST,
-		Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST,
-		3,
-	], "root canvas keeps nearest pixel filtering")
-	var font := load("res://assets/fonts/fusion-pixel-12px-proportional-zh_hans.ttf") as FontFile
-	ok(font != null)
-	if font != null:
-		almost(font.oversampling, 0.0, 0.001, "font uses automatic oversampling for native UI")
+func test_native_ui_respects_project_filter_and_font_raster_size() -> void:
+	var mode := int(ProjectSettings.get_setting("rendering/textures/canvas_textures/default_texture_filter"))
+	eq(get_tree().root.canvas_item_default_texture_filter, mode, "root honors project filtering")
+	var theme := load("res://assets/ui/theme_rust.tres") as Theme
+	var font := theme.default_font
+	ok(font != null and font.has_char("墓".unicode_at(0)), "shipped UI font covers Chinese")
+	while font is FontVariation:
+		font = font.base_font
+	ok(font is FontFile)
+	if font is FontFile:
+		almost(font.oversampling, 0.0, 0.001, "automatic oversampling for native UI")

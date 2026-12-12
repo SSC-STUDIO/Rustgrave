@@ -511,7 +511,7 @@ static func glass_theme() -> Theme:
 		_glass.set_type_variation(GLASS_PLATE, &"PanelContainer")
 		_glass.set_stylebox("panel", GLASS_PLATE, _glass_box(16.0, 6.0))
 		_glass.set_type_variation(GLASS_PLATE_TINY, &"PanelContainer")
-		_glass.set_stylebox("panel", GLASS_PLATE_TINY, _glass_box(10.0, 2.0))
+		_glass.set_stylebox("panel", GLASS_PLATE_TINY, _glass_box(14.0, 3.0))
 	return _glass
 
 
