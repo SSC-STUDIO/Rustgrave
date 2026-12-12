@@ -48,7 +48,7 @@ const KEY_COLUMN_WIDTH := ROW_WIDTH
 const BOOK_ROW_HEIGHT := 64.0
 const TICK_INTERVAL := 0.045
 const Terminal := preload("res://scripts/ui/title_terminal.gd")
-const TERMINAL_SIZE := Vector2(1200, 700)
+const TERMINAL_SIZE := Terminal.CASE_SIZE
 const TERMINAL_POS := (Vector2(1280, 720) - TERMINAL_SIZE) * 0.5
 
 static var _cr_boxes: Dictionary = {}
@@ -1762,7 +1762,7 @@ func _paint_toggle(label: Label, on: bool) -> void:
 	if _terminal != null:
 		label.visible = true
 		label.text = ("ON" if on else "OFF") if LocaleCatalog.is_english() else ("开" if on else "关")
-		label.modulate = Color.WHITE if on else Color("#B5CCDC")
+		label.modulate = Color.WHITE if on else Color(1, 1, 1, 0.78)
 		return
 	label.text = "开" if on else "关"
 	label.modulate = Color("#C0392B") if on else Color(0.48, 0.42, 0.38, 0.75)
@@ -1906,8 +1906,8 @@ func _sync_keys() -> void:
 				name_lbl.text = KeyLabels.action_name(action)
 		var cap := _key_caps[action] as Label
 		if action == _capturing:
-			cap.text = "按下新按键…"
-			cap.modulate = UiKit.EMBER
+			cap.text = "Press a key..." if LocaleCatalog.is_english() else "按下新按键…"
+			cap.modulate = Color.WHITE if _terminal != null else UiKit.EMBER
 			var bg := _row_bgs.get(action) as Panel
 			if bg != null:
 				bg.theme_type_variation = &"SettingsRowFocused"
@@ -2031,8 +2031,12 @@ func _apply_hint() -> void:
 		return
 	if _notice_text != "":
 		_hint.text = _notice_text
+	elif _terminal != null:
+		_hint.text = Terminal.HINTS_EN[_tab] if LocaleCatalog.is_english() else Terminal.HINTS[_tab]
 	else:
 		_hint.text = TAB_HINTS_EN[_tab] if LocaleCatalog.is_english() else TAB_HINTS[_tab]
+	if _terminal != null:
+		_terminal.fit_hint(_hint)
 
 
 ## 标签下的余烬短棒：当前页亮起（快入慢出），其余熄掉。headless / 构建期直接落位。
@@ -2228,7 +2232,8 @@ func _on_slider_changed(value: float, id: StringName) -> void:
 	(_value_labels[id] as Label).text = "%d%%" % int(round(value))
 	_sync_meter(id, value)
 	# 读数舱亮一下：值刚变的那一下读数烧成余烬色，随后慢慢退回去。
-	_value_flash[id] = 1.0
+	if _terminal == null:
+		_value_flash[id] = 1.0
 	_mark_dirty()
 	if _tick_cool <= 0.0:
 		_tick_cool = TICK_INTERVAL
@@ -2272,10 +2277,11 @@ func begin_capture(action: StringName) -> void:
 		return
 	_capturing = action
 	_sync_keys()
-	_say("按下「%s」的新按键 · Esc 取消" % KeyLabels.action_name(action))
+	var prompt := "Rebind %s   Esc Cancel" if LocaleCatalog.is_english() else "按下「%s」的新按键 · Esc 取消"
+	_say(prompt % KeyLabels.action_name(action))
 	# 抓键期间提示带烧成余烬色：整屏只有这一处在等输入，必须一眼能找到。
 	if _hint != null:
-		_hint.modulate = UiKit.EMBER
+		_hint.modulate = Color.WHITE if _terminal != null else UiKit.EMBER
 	_notice_left = 0.0  # 抓键期间提示常驻，直到完成或取消
 
 
@@ -2334,16 +2340,7 @@ func finish_capture(physical: int) -> void:
 	if action == &"":
 		return
 	var result := Settings.rebind_action(action, physical)
-	_capturing = &""
-	_sync_keys()
-	var key_name := KeyLabels.label(action)
-	if result == &"reserved":
-		_say("这个键不能用（Esc 与 回车 留给菜单）")
-	elif result == &"":
-		_say("「%s」已改为 %s" % [KeyLabels.action_name(action), key_name])
-	else:
-		_say("「%s」与「%s」的按键已互换" % [KeyLabels.action_name(action),
-				KeyLabels.action_name(result)])
+	_report_binding(action, result, false)
 
 
 func finish_pad_capture(token: String) -> void:
@@ -2351,23 +2348,30 @@ func finish_pad_capture(token: String) -> void:
 	if action == &"":
 		return
 	var result := Settings.rebind_pad_action(action, token)
+	_report_binding(action, result, true)
+
+
+func _report_binding(action: StringName, result: StringName, pad: bool) -> void:
 	_capturing = &""
 	_sync_keys()
-	var key_name := KeyLabels.label(action)
+	var en := LocaleCatalog.is_english()
 	if result == &"reserved":
-		_say("这个按键不能用（Start 留给菜单）")
+		if pad:
+			_say("Start is reserved for the menu" if en else "这个按键不能用（Start 留给菜单）")
+		else:
+			_say("Esc and Enter are reserved" if en else "这个键不能用（Esc 与 回车 留给菜单）")
 	elif result == &"":
-		_say("「%s」已改为 %s" % [KeyLabels.action_name(action), key_name])
+		_say(("%s  →  %s" if en else "「%s」已改为 %s") % [KeyLabels.action_name(action), KeyLabels.label(action)])
 	else:
-		_say("「%s」与「%s」的按键已互换" % [KeyLabels.action_name(action),
-				KeyLabels.action_name(result)])
+		_say(("Swapped %s / %s" if en else "「%s」与「%s」的按键已互换") % [
+				KeyLabels.action_name(action), KeyLabels.action_name(result)])
 
 
 func _on_reset_keys() -> void:
 	_cancel_capture()
 	Settings.reset_keys()
 	_sync_keys()
-	_say("键位已恢复默认")
+	_say("Default controls restored" if LocaleCatalog.is_english() else "键位已恢复默认")
 	UiKit.sfx(&"ui_select")
 
 

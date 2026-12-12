@@ -11,21 +11,25 @@ const ROOM_W := 248.0
 const FLOOR_Y := 258.0
 const DOOR := Vector2(22, 244)
 const TERMINAL := preload("res://scripts/ui/title_terminal.gd")
-const DESK_SCALE := 0.052
-const CASE := Rect2(54.8, 170.0, 1200 * DESK_SCALE, 700 * DESK_SCALE)
+# The room plate is painted at 6 texels per world unit. A 20-unit tube
+# diagonal is about a quarter of the standing knight's height.
+const RACK := preload("res://assets/hd/title/terminal_rack.webp")
+const RACK_RECT := Rect2(Vector2(-12, -8) + Vector2(428, 1030) / 6.0, Vector2(320, 262) / 6.0)
+const DESK_SCALE := 134.0 / 6.0 / TERMINAL.CASE_SIZE.x
+const CASE := Rect2(Vector2(-12, -8) + Vector2(593, 1145) / 6.0, TERMINAL.CASE_SIZE * DESK_SCALE)
 const GLASS := CASE.position + (TERMINAL.FACE.position + TERMINAL.FACE.size * 0.5) * DESK_SCALE
-const SWITCH := CASE.position + Vector2(1135, 541) * DESK_SCALE
+const SWITCH := CASE.position + Vector2(TERMINAL.CASE_SIZE.x - 65, 541) * DESK_SCALE
 const GAUNTLET := preload("res://assets/hd/title/terminal_gauntlet.webp")
 const ACTOR_SCALE := 1.52
 const DOOR_SHOT := Vector3(122, 190, 2.42)
-const DESK_SHOT := Vector3(96, 214, 3.38)
+const DESK_SHOT := Vector3(101, 214, 3.38)
 const GLASS_SHOT := Vector3(CASE.position.x + CASE.size.x * 0.5, CASE.position.y + CASE.size.y * 0.5, TERMINAL.MATCH_SCALE / (2 * DESK_SCALE))
 
 const DESK_RECT := Rect2(56.0, 169.0, 90.0, 91.0)
 const BOARD_RECT := Rect2(154.0, 118.0, 74.0, 140.0)
 const EXIT_ARCH_RECT := Rect2(0.0, 120.0, 55.0, 140.0)
 
-const DESK_KNIGHT_X := 126.5
+const DESK_KNIGHT_X := 121.0
 const BOARD_KNIGHT_X := 180.0
 
 var _active := false
@@ -89,7 +93,7 @@ func _build_lights() -> void:
 	_crt_glow.texture = glow_tex
 	_crt_glow.material = add_mat
 	_crt_glow.position = GLASS
-	_crt_glow.scale = Vector2(0.45, 0.36) * glow_ratio
+	_crt_glow.scale = Vector2(0.17, 0.14) * glow_ratio
 	_crt_glow.modulate = Color(0.32, 0.92, 0.60, 0.0)
 	add_child(_crt_glow)
 
@@ -130,15 +134,15 @@ func _build_knight() -> void:
 	_arm.centered = false
 	_arm.offset = Vector2(-45, -149)
 	_arm.scale = Vector2.ONE * 0.087
-	_arm.position = Vector2(0, -30.7)
+	_arm.position = Vector2(0, -31.9)
 	_arm.material = unshaded
 	_arm.hide()
 	_knight_root.add_child(_arm)
 	_knight_root.add_child(_knight_anim)
 	if _crt_glow != null:
 		_reflected_light = _crt_glow.duplicate()
-		_reflected_light.position = Vector2(125, 194)
-		_reflected_light.scale *= Vector2(0.53, 0.76)
+		_reflected_light.position = Vector2(DESK_KNIGHT_X, 194)
+		_reflected_light.scale *= Vector2(1.0, 1.45)
 		add_child(_reflected_light)
 
 
@@ -242,7 +246,7 @@ func enter(open_state: bool, mode: StringName = &"settings", _dir: int = -1,
 	_sequence.tween_callback(_click)
 	_sequence.tween_method(_set_power, 0.0, 1.0, 0.35)
 	_sequence.parallel().tween_method(_reach, 1.0, 0.0, 0.19).set_delay(0.16)
-	_sequence.tween_method(_camera, DESK_SHOT, GLASS_SHOT, 0.45).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	_sequence.tween_method(_camera, DESK_SHOT, GLASS_SHOT, 0.51).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	if on_ready.is_valid():
 		_sequence.tween_callback(on_ready)
 
@@ -254,7 +258,7 @@ func _face_computer() -> void:
 
 func _reach(t: float) -> void:
 	_arm.visible = t > 0.01
-	_arm.rotation = lerpf(2.35, 0.48, t)
+	_arm.rotation = lerpf(2.35, 0.43, t)
 	_knight_root.rotation = -0.064 * t
 	_knight_root.position.x = DESK_KNIGHT_X - 1.1 * t
 
@@ -360,29 +364,28 @@ func _draw() -> void:
 		var shadow := Rect2(_knight_root.position - Vector2(24, 4), Vector2(48, 8))
 		draw_texture_rect(FxParticles.soft_glow(), shadow, false, Color(0.0, 0.0, 0.0, 0.88))
 	# Use the same casting at both scales so no second frame pops in on the cut.
-	draw_texture_rect(FxParticles.soft_glow(), Rect2(45, 200, 83, 12), false, Color(0, 0, 0, 0.88))
+	draw_texture_rect(RACK, RACK_RECT, false)
+	draw_texture_rect(FxParticles.soft_glow(), Rect2(CASE.position.x - 4, CASE.end.y - 3, CASE.size.x + 8, 6), false, Color(0, 0, 0, 0.86))
 	draw_texture_rect(TERMINAL.SHELL, CASE, false, Color("#D9E1E3").lerp(Color.WHITE, smoothstep(4.2, 9.8, scale.x)))
-	for x in [65, 1135]:
-		var lamp := CASE.position + Vector2(x, 541) * DESK_SCALE
-		draw_circle(lamp, 1.85, Color("#181612", 0.82 * (1.0 - _power)), true, -1, true)
+	for lamp in [CASE.position + Vector2(65, 541) * DESK_SCALE, SWITCH]:
+		draw_circle(lamp, 31 * DESK_SCALE, Color("#181612", 0.82 * (1.0 - _power)), true, -1, true)
 	if _power > 0.0:
 		_draw_boot()
 
 
 func _draw_boot() -> void:
 	# Match the phosphor horizontal line to the painted glass, retaining its curved rim.
-	var green := Color("#99FFBE", _power)
-	var height := lerpf(0.30, 13.6, smoothstep(0.22, 1.0, _power))
-	var lit := Rect2(GLASS - Vector2(22, height), Vector2(44, 2 * height))
-	draw_rect(lit, Color("#103533", 0.7 * _power))
-	draw_texture_rect(FxParticles.soft_glow(), lit, false, Color("#5BEEAA", 0.20))
-	draw_line(GLASS + Vector2.LEFT * 21.8, GLASS + Vector2.RIGHT * 21.8,
-			Color("#BAFFDF", 1.0 - _power), 0.42, true)
+	var green := Color(TERMINAL.INK, _power)
+	var half := (TERMINAL.FACE.size * 0.5 - Vector2(20, 16)) * DESK_SCALE
+	half.y = lerpf(0.12, half.y, smoothstep(0.22, 1.0, _power))
+	var lit := Rect2(GLASS - half, half * 2)
+	draw_rect(lit, Color("#0C2C1B", 0.85 * _power))
+	draw_texture_rect(FxParticles.soft_glow(), lit, false, Color("#64ED8A", 0.14))
+	draw_line(GLASS + Vector2.LEFT * half.x, GLASS + Vector2.RIGHT * half.x,
+			Color("#BAFFCF", 1.0 - _power), 0.17, true)
 	if _power > 0.80:
-		var font := ThemeDB.fallback_font
-		draw_set_transform(GLASS + Vector2(-18, -6), 0, Vector2.ONE * 0.052)
-		draw_string(font, Vector2.ZERO, "RG-04   /   RUSTGRAVE", HORIZONTAL_ALIGNMENT_LEFT, -1, 40, green)
-		draw_string(font, Vector2(0, 78), "BRIDGE TERMINAL   . . .   OK", HORIZONTAL_ALIGNMENT_LEFT, -1, 26, Color("#79C499"))
-		draw_rect(Rect2(0, 143, 25, 5), green)
+		draw_set_transform(GLASS + Vector2(-284, -92) * DESK_SCALE, 0, Vector2.ONE * DESK_SCALE)
+		draw_string(TERMINAL.FONT, Vector2.ZERO, "RG-04   RAM ... OK", HORIZONTAL_ALIGNMENT_LEFT, -1, 36, green)
+		draw_rect(Rect2(0, 29, 20, 32), green)
 		draw_set_transform(Vector2.ZERO)
-	FxParticles.draw_glow(self, SWITCH, 3.2, Color("#FFAC55", _power * 0.4))
+	FxParticles.draw_glow(self, SWITCH, 1.1, Color("#FFAC55", _power * 0.4))

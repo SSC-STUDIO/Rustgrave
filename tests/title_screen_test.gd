@@ -1902,7 +1902,8 @@ func test_settings_and_controls_integrate_into_control_room() -> void:
 		var terminal := settings.find_child("Terminal", true, false) as Control
 		var meters := settings.find_child("ControlRoomMeters", true, false) as Control
 		ok(terminal != null and terminal.is_visible_in_tree(), "控制室使用显像管终端")
-		ok(meters != null and meters.is_visible_in_tree(), "设置台内显示实时荧光电平表")
+		ok(meters != null and not meters.is_visible_in_tree(), "字符终端不重复显示便携混音表")
+		ok(settings.slider_for(&"Master").is_visible_in_tree() and not settings._output_meter.is_processing())
 		var open_ctrl := settings.find_child("OpenControlsButton", true, false) as Button
 		ok(open_ctrl != null and open_ctrl.visible, "设置台提供切入操作说明挂图按钮")
 		if open_ctrl != null:
@@ -1955,7 +1956,11 @@ func test_control_room_run_direction() -> void:
 		ok(s_veil != null and s_veil.color.a > 0.7, "操作终端时房间退入暗处")
 		var s_card := title._settings._shell.get("card") as Control
 		eq(s_card.get_rect().get_center(), Vector2(640, 360), "终端在设计画面中心")
-		ok(s_card.size.x > 1100 and s_card.size.y > 640, "旧式显像管覆盖画面")
+		eq(s_card.size, SettingsScreen.Terminal.CASE_SIZE)
+		var face := SettingsScreen.Terminal.FACE
+		almost(face.size.x / face.size.y, 4.0 / 3.0, 0.005, "显像区为传统 4:3")
+		eq(face.get_center().x, s_card.size.x * 0.5, "玻璃在两侧旋钮之间居中")
+		eq(Vector2(SettingsScreen.Terminal.SHELL.get_size()), s_card.size * 2, "机壳按原始比例绘制")
 		ok(not title._on_control_room_scene_click(Vector2(60, 430)), "终端后方的拱门不能点穿")
 		ok(title._settings.visible and world.is_in_control_room(), "仍在操作终端")
 		title._settings.close()
@@ -1967,7 +1972,9 @@ func test_control_room_run_direction() -> void:
 	ok(world.is_in_control_room(), "点击设置同样进入同一个桥头控制室")
 	eq(world.control_room_mode(), &"settings", "从设置进入时控制室模式为 settings")
 	var room := world.control_room_stage() as TitleControlRoomStage
-	ok(room.scale.x > 5.0, "镜头抵近电脑")
+	var diagonal := SettingsScreen.Terminal.FACE.size.length() * room.DESK_SCALE
+	almost(diagonal, 20.0, 0.5, "桌上屏幕对角线约为骑士身高的四分之一")
+	almost(room.CASE.size.x * room.scale.x * 2, SettingsScreen.TERMINAL_SIZE.x * SettingsScreen.Terminal.MATCH_SCALE, 0.01, "推镜和全屏机壳宽度相接")
 	ok(room._knight_root.scale.x < 0.0, "骑士站在电脑右边朝左")
 	eq(room._power, 1.0, "设置打开时已经通电")
 	title._settings.close()
