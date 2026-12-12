@@ -71,12 +71,17 @@ func _ready() -> void:
 	if not layout.indoors() and not SaveData.has_flag("%s_wake" % stage_id):
 		WorldClock.apply_ambient(layout.ambient())
 
+	var checkpoint := SaveData.entering_from_checkpoint
 	_spawn_actors(restored, current_room_id, current_spawn_tag)
 	_remember_room_arrival()
 	if stage_id == "gauntlet" and restored and not SaveData.campaign_read_only():
 		# Save a new entrance once. Continuing or retrying must keep a rested nest.
 		if SaveData.record_campaign_room("visited_rooms", current_room_id) or _initial_arrival_migrated:
-			SaveData.save_game(scene_file_path, _player, _player.position)
+			if checkpoint:
+				# Healing and the temporary respawn offset belong to this life only.
+				SaveData.persist_progress(_player)
+			else:
+				SaveData.save_game(scene_file_path, _player, _player.position)
 
 	GameEvents.chapter_started.emit(stage_id)
 	GameEvents.room_entered.emit(stage_id, current_room_id)
