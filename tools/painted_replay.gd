@@ -120,7 +120,7 @@ func _use() -> void:
 func _run() -> void:
 	await _wait(135)
 	if mode=="perf":
-		var target := Vector2i(2560,1440) if "--low" in OS.get_cmdline_user_args() else Vector2i(1920,1080)
+		var target := Vector2i(2560,1440) if "--low" in OS.get_cmdline_user_args() or "--qhd" in OS.get_cmdline_user_args() else Vector2i(1920,1080)
 		var world:SubViewport = get_child(0).world_viewport
 		_check(get_window().size==target and world.size==target,"native target "+str(world.size))
 		print("VSYNC ",DisplayServer.window_get_vsync_mode())

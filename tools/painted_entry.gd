@@ -21,7 +21,7 @@ func _run() -> void:
 	root.content_scale_size = Vector2i(1280,720)
 	var args := OS.get_cmdline_user_args()
 	if "--mode=perf" in args:
-		var size := Vector2i(2560,1440) if "--low" in args else Vector2i(1920,1080)
+		var size := Vector2i(2560,1440) if "--low" in args or "--qhd" in args else Vector2i(1920,1080)
 		root.get_node("Settings").set_value(&"vsync",false,false)
 		root.get_node("Settings").set_value(&"resolution",size,false)
 		root.mode = Window.MODE_WINDOWED
