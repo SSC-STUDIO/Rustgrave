@@ -397,7 +397,9 @@ func _build(layout: StageRoomBuilder) -> void:
 	if _use_3d_stage and _stage_id == "gauntlet" and Stage3DBackdrop.Hall.SETS.has(Route.number(_room_id)):
 		var decor := _host.get_node_or_null("Decor") as Node2D
 		if decor != null:
-			decor.hide()
+			for prop in decor.get_children():
+				if prop is Sprite2D:
+					prop.hide()
 	else:
 		_upgrade_legacy_props(pal)
 		MEGA_SET_DRESSING.decorate(_host, _stage_id, _room_id, pal, spans, _outdoors, _room_w)

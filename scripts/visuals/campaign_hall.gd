@@ -7,7 +7,9 @@ const SETS := {1: "BurialWorks"}
 const UNIT := 0.02
 
 var _moving: Array[Dictionary] = []
-var _burner: StandardMaterial3D
+const COALS := preload("res://assets/shaders/hall_coals.gdshader")
+var _burner: ShaderMaterial
+var _river: ShaderMaterial
 var _power := 0.0
 var _clock := 0.0
 var _room := 0
@@ -19,6 +21,7 @@ func install(room: int, cfg: Dictionary, economy: bool) -> void:
 	var model := asset.instantiate() as Node3D
 	add_child(model)
 	model.name = SETS[room]
+	_vista()
 	var materials := palette(cfg)
 	for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
 		bind_paint(mesh, materials)
@@ -32,17 +35,19 @@ func install(room: int, cfg: Dictionary, economy: bool) -> void:
 
 
 func palette(cfg: Dictionary) -> Dictionary:
-	_burner = Paint.light(Color("#ff7c28"), 1.35)
+	_burner = ShaderMaterial.new()
+	_burner.shader = COALS
+	_burner.set_shader_parameter("clinker", preload("res://assets/hd/title/molten_pool.png"))
 	return {
-		"iron": Paint.surface("iron", Color("#737584")),
-		"steel": Paint.surface("iron", Color("#adb2ba")),
-		"brass": Paint.surface("brass", Color("#c4a892")),
-		"stone": Paint.surface(cfg.wall_mat, Color("#868794"), 0.29),
-		"dark": Paint.surface("basalt", Color("#615359")),
-		"far": Paint.surface("basalt", Color("#463b47"), 0.16),
+		"iron": Paint.surface("iron", Color("#766b65")),
+		"steel": Paint.surface("iron", Color("#998d83")),
+		"brass": Paint.surface("brass", Color("#947054")),
+		"stone": Paint.surface(cfg.wall_mat, Color("#646169"), 0.29),
+		"dark": Paint.surface("basalt", Color("#383236")),
+		"far": Paint.surface("basalt", Color("#26232b"), 0.16),
 		"kiln": _burner,
-		"gold": Paint.light(Color("#ffbb58"), 1.76),
-		"coal": Paint.light(Color("#ff8235"), 0.7)
+		"gold": Paint.light(Color("#ffa451"), 0.92),
+		"coal": Paint.light(Color("#d9824f"), 0.31)
 	}
 
 
@@ -61,10 +66,47 @@ func _rotor(piece: Node3D, speed: float) -> void:
 
 func power(value: float) -> void:
 	_power = value
-	_burner.emission_energy_multiplier = lerpf(0.62, 2.1, value)
+	_burner.set_shader_parameter("power", value)
+	if _river:
+		_river.set_shader_parameter("power", value)
 
 
 func advance(delta: float) -> void:
 	_clock += delta
+	_burner.set_shader_parameter("seconds", _clock)
+	if _river:
+		_river.set_shader_parameter("seconds", _clock)
 	for joint in _moving:
 		joint.node.rotation.z += joint.rate * delta * _power
+
+
+
+func _vista() -> void:
+	var sky := StandardMaterial3D.new()
+	sky.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	sky.disable_fog = true
+	sky.albedo_texture = preload("res://assets/hd/title/foundry_vault.png")
+	sky.albedo_color = Color("#a89b92")
+	sky.texture_repeat = true
+	sky.uv1_scale = Vector3(3, 1, 1)
+	_panel("Clerestory", Vector3(-118, -135, -1050), Vector2(2940, 1470), sky)
+
+
+func river() -> void:
+	_river = _burner.duplicate()
+	_river.set_shader_parameter("river", true)
+	var pool := _panel("Crucible", Vector3(0, -104, -328), Vector2(1980, 910), _river)
+	pool.rotation.x = -PI * 0.5
+
+
+func _panel(label: String, center: Vector3, size: Vector2, mat: Material) -> MeshInstance3D:
+	var node := MeshInstance3D.new()
+	node.name = label
+	var quad := QuadMesh.new()
+	quad.size = size * UNIT
+	node.mesh = quad
+	node.material_override = mat
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.position = center * UNIT
+	add_child(node)
+	return node

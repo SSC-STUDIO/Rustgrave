@@ -415,21 +415,39 @@ func _build_campaign_hall(cfg: Dictionary) -> void:
 	_world_root.add_child(_hall)
 	_hall.install(_room, cfg, _performance)
 	var environment := (_world_root.get_node("Stage3DEnvironment") as WorldEnvironment).environment
-	environment.background_color = Color("#3a5264")
+	environment.background_color = Color("#10151e")
+	environment.tonemap_exposure = 0.85
+	environment.ambient_light_energy = 0.55
+	environment.ambient_light_color = Color("#9195a7")
+	environment.glow_bloom = 0.0
+	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	var key := _world_root.get_node("KeyLight3D") as DirectionalLight3D
+	key.light_color = Color("#dfd8d3")
+	key.light_energy = 0.53
+	key.rotation_degrees = Vector3(-41, -36, 0)
+	var rim := _world_root.get_node("ArchFillLight3D") as DirectionalLight3D
+	rim.rotation_degrees = Vector3(-28, 143, 0)
+	rim.light_color = Color("#819eba")
+	rim.light_energy = 0.46
+	rim.light_specular = 0.035
+	key.light_specular = 0.23
+	_world_root.get_node("BounceLight3D").light_energy = 0.10
+	if _ground_mode == 1:
+		_hall.river()
 	environment.fog_mode = Environment.FOG_MODE_DEPTH
 	environment.fog_depth_begin = CAM_DIST + 2.3
 	environment.fog_depth_end = CAM_DIST + 39.0
 	environment.fog_depth_curve = 1.3
 	environment.fog_density = 0.68
-	environment.fog_light_color = Color("#354653")
+	environment.fog_light_color = Color("#22293a")
 	environment.fog_sky_affect = 0.22
 	var light := OmniLight3D.new()
-	light.position = Vector3(-88, 144, -227) * UNIT
+	light.position = Vector3(207, 122, -185) * UNIT
 	light.light_color = Color("#ff8038")
 	light.omni_range = 4.2
-	light.light_energy = 2.35
+	light.light_energy = 1.23
 	_hall.add_child(light)
-	_furnace_lights.append({"light": light, "base": 2.35, "phase": 0.3})
+	_furnace_lights.append({"light": light, "base": 1.23, "phase": 0.3})
 
 
 func _exit_tree() -> void:
@@ -635,7 +653,7 @@ func _build_walkable_deck_and_foundation(
 
 	var z_front := 0.0
 	var z_curb_back := -0.30
-	var z_back := -4.30
+	var z_back := -1.46 if Hall.SETS.has(_room) and _ground_mode == 1 else -4.30
 
 	if _ground_mode == 0 or not pits.is_empty():
 		var deep_water := _water_material(pal)
@@ -680,6 +698,10 @@ func _build_walkable_deck_and_foundation(
 		_add_box(deck, x0, x1, FLOOR_Y, FLOOR_Y + 9.0, z_front, z_curb_back, mats["curb"])
 		_add_box(deck, x0, x1, FLOOR_Y, FLOOR_Y + 16.0, z_curb_back, z_back, mats["deck"])
 
+		if Hall.SETS.has(_room) and _ground_mode == 1:
+			_iron_bridge(deck, mats, x0, x1)
+			continue
+
 		# 3. Biome-specific 3D walkable deck surface features
 		if bool(cfg["has_rails"]):
 			# Industrial narrow-gauge ore cart steel tracks receding in true 3D perspective
@@ -719,6 +741,32 @@ func _build_walkable_deck_and_foundation(
 		# Inner left/right masonry abutment cheeks showing real 3D bridge thickness
 		_add_box(deck_root, px0 - 4.0, px0 + 4.0, FLOOR_Y + 8.0, WATERLINE_Y + 12.0, z_front - 0.10, -3.70, mats["accent"])
 		_add_box(deck_root, px1 - 4.0, px1 + 4.0, FLOOR_Y + 8.0, WATERLINE_Y + 12.0, z_front - 0.10, -3.70, mats["accent"])
+
+
+func _iron_bridge(deck: Node3D, mats: Dictionary, x0: float, x1: float) -> void:
+	var y := FLOOR_Y
+	_add_box(deck, x0, x1, y + 8, y + 16, 0, -0.32, mats.wall_dark)
+	for h in [2, 14, 42]:
+		_add_box(deck, x0, x1, y + h, y + h + 2, 0.03, -0.55, mats.iron)
+	for h in [9, 19]:
+		_add_box(deck, x0, x1, y - h, y - h + 1.25, -1.36, -1.4, mats.iron)
+	var bays := maxi(1, roundi((x1 - x0) / 82.0))
+	var span := (x1 - x0) / bays
+	for i in bays + 1:
+		var x := x0 + span * i
+		_add_box(deck, x - 2, x + 2, y - 22, y, -1.33, -1.42, mats.iron)
+		_add_box(deck, x - 4, x + 4, y + 14, y + 44, -0.12, -1.25, mats.wall_dark)
+		if i == bays:
+			break
+		for j in 4:
+			var rx := x + (j + 0.5) * span / 4
+			_add_box(deck, rx - 0.85, rx + 0.85, y - 19, y, -1.35, -1.39, mats.wall_dark)
+			_add_box(deck, rx - 1, rx + 1, y + 9, y + 11, 0.04, -0.05, mats.bronze)
+		for side in [-1, 1]:
+			var center := _point(Vector2(x + span * (0.5 + side * 0.25), y + 29), -0.21)
+			var scale := Vector3(Vector2(span / 2, 26).length() * UNIT, 0.08, 0.22)
+			var basis := Basis(Vector3.BACK, side * atan2(26, span / 2)).scaled_local(scale)
+			_box_batches[deck][mats.iron].append(Transform3D(basis, center))
 
 
 func _build_rear_parapet(parent: Node3D, cfg: Dictionary, mats: Dictionary, x0: float, x1: float, z_pos: float) -> void:

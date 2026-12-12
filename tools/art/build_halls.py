@@ -147,38 +147,62 @@ def casket(m, x, y, z, open_lid=False):
         m.box(p+V((3*i, 31, 27)), (1, 6, 1), "dark")
 
 
+def arch(m, x, y, z, r, mat="iron"):
+    p = V((x, y, z))
+    m.arc(p, r, 32, 45, 0, pi, mat, 42)
+    for k in [r, r-30]:
+        m.arc(p+Z*23, k, 5, 6, 0, pi, "steel", 42)
+    for i in range(25):
+        a = i*pi/24
+        m.drum(p+Z*24+ellipse(r-16, a), 2.5, 3, "brass", Z, 6)
+        if i%4==0:
+            m.box(p+Z*25+ellipse(r-16, a), (43, 6, 6), mat, 1, a)
+    for s in [-1, 1]:
+        pier(m, x+s*(r-16), z, 44, y, mat)
+
+
+def drive(scene, m, x, y, z, r, name="Rotor", teeth=32):
+    m.drum((x, y, z-40), r*.146, 94, "iron")
+    for s in [-1, 1]:
+        m.beam((x+s*r, -80, z-68), (x, y, z-68), r*.24, 22, "dark", 2)
+    wheel(scene.part(name, (x, y, z)), r, 8, teeth, "iron", 18)
+
+
 def a01(scene):
     m = scene.part("SunkenCaskets")
-    for i, x in enumerate([-484, -415, -310]):
-        casket(m, x, 4, -152, i == 1)
-    m.box((-398, 2, -155), (265, 9, 77), "iron", 2)
-    stacks(m, 1, -961)
+    for i, x in enumerate([-483, -417, -324]):
+        casket(m, x, 4, -144, i == 1)
+    m.box((-398, 0, -146), (255, 9, 73), "iron", 2)
+    arch(m, -118, 134, -454, 351)
     for s in [-1, 1]:
-        pier(m, 531*s, -304, 52, 750, "iron")
-        pier(m, 235*s-75, -690, 69, 800, "iron")
-        m.beam((530*s, 188, -304), (332*s, 411, -304), 18, 29, "steel", 2)
-    boiler(m, -88, -414, 117, 338)
-    boiler(m, 377, -589, 93, 286)
-    catwalk(m, -408, 187, -500, 433)
-    catwalk(m, 333, 98, -466, 504)
+        pier(m, 535*s, -211, 68, 580, "iron")
+        m.beam((539*s, 173, -213), (337*s, 396, -213), 34, 52, "iron", 2)
+    boiler(m, 207, -347, 106, 305)
+    boiler(m, 561, -556, 121, 411)
+    catwalk(m, -102, 49, -610, 1390, 43)
+    catwalk(m, 421, 170, -438, 345)
+    for i in range(2):
+        conduit(m, -382+36*i, 121+42*i, -291, -1, 395, 16)
+        conduit(m, 339+48*i, 55+40*i, -269, 1, 402, 17)
+    drive(scene, m, -448, 215, -349, 107)
+    drive(scene, m, -380, 83, -349, 42, "Counter", 14)
+    for x in [-484, -324]:
+        chain(m, x, 405, 100, -144, 3.3, "iron")
+    for i, x in enumerate([-242, -195, -11, 63, 483]):
+        chain(m, x, 457, 183+i%2*27, -399, 3, "iron")
+        lamp(m, x, 165+i%2*27, -399, 10, "coal")
     for i in range(3):
-        conduit(m, -278+29*i, 116+33*i, -386-i*18, -1, 446, 13, "steel" if i != 1 else "brass")
-        conduit(m, 50+33*i, 50+28*i, -348-i*13, 1, 552, 11)
-    for x in [-316, 103, 288]:
-        m.drum((x, 82, -430), 18, 117, "dark", Y)
-    m.drum((207, 213, -490), 19, 327, "dark")
-    m.beam((383, -88, -446), (207, 213, -446), 38, 33, "iron", 4)
-    m.beam((103, -60, -446), (207, 213, -446), 38, 33, "iron", 4)
-    wheel(scene.part("Rotor", (207, 213, -323)), 102, 9, 38)
-    wheel(scene.part("Counter", (309, 106, -323)), 37, 6, 14, "brass")
-    for i, x in enumerate([-476, -319, 377]):
-        chain(m, x, 460, [100, 100, 260][i], -153 if i < 2 else -254, 4)
-    m.box((-398, 350, -197), (205, 16, 135), "steel", 3)
-    m.box((0, 350, -271), (1450, 26, 53), "iron", 3)
-    lamp(m, -335, 126, -238, 224)
-    lamp(m, 361, 85, -286, 260)
+        p = V((-540, 103+i*6, -244))
+        end = V((-220, 454+i*6, -244))
+        axis = (end-p).normalized()
+        if i == 0:
+            m.drum((p+end)/2, 32, (p-end).length, "iron", axis, 24)
+        for h in [79, 201, 367]:
+            m.drum(p+axis*(h+i*5), 38 if i==1 else 35, 5, "steel", axis, 24, 1)
+    m.box((0, 399, -271), (1450, 26, 53), "iron", 3)
+    lamp(m, -313, 132, -189, 257)
     m.tube([(-525, 320, -265), (-418, 242, -270), (-326, 236, -265),
-            (-190, 285, -268), (-160, 345, -268)], 2.6, "dark")
+            (-190, 285, -268), (-160, 395, -268)], 2.6, "dark")
 
 
 if __name__ == "__main__":
