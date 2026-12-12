@@ -6,11 +6,9 @@ uniform sampler2D surfaces : source_color, filter_linear_mipmap, repeat_disable;
 uniform vec2 canvas;
 uniform float strength = 1.0;
 varying vec4 tint;
-varying float facing;
 
 void vertex() {
 	tint = COLOR;
-	facing = sign(MODEL_MATRIX[0].x);
 }
 
 float lightness(vec4 sample_color) {
@@ -36,15 +34,23 @@ void fragment() {
 	grain = mix(grain, brass_tex - 0.36, brass);
 	grain = mix(grain, bone_tex - 0.68, bone);
 
-	// Bevels follow each action's painted contours at logical resolution.
-	vec2 offset = vec2(facing * 0.86, 1.25) / canvas;
+	// Read the relief at two scales. The broad cast shadow sits under each
+	// plate, the short bevel catches light along the top left edge.
+	// Both flip_h and a negative parent scale reverse the screen-to-UV axis.
+	vec2 offset = sign(vec2(dFdx(UV.x), dFdy(UV.y))) * vec2(0.65, 0.92) / canvas;
 	float above = lightness(texture(TEXTURE, UV - offset));
 	float below = lightness(texture(TEXTURE, UV + offset));
+	float top = lightness(texture(TEXTURE, UV - offset * 2.8));
+	float bottom = lightness(texture(TEXTURE, UV + offset * 2.8));
 	float lip = clamp(below - above, -0.48, 0.48);
 	float shine = max(lip, 0.0) * (1.0 - 0.55 * cloth);
-	vec3 metal = mix(base, value * vec3(0.85, 0.92, 1.03), 0.30);
-	vec3 shaded = metal * (0.91 + 1.32 * grain + 0.5 * lip);
-	shaded += shine * vec3(0.38, 0.44, 0.49);
-	shaded += vec3(0.016, 0.021, 0.026) * (1.0 - value);
+	float relief = clamp((bottom - top) * 0.78, -0.29, 0.24);
+	float seam = smoothstep(0.025, 0.28, max(above, below) - value);
+	float light = clamp(1.12 - UV.y * 0.38 + relief, 0.54, 1.23);
+	vec3 metal = mix(base, value * vec3(0.94, 0.95, 0.99), 0.38);
+	vec3 shaded = metal * (0.83 + 2.15 * grain + 0.67 * lip) * light;
+	shaded += shine * vec3(0.54, 0.57, 0.61);
+	shaded *= 1.0 - seam * 0.48;
+	shaded += vec3(0.012, 0.014, 0.019) * (1.0 - value);
 	COLOR = vec4(mix(base, clamp(shaded, 0.0, 1.0), strength * (1.0 - heat)), src.a) * tint;
 }
