@@ -305,3 +305,60 @@ func test_optional_routes_require_skills_and_award_once_per_save() -> void:
 		stage.load_room_immediate(id)
 		ok(not stage.has_node("Props/RouteEmber"), "no farming " + id)
 	eq(SaveData.ember_xp, start + 150)
+
+
+func test_input_routes_from_their_approach_platforms() -> void:
+	ok(SaveData.init_new_game())
+	var stage := GAUNTLET.instantiate() as StageLevel
+	add_child(stage)
+	await flush(5)
+	var hero: Player = stage.get("_player")
+	hero.inventory.add_to_pouch(AbilityCatalog.tether_core())
+	hero.inventory.add_to_pouch(AbilityCatalog.ember_core())
+	hero.inventory.add_to_pouch(AbilityCatalog.kiln_core())
+	hero.inventory.insert_into_socket(0)
+	# Ember is obtained later in the campaign.
+	var starts := {"A4": Vector2(224, 320), "A22": Vector2(225, 320), "A18": Vector2(682, 292),
+			"A14": Vector2(410, 256), "A9": Vector2(280, 292)}
+	for id in starts:
+		stage.load_room_immediate(id)
+		# Isolate terrain and input from enemy knockback.
+		if stage.has_node("Enemies"):
+			stage.get_node("Enemies").process_mode = Node.PROCESS_MODE_DISABLED
+		if id == "A14":
+			stage.find_child("NaveCandleSpan", true, false).ignite()
+			hero.inventory.insert_into_socket(1)
+		hero.position = starts[id]
+		if id == "A22":
+			hero.inventory.insert_into_socket(1)
+			await flush(34)
+		await flush(5)
+		var direction := &"move_left" if id == "A9" else &"move_right"
+		Input.action_press(direction)
+		var used_hook: bool = id in ["A4", "A22"]
+		Input.action_press(&"hookshot" if used_hook else &"jump")
+		var trail := ""
+		for frame in 110:
+			await flush(1)
+			if frame % 5 == 0:
+				trail += "%s%s " % [frame, hero.position.round()]
+			if SaveData.campaign_rooms("route_rewards").has(id):
+				break
+			if frame == 1:
+				Input.action_release(&"hookshot")
+			if frame == 14 and id == "A18":
+				Input.action_release(&"jump")
+			if frame == 16 and id == "A18":
+				Input.action_press(&"jump")
+			if frame == 38 and id == "A22":
+				Input.action_press(&"jump")
+			if frame == 26 and id == "A14":
+				Input.action_release(&"jump")
+			if frame == 36 and id == "A14":
+				Input.action_press(&"jump")
+			if frame == 62 and id == "A9":
+				Input.action_press(&"interact")
+		for action in [direction, &"hookshot", &"jump", &"interact"]:
+			Input.action_release(action)
+		ok(SaveData.campaign_rooms("route_rewards").has(id), "%s traversal %s" % [id, trail])
+		await flush(3)

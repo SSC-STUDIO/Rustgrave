@@ -158,7 +158,7 @@ func _build_challenge(host: Node2D, id: String) -> void:
 			rusty_gate(host, "SluiceSideDoor", Vector2(166, 200))
 			target = Vector2(120, 246)
 		"A14":
-			collapsing(host, "WindowRunUp", Vector2(448, 232), 40, "stone_float",
+			collapsing(host, "WindowRunUp", Vector2(436, 232), 52, "stone_float",
 					{"shake_time": 0.85, "respawn_time": 2.0})
 			target = Vector2(523, 190)
 		"A18":
@@ -596,7 +596,7 @@ func _build_a14(host: Node2D) -> void:
 	toxin_pit(host, "HolyWaterPit", 480.0, 576.0, 32.0, "stone")
 	collapsing(host, "HolyWaterCollapse", Vector2(480.0, FLOOR_Y - 32.0), 96.0, "stone_float",
 			{"shake_time": 0.7, "respawn_time": 3.0})
-	gear(host, "ChandelierGear", Vector2(448.0, 240.0), 16.0)
+	gear(host, "ChandelierGear", Vector2(622.0, 234.0), 16.0)
 	step(host, "HighWindowShelf", Vector2(496.0, 208.0), 96.0, "stone")
 	destructible(host, "HighWindowCache", &"ember_cache", Vector2(560.0, 208.0))
 	enemy(host, "VaultSpitter", "spitter", Vector2(752.0, FLOOR_Y))
