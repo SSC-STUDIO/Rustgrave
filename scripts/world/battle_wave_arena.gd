@@ -37,6 +37,8 @@ var telegraphing: bool = false
 
 var _telegraph_left: float = 0.0
 var _pending_wave_specs: Array = []
+var _spawn_index := 0
+var _gaps: Array = []
 var _live_enemies: Array[Node2D] = []
 var _gates: Array = []
 var _arrows: Array[GuideArrow] = []
@@ -146,16 +148,29 @@ func _poll_entry_trigger() -> void:
 func _begin_next_wave() -> void:
 	current_wave += 1
 	_pending_wave_specs = (waves[current_wave - 1] as Array).duplicate(true)
+	_spawn_index = 0
+	_gaps = CombatRules.WAVE_GAPS.get(room_id, []) if stage_id == "gauntlet" else []
 	telegraphing = true
-	_telegraph_left = maxf(0.05, telegraph_seconds)
+	_telegraph_left = _warning_time()
 	if wave_clips.has(current_wave):
 		GameEvents.voice_triggered.emit(String(wave_clips[current_wave]), false)
 	GameEvents.battle_wave_started.emit(current_wave, waves.size())
 	queue_redraw()
 
 
+func _warning_time() -> float:
+	return maxf(0.05 if _gaps.is_empty() else CombatRules.TELEGRAPH_MIN, telegraph_seconds)
+
+
+func _gap_after(index: int) -> float:
+	return float(_gaps[index]) if index < _gaps.size() else 0.0
+
+
 func _finish_wave_spawn() -> void:
-	telegraphing = false
+	# Remain locked while reinforcements are pending, even if the first
+	# enemy dies instantly. Carry the fractional tick into the next arrival.
+	if not telegraphing:
+		return
 	var host := GameContext.world_root(self) as Node2D
 	if host == null:
 		host = get_parent() as Node2D
@@ -165,7 +180,10 @@ func _finish_wave_spawn() -> void:
 		enemies_folder.name = "Enemies"
 		host.add_child(enemies_folder)
 
-	for i in _pending_wave_specs.size():
+	while _spawn_index < _pending_wave_specs.size() and _telegraph_left <= 0.0:
+		var i := _spawn_index
+		_spawn_index += 1
+		_telegraph_left += _gap_after(i)
 		var spec: Dictionary = _pending_wave_specs[i]
 		var kind := String(spec.get("kind", "skeleton"))
 		var pos: Vector2 = spec.get("pos", Vector2((arena_left + arena_right) * 0.5, floor_y))
@@ -191,6 +209,9 @@ func _finish_wave_spawn() -> void:
 		if hp != null and not hp.died.is_connected(_on_wave_enemy_died):
 			hp.died.connect(_on_wave_enemy_died.bind(foe), CONNECT_ONE_SHOT)
 
+	if _spawn_index < _pending_wave_specs.size():
+		return
+	telegraphing = false
 	_pending_wave_specs.clear()
 	queue_redraw()
 	wave_spawned.emit(current_wave, waves.size())
@@ -337,10 +358,14 @@ func _draw() -> void:
 			draw_line(Vector2(lx, floor_y - 112.0 - global_position.y), Vector2(lx, floor_y - global_position.y), core_col, 2.0)
 
 	if telegraphing:
-		var ratio := 1.0 - clampf(_telegraph_left / maxf(0.05, telegraph_seconds), 0.0, 1.0)
-		var ring_r := lerpf(22.0, 8.0, ratio)
-		var col := Color(1.0, 0.45, 0.24, 0.35 + 0.55 * ratio)
-		for spec in _pending_wave_specs:
-			var pos: Vector2 = (spec as Dictionary).get("pos", Vector2.ZERO) - global_position
-			draw_arc(pos + Vector2(0.0, -8.0), ring_r, 0.0, TAU, 20, col, 2.0)
-			draw_line(pos + Vector2(0.0, -32.0), pos, Color(1.0, 0.78, 0.42, 0.5 * ratio), 1.5)
+		var remaining := _telegraph_left
+		for i in range(_spawn_index, _pending_wave_specs.size()):
+			var spec: Dictionary = _pending_wave_specs[i]
+			var pos: Vector2 = spec.get("pos", Vector2.ZERO) - global_position
+			var ratio := 1.0 - clampf(remaining / _warning_time(), 0.0, 1.0)
+			var ring_r := lerpf(22.0, 8.0, ratio)
+			var center := pos + Vector2(0, -8)
+			var col := Color(1.0, 0.45, 0.24, 0.35 + 0.55 * ratio)
+			draw_arc(center, ring_r, 0.0, TAU, 32, col, 1.5, true)
+			draw_line(pos + Vector2(0, -32), pos, Color(1, 0.78, 0.42, 0.5 * ratio), 1.5, true)
+			remaining += _gap_after(i)

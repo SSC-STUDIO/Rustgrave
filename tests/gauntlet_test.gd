@@ -58,6 +58,15 @@ func test_east_gate_crossing_and_continue_from_the_saved_arrival() -> void:
 	eq(continued.current_spawn_tag, "west", "Continue restores the arrival side")
 
 
+func test_campaign_wave_timings_cover_every_encounter_and_only_those() -> void:
+	eq(CombatRules.WAVE_GAPS.size(), WAVE_ROOMS.size())
+	for n in WAVE_ROOMS:
+		var gaps: Array = CombatRules.WAVE_GAPS.get("A%d" % n, [])
+		eq(gaps.size(), 2)
+		for seconds in gaps:
+			ok(seconds > 0.0 and seconds < 0.6)
+
+
 func test_campaign_rooms_and_encounters() -> void:
 	var initialized := SaveData.init_new_game()
 	ok(initialized, "create fixture save")
@@ -163,7 +172,15 @@ func test_campaign_rooms_and_encounters() -> void:
 	wave.activate()
 	for gate in wave.get("_gates"):
 		if not gate.locked: _fail("wave", "gate did not lock on activation")
-	wave.call("_finish_wave_spawn")
+	wave._physics_process(wave.telegraph_seconds - 0.01)
+	eq(wave.live_enemy_count(), 0, "first warning has priority")
+	wave._physics_process(0.02)
+	eq(wave.live_enemy_count(), 1, "the spitters enter separately")
+	ok(wave.telegraphing)
+	wave._physics_process(0.56)
+	eq(wave.live_enemy_count(), 2)
+	wave._physics_process(0.32)
+	ok(not wave.telegraphing)
 	if wave.live_enemy_count() != (wave.waves[0] as Array).size():
 		_fail("wave", "first wave did not spawn all configured enemies")
 	for foe in wave.get("_live_enemies"):

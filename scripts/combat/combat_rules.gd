@@ -219,6 +219,19 @@ const PLAYER_HITBOX_CAP := 4
 # time：从暗号亮起到判定出现的秒数；punish：出招后可见的破绽窗口（0 = 常驻可打）。
 # ---------------------------------------------------------------------------
 const TELEGRAPH_MIN := 0.25
+## Time between successive entries in a campaign wave, in authored order.
+## Every marker appears at the start. Legacy rooms keep simultaneous entry.
+const WAVE_GAPS := {
+	"A3": [0.56, 0.32],  # separate the two spitters before the hound arrives
+	"A5": [0.16, 0.48],  # two sentries, then a flanking hound
+	"A8": [0.38, 0.25],  # leave time to change elevation
+	"A10": [0.52, 0.24], # read the shield before the ranged threat
+	"A13": [0.32, 0.32], # steady procession
+	"A15": [0.22, 0.46], # stagger the hidden choir and its escort
+	"A19": [0.44, 0.18], # slow downbeat followed by a pair
+	"A20": [0.28, 0.16], # faster final climb
+	"A23": [0.31, 0.38], # split the opposing volleys around the skull
+}
 const TELEGRAPH := {
 	&"spitter": {"time": 0.45, "punish": 0.35, "cue": &"pulse",
 		"color": Color(1.0, 0.55, 0.0), "signature": &"toxic_swell"},
