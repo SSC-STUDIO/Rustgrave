@@ -318,6 +318,8 @@ func test_optional_routes_require_skills_and_award_once_per_save() -> void:
 		ok(SaveData.load_game())
 		stage.load_room_immediate(id)
 		ok(not stage.has_node("Props/RouteEmber"), "no farming " + id)
+		var seal := stage.get_node("Props/RouteSeal") as Sprite2D
+		ok(seal.texture == reward.ICON and seal.z_index < 0, "completed seal stays behind the player")
 	eq(SaveData.ember_xp, start + 150)
 
 

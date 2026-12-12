@@ -182,6 +182,10 @@
   magenta plates (with the old violet cloud tint) when a derived PNG is absent.
 
 ## AI-generated art (project-original)
+- The five campaign challenges share `assets/env/kit/interact/route_ember.png`.
+  Generated for Rustgrave on 2026-12-12 with `gpt-image-2.6` at high quality
+  via RelayCore. The 1024 × 1024 original was keyed, cropped and downsampled
+  with transparency. The light and motes respond to traversal in Godot.
 - The molten iron in `assets/hd/title/molten_pool.png` comes from the central
   strip of a 1536 × 1024 painting generated with `gpt-image-2.6` at high quality
   via RelayCore on 2026-12-12. The surface motion and impact are rendered in Godot.

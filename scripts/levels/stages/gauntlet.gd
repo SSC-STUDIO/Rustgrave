@@ -160,6 +160,7 @@ func _build_challenge(host: Node2D, id: String) -> void:
 			step(host, "ForgeLoft", Vector2(392, 144), 80, "basalt_float")
 			target = Vector2(410, 126)
 	if SaveData.campaign_rooms("route_rewards").has(id):
+		RouteEmber.place_seal(group(host, "Props"), target)
 		return
 	var reward := RouteEmber.new()
 	reward.name = "RouteEmber"

@@ -2,6 +2,9 @@ extends Node2D
 ## Optional room-local skill checks. The marker has no collision and cannot
 ## intercept a normal jump, gate or interact prompt.
 const XP := 30
+const ICON := preload("res://assets/env/kit/interact/route_ember.png")
+const PARTICLES := preload("res://scripts/fx/fx_particles.gd")
+const ICON_SIZE := Vector2(22, 32)
 const ROUTES := {
 	"A4": ["越过毒渠 · 使用钩锁", "Hook across the drain"],
 	"A9": ["闸室侧门 · 热锻熔门", "Melt the sluice door"],
@@ -17,6 +20,7 @@ var _window := 0.0
 var _timed_step: CollapsingPlatform
 var _phase := 0.0
 var _claimed := false
+var _glow := 0.0
 
 
 static func description(id: String) -> String:
@@ -27,6 +31,7 @@ static func description(id: String) -> String:
 
 func _ready() -> void:
 	z_index = 4
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	GameEvents.jumped.connect(_on_jump)
 	if room_id == "A14":
 		_timed_step = GameContext.world_root(self).get_node("Platforms/WindowRunUp")
@@ -55,9 +60,11 @@ func _physics_process(delta: float) -> void:
 		_window = 1.3
 	if _timed_step != null and _timed_step.state() == CollapsingPlatform.State.SHAKING:
 		_window = 1.45
+	var unlocked := eligible(_hero)
+	_glow = move_toward(_glow, 1.0 if unlocked else 0.0, delta * 6.0)
 	queue_redraw()
 	var offset := _hero.global_position - Vector2(0, 14) - global_position
-	if absf(offset.x) < 20 and absf(offset.y) < 20 and eligible(_hero):
+	if absf(offset.x) < 20 and absf(offset.y) < 20 and unlocked:
 		_claim()
 
 
@@ -87,13 +94,27 @@ func _claim() -> void:
 
 
 func _draw() -> void:
-	var c := Vector2(0, sin(_phase * 2.6) * 2.0)
-	var gold := Color(1.0, 0.70, 0.25)
-	draw_circle(c, 14, Color(1.0, 0.46, 0.12, 0.12))
-	draw_circle(c, 9, Color(0.12, 0.06, 0.03, 0.8))
-	for i in 4:
-		var angle := _phase * 0.7 + PI * 0.5 * i
-		draw_arc(c, 10.0, angle, angle + 1.12, 10, gold, 1.1, true)
-	draw_colored_polygon(PackedVector2Array([c + Vector2(0,-7), c + Vector2(4,1),
-			c + Vector2(0,7), c + Vector2(-4,1)]), gold)
-	draw_circle(c, 2, Color(1, 0.96, 0.8))
+	var pulse := sin(_phase * 2.6)
+	var c := Vector2(0, pulse * 1.5 - 2.0)
+	var size := ICON_SIZE * (1.0 + 0.09 * _glow)
+	PARTICLES.draw_glow(self, c, 62.0 + 18.0 * _glow,
+			Color(1.0, 0.43, 0.08, 0.34 + pulse * 0.06 + _glow * 0.28))
+	draw_texture_rect(ICON, Rect2(c - size * 0.5, size), false,
+			Color.WHITE.lerp(Color(1.65, 1.5, 1.25), _glow))
+	for i in 3:
+		var t := fposmod(_phase * 0.65 + float(i) / 3.0, 1.0)
+		var p := Vector2((12.0 + t * 3.0) * (-1 if i % 2 else 1), 9 - 29 * t)
+		PARTICLES.draw_glow(self, c + p, 5.0, Color(1, 0.84, 0.44, sin(t * PI) * _glow))
+
+
+## Leave a small burnished inlay on the ledge or hook, without a pickup halo.
+static func place_seal(parent: Node, target: Vector2) -> void:
+	var seal := Sprite2D.new()
+	seal.name = "RouteSeal"
+	seal.texture = ICON
+	seal.scale = Vector2.ONE * 0.065
+	seal.position = target + Vector2(0, 12)
+	seal.modulate = Color(0.86, 0.72, 0.58)
+	seal.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	seal.z_index = -1
+	parent.add_child(seal)
