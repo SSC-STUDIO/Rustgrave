@@ -151,7 +151,7 @@ func show_route(stage: StageLevel, hero: Player, snapshot: Dictionary) -> void:
 	_zone = -1
 	var visited: PackedStringArray = _progress.visited
 	var rewards: PackedStringArray = _progress.rewards
-	_summary.text = Route.progress_line(SaveData.flags, _progress.lit, rewards.size())
+	_summary.text = Route.progress_line(SaveData.flags, _progress.lit, rewards.size(), _progress.excursions)
 	for i in _zones.size():
 		_zones[i].text = Route.section(Route.SECTIONS[i].from) if visited.has("A%d" % Route.SECTIONS[i].from) or Route.section_index(Route.anchor(stage.current_room_id)) == i else "—  0%d" % (i + 1)
 	for i in _rooms.size():

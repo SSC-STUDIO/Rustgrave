@@ -399,8 +399,8 @@ func _fill_dossier(ending: String, flags: Variant) -> void:
 		var en := LocaleCatalog.is_english()
 		_heading.text = ("Furnace rekindled" if en else "炉心重燃") if progress.complete else ("Journey" if en else "行程")
 		_heading.add_theme_font_size_override("font_size", 22)
-		var line := "Rooms   %d / 25\nBosses   %d / 6\nRoutes   %d / 5\nRank   %d" if en else "探索房间   %d / 25\n战胜首领   %d / 6\n支路余烬   %d / 5\n余烬等级   %d"
-		_summary.text = line % [progress.visited.size(), progress.bosses, progress.rewards.size(), progress.rank]
+		var line := "Rooms   %d / 50\nBosses   %d / 6\nRelics   %d / 5\nDetours   %d / 5\nRank   %d" if en else "探索房间   %d / 50\n战胜首领   %d / 6\n罪证遗物   %d / 5\n探索岔路   %d / 5\n余烬等级   %d"
+		_summary.text = line % [progress.visited.size(), progress.bosses, progress.rewards.size(), progress.get("excursions", 0), progress.rank]
 		_summary.add_theme_color_override("font_color", Color("#55361D"))
 		_summary.add_theme_font_size_override("font_size", 19)
 		rail.set_journey(progress.lamps)

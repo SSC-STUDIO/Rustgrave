@@ -57,13 +57,18 @@ static func snapshot(flags: Variant, paths: Variant, extras: Variant, rank: int)
 	var lit := nests(paths)
 	var visited := room_list(data.get("visited_rooms", []), true)
 	var rewards := room_list(data.get("route_rewards", []))
+	var excursions := 0
+	var finished := room_list(data.get("excursions", []), true)
+	for zone in Side.HOSTS.size():
+		if finished.has("B%d" % ((zone + 1) * Side.LENGTH)):
+			excursions += 1
 	var id := str(data.get("saved_room", ""))
 	var room := anchor(id)
 	var restored: Array[bool] = []
 	for section_data in SECTIONS:
 		restored.append(flags.has("a%d_boss_dead" % section_data.to))
 	return {"lamps": lit, "lit": lit.count(true), "bosses": boss_count(flags),
-			"visited": visited, "rewards": rewards, "room": room, "room_id": id if room else "", "restored": restored,
+			"excursions": excursions, "visited": visited, "rewards": rewards, "room": room, "room_id": id if room else "", "restored": restored,
 			"complete": flags.has("gauntlet_cleared"), "rank": rank}
 
 
@@ -98,6 +103,6 @@ static func boss_count(flags: Variant) -> int:
 	return count
 
 
-static func progress_line(flags: Variant, lit: int, rewards: int) -> String:
-	var template := "Bosses %d/6   Nests %d/14   Routes %d/5" if LocaleCatalog.is_english() else "首领 %d/6   余烬巢 %d/14   支路 %d/5"
-	return template % [boss_count(flags), lit, rewards]
+static func progress_line(flags: Variant, lit: int, rewards: int, excursions := 0) -> String:
+	var template := "Bosses %d/6   Nests %d/14   Relics %d/5   Detours %d/5" if LocaleCatalog.is_english() else "首领 %d/6   余烬巢 %d/14   罪证 %d/5   岔路 %d/5"
+	return template % [boss_count(flags), lit, rewards, excursions]

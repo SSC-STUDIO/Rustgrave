@@ -65,6 +65,8 @@ func test_all_optional_rooms_return_to_the_original_district() -> void:
 					east.gate_triggered.emit(home, "passage", "")
 				eq(SaveData.ember_xp, before + Side.XP[zone])
 	eq(SaveData.campaign_rooms("excursions").size(), 5)
+	eq(SaveData.campaign_snapshot().excursions, 5)
+	eq(SaveData.campaign_snapshot().rewards.size(), 0)
 	eq(SaveData.campaign_rooms("route_rewards").size(), 0)
 	eq(SaveData.campaign_rooms("visited_rooms").size(), 31)
 
