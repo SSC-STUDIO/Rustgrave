@@ -100,7 +100,7 @@ func reset_devices() -> void:
 		"A1": _update_carriage(0.0)
 		"A9": _update_bridge()
 		"A14":
-			_repair()
+			repair_arch()
 			_update_lights(0.0)
 
 
@@ -286,7 +286,7 @@ func _stone_pos(i: int) -> Vector2:
 	return Vector2(430 + SPAN * i,286)
 
 
-func _repair() -> void:
+func repair_arch() -> void:
 	_failure = -1.0
 	for i in 3:
 		_stones[i].transform = Transform2D(0.0, _stone_pos(i))
@@ -307,7 +307,7 @@ func _update_arch(delta: float) -> void:
 		return
 	_failure += delta
 	if _failure > 4.5 and (foot.x < 414 or foot.x > 576):
-		_repair()
+		repair_arch()
 		return
 	for i in 3:
 		var t := _failure - absf(i - _first_stone)*0.30

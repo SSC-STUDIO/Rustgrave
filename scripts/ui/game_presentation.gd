@@ -63,11 +63,11 @@ func _ready() -> void:
 	world_image.material = null if DensityTextures.hd_enabled else _smooth_material
 	add_child(world_image)
 	# 炉厅底噪：合成的低频循环 + 稀疏锤声，垫在章节 bed 音乐下面。
-	if get_node_or_null("WorldAmbience") == null:
+	if GameContext.pending_world_path != GameContext.WORLD_PATH and get_node_or_null("WorldAmbience") == null:
 		add_child(AMBIENCE_SCRIPT.new())
 	# 夜色暖调：默认开（+8% 暖加色，压掉墓园的紫味）；RUSTGRAVE_WARM_NIGHT=0 可关。
 	# 只影响画面，不碰光照/材质/HUD，出问题一行即可关掉。
-	if OS.get_environment("RUSTGRAVE_WARM_NIGHT") != "0":
+	if GameContext.pending_world_path != GameContext.WORLD_PATH and OS.get_environment("RUSTGRAVE_WARM_NIGHT") != "0":
 		var warm := ColorRect.new()
 		warm.name = "WarmNightGrade"
 		warm.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -78,6 +78,7 @@ func _ready() -> void:
 		warm.material = warm_mat
 		add_child(warm)
 	world_style_post = WorldStylePost.build_overlay()
+	world_style_post.visible = GameContext.pending_world_path != GameContext.WORLD_PATH
 	world_style_post.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	add_child(world_style_post)
 	var packed := load(GameContext.pending_world_path) as PackedScene

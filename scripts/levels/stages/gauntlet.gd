@@ -1,12 +1,21 @@
 extends StageRoomBuilder
-## Disabled shell while the campaign is rebuilt. Never open or modify a profile.
+## Preview entry geometry is derived from the same masonry definition as the floor.
+const Graph := preload("res://scripts/data/campaign_graph.gd")
+const Rooms := preload("res://scripts/painted/room_definition.gd")
+
 func _init() -> void:
 	configure_stage("gauntlet", "industrial", "")
-
+	room_w = 1024
 
 func room_ids() -> Array[String]:
-	return []
+	var rooms: Array[String] = []
+	rooms.assign(Graph.SAMPLE_ROOMS)
+	return rooms
 
+func room_info(id: String) -> Dictionary:
+	return {"challenge": Rooms.DATA[id].goal, "width":1024, "number":id.substr(1).to_int()}
 
-func room_info(_id: String) -> Dictionary:
-	return {"challenge": ""}
+func spawn_for_room(id:String, tag:String) -> Vector2:
+	if not Rooms.DATA.has(id):
+		return Vector2.INF
+	return Vector2(952 if tag=="east" else 92,Rooms.DATA[id].y)

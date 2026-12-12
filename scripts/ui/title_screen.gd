@@ -2507,8 +2507,11 @@ func _on_chosen(id: StringName) -> void:
 	if _intro_playing:
 		_skip_intro()
 	match id:
-		ID_NEW, ID_CONTINUE, ID_TRIAL:
-			_restore_after_launch_failure("战役场景重建中 · 旅程存档已保留")
+		ID_NEW, ID_CONTINUE:
+			GameContext.pending_world_path = GameContext.WORLD_PATH
+			_leave_for(GameContext.PRESENTATION_PATH)
+		ID_TRIAL:
+			_restore_after_launch_failure("试炼场重建中 · 旅程存档已保留")
 			return
 		ID_ARENA:
 			if not _prepare_launch(MobaRunScript.SCENE):
