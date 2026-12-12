@@ -315,6 +315,12 @@ var _world_root: Node3D
 var _image: TextureRect
 var _box_batches: Dictionary = {}
 
+var _power := 1.0
+var _region_end := 0
+var _room := 0
+var _lift: Node3D
+var _canal: MeshInstance3D
+var _glass: StandardMaterial3D
 var _time: float = 0.0
 var _gears: Array[Dictionary] = [] # {node: Node3D, speed: float}
 var _swayers: Array[Dictionary] = [] # {node: Node3D, phase: float, amp: float, freq: float}
@@ -360,6 +366,8 @@ func setup(
 	pal: Dictionary
 ) -> void:
 	_host = host
+	if host is StageLevel and host.stage_id == "gauntlet":
+		_room = preload("res://scripts/data/campaign_route.gd").number(host.current_room_id)
 	_performance = quality() == Quality.PERFORMANCE
 	_theme_id = theme_id
 	_ground_mode = ground_mode
@@ -393,6 +401,10 @@ func setup(
 
 	var cfg: Dictionary = BIOME_CONFIG.get(_theme_id, BIOME_CONFIG["industrial"])
 	var mats := _build_materials(cfg)
+	if _room > 0 and _theme_id == "cathedral":
+		# The base materials are cached across room changes.
+		_glass = mats.glass.duplicate()
+		mats.glass = _glass
 	_build_environment_and_lights(cfg, pal)
 	_build_walkable_deck_and_foundation(cfg, mats, spans, pits, pal)
 	_build_elevated_platforms(cfg, mats, elevated)
@@ -650,6 +662,8 @@ func _add_water(parent: Node3D, material: ShaderMaterial, center: Vector2, depth
 	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	water.position = _point(center, depth)
 	parent.add_child(water)
+	if _room > 0 and _theme_id == "undercroft" and center.y == WATERLINE_Y:
+		_canal = water
 
 
 func _build_walkable_deck_and_foundation(
@@ -1004,7 +1018,8 @@ func _build_indoor_hall(cfg: Dictionary, mats: Dictionary) -> void:
 
 	var bay_px := float(cfg["bay_px"])
 	var pad_px := 480.0
-	var x_start := -pad_px
+	# Offset repeated bays without moving the collision plane or the deck.
+	var x_start := -pad_px + float((_room * 73) % 160)
 	var x_end := _room_w + pad_px
 	var count := maxi(4, ceili((x_end - x_start) / bay_px))
 	var pointed := bool(cfg["pointed_arch"])
@@ -1037,6 +1052,8 @@ func _build_indoor_hall(cfg: Dictionary, mats: Dictionary) -> void:
 		var bx0 := x_start + float(i) * bay_px
 		var bcx := bx0 + bay_px * 0.5
 
+		if _room > 0 and _lift == null and bcx > 200.0 + float(_room % 4) * 62.0 and _theme_id in ["industrial", "undercroft"]:
+			_build_lift(hall, mats, bcx, z_near - 2.8)
 		# Compound 3D structural pier between bays
 		_build_compound_pier(hall, cfg, mats, bx0, z_near, 1.35, FLOOR_Y + 46.0, -44.0)
 
@@ -1203,6 +1220,52 @@ func _build_indoor_hall(cfg: Dictionary, mats: Dictionary) -> void:
 			b_inst.material_override = smat
 			b_inst.position = Vector3(wcx * UNIT, -18.0 * UNIT, z_far + 1.2)
 			hall.add_child(b_inst)
+
+
+## Shafts slide inside the fixed lintel. All moving parts are behind the colonnade.
+func _build_lift(hall: Node3D, mats: Dictionary, x: float, z: float) -> void:
+	var press := _theme_id == "industrial"
+	var w := 56.0 if press else 81.0
+	for sign_x in [-1, 1]:
+		var rail: float = x + sign_x * (w + 5)
+		_add_box(hall, rail - 6, rail + 6, -36, FLOOR_Y + 46, z + 0.38, z - 0.38, mats.iron)
+	_add_box(hall, x - w - 12, x + w + 12, 75, 103, z + 0.52, z - 0.52, mats.accent)
+	_lift = Node3D.new()
+	_lift.name = "DropPress" if press else "Sluice"
+	hall.add_child(_lift)
+	for sign_x in [-1, 1]:
+		var shaft: float = x + sign_x * w * 0.55
+		_add_box(_lift, shaft - 5, shaft + 5, 14, 199, z + 0.24, z - 0.24, mats.rail)
+	_add_box(_lift, x - w, x + w, 192, 220, z + 0.42, z - 0.42, mats.iron)
+	if press:
+		_add_box(_lift, x - 39, x + 39, 220, 254, z + 0.32, z - 0.32, mats.gear)
+		_add_box(hall, x - w, x + w, 319, FLOOR_Y + 46, z + 0.42, z - 0.42, mats.iron)
+	else:
+		for i in 10:
+			var bar := x - w + 8.0 + i * 16.0
+			_add_box(_lift, bar - 3, bar + 3, 220, FLOOR_Y + 44, z + 0.20, z - 0.20, mats.gear)
+		_add_box(_lift, x - w, x + w, 311, 320, z + 0.29, z - 0.29, mats.iron)
+
+
+func set_region_power(region_end: int, amount: float) -> void:
+	_region_end = region_end
+	_power = amount
+	if _canal != null:
+		_canal.position.y = -(WATERLINE_Y + amount * 42.0) * UNIT
+	if region_end == 11 and _lift != null:
+		_lift.position.y = amount * 116.0 * UNIT
+	if _glass != null:
+		_glass.emission_energy_multiplier = lerpf(0.62, 2.15, amount)
+		_glass.emission = Color("#7c8aba").lerp(Color("#aadaff"), amount)
+	for sm in _shader_mats:
+		if sm.shader == SHAFT_SHADER and region_end == 16:
+			sm.set_shader_parameter("intensity", lerpf(0.12, 0.46, amount))
+		elif sm.shader == FURNACE_GLOW_SHADER:
+			if region_end == 6:
+				sm.set_shader_parameter("glow_energy", lerpf(0.5, 1.32, amount))
+			elif region_end == 25:
+				sm.set_shader_parameter("glow_energy", lerpf(1.44, 0.82, amount))
+				sm.set_shader_parameter("stability", amount)
 
 
 func _build_compound_pier(
@@ -1387,9 +1450,16 @@ func _build_rotating_gears_3d(parent: Node3D, mats: Dictionary, x_start: float, 
 		var g2 := MeshInstance3D.new()
 		g2.mesh = gear_mid
 		g2.material_override = mat
-		g2.position = Vector3((gx + 162.0) * UNIT, -(big_y + 74.0) * UNIT, big_z - 0.45)
+		g2.position = Vector3((gx + 176.0) * UNIT, -(big_y + 74.0) * UNIT, big_z)
 		parent.add_child(g2)
-		_gears.append({"node": g2, "speed": -0.28 if idx % 2 == 0 else 0.24})
+		_gears.append({"node": g2, "speed": -0.27 if idx % 2 == 0 else 0.225})
+		# Return both axles to vertical bearings tied into the roof and floor.
+		for wheel in [g1, g2]:
+			var x: float = wheel.position.x / UNIT
+			var y: float = -wheel.position.y / UNIT
+			var z: float = wheel.position.z
+			_add_box(parent, x - 8, x + 8, -38, FLOOR_Y + 46, z - 0.72, z - 1.05, mats.iron)
+			_add_box(parent, x - 6, x + 6, y - 6, y + 6, z + 0.20, z - 0.82, mats.rail)
 
 		gx += 410.0
 		idx += 1
@@ -1404,6 +1474,7 @@ func _build_hanging_bells_3d(parent: Node3D, mats: Dictionary, x_start: float, x
 		var depth := -4.0
 		_add_box(parent, bx - 70.0, bx + 70.0, 40.0, 52.0, depth + 0.45, depth - 3.2, mats["iron"])
 		for hanger_x in [bx - 36.0, bx + 36.0]:
+			_add_box(parent, hanger_x - 4.0, hanger_x + 4.0, -36, 45, depth + 0.17, depth - 0.28, mats.iron)
 			_add_box(parent, hanger_x - 2.0, hanger_x + 2.0, 48.0, 77.0, depth + 0.12, depth - 0.12, mats["rail"])
 		var pivot := Node3D.new()
 		pivot.position = _point(Vector2(bx, 69.0), depth)
@@ -1424,7 +1495,7 @@ func _build_hanging_bells_3d(parent: Node3D, mats: Dictionary, x_start: float, x
 		bell.position = Vector3(0.0, -2.24, 0.0)
 		pivot.add_child(bell)
 
-		_swayers.append({"node": pivot, "phase": float(i) * 1.7, "amp": 0.055, "freq": 0.48})
+		_swayers.append({"node": pivot, "bell": true, "phase": float(i) * 1.7, "amp": 0.055, "freq": 0.48})
 
 
 func _build_outdoor_horizon(cfg: Dictionary, mats: Dictionary) -> void:
@@ -1538,17 +1609,23 @@ func _process(delta: float) -> void:
 		return
 	_time += delta
 
+	if _lift != null and _region_end == 6:
+		var stroke := pow(0.5 - 0.5 * cos(_time * 1.82), 2.0)
+		_lift.position.y = -65.0 * UNIT * stroke * _power
 	# Animate 3D rotating gears
 	for g in _gears:
 		var n := g["node"] as Node3D
 		if n != null:
-			n.rotation.z += float(g["speed"]) * delta
+			n.rotation.z += float(g["speed"]) * delta * _power
 
 	# Animate hanging chains & tolling bells
 	for s in _swayers:
 		var n := s["node"] as Node3D
 		if n != null:
-			n.rotation.z = sin(_time * float(s["freq"]) + float(s["phase"])) * float(s["amp"])
+			if _region_end == 21 and s.has("bell"):
+				n.rotation.z = sin(_time * 1.55 + float(s.phase)) * 0.16 * _power
+			else:
+				n.rotation.z = sin(_time * float(s["freq"]) + float(s["phase"])) * float(s["amp"])
 
 	# Sync shader time uniforms
 	for sm in _shader_mats:
@@ -1561,7 +1638,12 @@ func _process(delta: float) -> void:
 		var l := fl["light"] as OmniLight3D
 		if l != null:
 			var ph := float(fl["phase"])
-			l.light_energy = float(fl["base"]) * (0.88 + 0.12 * sin(_time * 4.7 + ph) + 0.06 * sin(_time * 11.3 + ph * 2.1))
+			var flicker := 0.88 + 0.12 * sin(_time * 4.7 + ph) + 0.06 * sin(_time * 11.3 + ph * 2.1)
+			if _region_end == 25:
+				flicker = lerpf(flicker, 0.66, _power)
+			elif _region_end == 6:
+				flicker *= lerpf(0.58, 1.0, _power)
+			l.light_energy = float(fl["base"]) * flicker
 
 	_sync_dynamic_lights()
 	sync_camera_now()

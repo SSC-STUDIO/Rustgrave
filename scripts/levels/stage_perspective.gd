@@ -32,6 +32,14 @@ const BIOME_VISTAS := {
 ## Room-aware sub-biome 2560x1440 panoramas so deeper halls, branches, and boss
 ## chambers transition across distinct distant vistas instead of reusing one sky.
 const SUB_BIOME_VISTAS := {
+	"gauntlet/A3": "res://assets/env/authored/vista_factory_pressworks.png",
+	"gauntlet/A6": "res://assets/env/authored/vista_factory_pressworks.png",
+	"gauntlet/A9": "res://assets/env/authored/vista_undercroft_sluice_basin.png",
+	"gauntlet/A11": "res://assets/env/authored/vista_undercroft_drowned_belfry.png",
+	"gauntlet/A14": "res://assets/env/authored/vista_cathedral_wax_archive.png",
+	"gauntlet/A16": "res://assets/env/authored/vista_cathedral_ruined_nave.png",
+	"gauntlet/A21": "res://assets/env/authored/vista_belltower_casting_shaft.png",
+	"gauntlet/A25": "res://assets/env/authored/vista_forge_mother_mold.png",
 	"stage01/S3": "res://assets/env/authored/vista_factory_pressworks.png",
 	"stage01/S3_KEEPER": "res://assets/env/authored/vista_factory_pressworks.png",
 	"stage01/S4": "res://assets/env/authored/vista_factory_pressworks.png",
@@ -258,6 +266,12 @@ static var _ruin_island_tex: Texture2D = null
 
 var _host: Node2D
 var _theme_id: String = "ramparts"
+const Route := preload("res://scripts/data/campaign_route.gd")
+var _region_end := 0
+var _power := 0.0
+var _restoring := false
+var _rig: Stage3DBackdrop
+var _base_shafts := 0.0
 var _stage_id: String = ""
 var _room_id: String = ""
 var _ground_style: String = "arched_viaduct"
@@ -371,6 +385,10 @@ func _palette() -> Dictionary:
 
 
 func _build(layout: StageRoomBuilder) -> void:
+	if _stage_id == "gauntlet":
+		_region_end = Route.SECTIONS[Route.section_index(Route.number(_room_id))].to
+		_power = 1.0 if not TrialRun.active() and SaveData.has_flag("a%d_boss_dead" % _region_end) else 0.0
+		GameEvents.battle_room_cleared.connect(_on_region_clear)
 	var pal := _palette()
 	_outdoors = not layout.indoors()
 	_fix_authored_site_framing()
@@ -383,6 +401,7 @@ func _build(layout: StageRoomBuilder) -> void:
 
 	if _use_3d_stage:
 		var stage_3d := Stage3DBackdrop.new()
+		_rig = stage_3d
 		stage_3d.name = "Stage3DBackdrop"
 		add_child(stage_3d)
 		stage_3d.setup(_host, _theme_id, _ground_mode, _outdoors,
@@ -395,10 +414,29 @@ func _build(layout: StageRoomBuilder) -> void:
 		_build_bridge_geometry(pal, specs)
 		_build_atmosphere_backdrop(pal)
 
+	if _region_end != 0:
+		_apply_power()
 	_build_deck_details(pal, specs)
 	_build_foreground_framing(pal)
 	_sync_uniforms(0.0)
 	call_deferred("_tame_platform_toplights")
+
+
+func _on_region_clear(room: String) -> void:
+	if room != _room_id or Route.number(room) != _region_end or _power >= 1.0 or _restoring:
+		return
+	_restoring = true
+	var cue := {6: &"gear_creak", 11: &"gate", 16: &"nest_light", 21: &"bell_toll", 25: &"forge_pulse"}
+	Sfx.play(cue[_region_end], 0.0, -10.0)
+
+
+func _apply_power() -> void:
+	var amount := smoothstep(0.0, 1.0, _power)
+	if _rig != null:
+		_rig.set_region_power(_region_end, amount)
+	if _shaft_mat != null:
+		var gain := 1.8 if _region_end == 16 else (0.6 if _region_end == 25 else 1.25)
+		_shaft_mat.set_shader_parameter("strength", _base_shafts * lerpf(0.72, gain, amount))
 
 
 func _build_actor_contact_shadows(pal: Dictionary) -> void:
@@ -893,6 +931,7 @@ func _build_atmosphere_backdrop(pal: Dictionary) -> void:
 	_shaft_mat.shader = SHAFT_SHADER
 	_shaft_mat.set_shader_parameter("ray_col", pal["shaft_col"])
 	var base_strength := float(pal["shaft_strength"]) * (0.45 if _authored_site else 0.85)
+	_base_shafts = base_strength
 	_shaft_mat.set_shader_parameter("strength", base_strength)
 	shaft.material = _shaft_mat
 	atmo.add_child(shaft)
@@ -929,6 +968,10 @@ func _build_foreground_framing(pal: Dictionary) -> void:
 func _process(delta: float) -> void:
 	if not WorldClock.is_frozen():
 		_time += delta
+		if _restoring:
+			_power = move_toward(_power, 1.0, delta / 2.6)
+			_apply_power()
+			_restoring = _power < 1.0
 	_sync_uniforms(delta)
 
 

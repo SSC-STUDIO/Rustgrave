@@ -4,6 +4,7 @@ render_mode unshaded;
 uniform vec3 core_col : source_color = vec3(1.0, 0.44, 0.14);
 uniform vec3 hot_col : source_color = vec3(1.0, 0.80, 0.36);
 uniform vec3 edge_col : source_color = vec3(0.14, 0.035, 0.015);
+uniform float stability = 0.0;
 uniform float time_sec = 0.0;
 uniform float phase = 0.0;
 uniform float bars : hint_range(0.0, 14.0) = 5.0;
@@ -33,6 +34,7 @@ void fragment() {
 	float flick = 0.86 + 0.09 * sin(time_sec * 4.1 + phase * 3.7)
 		+ 0.05 * sin(time_sec * 10.7 + phase * 6.3 + uv.x * 5.0);
 
+	flick = mix(flick, 0.88, stability);
 	if (subfloor > 0.5) {
 		// Soft moody low-rising slag-pit furnace radiance from below recessed subfloor pipes (no grid!)
 		float up = smoothstep(0.05, 0.92, uv.y); // UV.y = 1 at bottom of QuadMesh, 0 at top

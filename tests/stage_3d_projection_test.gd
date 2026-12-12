@@ -80,3 +80,28 @@ func test_raster_caps_preserve_aspect_and_never_supersample() -> void:
 	eq(Stage3DBackdrop.raster_size(qhd, 16.0 / 9, true), Vector2i(1280, 720))
 	eq(Stage3DBackdrop.raster_size(Vector2(960, 600), 1.6, false), Vector2i(960, 600))
 	eq(Stage3DBackdrop.raster_size(Vector2(3440, 1440), 2.5, false), Vector2i(2560, 1024))
+
+
+func test_power_is_local_to_the_section_and_survives_backtracking() -> void:
+	var flags := SaveData.flags.duplicate()
+	var original_path := SaveData.save_path
+	SaveData.save_path = "user://region_probe.cfg"
+	SaveData.flags = PackedStringArray()
+	var stage := preload("res://scenes/levels/Gauntlet.tscn").instantiate() as StageLevel
+	add_child(stage)
+	for n in [6, 11, 16, 21, 25]:
+		stage.load_room_immediate("A%d" % n)
+		var room := stage.get_node("PerspectiveStage")
+		eq(room._region_end, n)
+		GameEvents.battle_room_cleared.emit("A3")
+		eq(room._power, 0.0)
+		GameEvents.battle_room_cleared.emit("A%d" % n)
+		ok(room._restoring)
+		SaveData.mark_flag("a%d_boss_dead" % n)
+		stage.load_room_immediate("A%d" % (n - 1), "east")
+		eq(stage.get_node("PerspectiveStage")._power, 1.0)
+	stage.queue_free()
+	await flush(1)
+	SaveData.delete_save()
+	SaveData.flags = flags
+	SaveData.save_path = original_path
