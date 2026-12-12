@@ -1,6 +1,17 @@
 # Rustgrave（锈墓）
 
-一款机械哥特风格的 2.5D 横版动作探索游戏。扮演**余烬骑士**，从铸造厂一路深入熔炉核心。每点亮一处余烬巢，标题炉厅就会多亮一盏灯。
+机械哥特风格的横版动作探索游戏。重制分支使用 **Godot 4.7.2 原生 2D**。在炉厅选「第一幕」进入铸造厂，现有 6 间主线、5 间支线，另可用 F2、F3 查看闸室与圣水池样板。试玩进度单独保存。
+
+[第一幕试玩、地形与验收记录](docs/painted-foundry/README.md) · [定稿剧本](docs/story.md) · [原画清单](docs/painted-foundry/masters.json)
+
+首次打开时用 Godot 导入本目录的 `project.godot`，按 F5 运行。也可以在资源导入完成后运行 `godot --path .`。A / D 移动，空格跳跃，Shift 冲刺，J 挥砍或弹反，E 交互，H 切换界面。
+
+共享素材署名与许可见 [CREDITS](assets/external/CREDITS.md)。
+
+<details>
+<summary>旧版战役、操作和开发说明（历史存档）</summary>
+
+以下为清理基线之前的工程记录。旧版关卡、试炼、操作与探针不代表重制分支的开放范围。
 
 > **v3.1 印记系统**：每次真正踏入旅程是一枚刻度，每次倒下是一粒锈痕；刻度随真实时间
 > 冷却，删档也擦不掉（存档是这一世，印记是每一世）。印记记在「行程档案」的「印记」行里
@@ -197,3 +208,5 @@ godot --path . res://scenes/tools/FrameCostProbe.tscn -- --level=gauntlet --room
 ```
 
 关卡加载、测试与诊断入口见 [架构说明](docs/architecture.md)。
+
+</details>
