@@ -271,6 +271,33 @@ func test_settings_focus_chain_links_tabs_pages_and_footer() -> void:
 	await get_tree().process_frame
 
 
+func test_settings_rack_follows_focus_and_indicates_scroll_direction() -> void:
+	var screen := SettingsScreen.new()
+	add_child(screen)
+	screen.bind_control_room()
+	screen.open()
+	await flush(3)
+	var chassis := screen._chassis
+	eq(chassis.active_scroll.name, &"AudioPageScroll")
+	eq(SettingsScreen.scroll_cue(0, 0), "")
+	screen.show_tab(SettingsScreen.TAB_DISPLAY)
+	await flush(3)
+	var bar := chassis.active_scroll.get_v_scroll_bar()
+	var limit := bar.max_value - bar.page
+	ok(limit > 0, "画面页还有下方选项")
+	ok(SettingsScreen.scroll_cue(bar.value, limit).ends_with("↓"))
+	ok(screen._row_plates[&"resolution"].focused, "首个下拉框有焦点边框")
+	screen.slider_for(&"flash").grab_focus()
+	await flush(3)
+	ok(SettingsScreen.scroll_cue(bar.value, limit).ends_with("↑"))
+	ok(not screen._row_plates[&"resolution"].focused and screen._row_plates[&"flash"].focused)
+	screen.show_tab(SettingsScreen.TAB_KEYS)
+	await flush(3)
+	eq(chassis.active_scroll.name, &"KeysPageScroll")
+	screen.queue_free()
+	await get_tree().process_frame
+
+
 ## 切页后焦点必须落进新页：否则焦点还留在上一页已隐藏的控件上，整个页面
 ## 一个高亮都没有（鼠标点标签页 / 肩键换页 / 工具截图都会这样）。
 func test_show_tab_moves_focus_into_the_new_page() -> void:

@@ -27,15 +27,15 @@ const TAB_ASSIST := 3
 const TAB_TITLES: Array[String] = ["声 音", "画 面", "键 位", "辅 助"]
 ## 每页一句说明，写在外壳的底部提示带上（不再是页内脚注，页内只留仪表行）。
 const TAB_HINTS: Array[String] = [
-	"拖动即时生效 · 松手后自动写入 · 主音量同时压住音乐与氛围的上限",
-	"震动 / 闪光强度同时作用于战斗反馈与过场演出 · 三种缩放共用一条整数画布",
-	"回车改键 · 键盘与手柄按键 / 轴都能改 · 冲突自动互换 · 方向键 / K / 鼠标 / 触控保持原样",
-	"100% 是现在的平衡 · 受伤 / 毒素调低更轻松 · 弹反窗口调高更宽容",
+	"拖动滑杆或按 ← → 调节音量，松手后自动保存。",
+	"震屏和闪光强度同时影响战斗与过场。",
+	"按回车，再按键盘或手柄上的新键。冲突时自动互换。",
+	"调低受伤倍率与毒素速率，或延长弹反窗口，可降低难度。",
 ]
 const TAB_HINTS_EN: Array[String] = [
 	"Volume changes apply immediately and save automatically.",
 	"Shake and flash settings apply to combat and cinematics.",
-	"Press Enter to rebind a key or controller input. Conflicts swap automatically.",
+	"Press Enter, then a key or pad button. Conflicts swap.",
 	"Lower incoming damage or toxin, or raise the parry window.",
 ]
 
@@ -297,6 +297,10 @@ class RackRowPlate:
 		var h := size.y
 		var rack := Rect2(1.0, 2.0, w - 2.0, h - 4.0)
 		SettingsScreen._draw_cr_plate(self, "cr_rack_unit_lit.png" if focused else "cr_rack_unit.png", rack, 10.0)
+		if focused:
+			# A continuous brass lip remains legible with either set of rack textures.
+			draw_rect(rack.grow(-2.0), Color("#F4AD52", 0.78), false, 1.0)
+			SettingsScreen._draw_glow_orb(self, Vector2(8.0, h * 0.5), 16.0, 2.5, Color("#FFC45E"))
 		# 左侧冲压黄铜铭牌（与 _row_accent 左灯口留足间距，Name 文本向内缩进 10px 防碰铆钉与边框）
 		var plate := Rect2(14.0, 9.0, name_width + 18.0, h - 18.0)
 		SettingsScreen._draw_cr_plate(self, "cr_brass_plaque.png", plate, 7.0,
@@ -325,6 +329,7 @@ class ControlRoomChassis:
 
 	var host_card: Control
 	var active_tab := 0
+	var active_scroll: ScrollContainer
 	var docked := false
 	var _t := 0.0
 
@@ -551,6 +556,11 @@ class ControlRoomChassis:
 			var bus_label := "Switchboard" if LocaleCatalog.is_english() else "主控配电盘"
 			draw_string(font, Vector2(bus_bar.position.x + 100.0, bus_bar.position.y + 19.0),
 					bus_label, HORIZONTAL_ALIGNMENT_LEFT, bus_bar.size.x - 110.0, 12, Color("#E4B664"))
+			if active_scroll != null:
+				var bar := active_scroll.get_v_scroll_bar()
+				var cue := SettingsScreen.scroll_cue(bar.value, bar.max_value - bar.page)
+				draw_string(font, Vector2(bus_bar.end.x - 166.0, bus_bar.position.y + 19.0),
+						cue, HORIZONTAL_ALIGNMENT_RIGHT, 148.0, 12, Color("#FFD390"))
 
 		# 右页槽位与空闲机架百叶板（精准包围 Pages，底框截止于 Pages 下缘，消除跨栏阴影）
 		var pages_r := _card_local_rect("Pages")
@@ -1374,6 +1384,13 @@ func _trigger_open_controls() -> void:
 	_open_controls_cb.call()
 
 
+static func scroll_cue(offset: float, limit: float) -> String:
+	if limit < 1.0:
+		return ""
+	var arrows := "↓" if offset < 1.0 else ("↑" if offset >= limit - 1.0 else "↑ ↓")
+	return ("Scroll  " if LocaleCatalog.is_english() else "滚动  ") + arrows
+
+
 ## Keep the original node paths while placing the actual tabs on the top edge
 ## and every editable entry on the right-hand folio.
 func _layout_book() -> void:
@@ -1388,7 +1405,7 @@ func _layout_book() -> void:
 		var split_x := card.size.x * 0.445
 		var right := split_x + 22.0
 		var width := card.size.x - right - 14.0
-		_hint.custom_minimum_size.x = split_x - 62.0
+		_hint.custom_minimum_size.x = split_x - 98.0
 		_book_tabs.position = origin + Vector2(split_x + 12.0, -34.0)
 		_book_tabs.size = Vector2(card.size.x - split_x - 16.0, 80.0)
 		_page_host.position = origin + Vector2(right + 4.0, 90.0)
@@ -1396,8 +1413,8 @@ func _layout_book() -> void:
 		_book_footer.position = origin + Vector2(right + 4.0, card.size.y - 70.0)
 		_book_footer.size = Vector2(width - 8.0, 48.0)
 		var folio := _book_column.get_node("LeftFolio") as Control
-		folio.position = origin + Vector2(28.0, 113.0)
-		folio.size = Vector2(split_x - 52.0, card.size.y - 190.0)
+		folio.position = origin + Vector2(38.0, 133.0)
+		folio.size = Vector2(split_x - 76.0, card.size.y - 210.0)
 		if _chassis != null:
 			_chassis.queue_redraw()
 		if _rig != null:
@@ -1416,8 +1433,8 @@ func _layout_book() -> void:
 	_book_footer.position = origin + Vector2(right, card.size.y - 72.0)
 	_book_footer.size = Vector2(width, 48.0)
 	var folio := _book_column.get_node("LeftFolio") as Control
-	folio.position = origin + Vector2(36.0, 111.0)
-	folio.size = Vector2(card.size.x * 0.5 - 70.0, card.size.y - 192.0)
+	folio.position = origin + Vector2(38.0, 131.0)
+	folio.size = Vector2(card.size.x * 0.5 - 76.0, card.size.y - 212.0)
 	if _chassis != null:
 		_chassis.queue_redraw()
 
@@ -1503,7 +1520,7 @@ func _page(host: Control, node_name: String) -> VBoxContainer:
 	page.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	page.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	page.alignment = BoxContainer.ALIGNMENT_BEGIN
-	page.add_theme_constant_override("separation", 6)
+	page.add_theme_constant_override("separation", 5)
 	scroll.add_child(page)
 	return page
 
@@ -1540,6 +1557,7 @@ func _display_choice(id: StringName, title: String) -> Control:
 	var plate := RackRowPlate.new(132.0, false)
 	wrap.add_child(plate)
 	_row_plates[id] = plate
+	_row_accent(wrap, id)
 	var row := HBoxContainer.new()
 	row.set_anchors_preset(Control.PRESET_FULL_RECT)
 	row.offset_left = 24.0
@@ -1592,6 +1610,7 @@ func _display_choice(id: StringName, title: String) -> Control:
 		choice.add_item("开")
 		choice.select(1 if bool(Settings.value(id, true)) else 0)
 	choice.item_selected.connect(_on_display_selected.bind(id))
+	choice.mouse_entered.connect(choice.grab_focus)
 	choice.focus_entered.connect(_set_row_focus.bind(id, true))
 	choice.focus_exited.connect(_set_row_focus.bind(id, false))
 	row.add_child(choice)
@@ -2054,6 +2073,7 @@ func _show_page(index: int) -> void:
 	_tab = clampi(index, 0, _pages.size() - 1)
 	if _chassis != null:
 		_chassis.active_tab = _tab
+		_chassis.active_scroll = _pages[_tab].get_parent() as ScrollContainer
 		_chassis.queue_redraw()
 	for i in _pages.size():
 		var is_active := (i == _tab)
