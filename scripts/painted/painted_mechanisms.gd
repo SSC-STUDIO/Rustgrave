@@ -264,6 +264,9 @@ func _setup_chapel() -> void:
 		_cracks.append(crack)
 
 
+func chandelier_center() -> Vector2:
+	return _chandelier.position + Vector2(0,22)
+
 func _update_lights(delta: float) -> void:
 	var travel := smoothstep(0.0, 2.8, _timer)
 	var length := 134 - travel * 80

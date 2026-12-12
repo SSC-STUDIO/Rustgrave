@@ -146,13 +146,6 @@ func _extra_geometry() -> void:
 			var x := 1024.-width*.5
 			set_piece.place(clues,"ground14_deck",x,y+21,width,24)
 			_solid(Vector2(x,y+10.5),Vector2(width,21))
-		_clue.position.y -= 63
-		clues.get_node("glass_saint").position.y -= 63
-		set_piece.beam_glow.position.y -= 63
-		set_piece.layers[8].get_child(6).position.y -= 63
-		set_piece.lights[2].position.y -= 63
-		for j in [4,5]:
-			set_piece.glow_items[j].position.y -= 63
 	_glow = set_piece.glow(clues,Vector2(199 if current_room_id=="A1" else 858,253 if current_room_id=="A1" else _clue.position.y),Vector2(80,89),Color("ff942e"),.93)
 	_glow.hide()
 
@@ -266,6 +259,8 @@ func _physics_process(delta:float) -> void:
 	var target := clampf(_player.position.x+_player.velocity.x*.41-320,0,384)
 	left = lerpf(left,target,1-exp(-delta*5.4))
 	camera.position.x = left+320.
+	if set_piece.focal_light:
+		set_piece.focal_light.position = device.chandelier_center()
 	set_piece.follow(left,_player,delta,device.activated)
 	note_left -= delta
 	narration.visible = note_left>0.

@@ -26,7 +26,7 @@ var dust: Node2D
 var deck_normal: Texture2D
 var camera_x := 0.0
 var dynamic_light := true
-var seen_activation := false
+var focal_light: PointLight2D
 var emphasis := 0.0
 var _mat_add := CanvasItemMaterial.new()
 var _mat_sub := CanvasItemMaterial.new()
@@ -102,30 +102,36 @@ func build(id: String) -> void:
 		plate.material = fall
 	var rear := layer("远层支廊",-33,.56)
 	var kit := str(spec.kit)
-	var pitch := [0,287,654,898] if room=="A1" else ([28,237,643,896] if room=="A9" else [35,244,676,870])
+	var pitch := [0,287,735,898] if room=="A1" else ([28,237,732,896] if room=="A9" else [35,244,781,870])
 	for x in pitch:
 		place(rear,kit+"_pier",x,278,62,315,Color(.46,.52,.63))
-	place(rear,base+"_footing",420,328,908,75,Color(.36,.42,.54))
-	place(rear,base+"_rail",420,259,906,21,Color(.41,.48,.61))
+	if room=="A1":
+		place(rear,base+"_footing",420,328,908,75,Color(.36,.42,.54))
+		place(rear,base+"_rail",420,259,906,21,Color(.41,.48,.61))
+	else:
+		# The far maintenance walk stops on either side of the discharge.
+		for section in [Vector2(115,290),Vector2(720,320)]:
+			place(rear,base+"_footing",section.x,337,section.y,84,Color(.33,.39,.49))
+			place(rear,base+"_rail",section.x,259,section.y,21,Color(.38,.45,.58))
 	var works := layer("工事与祭器",-25,.56)
 	match room:
 		"A1":
-			for x in [62,221,708]:
+			for x in [40,246,763]:
 				place(works,"coffins",x,257,75,46,Color(.7,.71,.78))
 			for x in [8,313,854]:
 				place(works,"iron_pipe",x,257,41,300,Color(.55,.62,.75))
 		"A9":
-			for x in [58,661,837]:
+			for x in [58,752,837]:
 				place(works,"water_pipe",x,263,64,297,Color(.54,.67,.7))
 			place(works,"water_gauge",210,265,19,132,Color(.88,.9,.8))
 			place(works,"rubble",706,258,106,57,Color(.6,.75,.73))
 		"A14":
-			for x in [90,655,847]:
+			for x in [90,847]:
 				place(works,"glass_angel",x,258,58,223,Color(.75,.78,.96))
-			for x in [210,710]:
+			for x in [193]:
 				place(works,"glass_saint",x,257,36,149,Color(.75,.76,.96))
 	var hanging := layer("悬挂织物与索具",-21,.73)
-	for x in ([99,273,720,874] if room=="A1" else ([38,191,571,809] if room=="A9" else [114,293,674,866])):
+	for x in ([99,273,720,874] if room=="A1" else ([38,191,571,809] if room=="A9" else [114,293,759,866])):
 		var key := "iron_hook" if room=="A1" and x!=273 else ("water_ivy" if room=="A9" else kit+"_standard")
 		var length := 86.0 + fmod(x*1.5,89)
 		var banner := place(hanging,key,x,length-18,length*(.158 if key=="iron_hook" else .30),length,Color(.71,.76,.91))
@@ -141,16 +147,17 @@ func build(id: String) -> void:
 		_bank(bank,footing,walkway,rail)
 	var story := layer("现场遗物",-7)
 	var hard := layer("照明器具",-6)
-	for x in ([132,822] if room=="A1" else ([102,628,934] if room=="A9" else [165,611,948])):
+	for x in ([132,822] if room=="A1" else ([102,628,934] if room=="A9" else [165,611,904])):
 		var h := 104 if room=="A1" else (114 if room=="A9" else 72)
-		place(hard,kit+"_lamp",x,floor_y,h*(.182 if room=="A1" else (.121 if room=="A9" else .23)),h)
-		var source := Vector2(x,floor_y-h*.84)
+		var foot := floor_y - 63 if room=="A14" and x>831 else floor_y
+		place(hard,kit+"_lamp",x,foot,h*(.182 if room=="A1" else (.121 if room=="A9" else .23)),h)
+		var source := Vector2(x,foot-h*.84)
 		glow(hard,source,Vector2(105,115),Color("ff9a46"),.48)
 		glow(hard,source,Vector2(24,27),Color("ffe391"),.95)
 		lamp(source,Color("ffbd71"),.68,142)
 	match room:
 		"A1":
-			place(story,"coffins",73,floor_y,92)
+			place(story,"coffins",32,floor_y,74)
 			place(story,"nest",199,floor_y,29)
 			place(story,"book",876,floor_y,35)
 			place(story,"coffins",971,floor_y,82)
@@ -160,11 +167,11 @@ func build(id: String) -> void:
 			place(story,"hatch",858,floor_y,89,83)
 			place(story,"rubble",776,floor_y,49)
 		"A14":
-			place(story,"altar",95,floor_y,88)
+			place(story,"altar",48,floor_y,64)
 			place(story,"altar",682,floor_y,58)
-			place(story,"glass_saint",953,floor_y,45)
-			place(story,"book",854,floor_y,48)
-	beam_glow = glow(story,Vector2(199 if room=="A1" else 858,floor_y-28),Vector2(95,90),Color("ffb649"),.38)
+			place(story,"glass_saint",953,floor_y-63,45)
+			place(story,"book",854,floor_y-63,48)
+	beam_glow = glow(story,Vector2(199 if room=="A1" else 858,floor_y-28-(63 if room=="A14" else 0)),Vector2(95,90),Color("ffb649"),.38)
 	var near := layer("前景构架",10,1.22)
 	for x in [0,1120]:
 		place(near,kit+"_pier",x,395,102,432,Color(.34,.36,.47))
@@ -199,7 +206,10 @@ func build(id: String) -> void:
 	shadow.z_index = -1
 	shadow.modulate = Color(0,0,0,.87)
 	add_child(shadow)
-	hero_light = lamp(Vector2.ZERO,Color("ffe1b8"),.69,95)
+	hero_light = lamp(Vector2.ZERO,Color("ffe1b8"),.92,97)
+	if room=="A14":
+		focal_light = lamp(Vector2(535,180),Color("ffb663"),1.2,194)
+		lamp(Vector2(805,140),Color("b5ceff"),.36,216)
 	dust = Motes.new()
 	dust.z_index = 3
 	add_child(dust)
@@ -218,7 +228,8 @@ func _bank(bank:Vector2,footing:Node2D,deck:Node2D,rail:Node2D) -> void:
 		tex.diffuse_texture = panel.texture
 		tex.normal_texture = deck_normal
 		panel.texture = tex
-		place(footing,base+"_footing",x,floor_y+106,w+.2,92,Color(.69,.75,.87))
+		var depth := 92. if room=="A1" else 63.
+		place(footing,base+"_footing",x,floor_y+14+depth,w+.2,depth,Color(.69,.75,.87))
 		if room=="A1":
 			place(footing,"iron_pier",start+w*i,467,48,159,Color(.51,.57,.7))
 		var rail_width := w - 8
@@ -243,6 +254,9 @@ func follow(left: float, hero: Player, delta:float, active: bool) -> void:
 	phase += delta
 	for i in layers.size():
 		layers[i].position.x = left*(1.0-rates[i])
+	for item in layers[9].get_children():
+		var d := absf(item.global_position.x-hero.global_position.x)
+		item.self_modulate.a = smoothstep(12.,69.,d) if item.position.y>100 else 1.
 	shadow.position = hero.position
 	shadow.visible = hero.is_on_floor()
 	hero_light.position = hero.position + Vector2(-10,-24)
@@ -253,7 +267,7 @@ func follow(left: float, hero: Player, delta:float, active: bool) -> void:
 	beam_glow.modulate.a *= (1.6 if active else .62)
 	emphasis = move_toward(emphasis,1.0 if active else 0.0,delta*.32)
 	if water:
-		var surface := (292.0+emphasis*28 if room=="A9" else 320.0)+1.5*sin(phase*1.6)
+		var surface := (306.0+emphasis*31 if room=="A9" else 335.0)+1.5*sin(phase*1.6)
 		water.position.y = surface
 		var mat := water.material as ShaderMaterial
 		mat.set_shader_parameter("line",surface/360.)
