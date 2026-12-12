@@ -398,7 +398,7 @@ func _build(layout: StageRoomBuilder) -> void:
 		var decor := _host.get_node_or_null("Decor") as Node2D
 		if decor != null:
 			for prop in decor.get_children():
-				if prop is Sprite2D:
+				if prop is Sprite2D or prop is TorchLight or prop.has_meta("prop_key"):
 					prop.hide()
 	else:
 		_upgrade_legacy_props(pal)

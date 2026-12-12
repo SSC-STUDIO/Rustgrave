@@ -441,13 +441,8 @@ func _build_campaign_hall(cfg: Dictionary) -> void:
 	environment.fog_density = 0.68
 	environment.fog_light_color = Color("#22293a")
 	environment.fog_sky_affect = 0.22
-	var light := OmniLight3D.new()
-	light.position = Vector3(207, 122, -185) * UNIT
-	light.light_color = Color("#ff8038")
-	light.omni_range = 4.2
-	light.light_energy = 1.23
-	_hall.add_child(light)
-	_furnace_lights.append({"light": light, "base": 1.23, "phase": 0.3})
+	if _room == 16 or _room == 14:
+		_hall._panel("VotiveWindow", Vector3(0, 201, -501), Vector2(227, 341), _glass)
 
 
 func _exit_tree() -> void:
@@ -477,6 +472,12 @@ func _static_materials(cfg: Dictionary) -> Dictionary:
 	var rail_bright := Paint.surface("iron", Color(0.68, 0.65, 0.62), 0.69, true)
 	var fg_sil := Paint.surface("iron", Color(0.23, 0.27, 0.32), 0.40, true)
 
+	if _room > 0 and _theme_id in ["undercroft", "cathedral", "belltower"]:
+		deck.albedo_color = Color("#635e5b")
+		curb.albedo_color = Color("#827670")
+		wall.albedo_color = Color("#544c48")
+		accent.albedo_color = Color("#625653")
+		wall_dark.albedo_color = Color("#392f33")
 	var lantern_bulb := StandardMaterial3D.new()
 	lantern_bulb.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	lantern_bulb.albedo_color = Color(1.0, 0.58, 0.22)
@@ -653,7 +654,7 @@ func _build_walkable_deck_and_foundation(
 
 	var z_front := 0.0
 	var z_curb_back := -0.30
-	var z_back := -1.46 if Hall.SETS.has(_room) and _ground_mode == 1 else -4.30
+	var z_back := -1.46 if Hall.SETS.has(_room) else -4.30
 
 	if _ground_mode == 0 or not pits.is_empty():
 		var deep_water := _water_material(pal)
@@ -700,6 +701,15 @@ func _build_walkable_deck_and_foundation(
 
 		if Hall.SETS.has(_room) and _ground_mode == 1:
 			_iron_bridge(deck, mats, x0, x1)
+			continue
+
+		if Hall.SETS.has(_room):
+			_add_box(deck, x0, x1, FLOOR_Y - 4.0, FLOOR_Y + 2.0, -1.35, -1.53, mats.iron)
+			_build_rear_parapet(deck, cfg, mats, x0, x1, -1.43)
+			if _ground_mode == 3:
+				_build_cathedral_foundation_3d(deck, mats, x0, x1, z_front - 0.06)
+			else:
+				_build_viaduct_foundation(deck, cfg, mats, x0, x1, z_front - 0.06)
 			continue
 
 		# 3. Biome-specific 3D walkable deck surface features
@@ -1007,7 +1017,10 @@ func _build_elevated_platforms(cfg: Dictionary, mats: Dictionary, elevated: Arra
 		_add_box(root, x0, x1, y0, y0 + lip, 0.0, -1.55, mat_top)
 		_add_box(root, x0, x1, y0 + lip, y1, 0.0, -1.45, mat_body)
 		# Recess the spine so the platform remains legible above the walkable lane.
-		_add_box(root, x0 + 5, x1 - 5, y0 + lip, y1, -1.44, -4.35, mats["wall_dark"])
+		if _room == 0:
+			_add_box(root, x0 + 5, x1 - 5, y0 + lip, y1, -1.44, -4.35, mats["wall_dark"])
+		else:
+			_add_box(root, x0 + 2, x1 - 2, y0 + lip, y0 + lip + 1.5, 0.01, -0.05, mats.bronze)
 		# Underside structural corbels / steel knee brackets every ~80px
 		var bx := x0 + 18.0
 		while bx < x1 - 14.0:

@@ -76,6 +76,8 @@ def pier(m, x, z, width=44, top=490, mat="stone"):
     for s in [-1, 1]:
         m.drum((x+s*width*.37, top*.5, z+width*.61), width*.125, top, "steel", Y, 8)
     for y in (0, 48, 256, 355):
+        if y + 12 > top:
+            continue
         m.box((x, y, z), (width*1.33, 18, width*1.62), mat, 3)
         m.box((x, y+10, z), (width*1.19, 4, width*1.52), "brass", 1)
 
@@ -208,5 +210,9 @@ def a01(scene):
 if __name__ == "__main__":
     for room in sys.argv[sys.argv.index("--") + 1:]:
         scene = Scene()
-        globals()[room](scene)
+        if room == "a01":
+            a01(scene)
+        else:
+            from districts import Hall
+            Hall(scene, room).build(int(room[1:]))
         scene.save("halls/" + room)
