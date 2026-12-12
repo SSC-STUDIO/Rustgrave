@@ -57,6 +57,25 @@ func _rig() -> Dictionary:
 	return {"arena": arena, "player": player, "camera": camera, "hints": hints}
 
 
+func test_room_handoff_discards_local_lessons_and_banner_pauses_the_current_one() -> void:
+	var rig := await _rig()
+	var hints: HintService = rig.hints
+	ok(not hints.still_relevant(&"nest"), "an empty sensor cannot teach a distant nest")
+	ok(hints.offer(&"dash"))
+	hints._process(0.1)
+	eq(hints.current_id(), &"dash")
+	hints.set_banner_active(true)
+	hints._process(HintService.HOLD + 1.0)
+	ok(not hints.is_showing())
+	hints.set_banner_active(false)
+	ok(hints.is_showing() and hints.current_id() == &"dash")
+	ok(hints.offer(&"steam"))
+	hints.enter_room()
+	eq(hints.current_id(), &"")
+	eq(hints.queued_id(), &"")
+	ok(not hints.has_seen(&"steam"), "a discarded queue entry can teach again")
+
+
 func test_first_toxin_keeps_camera_velocity_and_queued_escape_inputs() -> void:
 	var rig := await _rig()
 	var player: Player = rig.player

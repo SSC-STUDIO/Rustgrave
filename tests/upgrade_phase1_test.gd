@@ -191,6 +191,11 @@ func test_director_caption_and_bars_follow_the_game_picture() -> void:
 	ok(cap_layer.has_meta("presentation_bound"), "caption layer is bound to the content rect")
 	ok(bar_layer.has_meta("presentation_bound"), "letterbox bars are bound to the content rect")
 	ok(not fade_layer.has_meta("presentation_bound"), "the fade still covers the whole window")
-	# 960x540 -> 1x content (640x360) centred: the bound transform must shrink and offset.
-	var t: Transform2D = PresentationMetrics.calculate(Vector2i(960, 540))["ui_transform"]
-	ok(t.get_scale().x < 1.0 and t.origin.y > 0.0, "small windows place captions inside the picture")
+	# Baseline v2 default (ADAPTIVE) fills 16:9 windows smoothly; 5:4 still letterboxes vertically,
+	# and INTEGER mode preserves centered 1x placement on 960x540.
+	var t_adaptive: Transform2D = PresentationMetrics.calculate(Vector2i(960, 540))["ui_transform"]
+	almost(t_adaptive.get_scale().x, 1.0, 0.001, "ADAPTIVE fills 16:9 windows without integer shrinking")
+	var t_tall: Transform2D = PresentationMetrics.calculate(Vector2i(1280, 1024))["ui_transform"]
+	ok(t_tall.origin.y > 0.0, "tall windows place captions inside the letterboxed picture")
+	var t_int: Transform2D = PresentationMetrics.calculate(Vector2i(960, 540), DisplayFit.FitMode.INTEGER)["ui_transform"]
+	ok(t_int.get_scale().x < 1.0 and t_int.origin.y > 0.0, "INTEGER small windows place captions inside the picture")

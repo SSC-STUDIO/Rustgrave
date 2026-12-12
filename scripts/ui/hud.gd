@@ -766,6 +766,8 @@ func _fit_wrapped(label: Label, text: String, max_width: float) -> void:
 
 
 func _on_route_room(stage: String, _room: String) -> void:
+	if _hints != null:
+		_hints.enter_room()
 	_tracker = ObjectiveTracker.new()
 	if stage == "gauntlet":
 		_boss_name = ""
@@ -1019,6 +1021,8 @@ func _show_announce(text: String) -> void:
 	var line := text.replace("\r", " ").replace("\n", " ").strip_edges()
 	if line == "":
 		return
+	if _hints != null:
+		_hints.set_banner_active(true)
 	_announce_label.text = line
 	_fit_single_line(_announce_label, line, BANNER_MAX_WIDTH)
 	_announce_time = ANNOUNCE_HOLD
@@ -1050,6 +1054,8 @@ func _hide_banner() -> void:
 func _clear_banner_text() -> void:
 	if _announce_time <= 0.0:
 		_announce_label.text = ""
+		if _hints != null:
+			_hints.set_banner_active(false)
 
 
 ## 当前横幅文字与透明度（测试用）。

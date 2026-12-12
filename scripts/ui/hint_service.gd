@@ -101,6 +101,7 @@ var _queued_text := ""
 var _queued_once := true
 var _poll_t := 0.0
 var _dead := false
+var _banner_active := false
 var _parry_reward_pending := false
 var _bolts: Array = []
 var _repeat_seen: Dictionary = {}
@@ -234,13 +235,37 @@ func queued_id() -> StringName:
 	return _queued
 
 
+## Announcements have priority. Pause the lesson and its timer until the last
+## queued announcement has finished fading out.
+func set_banner_active(active: bool) -> void:
+	_banner_active = active
+	if _panel != null:
+		_panel.visible = is_showing()
+
+
+func enter_room() -> void:
+	# General controls and respawn advice survive the initial room_entered
+	# signal. Never carry a target, bolt or area lesson across a doorway.
+	if _current not in [&"peek", &"death"]:
+		dismiss()
+	if _queued not in [&"peek", &"death"]:
+		_queued = &""
+		_queued_text = ""
+		_queued_once = true
+	_bolts.clear()
+	_parry_reward_pending = false
+	_poll_t = POLL
+
+
 func is_showing() -> bool:
-	return _current != &""
+	return not _banner_active and _current != &""
 
 
 ## 请求显示一条提示。返回 true 表示已进入显示 / 等待位。
 ## text 为空时取内置表；once = false 的提示可重复出现（间隔 REPEAT_COOLDOWN）。
 func offer(id: StringName, text: String = "", once: bool = true) -> bool:
+	if id in [&"nest", &"death", &"core"] and SaveData.campaign_read_only():
+		return false
 	if id == &"" or not enabled():
 		return false
 	if template_for(id, text) == "":
@@ -322,7 +347,7 @@ static func _cache_text(id: StringName, template: String) -> void:
 # --- 显示条件 -----------------------------------------------------------------
 
 func _can_show_now() -> bool:
-	if _dead or not enabled():
+	if _dead or _banner_active or not enabled():
 		return false
 	var tree := get_tree()
 	if tree == null or tree.paused:
@@ -341,7 +366,7 @@ func _can_show_now() -> bool:
 func _process(delta: float) -> void:
 	_clock += delta
 	_gap_left = maxf(0.0, _gap_left - delta)
-	if _current != &"":
+	if is_showing():
 		_hold -= delta
 		# 正在显示的提示也会过期（比如巢被点燃）：直接进入淡出，不再挂满 3.6 秒。
 		if _hold > FADE and not still_relevant(_current):
@@ -349,7 +374,7 @@ func _process(delta: float) -> void:
 		_apply_alpha()
 		if _hold <= 0.0:
 			_hide_current()
-	elif _queued != &"" and _gap_left <= 0.0 and _can_show_now():
+	elif _current == &"" and _queued != &"" and _gap_left <= 0.0 and _can_show_now():
 		var id := _queued
 		var text := _queued_text
 		var once := _queued_once
@@ -358,7 +383,7 @@ func _process(delta: float) -> void:
 		if still_relevant(id):
 			_show(id, text, once)
 			_apply_alpha()
-		elif once:
+		elif once and (id != &"nest" or not SaveData.lit_nests.is_empty()):
 			# 玩家在等待期间已经自己做到了（点了巢、镶了核）：不再事后说教，记作看过。
 			mark_seen(id)
 	if _current == &"" and _panel != null and _panel.visible and _panel.modulate.a <= 0.01:
@@ -374,7 +399,8 @@ func still_relevant(id: StringName) -> bool:
 	var player := _player()
 	match id:
 		&"nest":
-			return SaveData.lit_nests.is_empty()
+			return not SaveData.campaign_read_only() and SaveData.lit_nests.is_empty() and (
+					player == null or (player.sensor != null and player.sensor.get_focus() is EmberNest))
 		&"core":
 			return player == null or player.inventory == null or not player.inventory.pouch.is_empty()
 	return true
@@ -416,7 +442,7 @@ func _on_parried(_bolt: Node, by: Node) -> void:
 
 func _on_died() -> void:
 	_dead = true
-	if not has_seen(&"death") and enabled():
+	if not SaveData.campaign_read_only() and not has_seen(&"death") and enabled():
 		_death_pending = true
 	dismiss()
 	_queued = &""

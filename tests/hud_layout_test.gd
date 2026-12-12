@@ -366,6 +366,20 @@ func test_low_health_vignette_is_visible_but_subtle() -> void:
 
 ## 顶部那条"Tab 目标 · 天气"曾经是 24px 的大横幅，压在画面上 1/12 屏；
 ## 现在必须是 12px 的小提示，死亡时立刻消失，而且永远画在死亡幕下面。
+func test_pickup_announcement_yields_back_to_the_same_lesson() -> void:
+	var hud := HUD_SCENE.instantiate()
+	add_child(hud)
+	var hints: HintService = hud.hint_service()
+	ok(await wait_until(func() -> bool: return hints.is_showing(), 180))
+	var lesson := hints.current_id()
+	GameEvents.announcement.emit("A14 · +30 XP")
+	ok(not hints.is_showing(), "reward and lesson cannot overlap")
+	ok(await wait_until(func() -> bool: return hints.is_showing(), 240))
+	eq(hints.current_id(), lesson)
+	hud.queue_free()
+	await flush(1)
+
+
 func test_peek_hint_is_compact_and_never_covers_the_death_screen() -> void:
 	HintService.forget_all()
 	Settings.set_value(&"hints_on", true, false)
