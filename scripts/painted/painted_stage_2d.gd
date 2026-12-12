@@ -24,6 +24,7 @@ var cast := preload("mechanism_art/flywheel.png")
 class Bearing extends StaticBody2D:
 	var skin := "stone"
 
+var plate: Sprite2D
 var phase := 0.0
 var glow_items: Array[Sprite2D] = []
 var lights: Array[PointLight2D] = []
@@ -103,7 +104,11 @@ func build(id: String) -> void:
 	_mat_sub.blend_mode = CanvasItemMaterial.BLEND_MODE_MUL
 	deck_normal = load(ROOT+room.to_lower()+"_relief.webp")
 	var deep := layer(spec.landmark,-40,.29)
-	var plate := place(deep,room.to_lower()+"_depth",381,422,768,439)
+	# 640 visible + 384 * .29 parallax + bleed. Crop sky and cellar per
+	# composition. Never scale one axis independently of the other.
+	plate = place(deep,room.to_lower()+"_depth",381,0,768)
+	var crop := float({"A1":3,"A9":110,"A14":5}.get(room,0))
+	plate.position.y = plate.texture.get_height()*plate.scale.y*.5-crop
 	if room=="A9":
 		var fall := ShaderMaterial.new()
 		fall.shader = RUNOFF
@@ -278,6 +283,10 @@ func follow(left: float, hero: Player, delta:float, active: bool) -> void:
 	phase += delta
 	for i in layers.size():
 		layers[i].position.x = left*(1.0-rates[i])
+	# Keep painted filigree on physical texels at native density even while panning.
+	var density := get_viewport_rect().size.x/640.
+	if is_equal_approx(density*plate.scale.x,1.):
+		layers[0].position.x = left-roundf(left*rates[0]*density)/density
 	for item in layers[9].get_children():
 		var d := absf(item.global_position.x-hero.global_position.x)
 		item.self_modulate.a = smoothstep(12.,69.,d) if item.position.y>100 else 1.

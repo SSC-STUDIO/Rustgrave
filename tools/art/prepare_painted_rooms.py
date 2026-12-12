@@ -40,7 +40,7 @@ def strips(name, cuts, labels, vert):
 
 for name in ['a1','a9','a14']:
     im=open_master(name)
-    im.save(dst/f'{name}_depth.webp',quality=97,method=6)
+    # Depth is rebuilt separately by resolve_depth.py at native QHD density.
     # Sample actual masonry for three different world-space relief profiles.
     region=im.crop({'a1':(990,455,1480,732),'a9':(630,314,830,815),'a14':(789,515,1310,826)}[name])
     height=np.array(region.convert('L').resize((512,256)).filter(ImageFilter.GaussianBlur(1.3)),float)
