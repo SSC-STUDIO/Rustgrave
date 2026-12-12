@@ -197,6 +197,10 @@ func _load_tex(path: String) -> Texture2D:
 
 func _process(delta: float) -> void:
 	_tick_vapor(delta)
+	if has_meta(&"liquid_material"):
+		_scum_time += delta
+		(get_meta(&"liquid_material") as ShaderMaterial).set_shader_parameter("seconds", _scum_time)
+		return
 	if _scum_sprites.is_empty():
 		return
 	_scum_time += delta

@@ -222,6 +222,12 @@ func _draw_streaks(strength: float, color: Color, dotted: bool) -> void:
 
 
 func _draw_water(strength: float) -> void:
+	if has_meta(&"stream_material"):
+		var stream := get_meta(&"stream_material") as ShaderMaterial
+		stream.set_shader_parameter("seconds", _vt)
+		stream.set_shader_parameter("strength", strength)
+		stream.set_shader_parameter("flow", _flow_dir().x)
+		return
 	var half := size * 0.5
 	var dir := _flow_dir()
 	var flow := dir.x if dir.x != 0.0 else 1.0

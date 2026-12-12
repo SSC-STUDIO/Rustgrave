@@ -395,6 +395,7 @@ func _build(layout: StageRoomBuilder) -> void:
 	_fix_authored_site_framing()
 	var spans := _collect_and_switch_floor_spans()
 	if _use_3d_stage and _stage_id == "gauntlet" and Stage3DBackdrop.Hall.SETS.has(Route.set_number(_room_id)):
+		preload("res://scripts/visuals/campaign_fittings.gd").install(_host)
 		var decor := _host.get_node_or_null("Decor") as Node2D
 		if decor != null:
 			for prop in decor.get_children():

@@ -56,6 +56,7 @@ func _run() -> void:
 		var start := Time.get_ticks_msec()
 		stage.load_room_immediate(room)
 		Director.abort()
+		Director.narrative().clear_voice()
 		Director.set_letterbox(false, true)
 		var width := float(stage.layout.room_info(room).width)
 		cam.global_position.x = width * 0.5 if "--center" in args else (width - 320.0 if "--east" in args else 320.0)
