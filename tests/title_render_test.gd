@@ -6,6 +6,78 @@ const SWATCH_SIZE := Vector2i(16, 16)
 const MIDTONE := Color(0.35, 0.53, 0.72)
 
 
+func test_control_room_tracking_shot_and_interruptions() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var old_state := TitleWorld.forced_state
+	var old_shake := Settings.shake_scale
+	TitleWorld.forced_state = TitleWorld.build_state({"has_save": false})
+	Settings.set_shake_scale(1.0, false)
+	var title := TITLE.instantiate() as TitleScreen
+	add_child(title)
+	title.skip_intro()
+	var world := title.world()
+	var room := world.control_room_stage() as TitleControlRoomStage
+	var cancel := InputEventAction.new()
+	cancel.action = &"ui_cancel"
+	cancel.pressed = true
+	var accept := InputEventAction.new()
+	accept.action = &"ui_accept"
+	accept.pressed = true
+
+	title._open_control_room(&"settings")
+	ok(world.is_walking_to_control_room() and not title._menu.active, "上桥后锁住菜单")
+	world._knight_walk.custom_step(0.84)
+	var station := world.station() as TitleMachineStation
+	var sill := station.to_global(TitleMachineStation.THRESHOLD)
+	almost(world._knight_visual.global_position.x, sill.x, 0.01, "走到机务台左侧拱门内")
+	ok(station.passage_open and world._knight_visual.modulate.a < 1.0, "跨过门槛进入暗处")
+	title._input(cancel)
+	ok(title._menu.active and not room.visible, "桥上取消恢复主菜单")
+	eq(world._knight_visual.position.x, world._knight_home_x, "骑士回到桥中央")
+	eq(world._knight_visual.modulate, Color.WHITE, "取消后不残留暗影")
+	ok(not station.passage_open and world._knight.z_index == 0, "恢复桥上遮挡关系和门灯")
+
+	title._open_control_room(&"settings")
+	world._knight_walk.custom_step(1.0)
+	eq(room._knight_root.position, TitleControlRoomStage.DOOR, "骑士从门洞深处出现")
+	ok(not world._knight_visual.visible and not world._glow_layer.visible, "室内不透出桥上骑士和火星")
+	room._sequence.custom_step(0.75)
+	ok(room._knight_root.position.x > 28 and room._knight_root.position.x < TitleControlRoomStage.DESK_KNIGHT_X,
+			"从门口走向桌边")
+	ok(room._power == 0 and not title._settings.visible, "碰到开关之前屏幕保持熄灭")
+	room._sequence.custom_step(0.70)
+	ok(room._arm.visible and room._power > 0 and room._power < 1, "按下开关才开始通电")
+	ok(not title._settings.visible, "推进镜头前不能操作屏幕")
+	room._sequence.custom_step(1.0)
+	ok(title._settings.visible and room._power == 1 and room._knight_root.scale.x < 0, "面向通电的终端")
+	eq(title._settings._terminal._ui.modulate.a, 0.0, "终端文字从透明开始，第一帧不闪烁")
+	title._settings.close(true)
+	ok(title._control_room_pending and not title._menu.active, "返程不能误选菜单")
+	eq(room._knight_anim.current(), "idle", "镜头拉远期间保持站立")
+	title._input(cancel)
+	ok(title._menu.active and world._knight_visual.visible and world._glow_layer.visible, "跳过返程后恢复炉厅")
+
+	title._open_control_room(&"settings")
+	title._input(accept)
+	ok(title._settings.visible and not title._control_room_pending, "确认键直达设置")
+	title._settings.close(true)
+	room._sequence.custom_step(1.1)
+	ok(not room.visible and world.is_walking_to_control_room(), "离开拱门后接续桥上步伐")
+	world._knight_walk.custom_step(1.0)
+	ok(title._menu.active and not station.passage_open, "走回桥中央后恢复菜单并熄灭门灯")
+	eq(world._knight_visual.position.x, world._knight_home_x, "返回桥中央后站定")
+	Settings.set_shake_scale(0.0, false)
+	title._open_control_room(&"settings")
+	ok(title._settings.visible and not title._menu.active, "关闭震屏后直接操作电脑")
+	title._settings.close()
+	ok(title._menu.active and not room.visible, "关闭震屏后直接回桥")
+	title.queue_free()
+	await get_tree().process_frame
+	Settings.set_shake_scale(old_shake, false)
+	TitleWorld.forced_state = old_state
+
+
 func test_title_composites_hdr_only_on_forward_plus() -> void:
 	var title := TITLE.instantiate() as TitleScreen
 	add_child(title)

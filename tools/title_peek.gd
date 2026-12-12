@@ -270,7 +270,9 @@ func _variant(variant: String, size: Vector2i) -> bool:
 		title.recap_page().dismiss()
 	if _shots.has("settings"):
 		title._open_control_room(&"settings")
-		await get_tree().create_timer(1.2).timeout
+		while title._control_room_pending:
+			await get_tree().process_frame
+		await get_tree().create_timer(0.45).timeout
 		await _shot(variant, "settings", size)
 	if _shots.has("controls"):
 		if title._settings.visible:

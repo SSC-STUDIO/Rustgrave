@@ -25,6 +25,10 @@ const NAME_RECT := Rect2(39, 0, 40, 11)
 const PIPE_X := 33.0
 const GAUGE_RECT := Rect2(PIPE_X - 4.5, 34.5, 10, 10)
 const BASE_Y := 63.0
+const ARCH := preload("res://assets/hd/title/terminal_arch.webp")
+const PORTAL := Rect2(-46, BASE_Y - 82, 45, 82)
+const THRESHOLD := Vector2(PORTAL.position.x + PORTAL.size.x * 0.5, BASE_Y)
+const FxParticles := preload("res://scripts/fx/fx_particles.gd")
 const LAMP_RECT := Rect2(32, -19, 27, 28.7)
 const LAMP_POS := LAMP_RECT.position + LAMP_RECT.size * Vector2(0.31, 0.54)
 const FRAME := 30.0
@@ -63,6 +67,7 @@ var engaged := false
 var progress := 0
 var control_room_open := false
 var control_room_mode: StringName = &""
+var passage_open := false
 
 var _t := 0.0
 var _gear_angle := 0.0
@@ -287,6 +292,12 @@ func _draw_mounting_frame() -> void:
 
 
 func _draw() -> void:
+	# The reverse of the control room arch. Its sill is part of the bridge deck.
+	draw_texture_rect(ARCH, PORTAL, false, Color(1.5, 1.6, 1.65) if passage_open else Color.WHITE)
+	if passage_open:
+		var glow := FxParticles.soft_glow()
+		draw_texture_rect(glow, Rect2(THRESHOLD - Vector2(15, 66), Vector2(30, 78)), false, Color(0.38, 0.75, 0.75, 0.56))
+		draw_texture_rect(glow, Rect2(THRESHOLD - Vector2(27, 6), Vector2(54, 12)), false, Color(0.36, 0.65, 0.67, 0.5))
 	_draw_mounting_frame()
 	var warm := clampf(heat, 0.0, 1.2)
 	if _sconce_tex != null:

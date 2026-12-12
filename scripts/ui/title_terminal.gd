@@ -4,6 +4,8 @@ extends Control
 
 const SHELL := preload("res://assets/hd/title/terminal_shell.webp")
 const GLASS := preload("res://assets/shaders/title_terminal.gdshader")
+# The physical case fills this fraction of the UI at the end of the tracking shot.
+const MATCH_SCALE := 0.54
 const FACE := Rect2(146, 54, 908, 548)
 const INK := Color("#BAF2CC")
 const DIM := Color("#7DB79B")
@@ -287,7 +289,9 @@ func set_power(amount: float) -> void:
 func boot(animate: bool) -> void:
 	if _boot_tween != null:
 		_boot_tween.kill()
-	set_power(0.0 if animate else 1.0)
+	# The desk tube is already lit when the native controls take over.
+	set_power(1.0)
 	if animate:
+		_ui.modulate.a = 0.0
 		_boot_tween = create_tween()
-		_boot_tween.tween_method(set_power, 0.0, 1.0, 0.34)
+		_boot_tween.tween_property(_ui, "modulate:a", 1.0, 0.25)

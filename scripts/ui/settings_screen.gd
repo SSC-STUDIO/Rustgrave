@@ -2078,7 +2078,7 @@ func diorama() -> ControlRoomDiorama:
 	return _diorama
 
 
-func open() -> void:
+func open(skip_boot := false) -> void:
 	if visible:
 		return
 	_closing = false
@@ -2087,22 +2087,26 @@ func open() -> void:
 	_sync_all()
 	_show_page(TAB_AUDIO)
 	visible = true
-	if _diorama != null:
+	if _diorama != null and not _control_room_mode:
 		_diorama.enter_corridor(_corridor_entry_dir)
 		if DisplayServer.get_name() == "headless":
 			_diorama._running = false
 	if _control_room_mode:
 		(_shell.get("finish_instantly") as Callable).call()
 		_layout_terminal()
-		var animate := DisplayServer.get_name() != "headless" and Settings.shake_scale > 0
+		var animate := not skip_boot and DisplayServer.get_name() != "headless" and Settings.shake_scale > 0
 		_terminal.boot(animate)
+		var veil := _shell["veil"] as ColorRect
+		veil.color.a = 0.82
 		if animate:
 			var card := _shell["card"] as Control
-			card.scale = Vector2.ONE * 0.83
-			card.modulate.a = 0.0
+			# Match the small glass at the end of the camera move.
+			card.scale = Vector2.ONE * Terminal.MATCH_SCALE
+			veil.color.a = 0.0
+			card.modulate.a = 1.0
 			_dock_tween = create_tween().set_parallel(true)
-			_dock_tween.tween_property(card, "scale", Vector2.ONE, 0.34).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-			_dock_tween.tween_property(card, "modulate:a", 1.0, 0.14)
+			_dock_tween.tween_property(card, "scale", Vector2.ONE, 0.34).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			_dock_tween.tween_property(veil, "color:a", 0.82, 0.23)
 	else:
 		(_shell.get("play_intro") as Callable).call()
 	GameContext.suppress_gameplay_input()
@@ -2134,8 +2138,8 @@ func close(immediate: bool = false) -> void:
 		var tw := create_tween().set_parallel(true)
 		_dock_tween = tw
 		tw.tween_method(_terminal.set_power, 1.0, 0.0, 0.22)
-		tw.tween_property(card, "scale", Vector2.ONE * 0.83, 0.28).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-		tw.tween_property(card, "modulate:a", 0.0, 0.10).set_delay(0.18)
+		tw.tween_property(_shell["veil"], "color:a", 0.0, 0.23)
+		tw.tween_property(card, "scale", Vector2.ONE * Terminal.MATCH_SCALE, 0.28).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 		tw.chain().tween_callback(_finish_dock_close.bind(card))
 		return
 	# 退场动画播完才隐藏：卡片沉回去、纱幕收掉，然后才 emit closed。

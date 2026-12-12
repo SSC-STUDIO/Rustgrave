@@ -367,6 +367,8 @@ var _lamp: TitleLampCursor
 var _controls: ControlsPanel
 var _settings: SettingsScreen
 var _control_room_pending := false
+var _room_destination: StringName = &""
+var _entry_dir := 1
 var _switching_control_room := false
 var _title_chrome_visible := true
 var _menu_fade: Tween
@@ -2159,8 +2161,12 @@ func _input(event: InputEvent) -> void:
 		if event.is_action_pressed(&"ui_accept"):
 			get_viewport().set_input_as_handled()
 			return
-	if _control_room_pending and event.is_action_pressed(&"ui_cancel"):
-		_cancel_control_room_walk()
+	if _control_room_pending:
+		var skip := event.is_action_pressed(&"ui_accept") or pointer_pressed
+		if event.is_action_pressed(&"ui_cancel") or (skip and _room_destination == &""):
+			_cancel_control_room_walk()
+		elif skip:
+			_arrive_at_room(true)
 		get_viewport().set_input_as_handled()
 		return
 	if event is InputEventScreenTouch and event.is_pressed() and _world != null \
@@ -2543,32 +2549,39 @@ func _open_control_room(mode: StringName, corridor_dir: int = 1) -> void:
 		return
 	if _intro_playing:
 		_skip_intro()
-	var dir := 1 if corridor_dir == 0 else (-1 if corridor_dir < 0 else 1)
+	_entry_dir = -1 if corridor_dir < 0 else 1
+	_room_destination = mode
 	_control_room_pending = true
 	_menu.active = false
 	get_viewport().gui_release_focus()
 	_fade_title_menu(0.0)
 	_set_title_chrome_visible(false)
 	_sync_aux_focus()
-	var finish := func() -> void:
-		if not _control_room_pending:
-			return
-		_control_room_pending = false
-		_enter_control_room(true, mode, dir)
-		if mode == &"controls":
-			_controls.open()
-		else:
-			_settings.set_corridor_entry_dir(dir)
-			_settings.open()
-		_sync_aux_focus()
 	if _world != null:
-		_world.walk_to_control_room(mode, finish)
+		_world.walk_to_control_room(mode, _arrive_at_room)
+	else:
+		_open_room_panel(true)
+
+
+func _arrive_at_room(skip := false) -> void:
+	if not _control_room_pending or _room_destination == &"":
 		return
-	finish.call()
+	_world.enter_control_room(true, _room_destination, _entry_dir, _open_room_panel.bind(skip), skip)
+
+
+func _open_room_panel(skip: bool) -> void:
+	if not _control_room_pending:
+		return
+	_control_room_pending = false
+	if _room_destination == &"controls":
+		_controls.open()
+	else:
+		_settings.set_corridor_entry_dir(_entry_dir)
+		_settings.open(skip)
+	_sync_aux_focus()
 
 
 func _cancel_control_room_walk() -> void:
-	_control_room_pending = false
 	if _world != null:
 		_world.cancel_walk_to_control_room()
 	_restore_title_menu()
@@ -2577,11 +2590,17 @@ func _cancel_control_room_walk() -> void:
 func _close_control_room() -> void:
 	if _switching_control_room:
 		return
-	_enter_control_room(false)
-	_restore_title_menu()
+	if _world == null:
+		_restore_title_menu()
+		return
+	_room_destination = &""
+	_control_room_pending = true
+	_world.enter_control_room(false, &"", _entry_dir, _restore_title_menu)
 
 
 func _restore_title_menu() -> void:
+	_control_room_pending = false
+	_room_destination = &""
 	_menu.active = true
 	_fade_title_menu(1.0)
 	_set_title_chrome_visible(true)
@@ -2608,7 +2627,7 @@ func _set_title_chrome_visible(show_chrome: bool) -> void:
 	var inscription := get_node_or_null("Inscription") as CanvasItem
 	var footer_shade := get_node_or_null("FooterShade") as CanvasItem
 	var credit_band := get_node_or_null("CreditBand") as CanvasItem
-	for item: CanvasItem in [inscription, footer_shade, credit_band]:
+	for item: CanvasItem in [inscription, footer_shade, credit_band, _ui_sparks]:
 		item.visible = show_chrome
 	_journey.visible = show_chrome
 	_journey.modulate.a = 0.0 if _dossier_open else 1.0
@@ -2618,11 +2637,6 @@ func _set_title_chrome_visible(show_chrome: bool) -> void:
 	_masthead_column.modulate.a = 1.0 if show_chrome else 0.0
 	_station_label_host.visible = show_chrome and _world != null
 	_update_notice.modulate.a = 1.0 if show_chrome else 0.0
-
-
-func _enter_control_room(active: bool, mode: StringName = &"settings", dir: int = 1) -> void:
-	if _world != null:
-		_world.enter_control_room(active, mode, dir)
 
 
 func _on_control_room_scene_click(design_pos: Vector2) -> bool:
@@ -2647,7 +2661,7 @@ func _switch_to_controls_in_control_room() -> void:
 	_switching_control_room = true
 	var keep_dir := _world.corridor_run_dir()
 	_settings.close(true)
-	_enter_control_room(true, &"controls", keep_dir)
+	_world.enter_control_room(true, &"controls", keep_dir)
 	_controls.open()
 	_switching_control_room = false
 	_sync_aux_focus()
@@ -2659,11 +2673,11 @@ func _switch_to_settings_in_control_room() -> void:
 	_switching_control_room = true
 	var keep_dir := _world.corridor_run_dir()
 	_controls.close(true)
-	_enter_control_room(true, &"settings", keep_dir)
-	_settings.set_corridor_entry_dir(keep_dir)
-	_settings.open()
 	_switching_control_room = false
-	_sync_aux_focus()
+	_entry_dir = keep_dir
+	_room_destination = &"settings"
+	_control_room_pending = true
+	_arrive_at_room()
 
 
 func _start_arena() -> bool:

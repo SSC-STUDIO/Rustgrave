@@ -1966,11 +1966,13 @@ func test_control_room_run_direction() -> void:
 	await get_tree().process_frame
 	ok(world.is_in_control_room(), "点击设置同样进入同一个桥头控制室")
 	eq(world.control_room_mode(), &"settings", "从设置进入时控制室模式为 settings")
-	if title._settings != null and title._settings.diorama() != null:
-		var d := title._settings.diorama()
-		ok(d.corridor_dir() == -1 or d.corridor_dir() == 1, "设置台微缩控制室记录左右通道入场方向")
-		title._settings.close()
-		await get_tree().process_frame
+	var room := world.control_room_stage() as TitleControlRoomStage
+	ok(room.scale.x > 5.0, "镜头抵近电脑")
+	ok(room._knight_root.scale.x < 0.0, "骑士站在电脑右边朝左")
+	eq(room._power, 1.0, "设置打开时已经通电")
+	title._settings.close()
+	await get_tree().process_frame
+	ok(not room.visible and not title.sub_screen_open(), "回桥后清除室内镜头和输入锁")
 
 	title.queue_free()
 	await get_tree().process_frame

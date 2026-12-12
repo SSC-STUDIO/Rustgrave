@@ -217,6 +217,11 @@ func test_settings_key_grid_fits_inside_the_card() -> void:
 	await get_tree().process_frame
 	screen.open()
 	screen.show_tab(SettingsScreen.TAB_KEYS)
+	# Compare the fully scrolled rows after the card has landed on whole pixels.
+	if screen._root.has_meta("_tween"):
+		var intro := screen._root.get_meta("_tween") as Tween
+		if intro != null and intro.is_running():
+			await intro.finished
 	await get_tree().process_frame
 	var card := screen.get_node_or_null("ModalRoot/Card") as Control
 	var grid := screen.find_child("KeyGrid", true, false) as GridContainer
