@@ -21,6 +21,12 @@ func _run() -> void:
 	root.content_scale_size = Vector2i(1280,720)
 	var args := OS.get_cmdline_user_args()
 	if "--mode=perf" in args:
+		var size := Vector2i(2560,1440) if "--low" in args else Vector2i(1920,1080)
+		root.get_node("Settings").set_value(&"vsync",false,false)
+		root.get_node("Settings").set_value(&"resolution",size,false)
+		root.mode = Window.MODE_WINDOWED
+		root.size = size
+		await frames(12)
 		if "--low" in args:
 			root.get_node("Settings").set_value(&"stage_quality",1,false)
 		var tester := load(get_script().resource_path.get_base_dir().path_join("painted_replay.gd")) as Script
