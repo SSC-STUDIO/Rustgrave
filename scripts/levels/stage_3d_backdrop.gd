@@ -17,7 +17,6 @@ const CAMPAIGN_GLASS := preload("res://assets/textures/pbr3d/gauntlet_glass.webp
 const Paint := preload("res://scripts/visuals/foundry_materials.gd")
 const Hall := preload("res://scripts/visuals/campaign_hall.gd")
 const PBR_DIR := "res://assets/textures/pbr3d/"
-const AUTH_DIR := "res://assets/hd/env/authored/"
 
 const SHAFT_SHADER := preload("res://assets/shaders/stage3d_volumetric_shaft.gdshader")
 const WATER_LAVA_SHADER := preload("res://assets/shaders/stage3d_water_lava.gdshader")
@@ -366,6 +365,13 @@ func setup(
 	_viewport_3d = SubViewport.new()
 	_viewport_3d.name = "RoomViewport"
 	_viewport_3d.own_world_3d = true
+	# Thin rails and oblique arch edges need coverage even when the camera is still.
+	if not _performance:
+		_viewport_3d.msaa_3d = Viewport.MSAA_4X
+	elif RenderingServer.get_current_rendering_method() == "gl_compatibility":
+		_viewport_3d.msaa_3d = Viewport.MSAA_2X
+	else:
+		_viewport_3d.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
 	_viewport_3d.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
 	add_child(_viewport_3d)
 
@@ -401,6 +407,7 @@ func setup(
 	if Hall.SETS.has(_room):
 		_build_platform_frames(mats)
 		_build_campaign_hall(cfg)
+		_build_distant_works(mats)
 	elif outdoors:
 		_build_outdoor_horizon(cfg, mats)
 	else:
@@ -411,6 +418,161 @@ func setup(
 	sync_camera_now()
 
 
+# The hall model ends at the rear machinery. Beyond it, the window recesses,
+# aerial walks and the skyline occupy distinct depths in the same camera.
+func _build_distant_works(mats: Dictionary) -> void:
+	var root := Node3D.new()
+	root.name = "DistantWorks"
+	_world_root.add_child(root)
+	var furnace := _theme_id == "forge"
+	var cathedral := _theme_id == "cathedral"
+	var tower := _theme_id == "belltower"
+	var drain := _theme_id == "undercroft"
+	var steel := _theme_id == "industrial" or furnace
+	var wall: Material = mats.far_wall
+	var frame: Material = mats.wall_dark
+	var center := _room_w * 0.5
+	var offset := float((_room * 37) % 115) - 56.0
+	var glass_color := Color("#83abc6")
+	if drain:
+		glass_color = Color("#699da6")
+	elif furnace:
+		glass_color = Color("#df7850")
+	elif tower:
+		glass_color = Color("#c8a677")
+	var glow := Paint.light(glass_color, 0.38 if furnace else 0.30)
+	var slit := Paint.light(Color("#ed9859"), 0.79)
+	# Work in the projected units of the play plane. Every opening is empty
+	# geometry, with its own recessed light and tracery behind the arch.
+	var bay := 498.0 if steel else (525.0 if drain else (222.0 if cathedral else 315.0))
+	var spring := 306.0 if drain else (258.0 if steel else 194.0)
+	var height := 495.0 if cathedral or tower else (301.0 if drain else 456.0)
+	var arch_height := height * 0.22 if steel else height
+	var arch := _make_arch_spandrel_mesh(bay * UNIT, arch_height * UNIT, bay * 0.385 * UNIT,
+			(arch_height - (12.0 if steel else 57.0)) * UNIT, 1.24, cathedral or tower)
+	var z := -19.0 - float(_room % 4) * 0.9
+	var span := ceili((center + 1700.0) / bay)
+	var beam := _make_volumetric_beam_mesh(2.8, 8.8, 13.5, -5.4 if _room % 2 else 5.4)
+	for i in range(-span, span + 1):
+		var x := center + offset + bay * i
+		var left := x - bay * 0.5
+		var right := left + bay
+		var keystone := MeshInstance3D.new()
+		keystone.mesh = arch
+		keystone.material_override = wall
+		keystone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		keystone.position = _point(Vector2(x, spring - height + arch_height), z)
+		root.add_child(keystone)
+		if steel:
+			_add_box(root, left - 32, left + 32, spring - height + arch_height, spring, z, z - 1.22, wall)
+		_add_box(root, left, right, -760, spring - height, z, z - 1.22, wall)
+		_add_box(root, left, right, spring, 1120, z, z - 1.22, wall)
+		_add_box(root, left, right, spring - 4, spring + 12, z + 0.32, z - 0.1, mats.accent)
+		_add_box(root, left - 15, left + 15, -540, 720, z + 0.65, z, frame)
+		for y in [spring - height + 28, spring - 68, spring + 28]:
+			_add_box(root, left - 25, left + 25, y - 6, y + 6, z + 0.79, z, mats.accent)
+		var lit := posmod(i + _room, 5) != 2
+		if lit and not steel and not drain:
+			_add_box(root, left + 12, right - 12, spring - height, spring + 4, z - 1.38, z - 1.55, glow)
+		if cathedral or tower:
+			for j in range(-2, 3):
+				var cx := x + j * 0.135 * bay
+				var radius := 3.5 if j == 0 else 1.6
+				_add_box(root, cx - radius, cx + radius, spring - height + 38, spring, z - 0.62, z - 1.24, frame)
+			for j in range(1, 5 if cathedral else 4):
+				var y := spring - j * 0.177 * height
+				_add_box(root, left + 22, right - 22, y - 1.4, y + 1.4, z - 0.56, z - 0.76, frame)
+		else:
+			# Open bays look past a second row of chimneys into distant haze.
+			var deep_z := z - 9.5
+			for j in 3:
+				var stack_x := left + 75 + j * 147
+				var top := spring - 82.0 - posmod(i * 317 + j * 97 + 43 * _room, 327)
+				var w := 18.0 if j == 1 else 31.0
+				_add_box(root, stack_x - w, stack_x + w, top, 770, deep_z, deep_z - 1.4, frame)
+				_add_box(root, stack_x - w - 7, stack_x + w + 7, top, top + 9, deep_z + 0.12, deep_z - 1.5, mats.accent)
+				if j == 1 or furnace:
+					_add_box(root, stack_x - 8, stack_x + 8, top + 15, top + 28, deep_z + 0.05, deep_z, slit)
+			_add_box(root, left, right, spring - 68, spring - 50, deep_z + 0.34, deep_z, mats.iron)
+		if not _performance and lit and posmod(i, 3) == 0:
+			var light := ShaderMaterial.new()
+			light.shader = SHAFT_SHADER
+			light.set_shader_parameter("beam_color", glass_color)
+			light.set_shader_parameter("intensity", 0.50)
+			light.set_shader_parameter("phase", i * 1.74)
+			_shader_mats.append(light)
+			var shaft := MeshInstance3D.new()
+			shaft.mesh = beam
+			shaft.material_override = light
+			shaft.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			shaft.position = _point(Vector2(x, spring - height + 90), z + 0.6)
+			root.add_child(shaft)
+	# Independent bays at the back of the service gallery. Their asymmetric
+	# offsets keep the illuminated openings visible between foreground machines.
+	var walk := Node3D.new()
+	walk.name = "ServiceGallery"
+	_world_root.add_child(walk)
+	var walk_y := 188.0 + 18.0 * (_room % 5)
+	var near_z := -12.6 - 0.55 * (_room % 3)
+	var pitch := 398.0 if steel else 456.0
+	var bays := ceili((center + 1300.0) / pitch)
+	for i in range(-bays - 1, bays + 1):
+		var x := center - offset + (i + 0.5) * pitch
+		var h := walk_y - 225.0 - posmod(i * 79 + _room * 47, 212)
+		var w := 24.0 if steel else 38.0
+		_add_box(walk, x - w, x + w, h, 860, near_z, near_z - 1.45, frame)
+		_add_box(walk, x - w - 8, x + w + 8, h, h + 15, near_z + 0.12, near_z - 1.6, mats.accent)
+		_add_box(walk, x - w - 9, x + w + 9, walk_y - 16, 820, near_z + 0.14, near_z - 1.6, wall)
+		if steel:
+			for j in 2:
+				var px := x + (j * 2 - 1) * 13
+				_add_box(walk, px - 8, px + 8, h - 67, walk_y, near_z + 0.24, near_z, mats.iron)
+				_add_box(walk, px - 11, px + 11, h - 68, h - 58, near_z + 0.32, near_z, mats.accent)
+			if furnace:
+				_add_box(walk, x - w, x + w, walk_y - 10, walk_y - 5, near_z + 0.2, near_z, slit)
+		elif tower or cathedral:
+			var crown := CylinderMesh.new()
+			crown.radial_segments = 8
+			crown.top_radius = 0.018
+			crown.bottom_radius = (w + 10) * UNIT
+			crown.height = 3.3 if tower else 2.25
+			var cap := MeshInstance3D.new()
+			cap.mesh = crown
+			cap.material_override = mats.accent
+			cap.position = _point(Vector2(x, h), near_z - 0.72) + Vector3.UP * crown.height * 0.5
+			walk.add_child(cap)
+		if i == bays:
+			continue
+		_add_box(walk, x, x + pitch, walk_y, walk_y + 13, near_z + 0.24, near_z - 0.85, frame)
+		_add_box(walk, x, x + pitch, walk_y - 43, walk_y - 39, near_z + 0.26, near_z, mats.iron)
+		for j in 8:
+			var post := x + j * pitch / 8
+			_add_box(walk, post - 1.8, post + 1.8, walk_y - 42, walk_y, near_z + 0.23, near_z + 0.09, mats.iron)
+		if drain or steel:
+			for j in 2:
+				var py := walk_y + 25 + j * 18
+				_add_box(walk, x, x + pitch, py, py + 12, near_z + 0.08, near_z - 0.45, mats.iron)
+		if not _performance:
+			_hang_service_line(walk, x, pitch, walk_y - 146.0, near_z + 0.38, mats.iron, slit)
+
+
+func _hang_service_line(parent: Node3D, x: float, span: float, y: float, z: float, iron: Material, lamp: Material) -> void:
+	var sag := span * 0.134
+	var prev := _point(Vector2(x, y), z)
+	for n in range(1, 17):
+		var u := n / 16.0
+		var pos := _point(Vector2(x + u * span, y + 4.0 * sag * u * (1.0 - u)), z)
+		var delta := pos - prev
+		var basis := Basis(Vector3.BACK, atan2(delta.y, delta.x))
+		var transform := Transform3D(basis.scaled_local(Vector3(delta.length() + 0.01, 0.042, 0.042)), (prev + pos) * 0.5)
+		_batch_box(parent, iron, transform)
+		prev = pos
+	var cx := x + span * 0.5
+	_add_box(parent, cx - 1, cx + 1, y + sag, y + sag + 14, z + 0.02, z - 0.02, iron)
+	_add_box(parent, cx - 9, cx + 9, y + sag + 13, y + sag + 17, z + 0.15, z - 0.15, iron)
+	_add_box(parent, cx - 5, cx + 5, y + sag + 17, y + sag + 26, z + 0.1, z - 0.1, lamp)
+
+
 func _build_campaign_hall(cfg: Dictionary) -> void:
 	_hall = Hall.new()
 	_hall.name = "VaultedHall3D"
@@ -418,8 +580,15 @@ func _build_campaign_hall(cfg: Dictionary) -> void:
 	_world_root.add_child(_hall)
 	_hall.install(_room, cfg, _performance)
 	var environment := (_world_root.get_node("Stage3DEnvironment") as WorldEnvironment).environment
-	environment.background_color = Color("#10151e")
-	environment.tonemap_exposure = 0.85
+	var mist := Color("#61859a")
+	if _theme_id == "forge":
+		mist = Color("#9d5038")
+	elif _theme_id == "undercroft":
+		mist = Color("#507e80")
+	elif _theme_id == "belltower":
+		mist = Color("#6e7383")
+	environment.background_color = mist.lightened(0.14)
+	environment.tonemap_exposure = 0.95
 	environment.ambient_light_energy = 0.46
 	environment.ambient_light_color = Color("#8997b3")
 	environment.ssao_enabled = not _performance and RenderingServer.get_current_rendering_method() == "forward_plus"
@@ -442,12 +611,31 @@ func _build_campaign_hall(cfg: Dictionary) -> void:
 	if _ground_mode == 1:
 		_hall.river()
 	environment.fog_mode = Environment.FOG_MODE_DEPTH
-	environment.fog_depth_begin = CAM_DIST + 2.3
-	environment.fog_depth_end = CAM_DIST + 39.0
+	environment.fog_depth_begin = CAM_DIST + 3.8
+	environment.fog_depth_end = CAM_DIST + 35.0
 	environment.fog_depth_curve = 1.3
-	environment.fog_density = 0.68
-	environment.fog_light_color = Color("#172436")
+	environment.fog_density = 0.84
+	environment.fog_light_color = mist
 	environment.fog_sky_affect = 0.22
+
+	# Pools of light on the walking surface give the actors a readable silhouette.
+	# They belong to the building and stay fixed as the player walks past them.
+	var cool := Color("#adcfe7") if _theme_id != "forge" else Color("#ffb47b")
+	var spacing := 390.0
+	var x := 96.0 + posmod(_room * 83, 180)
+	while x < _room_w:
+		var downlight := SpotLight3D.new()
+		downlight.position = _point(Vector2(x - 64, FLOOR_Y - 228), -1.9)
+		downlight.rotation_degrees = Vector3(-69, -134, 0)
+		downlight.light_color = cool
+		downlight.light_energy = 5.8
+		downlight.light_specular = 0.62
+		downlight.spot_angle = 31.0
+		downlight.spot_angle_attenuation = 1.6
+		downlight.spot_range = 7.8
+		downlight.spot_attenuation = 0.62
+		_world_root.add_child(downlight)
+		x += spacing
 	if _room == 16 or _room == 14:
 		_hall.panel("VotiveWindow", Vector3(0, 201, -501), Vector2(227, 341), _glass)
 
@@ -1134,7 +1322,7 @@ func _stepping_gear(root: Node3D, gear: GearPlatform, mats: Dictionary) -> void:
 
 func _mechanical_deck(frames: Node3D, platform: SolidPlatform, mats: Dictionary) -> void:
 	var deck := Node3D.new()
-	deck.name = platform.name
+	deck.name = "Deck_" + String(platform.name)
 	frames.add_child(deck)
 	var p := platform.position
 	var w := platform.size.x
@@ -1703,25 +1891,6 @@ func _build_outdoor_horizon(cfg: Dictionary, mats: Dictionary) -> void:
 	var x_start := -720.0
 	var x_end := _room_w + 720.0
 
-	# Deep hand-painted atmospheric outdoor sky & misty distant mountain vista at Z = -36m
-	# (Eliminates flat ProceduralSky horizon seam while preserving genuine 3D parallax in front!)
-	var sky_file := "biome_graveyard_sky.png" if _theme_id == "graveyard" else "biome_ramparts_sky.png"
-	var sky_tex := _load_tex(AUTH_DIR + sky_file)
-	if sky_tex != null:
-		var sky_mat := StandardMaterial3D.new()
-		sky_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		sky_mat.albedo_texture = sky_tex
-		sky_mat.albedo_color = Color(0.86, 0.90, 0.94) if _theme_id == "graveyard" else Color(0.90, 0.92, 0.92)
-		sky_mat.disable_fog = true
-		var sky_q := QuadMesh.new()
-		sky_q.size = Vector2((_room_w + 2600.0) * UNIT, 1680.0 * UNIT)
-		var s_inst := MeshInstance3D.new()
-		s_inst.name = "OutdoorSkyPlate3D"
-		s_inst.mesh = sky_q
-		s_inst.material_override = sky_mat
-		s_inst.position = Vector3(_room_w * 0.5 * UNIT, -220.0 * UNIT, -38.0)
-		out.add_child(s_inst)
-
 	# Connected multi-bay ruined 3D gothic aqueduct & fortress silhouettes emerging from depth fog
 	var bay_w := 240.0
 	var arch_mesh := _make_arch_spandrel_mesh(bay_w * UNIT, 200.0 * UNIT, 78.0 * UNIT, 118.0 * UNIT, 1.45, true)
@@ -1911,13 +2080,17 @@ func _add_box(
 	var size := Vector3((x1 - x0) * UNIT, (y1 - y0) * UNIT, z_front - z_back).abs()
 	if size.x < 0.002 or size.y < 0.002 or size.z < 0.002:
 		return
+	var center := _point(Vector2((x0 + x1) * 0.5, (y0 + y1) * 0.5), (z_front + z_back) * 0.5)
+	_batch_box(parent, mat, Transform3D(Basis.from_scale(size), center))
+
+
+func _batch_box(parent: Node3D, mat: Material, transform: Transform3D) -> void:
 	if not _box_batches.has(parent):
 		_box_batches[parent] = {}
 	var materials: Dictionary = _box_batches[parent]
 	if not materials.has(mat):
 		materials[mat] = []
-	var center := _point(Vector2((x0 + x1) * 0.5, (y0 + y1) * 0.5), (z_front + z_back) * 0.5)
-	materials[mat].append(Transform3D(Basis.from_scale(size), center))
+	materials[mat].append(transform)
 
 
 func _flush_box_batches() -> void:

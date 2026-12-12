@@ -4,56 +4,56 @@ extends Node3D
 
 const Paint := preload("res://scripts/visuals/foundry_materials.gd")
 const SETS := {
-	1: ["BurialWorks", "vault"],
-	2: ["Quay", "biome_factory_sky"],
-	3: ["StampingLine", "vista_factory_pressworks"],
-	4: ["SlagPots", "biome_forge_sky"],
-	5: ["Forecourt", "vista_factory_pressworks"],
-	6: ["Scaffold", "biome_factory_sky"],
-	7: ["Outfall", "vista_undercroft_sluice_basin"],
-	8: ["Reservoir", "biome_undercroft_sky"],
-	9: ["Floodgate", "vista_undercroft_drowned_belfry"],
-	10: ["PumpHouse", "vista_undercroft_sluice_basin"],
-	11: ["Windlass", "vista_undercroft_drowned_belfry"],
-	12: ["Narthex", "biome_cathedral_sky"],
-	13: ["Votives", "vista_cathedral_wax_archive"],
-	14: ["LanternWheel", "vault"],
-	15: ["Reliquary", "vista_cathedral_ruined_nave"],
-	16: ["Organ", "biome_cathedral_sky"],
-	17: ["Hoist", "biome_belltower_sky"],
-	18: ["Salvage", "biome_ramparts_sky"],
-	19: ["BellWell", "biome_belltower_sky"],
-	20: ["CastingClock", "vista_belltower_casting_shaft"],
-	21: ["BronzeMould", "vista_belltower_casting_shaft"],
-	22: ["OuterRing", "biome_forge_sky"],
-	23: ["Bastion", "biome_factory_sky"],
-	24: ["CinderSpan", "vista_graveyard_storm_ridge"],
-	25: ["MotherFurnace", "vista_forge_mother_mold"],
-	26: ["Incline", "vista_factory_pressworks"],
-	27: ["Bellows", "biome_forge_sky"],
-	28: ["Sprue", "biome_factory_sky"],
-	29: ["Mess", "vault"],
-	30: ["Register", "vista_ossuary_bone_vault"],
-	31: ["Overflow", "biome_undercroft_sky"],
-	32: ["Gauge", "vista_undercroft_sluice_basin"],
-	33: ["Undertow", "vista_undercroft_drowned_belfry"],
-	34: ["Settling", "biome_undercroft_sky"],
-	35: ["Wellhead", "vista_undercroft_sluice_basin"],
-	36: ["Chandler", "vista_cathedral_wax_archive"],
-	37: ["Stair", "biome_cathedral_sky"],
-	38: ["Choir", "vista_cathedral_ruined_nave"],
-	39: ["Archive", "vista_cathedral_wax_archive"],
-	40: ["Chapel", "vista_ossuary_bone_vault"],
-	41: ["Billets", "vista_factory_pressworks"],
-	42: ["Pendulums", "vista_belltower_casting_shaft"],
-	43: ["Tuning", "biome_belltower_sky"],
-	44: ["HoistShaft", "vista_ramparts_cliff_stables"],
-	45: ["Carillon", "vault"],
-	46: ["Relay", "vista_graveyard_storm_ridge"],
-	47: ["Valves", "vista_forge_mother_mold"],
-	48: ["Quench", "biome_forge_sky"],
-	49: ["Afterburn", "vista_factory_pressworks"],
-	50: ["Coal", "biome_forge_sky"],
+	1: "BurialWorks",
+	2: "Quay",
+	3: "StampingLine",
+	4: "SlagPots",
+	5: "Forecourt",
+	6: "Scaffold",
+	7: "Outfall",
+	8: "Reservoir",
+	9: "Floodgate",
+	10: "PumpHouse",
+	11: "Windlass",
+	12: "Narthex",
+	13: "Votives",
+	14: "LanternWheel",
+	15: "Reliquary",
+	16: "Organ",
+	17: "Hoist",
+	18: "Salvage",
+	19: "BellWell",
+	20: "CastingClock",
+	21: "BronzeMould",
+	22: "OuterRing",
+	23: "Bastion",
+	24: "CinderSpan",
+	25: "MotherFurnace",
+	26: "Incline",
+	27: "Bellows",
+	28: "Sprue",
+	29: "Mess",
+	30: "Register",
+	31: "Overflow",
+	32: "Gauge",
+	33: "Undertow",
+	34: "Settling",
+	35: "Wellhead",
+	36: "Chandler",
+	37: "Stair",
+	38: "Choir",
+	39: "Archive",
+	40: "Chapel",
+	41: "Billets",
+	42: "Pendulums",
+	43: "Tuning",
+	44: "HoistShaft",
+	45: "Carillon",
+	46: "Relay",
+	47: "Valves",
+	48: "Quench",
+	49: "Afterburn",
+	50: "Coal",
 }
 const UNIT := 0.02
 
@@ -64,17 +64,14 @@ var _burner: ShaderMaterial
 var _river: ShaderMaterial
 var _power := 0.0
 var _clock := 0.0
-var _room := 0
 
 
 func install(room: int, cfg: Dictionary, economy: bool) -> void:
-	_room = room
 	var key := "a%02d" % room if room <= 25 else "b%02d" % (room - 25)
 	var asset := load("res://assets/models/halls/%s.glb" % key) as PackedScene
 	var model := asset.instantiate() as Node3D
 	add_child(model)
-	model.name = SETS[room][0]
-	_vista()
+	model.name = SETS[room]
 	var materials := palette(cfg)
 	for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
 		bind_paint(mesh, materials)
@@ -174,25 +171,6 @@ func advance(delta: float) -> void:
 				joint.node.position.y = joint.y - stroke * _power * 1.34
 			"lamp":
 				joint.node.light_energy = 1.1 + 0.12 * sin(_clock * 4.5 + joint.phase) + _power * 0.33
-
-
-func _vista() -> void:
-	var sky := StandardMaterial3D.new()
-	sky.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	sky.disable_fog = true
-	var art: String = SETS[_room][1]
-	if art != "vault":
-		sky.albedo_texture = load("res://assets/hd/env/authored/%s.png" % art)
-		sky.albedo_color = Color("#9ea8bc")
-		var width := 3140.0 + (_room % 3) * 140
-		var x := (_room % 5 - 2) * 95.0
-		panel("Horizon", Vector3(x, 92, -1100), Vector2(width, width * 0.5625), sky)
-		return
-	sky.albedo_texture = preload("res://assets/hd/title/foundry_vault.png")
-	sky.albedo_color = Color("#948880")
-	sky.texture_repeat = true
-	sky.uv1_scale = Vector3(3, 1, 1)
-	panel("Clerestory", Vector3(-118, -135, -1050), Vector2(2940, 1470), sky)
 
 
 func river() -> void:

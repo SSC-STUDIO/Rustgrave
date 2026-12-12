@@ -94,6 +94,11 @@ func test_campaign_rooms_and_encounters() -> void:
 		if use_3d:
 			ok(not is_instance_valid(old_stage), "%s released the previous 3D world" % id)
 			ok(stage.get_node_or_null("ParallaxBackdrop") == null, "%s skipped the fallback plates" % id)
+			var world := new_stage._world_root
+			for layer in ["DistantWorks", "ServiceGallery"]:
+				var group := world.get_node(layer)
+				ok(not group.find_children("*", "MultiMeshInstance3D", false, false).is_empty(),
+						"%s has built architecture in %s" % [id, layer])
 		var expected_theme := "industrial" if n <= 6 else ("undercroft" if n <= 11 else ("cathedral" if n <= 16 else ("belltower" if n <= 21 else "forge_core")))
 		var expected_perspective := "forge" if n >= 22 else expected_theme
 		var perspective := stage.get_node_or_null("PerspectiveStage")
@@ -157,7 +162,7 @@ func test_campaign_rooms_and_encounters() -> void:
 				if child is Sprite2D and child.has_meta("prop_key"):
 					if child.texture == null:
 						_fail(id, "missing decor texture")
-					elif n in BOSS_ROOMS and child.has_meta("feet"):
+					elif n in BOSS_ROOMS and child.visible and child.has_meta("feet"):
 						var bounds: Rect2 = child.get_rect()
 						var width := bounds.size.x * absf(child.scale.x)
 						var height := bounds.size.y * absf(child.scale.y)

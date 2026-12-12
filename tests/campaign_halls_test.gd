@@ -12,6 +12,9 @@ func test_scenery_loads_with_bound_materials_and_independent_machinery() -> void
 		var theme: String = ["industrial", "undercroft", "cathedral", "belltower", "forge"][zone]
 		hall.install(n, Stage3DBackdrop.BIOME_CONFIG[theme], false)
 		var root := hall.get_child(0)
+		eq(String(root.name), Hall.SETS[n], "room model has no panorama dependency")
+		for child in hall.get_children():
+			ok(not child is MeshInstance3D, "no full-screen quad behind the machinery")
 		ok(not seen.has(root.name))
 		seen[root.name] = true
 		ok(root.get_child_count() > 0)
