@@ -1,8 +1,6 @@
 ﻿# Rustgrave — Architecture Quick Map
 
-Target: **Godot 4.7** · GDScript only · zero external deps · **Forward+ renderer** (switched from GL Compatibility 2026-10-31; 2D picture A/B-verified unchanged).
-
-显示边界：世界始终在 **640×360 SubViewport** 中以原生像素渲染，`GameCamera.zoom=1`；`GamePresentation` 将世界图像和 1280×720 设计单位的 UI 一起放入最大整数倍率内容矩形。`PresentationMetrics` 是内容矩形、倍率和坐标转换的唯一来源，非 16:9 窗口只增加黑边。
+项目使用 **Godot 4.7** 和 GDScript。世界的逻辑基准为 640×360，UI 的设计基准为 1280×720。`DisplayFit` 选择自适应、扩展或整数缩放，`PresentationMetrics.configure_world()` 计算子视口实际采样尺寸。通过 `size_2d_override` 保持碰撞、相机与输入坐标一致。
 
 ## UI layers (root window)
 
@@ -15,7 +13,7 @@ Target: **Godot 4.7** · GDScript only · zero external deps · **Forward+ rende
 
 `GameContext.ui_host()` is the presentation `UiHost` node; authored levels parent HUD there so UI stays outside the world SubViewport.
 
-世界图像经过 `assets/shaders/pixel_smooth.gdshader`（3x 用 Scale3x，其余倍率用 Scale2x/EPX）：只把对比色块之间的斜向台阶圆滑掉，平面、渐变和 1px 细节原样通过，所以 1080p/1440p 上不再是马赛克但仍是像素画。`GamePresentation.pixel_smoothing` 是会话级开关，暂停菜单「像素平滑」可关；`scale_hint` 随窗口整数倍率更新。
+高清模式由 `DensityTextures` 选择高密度贴图和线性采样，直接呈现世界图像。像素模式才使用 `pixel_smooth.gdshader`。HUD 和菜单位于独立画布，世界材质不会改变文字和按钮颜色。
 
 ## Autoloads
 
@@ -38,9 +36,12 @@ Do not give autoload scripts a `class_name` — the autoload name is the API.
 - `SaveData` 在标题的继续操作中迁移旧线性战役存档。旧角色、装备、核心、养成、旗标及结局随档保留，落点使用 A1 西侧入口。迁移沿用临时文件和备份流程，场景资源由现役注册表解析。
 - `TrialRun` 管理回火试炼。标题、试炼菜单和运行时共用 `TrialCatalog` 的解锁规则。Gauntlet 的 A25 完成门在限时赛中触发结算。`MobaRun` 管理独立的 3D 余烬竞技场和战绩，两种会话都隔离战役持久化。
 
-章节到达与死亡时由 `StoryStage` 清理演出状态，实时旁白由 `NarrativeDirector` 调度。序章与结局通过 `Storyboards` 播放。
+`CampaignRoute.snapshot()` 汇总六位首领、已访问房间、支路、区域复苏、灯位与通关旗标。`SaveData.campaign_snapshot()` 提供当前战役的数据。灯位按余烬巢所属房间映射，保留跳过的暗灯。试炼使用独立的成绩文件，`gauntlet_six` 和历史连战记录分开保存。
 
 ## 贴图与回归入口
+
+- `StagePerspective` 在 Forward+ 与 Mobile 下使用 `Stage3DBackdrop`，兼容渲染使用分层布景。两条路径都以相同的区域进度驱动彩窗亮度。
+- `FrameAnimSprite.apply_surface()` 为需要细化的角色绑定共享材质。画面采集与离线贴图审查见 [战役与美术说明](campaign-polish.md)。
 
 - `DensityTextures` 负责解析原始、HD 与 4K 贴图、保持逻辑尺寸并缓存仍有引用的纹理。角色帧和标题景物共用伴生图查找。项目运行时需要读取更新的 PNG 源文件时，由 `RawTexture` 提供直读，发行包使用导入资源。
 - `python3 tools/run_tests.py` 启动隔离的 Godot 测试。`--cases=gauntlet_test,save_migration_test` 验证现役房间与旧档。`--include-e2e` 加入端到端用例。
