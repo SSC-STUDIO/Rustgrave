@@ -458,7 +458,7 @@ static func summary_for(ending: String, flags: Variant) -> String:
 		if summary != "":
 			return summary
 	var cleared: Array = []
-	for id in ChapterText.order():
+	for id in NarrativeCatalog.NODE_ORDER:
 		var flag := StoryFlow.done_flag(id)
 		if flag != "" and flags.has(flag):
 			cleared.append(id)
@@ -469,14 +469,14 @@ static func summary_for(ending: String, flags: Variant) -> String:
 
 static func count_line(cleared: int) -> String:
 	if LocaleCatalog.is_english():
-		return "Cleared %d / %d Chapters" % [cleared, ChapterText.order().size()]
-	return "已过 %d / %d 章" % [cleared, ChapterText.order().size()]
+		return "Cleared %d / %d Chapters" % [cleared, NarrativeCatalog.NODE_ORDER.size()]
+	return "已过 %d / %d 章" % [cleared, NarrativeCatalog.NODE_ORDER.size()]
 
 
 ## 已通关章节 id（战役顺序，口径 = StoryFlow.DONE_FLAGS）。
 static func chapter_ids_for(flags: Variant) -> Array[String]:
 	var out: Array[String] = []
-	for id in ChapterText.order():
+	for id in NarrativeCatalog.NODE_ORDER:
 		var flag := StoryFlow.done_flag(id)
 		if flag != "" and flags.has(flag):
 			out.append(id)

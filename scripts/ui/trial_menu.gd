@@ -374,7 +374,7 @@ func _refresh_dossier() -> void:
 	_record_label.text = ("记 录 · " + summary) if summary != "" else "记 录 · 尚 无"
 	_loadout_label.text = "固 定 装 载 · " + Catalog.loadout_summary(_track)
 	var rules := PackedStringArray()
-	for line in Catalog.track_rules(_track):
+	for line in Catalog.track_rules(_track, _selected_target):
 		rules.append("· " + String(line))
 	if _track == Catalog.Track.BOSS_RUSH and not Catalog.campaign_target(_selected_target):
 		rules.append("· 已登记 %d 位 Boss" % Catalog.available_bosses().size())

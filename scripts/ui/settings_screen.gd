@@ -1522,7 +1522,7 @@ func _build_display_page(host: Control) -> Control:
 	var page := _page(host, "DisplayPage")
 	page.add_child(_display_choice(&"resolution", "窗 口 分 辨 率"))
 	page.add_child(_display_choice(&"display_fit", "缩 放 策 略"))
-	var quality_title := "场景画质 · 换房生效" if Settings.locale().begins_with("zh") else "Scene · next room"
+	var quality_title := "画质 · 换房生效" if Settings.locale().begins_with("zh") else "Next room FX"
 	page.add_child(_display_choice(&"stage_quality", quality_title))
 	page.add_child(_display_choice(&"vsync", "垂 直 同 步"))
 	page.add_child(_display_choice(&"locale", "语 言"))

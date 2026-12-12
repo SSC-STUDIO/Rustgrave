@@ -181,8 +181,21 @@ static func track_tagline(track: int) -> String:
 	return String(TRACK_TAGLINES.get(track, ""))
 
 
-static func track_rules(track: int) -> Array:
-	return (TRACK_RULES.get(track, []) as Array).duplicate()
+static func track_rules(track: int, target: String = "") -> Array:
+	var en := LocaleCatalog.is_english()
+	if track == Track.BOSS_RUSH and target.begins_with("practice_"):
+		return ["One guardian", "Retry the fight on death (+45s)"] if en else ["单独练习一位首领", "死亡后重试当前场次，罚时 45 秒"]
+	if track == Track.BOSS_RUSH:
+		return ["Fight in sequence", "Recover 1 HP after each win", "Retry the current fight on death (+45s)"] if en else TRACK_RULES[track].duplicate()
+	if not TRACK_RULES.has(track):
+		return []
+	var route := "A1–A25" if target == "gauntlet" else ("Select a cleared stage" if en else "选择已通关的区域")
+	var gear := "Heat Forge and Tether equipped, Ember in pouch" if en else "热锻与钩锁已装配，余烬核在袋中"
+	if track == Track.BARE_STEEL:
+		gear = "No cores" if en else "禁用锈核"
+	var penalty := int(death_penalty_ms(track) / 1000)
+	return [route + (" · No supplies" if en else " · 沿途无补给"), gear,
+			("Retry on death (+%ds)" if en else "死亡后重试，罚时 %d 秒") % penalty]
 
 
 static func loadout_summary(track: int) -> String:
