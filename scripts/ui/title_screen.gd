@@ -1052,7 +1052,7 @@ func _build_journey() -> void:
 
 	_gauge = TitleGauge.new()
 	_gauge.name = "JourneyGauge"
-	_gauge.use_horizontal()
+	_gauge.use_horizontal(JOURNEY_W)
 	_gauge.position = Vector2(0.0, 38.0)
 	_journey_ink.add_child(_gauge)
 
@@ -1440,8 +1440,12 @@ func _refresh_dossier() -> void:
 
 	var chapter_text := LocaleCatalog.translate("尚无旅程")
 	var recap := ""
+	var route: Dictionary = _look.get("route", {})
+	var room := int(route.get("room", 0))
 	var chapter_id := String(_look.get("chapter_id", ""))
-	if has_save and chapter_id != "":
+	if not route.is_empty():
+		chapter_text = _route_location(room) if room > 0 else LocaleCatalog.translate("余烬巢")
+	elif has_save and chapter_id != "":
 		chapter_text = ChapterText.title_of(chapter_id)
 		recap = ChapterText.recap_of(chapter_id)
 	var ending := String(_look.get("ending", ""))
@@ -1481,15 +1485,20 @@ func _refresh_dossier() -> void:
 		_journey_recap_line.text = journey_note
 		_journey_recap_line.visible = journey_note != ""
 
-	# 收起的短注只留计数、章名和 14 格。阶位那些在档案卡里。
-	var cleared := int(_look.get("cleared", 0))
-	_journey_count.text = "%02d / %02d" % [cleared, ChapterText.order().size()]
+	# A skipped nest remains dark even if it is in the saved room.
+	var lamps := TitleWorld.lantern_mask(_look)
+	var current := TitleWorld.Route.NEST_ROOMS.find(room)
+	if current >= 0 and not lamps[current]:
+		current = -1
+	_gauge.set_journey(lamps, current)
+	_journey_count.text = "%02d / %02d" % [_gauge.lit_count(), lamps.size()]
 	_journey_chapter.text = chapter_text
 	var cold := not has_save and ending == ""
 	_journey_chapter.modulate = Color(0.75, 0.73, 0.71) if cold else Color(0.92, 0.86, 0.78)
-	var done: Array[bool] = []
-	done.assign(_look.get("done", []))
-	_gauge.set_journey(done, int(_look.get("chapter_index", -1)) if ending == "" else -1)
+
+
+static func _route_location(room: int) -> String:
+	return "%s · A%d" % [TitleWorld.Route.section(room), room]
 
 
 ## 结局的短名（取自结局概述冒号前的几个字：还火 / 守炉 / 熄火）。
@@ -1514,6 +1523,11 @@ static func continue_note(look: Dictionary) -> String:
 		return LocaleCatalog.translate("结局 · %s") % ending_name(ending)
 	if not bool(look.get("has_save", false)):
 		return LocaleCatalog.translate("尚无存档")
+	var route: Dictionary = look.get("route", {})
+	if route.get("complete", false):
+		return LocaleCatalog.translate("已通关")
+	if int(route.get("room", 0)) > 0:
+		return _route_location(route.room)
 	var number := ChapterText.number_of(String(look.get("chapter_id", "")))
 	if number == "":
 		return LocaleCatalog.translate("继续上次旅程")
@@ -1523,7 +1537,7 @@ static func continue_note(look: Dictionary) -> String:
 ## 「继续旅程」行的页脚说明（焦点停在这一行时写）：无档先点燃余烬；有结局回看；有档写章节 + 进度。
 static func continue_hint(look: Dictionary) -> String:
 	var ending := String(look.get("ending", ""))
-	if ending != "":
+	if ending != "" or look.get("route", {}).get("complete", false):
 		return LocaleCatalog.translate(RECAP_HINT)
 	if not bool(look.get("has_save", false)):
 		return LocaleCatalog.translate("继续旅程 · 尚无存档，先点燃余烬")

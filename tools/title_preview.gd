@@ -29,6 +29,14 @@ static func prepare(variant: String, skin: String = "") -> bool:
 	cfg.set_value("profile", "ember_rank", 4)
 	cfg.set_value("profile", "skin_id", skin_id)
 	cfg.set_value("story", "flags", flags)
+	if ACT_CLEARS.has(key):
+		var paths: Array[String] = []
+		var rooms := TitleWorld.Route.NEST_ROOMS
+		var lit: int = ACT_CLEARS[key]
+		for i in lit:
+			paths.append("gauntlet_A%d:Props/Nest" % rooms[i])
+		cfg.set_value("lit_nests", "paths", paths)
+		cfg.set_value("profile", "extras", {"saved_room": "A%d" % rooms[lit - 1]})
 	if cfg.save(SaveData.save_path) != OK:
 		return false
 

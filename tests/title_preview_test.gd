@@ -28,6 +28,8 @@ func test_title_variants_use_a_valid_campaign_file() -> void:
 		eq(state["act"], act, "preview selects the requested act")
 		eq(state["skin"], &"skin_ash_runner")
 		ok(int(state["lit"]) > 0)
+		eq(TitleWorld.lantern_mask(state).count(true), state.lit, "preview lights its advertised nests")
+		eq(state.route.room, TitleWorld.Route.NEST_ROOMS[state.lit - 1])
 
 	ok(Preview.prepare("keep"))
 	var ending := TitleWorld.state_from_save()

@@ -568,6 +568,7 @@ func test_dossier_has_placeholders_without_a_save() -> void:
 	ok(chapter != null and chapter.text.contains("尚无旅程"), "旅程列的章节行有占位")
 	var gauge := title.find_child("JourneyGauge", true, false) as TitleGauge
 	ok(gauge != null and gauge.lit_count() == 0, "无存档时 14 个刻度全是冷的")
+	eq(title._journey_count.text, "00 / 14", "冷厅也显示全部灯位")
 	title.queue_free()
 	await get_tree().process_frame
 	SaveData.delete_save()
@@ -629,6 +630,41 @@ func test_continue_focus_brightens_the_journey_note() -> void:
 	almost(ink.modulate.a, dim, 0.001, "移走焦点后回到同一亮度")
 	title.queue_free()
 	await get_tree().process_frame
+
+
+func test_journey_rail_tracks_the_same_sparse_nests_as_the_hall() -> void:
+	var saved := _begin_recap_env()
+	var cfg := ConfigFile.new()
+	cfg.set_value("meta", "version", SaveData.SAVE_VERSION)
+	cfg.set_value("meta", "scene", GameContext.WORLD_PATH)
+	cfg.set_value("lit_nests", "paths", ["gauntlet_A1:Props/Nest", "gauntlet_A15:Props/Nest"])
+	cfg.set_value("profile", "extras", {"saved_room": "A15"})
+	eq(cfg.save(RECAP_SAVE), OK)
+	var title := await _open_title()
+	title.skip_intro()
+	eq(title._journey_count.text, "02 / 14")
+	eq(title._journey_chapter.text, "圣殿中庭 · A15")
+	eq(title._dossier_values.Chapter.text, title._journey_chapter.text)
+	eq(_continue_row(title)._note.text, title._journey_chapter.text)
+	eq(title._gauge.current_index(), 6)
+	for i in TitleWorld.LANTERN_COUNT:
+		eq(title._gauge._done[i], i in [0, 6], "只点亮本次存档的余烬巢")
+		eq(title._gauge._done[i], title.world().lanterns()[i].is_lit())
+	title._look.route.room = 5
+	title._refresh_dossier()
+	eq(title._gauge.current_index(), -1, "未点燃的巢没有亮点")
+	eq(title._journey_count.text, "02 / 14")
+	title._look.route.complete = true
+	eq(TitleScreen.continue_note(title.look()), "已通关")
+	eq(TitleScreen.continue_hint(title.look()), TitleScreen.RECAP_HINT)
+	for ending in ["keep", "snuff"]:
+		title._look = TitleWorld.build_state({"has_save": true, "ending": ending})
+		title._refresh_dossier()
+		eq(title._journey_count.text, "14 / 14" if ending == "keep" else "00 / 14")
+		eq(title._gauge.current_index(), -1)
+	title.queue_free()
+	await get_tree().process_frame
+	_end_recap_env(saved)
 
 
 func test_gauge_lights_the_cleared_chapters() -> void:

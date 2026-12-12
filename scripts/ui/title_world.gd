@@ -1088,9 +1088,15 @@ func _build_glow_layer() -> void:
 
 # ----------------------------------------------------------------- apply -------
 
-func _lamp_on(index: int, lit: int) -> bool:
-	var mask: Array = state.get("route", {}).get("lamps", [])
-	return mask[index] if index < mask.size() else index < lit
+## The hanging lamps and the journey rail both represent the same nest positions.
+## Older saves and endings supply just a count, including zero for snuff.
+static func lantern_mask(look: Dictionary) -> Array[bool]:
+	var nests: Array = look.get("route", {}).get("lamps", [])
+	var lit := int(look.get("lit", 0))
+	var mask: Array[bool] = []
+	for i in LANTERN_COUNT:
+		mask.append(nests[i] if i < nests.size() else i < lit)
+	return mask
 
 
 func _apply_state() -> void:
@@ -1123,12 +1129,12 @@ func _apply_state() -> void:
 		_:
 			_place_knight(skin, KNIGHT_X)
 	# lanterns
-	var lit := int(state.get("lit", 0))
+	var lamps := lantern_mask(state)
 	for i in _lanterns.size():
 		var lantern := _lanterns[i]
 		lantern.tint = _grade["lantern"]
 		lantern.flicker = float(_grade["flicker"])
-		lantern.set_lit(_lamp_on(i, lit), _intro_level >= 1.0)
+		lantern.set_lit(lamps[i], _intro_level >= 1.0)
 	# machines + particles
 	for g in _gears:
 		g.speed_mult = float(_grade["gears"])
@@ -1998,7 +2004,7 @@ func play_intro(stagger: float = 0.16) -> float:
 	_intro_level = 0.0
 	_dolly = DOLLY_FROM * Settings.shake_scale
 	_apply_parallax(true)
-	var lit := int(state.get("lit", 0))
+	var lamps := lantern_mask(state)
 	for i in _lanterns.size():
 		_lanterns[i].set_lit(false, true)
 	_refresh_grade()
@@ -2014,7 +2020,7 @@ func play_intro(stagger: float = 0.16) -> float:
 	# fixtures first, then the longer chains, while retaining chapter lamp ids.
 	var order: Array[int] = []
 	for i in _lanterns.size():
-		if _lamp_on(i, lit):
+		if lamps[i]:
 			order.append(i)
 	order.sort_custom(func(a: int, b: int) -> bool: return _lanterns[a].length < _lanterns[b].length)
 	for step in order.size():
@@ -2048,9 +2054,9 @@ func skip_intro() -> void:
 		_intro_tween.kill()
 	_dolly = Vector2.ZERO
 	_intro_level = 1.0
-	var lit := int(state.get("lit", 0))
+	var lamps := lantern_mask(state)
 	for i in _lanterns.size():
-		_lanterns[i].set_lit(_lamp_on(i, lit), true)
+		_lanterns[i].set_lit(lamps[i], true)
 	_refresh_grade()
 	_apply_parallax(true)
 

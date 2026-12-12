@@ -1,12 +1,10 @@
 class_name TitleGauge
 extends Control
-## The title screen's journey gauge: 14 chapter cells.
-## Default is the old vertical rod (act names beside it). The title note calls
-## `use_horizontal()` and gets one faint rail instead: lit cells, a pulsing current
-## cell, and a tick at each act start. No stacked numerals.
-## Act boundaries (醒 / 疑 / 铸 / 破 = nodes 1-3, 4-7, 8-11, 12-14).
+## One lamp per Ember Nest on the horizontal journey rail.
+## The legacy vertical rod still uses chapter numbers and act boundaries.
 
-const TICKS := 14
+const Route := preload("res://scripts/data/campaign_route.gd")
+const TICKS := TitleWorld.LANTERN_COUNT
 const SPACING := 19.0
 const TOP := 8.0
 const ROD_X := 196.0
@@ -15,8 +13,7 @@ const ROD_X := 196.0
 const INK_LEFT := 146.0
 const ACT_STARTS := [0, 3, 7, 11]
 const PULSE_FPS := 8.0
-## Horizontal rail: one cell per hall lantern. 14 × 14px fits the 208px note.
-const H_PITCH := 14.0
+const END_INSET := 5.0
 const LANTERN_FPS := 12.0
 const COL_ROD := Color("#4A2A18")
 const COL_ROD_LIT := Color("#A0522D")
@@ -51,10 +48,9 @@ func _ready() -> void:
 		_done.append(false)
 
 
-## The title's short note: a horizontal 14-cell rail, not a column of numerals.
-func use_horizontal() -> void:
+func use_horizontal(width: float = 194.0) -> void:
 	horizontal = true
-	custom_minimum_size = Vector2(4.0 + float(TICKS - 1) * H_PITCH + 8.0, 16.0)
+	custom_minimum_size = Vector2(width, 16.0)
 	size = custom_minimum_size
 
 
@@ -68,7 +64,7 @@ func set_lantern_pulse(amount: float) -> void:
 		queue_redraw()
 
 
-## `done` = per-chapter cleared flags (14), `current` = saved chapter index or -1.
+## `current` is -1 when no lit cell marks the last save.
 func set_journey(done: Array[bool], current: int) -> void:
 	_done = done.duplicate()
 	while _done.size() < TICKS:
@@ -92,7 +88,8 @@ func lit_count() -> int:
 ## Centre of tick `i` in this control's coordinates.
 func tick_position(i: int) -> Vector2:
 	if horizontal:
-		return Vector2(4.0 + float(i) * H_PITCH, 8.0)
+		var pitch := (size.x - 2.0 * END_INSET) / float(TICKS - 1)
+		return Vector2(roundf(END_INSET + float(i) * pitch), 8.0)
 	return Vector2(ROD_X, TOP + 6.0 + float(i) * SPACING)
 
 
@@ -172,22 +169,17 @@ func _draw() -> void:
 
 func _draw_horizontal() -> void:
 	var y := 8.0
-	var x0 := 4.0
-	var span := float(TICKS - 1) * H_PITCH
-	draw_rect(Rect2(x0, y, span, 1.0), COL_ROD)
-	var lit_to := -1
-	for i in _done.size():
-		if _done[i]:
-			lit_to = i
-	if lit_to > 0:
-		draw_rect(Rect2(x0, y, float(lit_to) * H_PITCH, 1.0),
-				Color(COL_ROD_LIT.r, COL_ROD_LIT.g, COL_ROD_LIT.b, 0.85 * _lantern_pulse))
-	for a in ACT_STARTS.size():
-		var i: int = ACT_STARTS[a]
-		if i <= 0:
-			continue
-		var x := x0 + float(i) * H_PITCH
-		draw_rect(Rect2(x, y - 4.0, 1.0, 9.0), COL_ROD)
+	var rooms := Route.NEST_ROOMS
+	for i in range(1, TICKS):
+		var left := tick_position(i - 1).x
+		var right := tick_position(i).x
+		var rail := Color("#574238")
+		if _done[i - 1] and _done[i]:
+			rail = COL_ROD_LIT.lerp(COL_EMBER, 0.32 * _lantern_pulse)
+		draw_rect(Rect2(left, y, right - left, 1.0), rail)
+		if Route.section_index(rooms[i - 1]) != Route.section_index(rooms[i]):
+			var x := roundf((left + right) * 0.5)
+			draw_rect(Rect2(x, y - 4.0, 1.0, 9.0), Color("#86634A"))
 	for i in TICKS:
 		var c := tick_position(i)
 		var is_done := i < _done.size() and _done[i]
@@ -199,9 +191,9 @@ func _draw_horizontal() -> void:
 			draw_rect(Rect2(c.x - 4.0, c.y - 4.0, 8.0, 8.0), Color(1.0, 0.62, 0.22, 0.16 * pulse))
 			_diamond(c, 3, COL_EMBER.lerp(COL_HOT, pulse - 0.65), Color("#8B4513"))
 		elif is_done:
-			_diamond(c, 2, hot, Color("#8B4513"))
+			_diamond(c, 3, hot, Color("#8B4513"))
 		else:
-			_diamond(c, 2, Color(COL_COLD.r, COL_COLD.g, COL_COLD.b, 0.55), COL_COLD_EDGE)
+			_diamond(c, 3, COL_COLD_EDGE, Color("#715442"))
 
 
 ## 7x7 pixel diamond (radius 3) with a darker 1px edge.
