@@ -8,6 +8,10 @@ const ROOMS := {
 	"A14": [preload("res://assets/painted/audio/nave.ogg"), preload("res://assets/painted/audio/chain.ogg")],
 }
 const CUES := {
+	"redeem": preload("res://assets/painted/audio/redeem.ogg"),
+	"awaken": preload("res://assets/painted/audio/awaken.ogg"),
+	"trigger": preload("res://assets/painted/audio/trigger.ogg"),
+	"brake": preload("res://assets/painted/audio/brake.ogg"),
 	"splash": preload("res://assets/painted/audio/splash.ogg"),
 	"collapse": preload("res://assets/painted/audio/collapse.ogg"),
 	"pickup": preload("res://assets/painted/audio/pickup.ogg"),
@@ -27,10 +31,10 @@ func setup(room_id: String) -> void:
 	if _room == room_id and _bed.playing:
 		return
 	_stop()
-	if not ROOMS.has(room_id):
+	if not ROOMS.has(room_id) and not ResourceLoader.exists("res://assets/painted/audio/"+room_id.to_lower()+".ogg"):
 		return
 	_room = room_id
-	var stream: AudioStreamOggVorbis = ROOMS[room_id][0]
+	var stream: AudioStreamOggVorbis = ROOMS[room_id][0] if room_id in ROOMS else load("res://assets/painted/audio/"+room_id.to_lower()+".ogg")
 	stream.loop = true
 	_bed.stream = stream
 	if is_inside_tree():
@@ -54,6 +58,8 @@ func _enter_tree() -> void:
 func cue(key: String) -> void:
 	if _room.is_empty() or not is_inside_tree():
 		return
+	if key=="use" and _room not in ROOMS:
+		key = "brake" if _room=="B1" else "trigger"
 	var clip: AudioStream = ROOMS[_room][1] if key == "use" else CUES.get(key)
 	if clip == null:
 		return
