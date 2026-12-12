@@ -378,9 +378,16 @@ func _fill_dossier(ending: String, flags: Variant) -> void:
 	var rail := GlassKit.ChapterRail.new()
 	rail.name = "ChapterRail"
 	rail.on_parchment = true
-	rail.set_journey(GlassKit.done_from_flags(flags))
+	# Legacy chapter marks must use the same order and flags as the re-entry list.
+	var chapters := chapter_ids_for(flags)
+	var done: Array[bool] = []
+	for id in NarrativeCatalog.NODE_ORDER:
+		done.append(chapters.has(id))
+	rail.set_journey(done)
+	rail.visible = not done.is_empty() or _info.has("route")
 	_dossier_box.add_child(rail)
-	_count = UiKit.label(count_line(StoryFlow.cleared_count(flags)), &"BodyLabel", HORIZONTAL_ALIGNMENT_CENTER)
+	_count = UiKit.label(count_line(chapters.size()), &"BodyLabel", HORIZONTAL_ALIGNMENT_CENTER)
+	_count.visible = rail.visible
 	_count.name = "Count"
 	_count.modulate = Color.WHITE
 	_count.add_theme_color_override("font_color", Color("#6B4E35"))

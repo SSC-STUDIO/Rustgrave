@@ -937,10 +937,15 @@ func test_continue_row_with_an_ending_opens_the_recap_page() -> void:
 	ok(not menu.active, "总结页开着：左下菜单不吃输入")
 	var recap = title.recap_page()
 	eq(recap.heading_text(), "结局 · 还火", "回看页显示已保存的结局")
-	eq(recap.count_text(), RecapScript.count_line(0), "回看页显示当前战役的进度")
+	var expected := 0
+	for id in ["stage01", "stage02"]:
+		var available := NarrativeCatalog.NODE_ORDER.has(id)
+		eq(recap.row_ids().has(StringName("chapter_" + id)), available, "只列出目录中已通关的旧章节")
+		if available:
+			expected += 1
+	eq(recap.count_text(), TitleScreen.RecapScript.count_line(expected), "回看页计数与再入列表一致")
+	eq(recap._count.visible, not NarrativeCatalog.NODE_ORDER.is_empty(), "空目录隐藏无意义的零分母")
 	ok(recap.row_ids().has(&"continue"), "总结页里仍有「继续旅程」")
-	ok(not recap.row_ids().has(&"chapter_stage01") and not recap.row_ids().has(&"chapter_stage02"),
-			"空目录不提供不存在的章节重入入口")
 	ok(not recap.row_ids().has(&"chapter_stage03"), "没通关的章不列")
 	recap.close()
 	await get_tree().process_frame
@@ -967,7 +972,7 @@ func test_without_an_ending_continue_stays_a_load_and_the_button_opens_the_page(
 	ok(title.recap_open(), "按钮打开总结页")
 	var recap = title.recap_page()
 	eq(recap.heading_text(), "尚无结局")
-	eq(recap.count_text(), "已过 0 / 0 章")
+	eq(recap.count_text(), TitleScreen.RecapScript.count_line(int(NarrativeCatalog.NODE_ORDER.has("stage01"))))
 	ok(recap.row_ids().has(&"continue"), "有存档就有继续旅程")
 	recap.close()
 	await get_tree().process_frame
