@@ -23,6 +23,8 @@ func _ready() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--mode="):
 			mode = arg.substr(7)
+	if mode=="horizon":
+		Settings.set_value(&"resolution",Vector2i(2560,1440),false)
 	var shell := Entry.instantiate()
 	add_child(shell)
 	room = GameContext.world_root()
@@ -123,7 +125,9 @@ func _run() -> void:
 		_check(get_window().size==target and world.size==target,"native target "+str(world.size))
 		print("VSYNC ",DisplayServer.window_get_vsync_mode())
 	measuring = true
-	if mode=="layers":
+	if mode=="horizon":
+		await _horizon()
+	elif mode=="layers":
 		await _layers()
 	else:
 		await _traverse()
@@ -273,3 +277,21 @@ class Outline extends Node2D:
 				for side in [-1.,1.]:
 					draw_line(Vector2(side*r,-end),Vector2(side*r,end),color,1.,true)
 					draw_arc(Vector2(0,side*end),r,0,side*PI,24,color,1.,true)
+
+func _horizon() -> void:
+	# Isolated environment study. No navigation or other gameplay claims.
+	var target := Vector2i(2560,1440)
+	var view:SubViewport = get_child(0).world_viewport
+	_check(get_window().size==target and view.size==target,"native QHD depth")
+	room.set_physics_process(false)
+	actor.set_physics_process(false)
+	var stage = room.set_piece
+	for i in range(1,stage.layers.size()):
+		stage.layers[i].hide()
+	for item in [actor,room.device,stage.dust,stage.shadow]:
+		item.hide()
+	for i in 720:
+		var offset := 384.*smoothstep(196.,603.,i)
+		room.camera.position.x = 320+offset
+		stage.follow(offset,actor,1./60.,false)
+		await _wait(1)
