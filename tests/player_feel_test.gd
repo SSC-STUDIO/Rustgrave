@@ -7,6 +7,9 @@ var body: CharacterBody2D
 
 
 func setup() -> void:
+	# move_and_slide uses the engine delta. A preceding hit-stop can otherwise
+	# leave the body airborne even though the controller advances at 60 Hz.
+	Engine.time_scale = 1.0
 	ctrl = PlayerController.new()
 	add_child(ctrl)
 	build_floor(self, 320.0)
@@ -57,6 +60,25 @@ func test_coyote_outlasts_a_short_walkoff() -> void:
 		await _step()
 		frames += 1
 	ok(frames >= 5 and frames <= 12, "coyote is ~7 frames at 60Hz (%d)" % frames)
+
+
+func test_dash_wins_the_first_tick_without_spending_a_simultaneous_jump() -> void:
+	await _step(8)
+	ok(body.is_on_floor())
+	for action in [&"dash", &"jump"]:
+		var press := InputEventAction.new()
+		press.action = action
+		press.pressed = true
+		ctrl._input(press)
+	ctrl.physics_tick(body, 1.0 / 60.0, 1.0)
+	eq(body.velocity, Vector2(ctrl.dash_speed, 0.0), "no walking drag or jump kick on entry")
+	ok(ctrl.is_dashing() and ctrl._buffer > 0.0)
+	for i in 60:
+		if not ctrl.is_dashing():
+			break
+		ctrl.physics_tick(body, 1.0 / 60.0, 1.0)
+	ctrl.physics_tick(body, 1.0 / 60.0, 1.0)
+	ok(body.velocity.y < -100.0 and ctrl._buffer == 0.0, "jump consumed once on exit")
 
 
 func test_jump_buffer_survives_full_dash() -> void:

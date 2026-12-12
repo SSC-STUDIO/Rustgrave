@@ -194,6 +194,9 @@ func physics_tick(body: CharacterBody2D, delta: float, move_scale: float) -> voi
 	# 按早了的冲刺攒在预输入里，窗口一开立刻出，从不缩短已承诺的阶段。
 	if _dash_buffer > 0.0 and _dash_gate_open() and _try_dash(body):
 		_dash_buffer = 0.0
+		# The first dash tick owns velocity too. A simultaneous jump stays
+		# buffered until the first free tick, just like a tap during the dash.
+		return
 
 	if _buffer > 0.0:
 		_try_jump(body)
