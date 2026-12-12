@@ -366,7 +366,11 @@ func _refresh_dossier() -> void:
 	# 副题一行写清赛道与目标的口径（例：限时疾行 · 锈墓・壹）。
 	var sub := Catalog.target_subtitle(_track, _selected_target)
 	_sub_label.text = Catalog.track_name(_track) + (" · " + sub if sub != "" else "")
-	var summary := Records.summary_line(_track, _selected_target) if has_target else ""
+	var assisted := TrialRunScript.has_assist()
+	var key := _selected_target + ("@assist" if assisted else "")
+	var summary := Records.summary_line(_track, key) if has_target else ""
+	if assisted:
+		_sub_label.text += " · Custom" if LocaleCatalog.is_english() else " · 自定义辅助"
 	_record_label.text = ("记 录 · " + summary) if summary != "" else "记 录 · 尚 无"
 	_loadout_label.text = "固 定 装 载 · " + Catalog.loadout_summary(_track)
 	var rules := PackedStringArray()

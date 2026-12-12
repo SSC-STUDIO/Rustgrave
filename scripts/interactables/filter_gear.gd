@@ -15,7 +15,13 @@ func _ready() -> void:
 		spr.modulate = Color(0.6, 1.05, 0.9)
 
 
+func can_interact(_actor: Node) -> bool:
+	return not TrialRun.active()
+
+
 func interact(actor: Node) -> void:
+	if TrialRun.active():
+		return
 	if actor is Player:
 		(actor as Player).toxin.purify(0.45)
 		Sfx.play(&"pickup")

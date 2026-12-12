@@ -441,6 +441,8 @@ static func _hide_placeholder_rects(container: Node) -> void:
 
 
 func _try_drop_equipment() -> void:
+	if TrialRun.active():
+		return
 	if drop_equipment == null and drop_equipment_id == &"":
 		return
 	if drop_equipment_chance < 1.0 and randf() > drop_equipment_chance:

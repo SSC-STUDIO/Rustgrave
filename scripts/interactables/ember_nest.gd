@@ -254,7 +254,7 @@ func _apply_flame_state() -> void:
 
 
 func can_interact(_actor: Node) -> bool:
-	return true
+	return not TrialRun.active()
 
 
 func get_prompt(_actor: Node) -> String:
@@ -266,6 +266,8 @@ func is_lit() -> bool:
 
 
 func interact(actor: Node) -> void:
+	if TrialRun.active():
+		return
 	if actor is Player:
 		var p := actor as Player
 		p.health.heal_full()

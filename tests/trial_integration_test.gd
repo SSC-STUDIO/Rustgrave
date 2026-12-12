@@ -408,6 +408,47 @@ func test_bare_world_gate_during_branch_trial_never_finishes_trial() -> void:
 	bare_world.queue_free()
 	await flush(1)
 
+func test_custom_run_never_overwrites_standard_time() -> void:
+	SaveData.mark_flag("gauntlet_cleared")
+	var old := Settings.assist(&"assist_incoming")
+	ok(RunScript.start(Catalog.Track.TIME_ATTACK, "gauntlet"))
+	Settings.set_value(&"assist_incoming", 0.5, false)
+	RunScript.tick(2.0)
+	Settings.set_value(&"assist_incoming", old, false)
+	RunScript.finish()
+	ok(RunScript.result().assisted)
+	ok(Records.read_from_disk())
+	ok(Records.best(Catalog.Track.TIME_ATTACK, "gauntlet").is_empty())
+	eq(Records.best(Catalog.Track.TIME_ATTACK, "gauntlet@assist").splits.size(), 1)
+
+
+func test_room_retry_splits_and_nonfatal_damage_are_isolated() -> void:
+	SaveData.mark_flag("gauntlet_cleared")
+	ok(RunScript.start(Catalog.Track.BARE_STEEL, "gauntlet"))
+	var stage := (load(GameContext.WORLD_PATH) as PackedScene).instantiate() as StageLevel
+	add_child(stage)
+	await flush(2)
+	var hero := stage.get_node("Player") as Player
+	ok(RunScript.no_hit())
+	ok(hero.health.take_damage(1))
+	ok(not RunScript.no_hit(), "one actual hit invalidates no-hit even when alive")
+	var hp := hero.health.current
+	stage.get_node("Props/WakeNest").interact(hero)
+	eq(hero.health.current, hp)
+	RunScript.tick(10.0)
+	stage.load_room_immediate("A7")
+	RunScript.on_player_died()
+	RunScript.tick(1.0)
+	eq(RunScript.stage().room, "A7")
+	RunScript.finish()
+	var result := RunScript.result()
+	eq(result.splits.size(), 2)
+	eq(result.penalty_ms, 30000)
+	eq(result.no_hit, false)
+	stage.queue_free()
+	await flush(1)
+
+
 func test_gauntlet_timed_trial_finishes_at_the_final_gate() -> void:
 	ok(SaveData.init_new_game())
 	SaveData.mark_flag("gauntlet_cleared")

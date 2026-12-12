@@ -195,12 +195,15 @@ func _route_goal(hero: Player, id: String) -> String:
 	if is_instance_valid(_wave) and _wave.is_active():
 		var wave_text := "Wave %d/%d" if en else "清除敌群 %d/%d"
 		return prefix + wave_text % [_wave.current_wave, _wave.waves.size()]
-	if Route.BOSSES.has(n) and (TrialRun.active() or not SaveData.has_flag("a%d_boss_dead" % n)):
+	var cleared := StageRoomMemory.is_cleared("gauntlet", id) if TrialRun.active() else SaveData.has_flag("a%d_boss_dead" % n)
+	if Route.BOSSES.has(n) and not cleared:
 		return prefix + ("Defeat " if en else "击败") + Route.boss(n)
 	if n == 25:
 		goal = "Use {interact} at the far gate" if en else "在终门按 {interact} 结算"
 	elif is_instance_valid(_wave) and not _wave.is_cleared():
 		goal = "Enter the arena" if en else "进入战区，清除敌群"
+	elif TrialRun.active():
+		return prefix + goal
 	elif n == 1 and not _nests.is_empty() and not _nests[0].is_lit():
 		goal = "{interact} Rest at the nest →" if en else "{interact} 点燃余烬巢，恢复并存档 →"
 	elif n == 2 and not hero.inventory.owns(&"kiln_core"):

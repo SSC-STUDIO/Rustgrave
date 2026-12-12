@@ -167,7 +167,7 @@ func _spawn_actors(restored: bool, room_id: String, spawn_tag: String) -> void:
 	var saved_stage := String(SaveData.get_extra("saved_stage", ""))
 	var same_room_save := (saved_stage == stage_id and String(SaveData.get_extra("saved_room", "")) == room_id) \
 			or (saved_stage == "" and SaveData.saved_scene() == scene_file_path and room_id == layout.default_room())
-	if SaveData.has_pending_spawn():
+	if not TrialRun.active() and SaveData.has_pending_spawn():
 		var pending_position := SaveData.consume_pending_spawn()
 		if not _initial_arrival_migrated:
 			_player.position = pending_position
@@ -194,6 +194,8 @@ func _spawn_actors(restored: bool, room_id: String, spawn_tag: String) -> void:
 
 
 func _restore_room_state(restored: bool) -> void:
+	if TrialRun.active():
+		return
 	if restored:
 		SaveData.apply_world(self)
 		SaveData.apply_consumed(self)
@@ -276,6 +278,8 @@ func request_room_transition(target_room: String, target_spawn: String = "west",
 		target_stage: String = "") -> void:
 	if _transitioning or layout == null:
 		return
+	if TrialRun.forces_boss_spawn() and stage_id == "gauntlet":
+		return
 	if target_stage != "" and target_stage != stage_id:
 		var next_path: String = GameContext.LEVELS.get(target_stage, "")
 		var next_layout := GameContext.create_stage_layout(target_stage) as StageRoomBuilder
@@ -306,6 +310,10 @@ func request_room_transition(target_room: String, target_spawn: String = "west",
 		return
 	_transitioning = true
 	call_deferred("_run_room_swap", String(arrival["room_id"]), String(arrival["spawn_tag"]))
+
+
+func changing_rooms() -> bool:
+	return _transitioning
 
 
 func _run_room_swap(target_room: String, target_spawn: String) -> void:

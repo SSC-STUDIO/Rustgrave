@@ -164,6 +164,21 @@ func _build() -> void:
 	_record_label.name = "Record"
 	_record_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(_record_label)
+	var splits: Array = _result.get("splits", [])
+	if not splits.is_empty():
+		var stamps := PackedStringArray()
+		var previous: Array = _result.get("record", {}).get("previous", {}).get("splits", [])
+		for i in splits.size():
+			var duration := int(splits[i]) - (int(splits[i - 1]) if i > 0 else 0)
+			var stamp := "%d · %s" % [i + 1, Records.format_ms(duration)]
+			if i < previous.size():
+				var last := int(previous[i]) - (int(previous[i - 1]) if i > 0 else 0)
+				stamp += " (%+.1f)" % ((duration - last) / 1000.0)
+			stamps.append(stamp)
+		var label := UiKit.label("    ·    ".join(stamps), &"TinyStrongLabel", HORIZONTAL_ALIGNMENT_CENTER)
+		label.add_theme_font_size_override("font_size", 15)
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		column.add_child(label)
 
 	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -218,21 +233,30 @@ func _stats_line() -> String:
 				int(_result.get("stage_count", 1))])
 	if bool(_result.get("no_hit", false)):
 		parts.append("无 伤")
-	parts.append(Catalog.track_tagline(int(_result.get("track", 0))))
+	var penalty := int(_result.get("penalty_ms", 0))
+	if penalty > 0:
+		parts.append(("Penalty +%ds" if LocaleCatalog.is_english() else "罚时 +%d 秒") % (penalty / 1000))
+	if _result.get("assisted", false):
+		parts.append("Custom" if LocaleCatalog.is_english() else "自定义辅助")
+	if parts.size() < 3:
+		parts.append(Catalog.track_tagline(int(_result.get("track", 0))))
 	return " · ".join(parts)
 
 
 func _record_line() -> String:
+	if not _result.get("record", {}).get("stored", true):
+		return "Record could not be saved" if LocaleCatalog.is_english() else "成绩保存失败"
 	var track := int(_result.get("track", -1))
 	var target := String(_result.get("target_id", ""))
 	if bool(_result.get("is_first", false)):
 		return "首 次 通 过"
-	var summary := Records.summary_line(track, target)
-	if summary == "":
-		return "首 次 通 过"
-	if bool(_result.get("is_best", false)):
-		return "新 纪 录 ！  之 前 最 佳 · " + summary
-	return "最 佳 记 录 · " + summary
+	var submission: Dictionary = _result.get("record", {})
+	var prior: Dictionary = submission.get("previous", {})
+	if not prior.is_empty():
+		var delta := (float(_result.get("score_ms", 0)) - float(prior.get("score_ms", 0))) / 1000.0
+		var text := "Previous best %s    %+.1f s" if LocaleCatalog.is_english() else "此前最佳 %s    %+.1f 秒"
+		return text % [Records.format_ms(prior.get("score_ms", 0)), delta]
+	return Records.summary_line(track, String(_result.get("record_key", target)))
 
 
 func _refresh_badge() -> void:

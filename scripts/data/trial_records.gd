@@ -215,6 +215,7 @@ static func submit(track: int, target_id: String, result: Dictionary) -> Diction
 	# 无伤是"达成过"的标记：打出一场无伤就保留，和最佳时间是否被刷新无关。
 	record["no_hit"] = bool(previous.get("no_hit", false)) or bool(result.get("no_hit", false))
 	if is_best:
+		record["splits"] = result.get("splits", []).duplicate()
 		record["ms"] = ms
 		record["deaths"] = deaths
 		record["rank"] = rank
@@ -227,8 +228,14 @@ static func submit(track: int, target_id: String, result: Dictionary) -> Diction
 	var per_target: Dictionary = _cache.get(track_id, {})
 	per_target[target_id] = record
 	_cache[track_id] = per_target
-	save()
+	var stored := save()
+	if not stored:
+		if is_first:
+			per_target.erase(target_id)
+		else:
+			per_target[target_id] = previous
 	return {
+		"stored": stored,
 		"record": record.duplicate(true),
 		"is_best": is_best,
 		"is_first": is_first,
@@ -260,8 +267,6 @@ static func save() -> bool:
 	var dir := DirAccess.open(_path.get_base_dir())
 	if dir == null:
 		return false
-	if FileAccess.file_exists(_path):
-		dir.remove(_path.get_file())
 	if dir.rename(tmp.get_file(), _path.get_file()) != OK:
 		return false
 	_corrupt = false

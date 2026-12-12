@@ -53,18 +53,55 @@ static var _strip_info: Label = null
 static var _strip_kicker: Label = null
 static var _player_seen: Node = null
 static var _stage_started := false
-static var _apply_retry := false
+static var _departing := 0
+static var _splits: Array[int] = []
+static var _assisted := false
+static var _section := 0
+
+
+static func has_assist() -> bool:
+	for key in [&"assist_incoming", &"assist_parry", &"assist_toxin"]:
+		if not is_equal_approx(Settings.assist(key), 1.0):
+			return true
+	return false
+
+
+func _on_hit(_attacker: Node, target: Node, amount: int) -> void:
+	if running() and amount > 0 and target is Player and target == _live_player():
+		_no_hit = false
+
+
+func _on_room(stage_id: String, room: String) -> void:
+	if not running() or stage_id != "gauntlet" or _target_id != "gauntlet":
+		return
+	var n := Catalog.Route.number(room)
+	if n == 0:
+		return
+	var section := Catalog.Route.section_index(n)
+	if section == _section + 1:
+		_splits.append(elapsed_ms())
+		_section = section
+	_stages[0]["room"] = room
+	var world := GameContext.world_root()
+	if world is StageLevel:
+		_stages[0]["spawn_tag"] = world.current_spawn_tag
 
 
 func _ready() -> void:
 	_node = self
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	GameEvents.player_died.connect(_on_player_died)
+	GameEvents.hit.connect(_on_hit)
+	GameEvents.room_entered.connect(_on_room)
 	GameEvents.boss_defeated.connect(_on_boss_defeated)
 	GameEvents.player_respawned.connect(_on_player_respawned)
 
 
 func _exit_tree() -> void:
+	if GameEvents.hit.is_connected(_on_hit):
+		GameEvents.hit.disconnect(_on_hit)
+	if GameEvents.room_entered.is_connected(_on_room):
+		GameEvents.room_entered.disconnect(_on_room)
 	if _node == self:
 		_node = null
 	if GameEvents.player_died.is_connected(_on_player_died):
@@ -103,7 +140,10 @@ static func start(track: int, target_id: String) -> bool:
 	_retry_left = 0.0
 	_carry_hp = -1
 	_stage_entry_hp = -1
-	_apply_retry = false
+	_splits.clear()
+	_section = 0
+	_assisted = has_assist()
+	StageRoomMemory.clear_all()
 	_player_seen = null
 	_stage_started = false
 	_last_result = {}
@@ -127,6 +167,8 @@ static func finished() -> bool:
 
 ## 中止试炼（回标题 / 换赛道）：清状态，不写任何战役档。
 static func abandon() -> void:
+	if _active:
+		StageRoomMemory.clear_all()
 	_active = false
 	_finished = false
 	_track = -1
@@ -201,7 +243,8 @@ static func _load_stage() -> void:
 		return
 	var stage_row: Dictionary = _stages[_stage_index]
 	_retry_left = 0.0
-	_apply_retry = false
+	var previous := _live_player()
+	_departing = previous.get_instance_id() if previous != null and not _requester.is_valid() else 0
 	_player_seen = null
 	_stage_started = false
 	GameContext.pending_world_path = String(stage_row.get("scene", ""))
@@ -247,7 +290,11 @@ static func tick(delta: float) -> void:
 	if tree == null or tree.paused:
 		return
 	if running():
-		if not _director_fading():
+		_assisted = _assisted or has_assist()
+		var world := GameContext.world_root()
+		var swapping: bool = world is StageLevel and world.changing_rooms()
+		var ready := _stage_started and not swapping and GameContext.gameplay_input_enabled()
+		if not _director_fading() and (ready or _requester.is_valid()) and (_retry_left == 0.0 or _requester.is_valid()):
 			_elapsed_acc += delta * 1000.0
 		if _retry_left > 0.0:
 			_retry_left = maxf(0.0, _retry_left - delta)
@@ -269,6 +316,8 @@ static func _sync_player() -> void:
 	if player == null:
 		_player_seen = null
 		_stage_started = false
+		return
+	if player.get_instance_id() == _departing:
 		return
 	if player == _player_seen and _stage_started:
 		return
@@ -293,6 +342,8 @@ static func _live_player() -> Node:
 ## 固定装载（契约 §5）：生命 / 锈核插座 / 口袋都按 TrialCatalog 的快照重置。
 static func _apply_loadout(player: Node) -> void:
 	var loadout := Catalog.loadout_for(_track)
+	if player is Player and player.equipment_inventory != null:
+		player.equipment_inventory.deserialize(Catalog.EQUIPMENT)
 	var hp := player.get_node_or_null("Health") as Health
 	if hp != null:
 		hp.max_hp = int(loadout.get("hp", Catalog.BASE_MAX_HP))
@@ -327,8 +378,6 @@ static func _apply_loadout(player: Node) -> void:
 		if actor.toxin != null:
 			actor.toxin.toxin = 0.0
 			GameEvents.toxin_changed.emit(0.0, actor.toxin.max_toxin)
-		if actor.equipment_inventory != null:
-			actor.equipment_inventory.deserialize(Catalog.EQUIPMENT)
 
 
 # --- 事件 ---------------------------------------------------------------------
@@ -371,7 +420,7 @@ func _on_boss_defeated() -> void:
 ## Boss 连战：胜一场 → 记下携带生命（+1）→ 下一场；最后一场 → 结算。
 ## 限时 / 禁核选第一章时，"出口"就是刽子手倒下（第一章的完成旗标 boss_dead）。
 static func on_boss_defeated() -> void:
-	if not running():
+	if not running() or _retry_left > 0.0 or (not _stage_started and not _requester.is_valid()):
 		return
 	if _track != Catalog.Track.BOSS_RUSH:
 		var stage_row := stage()
@@ -379,6 +428,7 @@ static func on_boss_defeated() -> void:
 		if lid == "level01" or lid == "stage01":
 			finish(&"boss_dead")
 		return
+	_splits.append(elapsed_ms())
 	var hp := _live_player_health()
 	var max_hp := _live_player_max_hp()
 	if _stage_index + 1 < _stages.size():
@@ -436,10 +486,18 @@ static func finish(reason: StringName = &"exit") -> void:
 		"rank": String(rank),
 		"reason": String(reason),
 	}
-	var submission := Records.submit(_track, _target_id, result)
+	if _target_id == "gauntlet":
+		_splits.append(elapsed_ms())
+	_assisted = _assisted or has_assist()
+	var key := _target_id + ("@assist" if _assisted else "")
+	result["assisted"] = _assisted
+	result["record_key"] = key
+	result["splits"] = _splits.duplicate()
+	result["penalty_ms"] = score - elapsed_ms()
+	var submission := Records.submit(_track, key, result)
 	result["record"] = submission
-	result["is_best"] = bool(submission.get("is_best", false))
-	result["is_first"] = bool(submission.get("is_first", false))
+	result["is_best"] = submission.stored and submission.is_best
+	result["is_first"] = submission.stored and submission.is_first
 	result["best_ms"] = int((submission.get("record", {}) as Dictionary).get("ms", elapsed_ms()))
 	_last_result = result
 	_show_results(result)
@@ -459,7 +517,8 @@ static func retry_stage() -> void:
 static func _reload_stage() -> void:
 	if not running():
 		return
-	_apply_retry = true
+	if _track == Catalog.Track.BOSS_RUSH:
+		_carry_hp = _stage_entry_hp
 	_stage_entry_hp = -1
 	_load_stage()
 

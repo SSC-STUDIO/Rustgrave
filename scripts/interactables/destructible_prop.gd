@@ -216,6 +216,9 @@ func _break() -> void:
 		Destruction.spawn_blast(self, center, float((blast as Dictionary).get("radius", 40.0)),
 				maxi(1, int((blast as Dictionary).get("damage", 1))), hit_material)
 	var player := get_tree().get_first_node_in_group(&"player") as Node
+	if TrialRun.active():
+		queue_free()
+		return
 	var heal := int(_def.get("heal", 1))
 	if player != null and heal > 0 and "health" in player:
 		var player_health: Health = player.get(&"health") as Health
