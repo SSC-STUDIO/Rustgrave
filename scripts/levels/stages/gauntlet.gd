@@ -37,25 +37,16 @@ var _active_room := "A1"
 
 ## 地图屏用的房间元数据（按房号，不依赖已清空的剧情目录）。
 const RouteEmber := preload("res://scripts/levels/stages/route_ember.gd")
-const BOSS_ROOMS: Array[int] = [6, 11, 16, 21, 24, 25]
-const NEST_ROOMS: Array[int] = [1, 5, 6, 7, 10, 12, 15, 17, 18, 19, 20, 22, 23, 24]
-const ARENA_ROOMS: Array[int] = [3, 5, 8, 10, 13, 15, 19, 20, 23]
-const SECTIONS := [
-	{"name": "铸 造 厂", "from": 1, "to": 6},
-	{"name": "底 层 渠 道", "from": 7, "to": 11},
-	{"name": "圣 殿 中 庭", "from": 12, "to": 16},
-	{"name": "钟 楼", "from": 17, "to": 21},
-	{"name": "熔 炉 核 心", "from": 22, "to": 25},
-]
+const Route := preload("res://scripts/data/campaign_route.gd")
+const BOSS_ROOMS := Route.BOSS_ROOMS
+const NEST_ROOMS := Route.NEST_ROOMS
+const ARENA_ROOMS := Route.ARENA_ROOMS
+const SECTIONS := Route.SECTIONS
 
 ## 房号 → 元数据：段落名、是否 Boss 房 / 有余烬巢 / 有竞技场。
 static func room_info(room_id: String) -> Dictionary:
 	var n := clampi(int(room_id.trim_prefix("A")), 1, 25)
-	var section := ""
-	for s in SECTIONS:
-		if n >= int(s["from"]) and n <= int(s["to"]):
-			section = String(s["name"])
-			break
+	var section := Route.section(n)
 	return {
 		"number": n,
 		"section": section,

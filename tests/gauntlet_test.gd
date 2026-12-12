@@ -362,3 +362,23 @@ func test_input_routes_from_their_approach_platforms() -> void:
 			Input.action_release(action)
 		ok(SaveData.campaign_rooms("route_rewards").has(id), "%s traversal %s" % [id, trail])
 		await flush(3)
+
+
+func test_route_objective_tracks_live_waves_and_optional_challenges() -> void:
+	ok(SaveData.init_new_game())
+	var stage := GAUNTLET.instantiate() as StageLevel
+	add_child(stage)
+	stage.process_mode = Node.PROCESS_MODE_DISABLED
+	var player: Player = stage.get("_player")
+	var hud: Node = stage.get("_hud")
+	for id in ["A1", "A2", "A3", "A4", "A6", "A14", "A25"]:
+		stage.load_room_immediate(id)
+		hud._refresh_objective()
+		var goal := String(hud.objective_text())
+		ok(goal.begins_with(id + " · "), "objective points to " + id + " not " + goal)
+		ok(not goal.contains("{"), "bindings resolved")
+		if id == "A3":
+			var wave := stage.get_node("Arenas/CryptWaveArena") as BattleWaveArena
+			wave.activate()
+			hud._refresh_objective()
+			ok(hud.objective_text().contains("1/1"))

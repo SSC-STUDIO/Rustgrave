@@ -502,6 +502,9 @@ func _gap(height: float) -> void:
 
 
 ## 每次打开都重算一遍：章节、当前目标、剑核、余烬巢、视口都可能变过。
+const Route := preload("res://scripts/data/campaign_route.gd")
+
+
 func _refresh_dossier() -> void:
 	if TrialRunScript.active():
 		_set_heading(HEAD_KICKER, "回 火 试 炼", -1)
@@ -509,6 +512,19 @@ func _refresh_dossier() -> void:
 		_set_dossier(&"objective", TrialRunScript.status_line())
 		_set_dossier(&"cores", _cores_summary())
 		_set_dossier(&"nests", "—")
+		_set_dossier(&"viewport", DisplayFit.get_resolution_string())
+		return
+	var world := GameContext.world_root(self) as StageLevel
+	if world != null and world.stage_id == "gauntlet":
+		var n := Route.number(world.current_room_id)
+		var lit := Route.nests(SaveData.lit_nests)
+		_set_heading("%s  /  A25" % world.current_room_id, Route.section(n), -1)
+		_chapter_rail.set_journey(lit, Route.NEST_ROOMS.find(n))
+		_set_dossier(&"journey_chapter", Route.section(n))
+		_set_dossier(&"objective", _objective_line())
+		_set_dossier(&"cores", _cores_summary())
+		var stats := "%d / 14    ·    %d / 5 %s" % [lit.count(true), SaveData.campaign_rooms("route_rewards").size(), "routes" if LocaleCatalog.is_english() else "支路"]
+		_set_dossier(&"nests", stats)
 		_set_dossier(&"viewport", DisplayFit.get_resolution_string())
 		return
 	var heading := _chapter_heading()

@@ -185,6 +185,9 @@ func _ready() -> void:
 	GameEvents.boss_phase_changed.connect(_on_boss_phase_changed)
 	GameEvents.boss_defeated.connect(_on_boss_defeated)
 	GameEvents.chapter_started.connect(_on_chapter_started)
+	GameEvents.room_entered.connect(_on_route_room)
+	GameEvents.battle_wave_started.connect(_on_route_wave)
+	GameEvents.battle_room_cleared.connect(_on_route_clear)
 	WorldClock.phase_changed.connect(_on_phase_changed)
 	WorldClock.weather_changed.connect(_on_weather_changed)
 	WorldClock.zone_changed.connect(_on_zone_changed)
@@ -762,6 +765,21 @@ func _fit_wrapped(label: Label, text: String, max_width: float) -> void:
 	label.custom_minimum_size.x = minf(width, max_width)
 
 
+func _on_route_room(stage: String, _room: String) -> void:
+	_tracker = ObjectiveTracker.new()
+	if stage == "gauntlet":
+		_boss_name = ""
+		_show_objective()
+
+
+func _on_route_wave(_wave: int, _count: int) -> void:
+	_show_objective()
+
+
+func _on_route_clear(_room: String) -> void:
+	_show_objective()
+
+
 func _on_chapter_started(_level_id: String) -> void:
 	_tracker = ObjectiveTracker.new()
 	_objective_delay = 0.0
@@ -918,6 +936,7 @@ func _on_boss_hp_changed(current_hp: int, max_hp: int) -> void:
 
 
 func _on_boss_defeated() -> void:
+	_show_objective()
 	_boss_name = ""
 	if _boss_phase_pips != null:
 		_boss_phase_pips.set_count(0)
@@ -1078,6 +1097,9 @@ func _lift_caption(on: bool) -> void:
 func _exit_tree() -> void:
 	# Director 常驻：本 HUD 抬起的字幕在离场（死亡重载 / 换章 / 回标题）时放回原位。
 	_lift_caption(false)
+	_disconnect_if(GameEvents.room_entered, _on_route_room)
+	_disconnect_if(GameEvents.battle_wave_started, _on_route_wave)
+	_disconnect_if(GameEvents.battle_room_cleared, _on_route_clear)
 	_disconnect_if(WorldClock.phase_changed, _on_phase_changed)
 	_disconnect_if(WorldClock.weather_changed, _on_weather_changed)
 	_disconnect_if(WorldClock.zone_changed, _on_zone_changed)
@@ -1157,7 +1179,7 @@ func _refresh_cores() -> void:
 	if pouch > 0:
 		_cores_owned = true
 	_pouch_label.text = "袋中 %d" % pouch
-	if pouch > 0 and inv.pouch[0] is RustCore:
+	if pouch > 0 and inv.pouch[0] is RustCore and GameContext.level_id_of(player) == "gauntlet":
 		var next_core := inv.pouch[0] as RustCore
 		_pouch_label.text = "＋%s" % next_core.display_name
 	_pouch_label.visible = pouch > 0

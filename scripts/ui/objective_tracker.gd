@@ -23,12 +23,15 @@ const NEST_NEAR := 900.0
 
 var _nests: Array = []
 var _exits: Array = []
+const Route := preload("res://scripts/data/campaign_route.gd")
+var _wave: BattleWaveArena
 var _world: Node
 
 
 func scan(world: Node) -> void:
 	_nests.clear()
 	_exits.clear()
+	_wave = null
 	_world = world
 	if world != null:
 		_collect(world)
@@ -42,6 +45,8 @@ func _collect(node: Node) -> void:
 	for child in node.get_children():
 		if child is EmberNest:
 			_nests.append(child)
+		elif child is BattleWaveArena:
+			_wave = child
 		elif child is LevelExit:
 			_exits.append(child)
 		elif child is Player or child is Camera2D or child is CollisionShape2D:
@@ -86,6 +91,8 @@ func _state(player: Player, boss_name: String) -> Dictionary:
 		var authored := String(_world.get_meta(META_KEY))
 		if authored != "":
 			return {"kind": &"authored", "text": PREFIX + authored}
+	if is_instance_valid(_world) and _world is StageLevel and _world.stage_id == "gauntlet":
+		return {"kind": &"route", "text": PREFIX + _route_goal(player, _world.current_room_id)}
 	var nests: Array[Dictionary] = []
 	for n in _nests:
 		if is_instance_valid(n):
@@ -179,3 +186,37 @@ class Marks extends Control:
 			else:
 				GlassKit.diamond(self, c, RIM, GlassKit.COLD_IRON)
 				GlassKit.diamond(self, c, 2.0, GlassKit.COLD)
+
+func _route_goal(hero: Player, id: String) -> String:
+	var en := LocaleCatalog.is_english()
+	var n := Route.number(id)
+	var prefix := "%s · " % id
+	var goal := "East gate →" if en else "前往东门 →"
+	if is_instance_valid(_wave) and _wave.is_active():
+		var wave_text := "Wave %d/%d" if en else "清除敌群 %d/%d"
+		return prefix + wave_text % [_wave.current_wave, _wave.waves.size()]
+	if Route.BOSSES.has(n) and (TrialRun.active() or not SaveData.has_flag("a%d_boss_dead" % n)):
+		return prefix + ("Defeat " if en else "击败") + Route.boss(n)
+	if n == 25:
+		goal = "Use {interact} at the far gate" if en else "在终门按 {interact} 结算"
+	elif is_instance_valid(_wave) and not _wave.is_cleared():
+		goal = "Enter the arena" if en else "进入战区，清除敌群"
+	elif n == 1 and not _nests.is_empty() and not _nests[0].is_lit():
+		goal = "{interact} Rest at the nest →" if en else "{interact} 点燃余烬巢，恢复并存档 →"
+	elif n == 2 and not hero.inventory.owns(&"kiln_core"):
+		goal = "{interact} Take the kiln core · {attack} Strike" if en else "{interact} 拾取窑核 · {attack} 挥剑"
+	elif n == 2 and not hero.inventory.has_ability(AbilityIds.HEAT_FORGE):
+		goal = "{socket_1} Socket heat forge" if en else "{socket_1} 嵌入窑核，获得热锻"
+	elif n == 3 and not hero.inventory.owns(&"tether_core"):
+		goal = "{interact} Take the tether by the gate" if en else "东门前按 {interact} 拾取系核"
+	elif n == 4 and hero.inventory.owns(&"tether_core") and not hero.inventory.has_ability(AbilityIds.HOOKSHOT_TETHER):
+		goal = "{socket_2} Equip tether · {hookshot} Hook" if en else "{socket_2} 嵌入系核 · {hookshot} 钩锁"
+	elif n == 5:
+		goal = "Rest before the boss · {dash} Evade" if en else "首领在前 · 休整后用 {dash} 闪避"
+	elif n == 16 and not hero.inventory.owns(&"ember_core"):
+		goal = "Pick up the ember core →" if en else "拾取余烬核，解锁二段跳 →"
+	elif not SaveData.campaign_read_only() and not SaveData.campaign_rooms("route_rewards").has(id):
+		var challenge := String(_world.layout.room_info(id).challenge)
+		if challenge != "":
+			goal = ("Optional · " if en else "可选 · ") + challenge
+	return prefix + KeyLabels.format(goal)
