@@ -91,9 +91,12 @@ func test_campaign_rooms_and_encounters() -> void:
 		eq(stage.current_room_id, id, "load room " + id)
 		var new_stage := stage.get_node_or_null("PerspectiveStage/Stage3DBackdrop") as Stage3DBackdrop
 		eq(new_stage != null, use_3d, "%s uses the active renderer" % id)
-		if use_3d:
+		ok(not stage.has_node("ParallaxBackdrop"), "%s skips background plates" % id)
+		if not use_3d:
+			ok(stage.has_node("PerspectiveAtmosphere/DistantWorks"))
+			ok(stage.has_node("PerspectiveAtmosphere/ServiceGallery"))
+		else:
 			ok(not is_instance_valid(old_stage), "%s released the previous 3D world" % id)
-			ok(stage.get_node_or_null("ParallaxBackdrop") == null, "%s skipped the fallback plates" % id)
 			var world := new_stage._world_root
 			for layer in ["DistantWorks", "ServiceGallery"]:
 				var group := world.get_node(layer)

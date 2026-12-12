@@ -148,7 +148,7 @@ func _build_room_contents(room_id: String) -> void:
 		preload("res://scripts/levels/factory_equipment.gd").decorate(layout, self, room_id, layout.east_limit())
 	WorldClock.set_zone(WorldClock.Zone.INDOORS if layout.indoors() else WorldClock.Zone.OUTDOORS)
 	var use_3d := Stage3DBackdrop.supported()
-	layout.finish(self, not use_3d)
+	layout.finish(self, false) # PerspectiveStage owns the backdrop in both render paths.
 	PERSPECTIVE.apply(self, layout, use_3d)
 
 

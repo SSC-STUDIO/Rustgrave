@@ -2177,46 +2177,6 @@
 "mode": "RGBA",
 "w": 96
 },
-"env/authored/biome_belltower_sky.png": {
-"h": 360,
-"mode": "RGB",
-"w": 640
-},
-"env/authored/biome_cathedral_sky.png": {
-"h": 360,
-"mode": "RGB",
-"w": 640
-},
-"env/authored/biome_factory_sky.png": {
-"h": 360,
-"mode": "RGB",
-"w": 640
-},
-"env/authored/biome_forge_sky.png": {
-"h": 360,
-"mode": "RGB",
-"w": 640
-},
-"env/authored/biome_graveyard_sky.png": {
-"h": 360,
-"mode": "RGB",
-"w": 640
-},
-"env/authored/biome_ramparts_sky.png": {
-"h": 360,
-"mode": "RGB",
-"w": 640
-},
-"env/authored/biome_undercroft_sky.png": {
-"h": 360,
-"mode": "RGB",
-"w": 640
-},
-"env/authored/branch01_ossuary_sky.png": {
-"h": 360,
-"mode": "RGB",
-"w": 640
-},
 "env/authored/cathedral_altar_hd.png": {
 "h": 66,
 "mode": "RGBA",
@@ -3686,56 +3646,6 @@
 "h": 96,
 "mode": "RGBA",
 "w": 56
-},
-"env/authored/vista_belltower_casting_shaft.png": {
-"h": 360,
-"mode": "RGB",
-"w": 640
-},
-"env/authored/vista_cathedral_ruined_nave.png": {
-"h": 360,
-"mode": "RGB",
-"w": 640
-},
-"env/authored/vista_cathedral_wax_archive.png": {
-"h": 360,
-"mode": "RGB",
-"w": 640
-},
-"env/authored/vista_factory_pressworks.png": {
-"h": 360,
-"mode": "RGB",
-"w": 640
-},
-"env/authored/vista_forge_mother_mold.png": {
-"h": 360,
-"mode": "RGB",
-"w": 640
-},
-"env/authored/vista_graveyard_storm_ridge.png": {
-"h": 360,
-"mode": "RGB",
-"w": 640
-},
-"env/authored/vista_ossuary_bone_vault.png": {
-"h": 360,
-"mode": "RGB",
-"w": 640
-},
-"env/authored/vista_ramparts_cliff_stables.png": {
-"h": 360,
-"mode": "RGB",
-"w": 640
-},
-"env/authored/vista_undercroft_drowned_belfry.png": {
-"h": 360,
-"mode": "RGB",
-"w": 640
-},
-"env/authored/vista_undercroft_sluice_basin.png": {
-"h": 360,
-"mode": "RGB",
-"w": 640
 },
 "characters/ember_doll_knight/attack/attack_4.png": {
 "h": 80,

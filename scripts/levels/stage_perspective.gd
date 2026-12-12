@@ -17,64 +17,6 @@ const ARCH_SHADER := preload("res://assets/shaders/perspective_arch_2d.gdshader"
 const WATER_SHADER := preload("res://assets/shaders/perspective_water_2d.gdshader")
 const RAIN_SHADER := preload("res://assets/shaders/perspective_rain_2d.gdshader")
 const SHAFT_SHADER := preload("res://assets/shaders/perspective_light_shaft.gdshader")
-const VISTA_SHADER := preload("res://assets/shaders/perspective_vista_2d.gdshader")
-
-const BIOME_VISTAS := {
-	"undercroft": "res://assets/env/authored/biome_undercroft_sky.png",
-	"ossuary": "res://assets/env/authored/branch01_ossuary_sky.png",
-	"industrial": "res://assets/env/authored/biome_factory_sky.png",
-	"ramparts": "res://assets/env/authored/biome_ramparts_sky.png",
-	"graveyard": "res://assets/env/authored/biome_graveyard_sky.png",
-	"cathedral": "res://assets/env/authored/biome_cathedral_sky.png",
-	"belltower": "res://assets/env/authored/biome_belltower_sky.png",
-	"forge": "res://assets/env/authored/biome_forge_sky.png",
-}
-## Room-aware sub-biome 2560x1440 panoramas so deeper halls, branches, and boss
-## chambers transition across distinct distant vistas instead of reusing one sky.
-const SUB_BIOME_VISTAS := {
-	"gauntlet/A3": "res://assets/env/authored/vista_factory_pressworks.png",
-	"gauntlet/A6": "res://assets/env/authored/vista_factory_pressworks.png",
-	"gauntlet/A9": "res://assets/env/authored/vista_undercroft_sluice_basin.png",
-	"gauntlet/A11": "res://assets/env/authored/vista_undercroft_drowned_belfry.png",
-	"gauntlet/A14": "res://assets/env/authored/vista_cathedral_wax_archive.png",
-	"gauntlet/A16": "res://assets/env/authored/vista_cathedral_ruined_nave.png",
-	"gauntlet/A21": "res://assets/env/authored/vista_belltower_casting_shaft.png",
-	"gauntlet/A25": "res://assets/env/authored/vista_forge_mother_mold.png",
-	"stage01/S3": "res://assets/env/authored/vista_factory_pressworks.png",
-	"stage01/S3_KEEPER": "res://assets/env/authored/vista_factory_pressworks.png",
-	"stage01/S4": "res://assets/env/authored/vista_factory_pressworks.png",
-	"stage01/S4_GATE": "res://assets/env/authored/vista_factory_pressworks.png",
-	"stage01/S5": "res://assets/env/authored/vista_factory_pressworks.png",
-	"stage04/S1": "res://assets/env/authored/vista_factory_pressworks.png",
-	"stage04/S3": "res://assets/env/authored/vista_factory_pressworks.png",
-	"branch02/B1": "res://assets/env/authored/vista_factory_pressworks.png",
-	"branch02/B2": "res://assets/env/authored/vista_factory_pressworks.png",
-	"branch02/B3": "res://assets/env/authored/vista_factory_pressworks.png",
-	"branch01/B3": "res://assets/env/authored/vista_ossuary_bone_vault.png",
-	"branch01/B4": "res://assets/env/authored/vista_ossuary_bone_vault.png",
-	"branch01/B5": "res://assets/env/authored/vista_ossuary_bone_vault.png",
-	"stage02/S3": "res://assets/env/authored/vista_undercroft_sluice_basin.png",
-	"stage02/S4": "res://assets/env/authored/vista_undercroft_sluice_basin.png",
-	"stage02/S5": "res://assets/env/authored/vista_undercroft_drowned_belfry.png",
-	"stage02/S6": "res://assets/env/authored/vista_undercroft_drowned_belfry.png",
-	"stage03/S3": "res://assets/env/authored/vista_cathedral_ruined_nave.png",
-	"stage03/S4": "res://assets/env/authored/vista_cathedral_ruined_nave.png",
-	"stage03/S5": "res://assets/env/authored/vista_cathedral_ruined_nave.png",
-	"branch03/B1": "res://assets/env/authored/vista_cathedral_wax_archive.png",
-	"branch03/B2": "res://assets/env/authored/vista_cathedral_wax_archive.png",
-	"branch03/B3": "res://assets/env/authored/vista_cathedral_wax_archive.png",
-	"stage04b/S3": "res://assets/env/authored/vista_graveyard_storm_ridge.png",
-	"stage05/S3": "res://assets/env/authored/vista_belltower_casting_shaft.png",
-	"stage05/S4": "res://assets/env/authored/vista_belltower_casting_shaft.png",
-	"branch04/B1": "res://assets/env/authored/vista_belltower_casting_shaft.png",
-	"branch04/B2": "res://assets/env/authored/vista_belltower_casting_shaft.png",
-	"stage06/S4": "res://assets/env/authored/vista_ramparts_cliff_stables.png",
-	"stage06/S5": "res://assets/env/authored/vista_ramparts_cliff_stables.png",
-	"branch05/B1": "res://assets/env/authored/vista_ramparts_cliff_stables.png",
-	"branch05/B2": "res://assets/env/authored/vista_ramparts_cliff_stables.png",
-	"stage08_true/T3": "res://assets/env/authored/vista_forge_mother_mold.png",
-	"stage08_true/T4": "res://assets/env/authored/vista_forge_mother_mold.png",
-}
 const AUTHORED_SITE_ART := preload("res://scripts/levels/authored_site_art.gd")
 const MEGA_SET_DRESSING := preload("res://scripts/levels/mega_set_dressing.gd")
 const FxParticles := preload("res://scripts/fx/fx_particles.gd")
@@ -262,8 +204,6 @@ const THEME_PALETTES := {
 	},
 }
 
-static var _ruin_island_tex: Texture2D = null
-
 var _host: Node2D
 var _theme_id: String = "ramparts"
 const Route := preload("res://scripts/data/campaign_route.gd")
@@ -285,8 +225,7 @@ var _rain_rect: ColorRect
 var _rain_mat: ShaderMaterial
 var _shaft_mat: ShaderMaterial
 var _votive: Polygon2D
-var _vista_mat: ShaderMaterial
-var _horizon_sprite: Node2D
+var _silhouettes: Array[Node2D] = []
 var _foreground_node: _ForegroundFrameLayer
 var _deck_detail: _DeckDetailLayer
 var _actor_shadows: _ActorContactShadowLayer
@@ -392,7 +331,6 @@ func _build(layout: StageRoomBuilder) -> void:
 		GameEvents.battle_room_cleared.connect(_on_region_clear)
 	var pal := _palette()
 	_outdoors = not layout.indoors()
-	_fix_authored_site_framing()
 	var spans := _collect_and_switch_floor_spans()
 	if _use_3d_stage and _stage_id == "gauntlet" and Stage3DBackdrop.Hall.SETS.has(Route.set_number(_room_id)):
 		preload("res://scripts/visuals/campaign_fittings.gd").install(_host)
@@ -404,6 +342,8 @@ func _build(layout: StageRoomBuilder) -> void:
 	else:
 		_upgrade_legacy_props(pal)
 		MEGA_SET_DRESSING.decorate(_host, _stage_id, _room_id, pal, spans, _outdoors, _room_w)
+		if _stage_id == "gauntlet" and Route.number(_room_id) in Route.BOSS_ROOMS:
+			_frame_boss_decor()
 		_add_prop_contact_shadows(pal)
 	var specs := _compute_arch_specs(spans)
 	var pits := _collect_pit_spans(spans)
@@ -471,20 +411,6 @@ func _tame_platform_toplights() -> void:
 		var tl := child.get_node_or_null("TopLight") as CanvasItem
 		if tl != null:
 			tl.visible = false
-
-
-func _fix_authored_site_framing() -> void:
-	if not _authored_site:
-		return
-	var fg := _host.get_node_or_null("ParallaxForeground/Authored_fg") as Parallax2D
-	if fg != null:
-		fg.scroll_scale.y = 0.0
-	var bd := _host.get_node_or_null("ParallaxBackdrop")
-	if bd != null:
-		for child in bd.get_children():
-			var layer := child as Parallax2D
-			if layer != null:
-				layer.scroll_scale.y = minf(layer.scroll_scale.y, 0.025)
 
 
 func _collect_and_switch_floor_spans() -> Array[Dictionary]:
@@ -772,6 +698,26 @@ func _upgrade_legacy_props(pal: Dictionary) -> void:
 				spr.self_modulate = rear_tint
 
 
+# Keep the inner edge of replacement art out of the central combat lane.
+func _frame_boss_decor() -> void:
+	var decor := _host.get_node_or_null("Decor")
+	if decor == null:
+		return
+	var centre := _room_w * 0.5
+	for item in decor.get_children():
+		var prop := item as Sprite2D
+		if prop == null or not prop.has_meta("feet") or not prop.has_meta("prop_key"):
+			continue
+		var bounds := prop.transform * prop.get_rect()
+		if bounds.size.y < 64.0:
+			continue
+		var shift := maxf(0.0, centre + 200.0 - bounds.position.x)
+		if bounds.get_center().x < centre:
+			shift = minf(0.0, centre - 200.0 - bounds.end.x)
+		prop.position.x += shift
+		prop.set_meta("feet", Vector2(prop.get_meta("feet")) + Vector2(shift, 0))
+
+
 func _add_prop_contact_shadows(pal: Dictionary) -> void:
 	if not DensityTextures.hd_enabled:
 		return
@@ -840,54 +786,16 @@ static func _descendants_of(root: Node) -> Array[Node]:
 	return out
 
 
-static func _resolve_vista_path(stage_id: String, room_id: String, theme_id: String) -> String:
-	var key := "%s/%s" % [stage_id, room_id]
-	if SUB_BIOME_VISTAS.has(key):
-		var sub_path := String(SUB_BIOME_VISTAS[key])
-		if DensityTextures.image_exists(sub_path):
-			return sub_path
-	return String(BIOME_VISTAS[theme_id])
-
-
-func _build_vista(atmo: CanvasLayer) -> bool:
-	if not DensityTextures.hd_enabled:
-		return false
-	var path := _resolve_vista_path(_stage_id, _room_id, _theme_id)
-	var vista_tex := DensityTextures.load_texture(path)
-	if vista_tex == null:
-		return false
-
-	# Keep the authored parallax nodes available for the legacy backdrop fallback.
-	var backdrop := _host.get_node_or_null("ParallaxBackdrop")
-	if backdrop != null:
-		for child in backdrop.get_children():
-			if child is Parallax2D:
-				child.hide()
-	var foreground := _host.get_node_or_null("ParallaxForeground/Authored_fg") as Parallax2D
-	if foreground != null:
-		foreground.hide()
-
-	var vista := TextureRect.new()
-	vista.name = "BiomePanorama"
-	vista.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	vista.size = Vector2(PresentationMetrics.WORLD_SIZE)
-	vista.texture = vista_tex
-	vista.stretch_mode = TextureRect.STRETCH_SCALE
-	vista.texture_filter = DensityTextures.preferred_canvas_filter()
-	vista.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_vista_mat = ShaderMaterial.new()
-	_vista_mat.shader = VISTA_SHADER
-	_vista_mat.set_shader_parameter("room_w", _room_w)
-	var tint := Vector3(0.90, 0.94, 0.96) if _outdoors else Vector3(0.84, 0.88, 0.94)
-	_vista_mat.set_shader_parameter("vista_tint", tint)
-	vista.material = _vista_mat
-	atmo.add_child(vista)
-	return true
-
-
 ## Use the same weathered stone surround as the freestanding lancets. Clip the
 ## glass to the inner arch, leaving the masonry and sill dark when power returns.
 func _build_votive_window(atmo: CanvasLayer) -> void:
+	var sill := ColorRect.new()
+	sill.name = "WindowPlinth"
+	sill.position = Vector2(PresentationMetrics.WORLD_SIZE.x * 0.5 - 65.0, 200.0)
+	sill.size = Vector2(130, 180)
+	sill.color = Color("#141a26")
+	sill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	atmo.add_child(sill)
 	var surround := Sprite2D.new()
 	surround.name = "WindowRecess"
 	surround.texture = preload("res://assets/hd/env/authored/cathedral_window_hd.png")
@@ -927,7 +835,31 @@ func _build_atmosphere_backdrop(pal: Dictionary) -> void:
 	atmo.follow_viewport_enabled = false
 	_host.add_child(atmo)
 
-	var used_hd_vista := _build_vista(atmo)
+	# A sky gradient and two open silhouettes keep parallax without a panorama.
+	var sky := TextureRect.new()
+	var zenith: Color = pal["frame_shadow"]
+	var haze_color := Color(pal["horizon_glow"], 1.0)
+	var sky_fill := GradientTexture2D.new()
+	sky_fill.gradient = Gradient.new()
+	sky_fill.gradient.colors = PackedColorArray([zenith, zenith.lerp(haze_color, 0.47), zenith])
+	sky_fill.fill_to = Vector2.DOWN
+	sky_fill.width = 4
+	sky_fill.height = 256
+	sky.texture = sky_fill
+	sky.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	sky.name = "Atmosphere"
+	sky.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sky.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	atmo.add_child(sky)
+	for depth in 2:
+		var layer := _Skyline.new()
+		layer.name = "DistantWorks" if depth == 0 else "ServiceGallery"
+		layer.nearby = depth == 1
+		layer.theme = _theme_id
+		layer.seed_offset = posmod(_room_id.hash(), 181)
+		layer.tint = zenith.lerp(haze_color, 0.22 if depth == 0 else 0.09)
+		atmo.add_child(layer)
+		_silhouettes.append(layer)
 	if _region_end == 16:
 		_build_votive_window(atmo)
 
@@ -957,19 +889,6 @@ func _build_atmosphere_backdrop(pal: Dictionary) -> void:
 	haze.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	atmo.add_child(haze)
 
-	# 2. Fallback coastal ruin silhouette when an outdoor biome has no full HD vista plate.
-	if _outdoors and not used_hd_vista:
-		var island := Sprite2D.new()
-		island.name = "DistantRuinIsland"
-		island.texture = _get_ruin_island_tex()
-		island.centered = false
-		island.position = Vector2(0.0, 58.0)
-		island.modulate = Color(0.76, 0.86, 0.85, 0.86) if _theme_id == "ramparts" else Color(0.62, 0.72, 0.78, 0.82)
-		island.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-		atmo.add_child(island)
-		_horizon_sprite = island
-
-	# 3. Diagonal crepuscular light shafts (very subtle on authored factory so plates breathe).
 	var shaft := ColorRect.new()
 	shaft.name = "VolumetricLightShafts"
 	shaft.position = Vector2(0.0, 0.0)
@@ -1041,8 +960,9 @@ func _sync_uniforms(_delta: float) -> void:
 		_shaft_mat.set_shader_parameter("time_sec", _time)
 		_shaft_mat.set_shader_parameter("cam_x", cam_pos.x)
 
-	if _vista_mat != null:
-		_vista_mat.set_shader_parameter("cam_x", cam_pos.x)
+	for i in _silhouettes.size():
+		var layer := _silhouettes[i]
+		layer.position.x = -fposmod(cam_pos.x * (0.13 if i == 0 else 0.32), _Skyline.PERIOD)
 
 	if _rain_rect != null:
 		_rain_rect.size = get_viewport_rect().size
@@ -1051,10 +971,6 @@ func _sync_uniforms(_delta: float) -> void:
 		_rain_mat.set_shader_parameter("rain_alpha", rain)
 		_rain_mat.set_shader_parameter("wind_x", wind_x)
 		_rain_mat.set_shader_parameter("cam_pos", cam_pos)
-
-	if _horizon_sprite != null and is_instance_valid(_horizon_sprite):
-		var px := fposmod(-cam_pos.x * 0.14, 1280.0)
-		_horizon_sprite.position.x = px - 1280.0
 
 	if is_instance_valid(_foreground_node):
 		_foreground_node.cam_x = cam_pos.x
@@ -1072,103 +988,51 @@ func _sync_uniforms(_delta: float) -> void:
 		_actor_shadows.queue_redraw()
 
 
-static func _get_ruin_island_tex() -> Texture2D:
-	if _ruin_island_tex != null:
-		return _ruin_island_tex
-	var w := 2560
-	var h := 148
-	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
-	img.fill(Color(0, 0, 0, 0))
+## Repeating vector silhouettes. Draw once at output density, scroll by transform.
+class _Skyline:
+	extends Node2D
+	const PERIOD := 1024.0
+	var nearby: bool
+	var theme: String
+	var tint: Color
+	var seed_offset: int
 
-	# Draw repeating twin 1280px coastal island silhouettes with jagged ruined abbey towers & aqueduct arches.
-	for tile_idx in 2:
-		var ox := tile_idx * 1280
-		# Soft sloping distant mountain + coastal peninsula ridge.
-		for lx in 1280:
-			var gx := ox + lx
-			var u := float(lx) / 1280.0
-			var ridge_h := 22.0 + 18.0 * sin(u * TAU * 1.0 + 0.6) + 12.0 * sin(u * TAU * 3.0 + 2.1)
-			var island_bump := maxf(0.0, 1.0 - absf(u - 0.56) * 4.4) * 38.0 + maxf(0.0, 1.0 - absf(u - 0.16) * 5.0) * 18.0
-			var top_y := int(h - clampf(ridge_h + island_bump, 8.0, 92.0))
-			for y in range(top_y, h - 10):
-				var t := float(y - top_y) / float(maxi(1, h - 10 - top_y))
-				var col := Color(0.24, 0.34, 0.34, lerpf(0.74, 0.22, t))
-				img.set_pixel(gx, y, col)
+	func _ready() -> void:
+		get_viewport().size_changed.connect(queue_redraw)
 
-		# Ruined coastal citadel / cathedral spires + arched aqueduct (at u ~ 0.56 and 0.18).
-		_paint_ruin_cluster(img, ox + 710, h - 46)
-		_paint_ruin_cluster(img, ox + 215, h - 32)
-
-	# Feather shoreline gently into horizon water mist at y = h - 16 .. h.
-	for y in range(h - 16, h):
-		var fade := clampf(float(h - 1 - y) / 15.0, 0.0, 1.0)
-		for x in w:
-			var c := img.get_pixel(x, y)
-			if c.a > 0.001:
-				img.set_pixel(x, y, Color(c.r, c.g, c.b, c.a * fade))
-
-	_ruin_island_tex = ImageTexture.create_from_image(img)
-	return _ruin_island_tex
-
-
-static func _paint_ruin_cluster(img: Image, cx: int, base_y: int) -> void:
-	# Main twin jagged keep towers + slender flanking watchtower.
-	_paint_tower(img, cx - 22, base_y, 18, 62, 0.72)
-	_paint_tower(img, cx - 4, base_y, 15, 48, 0.66)
-	_paint_tower(img, cx - 96, base_y + 10, 12, 28, 0.52)
-	# Ruined multi-arch aqueduct wing extending east of main keep.
-	for i in 4:
-		var ax := cx + 22 + i * 24
-		_paint_arch_wall(img, ax, base_y + 4, 24, 34, 7)
-	# Faint windblown smoke plume drifting diagonally up-left from ruins behind hills.
-	for s in 64:
-		var t := float(s) / 64.0
-		var sx := cx - 36 - int(t * 78.0)
-		var sy := base_y - 26 - int(t * 36.0 + sin(t * 6.0) * 2.5)
-		var r := int(2 + t * 5.0)
-		for dy in range(-r, r + 1):
-			for dx in range(-r, r + 1):
-				if dx * dx + dy * dy <= r * r:
-					var px := clampi(sx + dx, 0, img.get_width() - 1)
-					var py := clampi(sy + dy, 0, img.get_height() - 1)
-					var cur := img.get_pixel(px, py)
-					var a := (1.0 - t) * 0.16 * (1.0 - sqrt(float(dx * dx + dy * dy)) / float(r + 1))
-					if a > cur.a:
-						img.set_pixel(px, py, Color(0.18, 0.25, 0.26, a))
-
-
-static func _paint_tower(img: Image, x0: int, base_y: int, width: int, height: int, alpha: float) -> void:
-	for dx in width:
-		var notch := int(sin(float(dx) * 1.4) * 5.0 + cos(float(dx) * 2.3) * 4.0)
-		var y_top := clampi(base_y - height + notch, 4, base_y)
-		var px := clampi(x0 + dx, 0, img.get_width() - 1)
-		for y in range(y_top, base_y):
-			var v := float(y - y_top) / float(maxi(1, base_y - y_top))
-			var shade := lerpf(0.20, 0.30, v)
-			var cur := img.get_pixel(px, y)
-			var a := alpha * lerpf(1.0, 0.45, v)
-			if a > cur.a:
-				img.set_pixel(px, y, Color(shade, shade + 0.08, shade + 0.09, a))
-
-
-static func _paint_arch_wall(img: Image, x0: int, base_y: int, w: int, h: int, arch_r: int) -> void:
-	var half := w / 2
-	for dx in w:
-		var px := clampi(x0 + dx, 0, img.get_width() - 1)
-		var crag := int(sin(float(dx) * 0.9) * 3.0)
-		var y_top := clampi(base_y - h + crag, 6, base_y)
-		for y in range(y_top, base_y):
-			var rx := dx - half
-			var ry := y - (base_y - h + 16)
-			if ry >= 0 and rx * rx + ry * ry < arch_r * arch_r:
-				continue
-			if ry > arch_r and abs(rx) < arch_r:
-				continue
-			var v := float(y - y_top) / float(maxi(1, base_y - y_top))
-			var cur := img.get_pixel(px, y)
-			var a := 0.56 * lerpf(1.0, 0.40, v)
-			if a > cur.a:
-				img.set_pixel(px, y, Color(0.22, 0.31, 0.31, a))
+	func _draw() -> void:
+		var size := get_viewport_rect().size
+		var count := 5 if nearby else 9
+		var pitch := PERIOD / count
+		var sill := 201.0 if nearby else 164.0
+		for i in range(-1, (ceili(size.x / PERIOD) + 1) * count + 1):
+			var x := i * pitch + seed_offset * 0.5
+			var h := 68.0 + posmod(posmod(i, count) * 71 + seed_offset, 153)
+			var w := pitch * (0.16 if nearby else 0.46)
+			var top := sill - h * (0.73 if nearby else 0.78)
+			draw_rect(Rect2(x - w * 0.5, top, w, size.y + h), tint)
+			if nearby:
+				for direction in [-1, 1]:
+					draw_line(Vector2(x, sill + 46), Vector2(x + direction * 52, sill + 4), tint, 5, true)
+				var wire := PackedVector2Array()
+				for j in 21:
+					var u := j / 20.0
+					wire.append(Vector2(x + pitch * u, sill - 44 + 64 * u * (1.0 - u)))
+				draw_polyline(wire, tint, 1.2, true)
+			draw_rect(Rect2(x - w * 0.6, top, w * 1.2, 6), tint)
+			if theme in ["cathedral", "belltower", "graveyard", "ramparts"]:
+				draw_colored_polygon(PackedVector2Array([
+					Vector2(x - w * 0.6, top), Vector2(x, top - w * 1.5), Vector2(x + w * 0.6, top)]), tint)
+			if nearby:
+				draw_rect(Rect2(x, sill, pitch, 9), tint)
+				draw_line(Vector2(x, sill - 18), Vector2(x + pitch, sill - 18), tint, 2, true)
+				for j in 8:
+					var post := x + j * pitch / 8.0
+					draw_line(Vector2(post, sill - 18), Vector2(post, sill), tint, 1.4, true)
+			else:
+				draw_rect(Rect2(x, sill, pitch, size.y), tint)
+				for j in 3:
+					draw_rect(Rect2(x - w * 0.32 + j * 0.25 * w, top + 15, 4, 11), Color("#b88b60", 0.21))
 
 
 class _PitBasinLayer:
