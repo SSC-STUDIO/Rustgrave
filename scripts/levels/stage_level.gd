@@ -73,6 +73,10 @@ func _ready() -> void:
 
 	_spawn_actors(restored, current_room_id, current_spawn_tag)
 	_remember_room_arrival()
+	if stage_id == "gauntlet" and restored and not SaveData.campaign_read_only():
+		# Save a new entrance once. Continuing or retrying must keep a rested nest.
+		if SaveData.record_campaign_room("visited_rooms", current_room_id) or _initial_arrival_migrated:
+			SaveData.save_game(scene_file_path, _player, _player.position)
 
 	GameEvents.chapter_started.emit(stage_id)
 	GameEvents.room_entered.emit(stage_id, current_room_id)
@@ -335,6 +339,8 @@ func load_room_immediate(room_id: String, spawn_tag: String = "west") -> void:
 		return
 	room_id = String(arrival["room_id"])
 	spawn_tag = String(arrival["spawn_tag"])
+	if stage_id == "gauntlet":
+		SaveData.remember_departure()
 	_clear_room_children()
 	current_spawn_tag = spawn_tag if spawn_tag != "" else "west"
 	_build_room_contents(room_id)
@@ -343,13 +349,21 @@ func load_room_immediate(room_id: String, spawn_tag: String = "west") -> void:
 	if _player != null and is_instance_valid(_player):
 		_player.velocity = Vector2.ZERO
 		_player.position = SpawnSafety.safe_position(self, spawn_pt, spawn_pt)
+		if stage_id == "gauntlet":
+			_player.controller.facing = -1 if current_spawn_tag == "east" else 1
 
 	_restore_room_state(true)
 	_sync_camera_to_room()
 
 	_remember_room_arrival()
-	if _player != null and is_instance_valid(_player) and not TrialRun.active() and SaveData.has_save():
-		SaveData.persist_progress(_player)
+	if is_instance_valid(_player) and not SaveData.campaign_read_only() and SaveData.has_save():
+		if stage_id == "gauntlet":
+			SaveData.record_campaign_room("visited_rooms", room_id)
+			SaveData.set_extra("checkpoint_nest", "")
+			if not SaveData.save_game(scene_file_path, _player, _player.position):
+				GameEvents.announcement.emit("自动存档失败，请在余烬巢重试")
+		else:
+			SaveData.persist_progress(_player)
 
 	GameEvents.room_entered.emit(stage_id, room_id)
 	layout.on_room_entered(self, room_id)

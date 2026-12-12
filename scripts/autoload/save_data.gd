@@ -112,7 +112,7 @@ func _ready() -> void:
 
 ## 试炼模式（TrialRun，契约 §2/§5）中战役档案只读：读档拒绝、写入函数 no-op、
 ## 旗标/消耗/余烬巢等内存状态也不改。TrialRun 只写自己的 user://rustgrave_trials.cfg。
-func _trial_active() -> bool:
+func campaign_read_only() -> bool:
 	return TrialRunScript.blocks_campaign_save() or MobaRun.active()
 
 
@@ -204,7 +204,7 @@ func set_skin(id: String, rune: String = "") -> void:
 ## Flush only the profile block onto the existing save (character select, weapon
 ## unlock). No-op before the first checkpoint so a fresh run keeps no half-save.
 func persist_profile() -> bool:
-	if _trial_active():
+	if campaign_read_only():
 		return false
 	var cfg := _load_cfg()
 	if cfg == null:
@@ -386,7 +386,7 @@ func init_new_game(origin_id: Variant = &"ember_vanguard", loadout: Dictionary =
 ## used by level exits, whose save names the *next* scene while the knight is
 ## still standing in the old one.
 func save_game(scene_path: String, player: Node, spawn_override: Vector2 = Vector2.INF) -> bool:
-	if _trial_active():
+	if campaign_read_only():
 		return false
 	var player_state := _collect_player(player)
 	if spawn_override != Vector2.INF:
@@ -395,7 +395,8 @@ func save_game(scene_path: String, player: Node, spawn_override: Vector2 = Vecto
 	player_state["pouch"] = inv_state["pouch"]
 	player_state["sockets"] = inv_state["sockets"]
 	var equip_state := _collect_equipment(player)
-	var world := _collect_world()
+	var world: Dictionary = data.get("world", {}).duplicate()
+	world.merge(_collect_world(), true)
 	var cfg := ConfigFile.new()
 	data = {
 		"meta": {
@@ -453,7 +454,7 @@ func save_game(scene_path: String, player: Node, spawn_override: Vector2 = Vecto
 
 ## The title opts into scene migration when the player selects Continue.
 func load_game(migrate_retired_scene: bool = false) -> bool:
-	if _trial_active():
+	if campaign_read_only():
 		return false
 	var cfg := _load_cfg()
 	if cfg == null:
@@ -606,7 +607,7 @@ func _repair_unstarted_save(cfg: ConfigFile) -> void:
 
 
 func delete_save() -> void:
-	if _trial_active():
+	if campaign_read_only():
 		return
 	_remove_if_exists(save_path)
 	_remove_if_exists(_backup_path())
@@ -628,7 +629,7 @@ func delete_save() -> void:
 ## Record that a one-shot interactable at `path` has been consumed (picked up,
 ## used, melted). Survives node free because it's a plain path list.
 func mark_consumed(path: String) -> void:
-	if _trial_active():
+	if campaign_read_only():
 		return
 	path = _normalize_saved_path(path)
 	if path == "":
@@ -649,7 +650,7 @@ func is_consumed(path: String) -> bool:
 
 ## Remove from the freshly-built scene every one-shot node that was consumed.
 func apply_consumed(node: Node) -> void:
-	if _trial_active():
+	if campaign_read_only():
 		return
 	if node == null or not is_instance_valid(node):
 		return
@@ -665,16 +666,15 @@ func apply_consumed(node: Node) -> void:
 
 
 func register_lit_nest(path: String) -> void:
-	if _trial_active():
+	if campaign_read_only():
 		return
 	path = _normalize_saved_path(path)
 	if path == "":
 		return
-	var leaf := path.get_file()
 	var i := lit_nests.size() - 1
 	while i >= 0:
 		var existing := String(lit_nests[i])
-		if existing == path or (leaf != "" and existing.get_file() == leaf):
+		if _normalize_saved_path(existing) == path:
 			lit_nests.remove_at(i)
 		i -= 1
 	lit_nests.append(path)
@@ -685,7 +685,7 @@ func last_lit_nest() -> String:
 
 
 func mark_flag(id: String) -> void:
-	if _trial_active():
+	if campaign_read_only():
 		return
 	if not flags.has(id):
 		flags.append(id)
@@ -713,7 +713,7 @@ func has_flag(id: String) -> bool:
 ## before the next nest lost the core for good (and with it the grapple route).
 ## 解锁树状选关图中的节点并发射 `stage_node_unlocked` 信号。
 func unlock_node(node_id: String) -> void:
-	if _trial_active() or node_id == "":
+	if campaign_read_only() or node_id == "":
 		return
 	var spec := NarrativeCatalog.node_spec(node_id)
 	if spec.is_empty():
@@ -729,7 +729,7 @@ func unlock_node(node_id: String) -> void:
 
 ## 标记树状选关图节点通关（同时确保该节点已解锁）。
 func mark_node_cleared(node_id: String) -> void:
-	if _trial_active() or node_id == "":
+	if campaign_read_only() or node_id == "":
 		return
 	unlock_node(node_id)
 	var spec := NarrativeCatalog.node_spec(node_id)
@@ -742,15 +742,45 @@ func mark_node_cleared(node_id: String) -> void:
 
 ## 记录玩家当前所在的节点与房间（供继续游戏定位回对应房间）。
 func set_stage_room(stage_id: String, room_id: String, spawn_tag: String = "west") -> void:
-	if _trial_active() or stage_id == "":
+	if campaign_read_only() or stage_id == "":
 		return
 	set_extra("saved_stage", stage_id)
 	set_extra("saved_room", room_id)
 	set_extra("saved_spawn_tag", spawn_tag)
 
 
+## Room-local persistent nodes disappear before the arrival snapshot is written.
+func remember_departure() -> void:
+	if campaign_read_only() or not data.has("world"):
+		return
+	(data["world"] as Dictionary).merge(_collect_world(), true)
+
+
+func campaign_rooms(key: String) -> PackedStringArray:
+	var result := PackedStringArray()
+	var raw: Variant = get_extra(key, [])
+	if raw is Array or raw is PackedStringArray:
+		for entry in raw:
+			var id := str(entry)
+			var n := int(id.trim_prefix("A"))
+			if n >= 1 and n <= 25 and id == "A%d" % n and not result.has(id):
+				result.append(id)
+	return result
+
+
+func record_campaign_room(key: String, room_id: String) -> bool:
+	if campaign_read_only():
+		return false
+	var ids := campaign_rooms(key)
+	if ids.has(room_id):
+		return false
+	ids.append(room_id)
+	set_extra(key, ids)
+	return true
+
+
 func persist_story(player: Node = null) -> void:
-	if _trial_active():
+	if campaign_read_only():
 		return
 	persist_progress(player)
 
@@ -759,7 +789,7 @@ func persist_story(player: Node = null) -> void:
 ## existing save without moving the respawn point, HP or the saved scene. No-op without a
 ## save (before the first nest a death reloads a fresh level and every pickup returns).
 func persist_progress(player: Node = null) -> bool:
-	if _trial_active():
+	if campaign_read_only():
 		return false
 	var cfg := _load_cfg()
 	if cfg == null:
@@ -787,6 +817,7 @@ func persist_progress(player: Node = null) -> bool:
 	cfg.set_value("meta", "ending", ending)
 	cfg.set_value("consumed", "paths", Array(consumed))
 	cfg.set_value("lit_nests", "paths", Array(lit_nests))
+	_write_profile_to_cfg(cfg)
 	return _write_cfg(cfg)
 
 
@@ -929,7 +960,7 @@ func _write_equipment(cfg: ConfigFile, equipment: Dictionary) -> void:
 
 ## Persist player equipment to save file independently.
 func save_equipment(player: Node = null) -> bool:
-	if _trial_active():
+	if campaign_read_only():
 		return false
 	if player == null:
 		var tree := get_tree()
@@ -968,7 +999,7 @@ func _collect_world() -> Dictionary:
 
 ## After a respawn, replay stored world state onto the freshly-built scene.
 func apply_world(node: Node) -> void:
-	if _trial_active():
+	if campaign_read_only():
 		return
 	if data.is_empty() or not data.has("world"):
 		return
@@ -983,7 +1014,7 @@ func apply_world(node: Node) -> void:
 
 ## Relight every recorded Ember Nest even when the world snapshot key is stale.
 func apply_lit_nests(node: Node) -> void:
-	if _trial_active():
+	if campaign_read_only():
 		return
 	if node == null or not is_instance_valid(node):
 		return
@@ -995,7 +1026,7 @@ func apply_lit_nests(node: Node) -> void:
 
 ## Populate a freshly-instantiated player from the stored save.
 func apply_player(player: Node) -> void:
-	if _trial_active():
+	if campaign_read_only():
 		return
 	if player == null or data.is_empty():
 		return
@@ -1105,7 +1136,7 @@ func apply_player(player: Node) -> void:
 
 ## Record the scene we should boot into and the spawn point, then reload there.
 func respawn(scene_path: String, spawn: Vector2) -> void:
-	if _trial_active():
+	if campaign_read_only():
 		return
 	pending_spawn = spawn
 	entering_from_checkpoint = true
@@ -1281,7 +1312,7 @@ func _load_cfg() -> ConfigFile:
 
 func _write_cfg(cfg: ConfigFile) -> bool:
 	# 兜底：试炼会话中任何路径都不许把战役档写盘。
-	if _trial_active():
+	if campaign_read_only():
 		return false
 	var tmp := _tmp_path()
 	var err := cfg.save(tmp)

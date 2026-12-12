@@ -40,7 +40,7 @@ func test_east_gate_crossing_and_continue_from_the_saved_arrival() -> void:
 	Input.action_release(&"move_right")
 	ok(crossed, "ordinary movement enters A2")
 	eq(stage.current_spawn_tag, "west", "the east gate leads to A2 west")
-	ok(SaveData.save_game(stage.scene_file_path, player), "save the room arrival")
+	eq(SaveData.get_extra("saved_room"), "A2", "gate auto-save needs no nest")
 	stage.queue_free()
 	await get_tree().process_frame
 	StageRoomMemory.clear_all()
@@ -202,3 +202,39 @@ func test_campaign_rooms_and_encounters() -> void:
 			_fail(id, "defeated boss returned after reload")
 	stage.queue_free()
 	await get_tree().process_frame
+
+
+func test_room_snapshots_keep_vitals_world_and_distinct_nests() -> void:
+	ok(SaveData.init_new_game())
+	var stage := GAUNTLET.instantiate() as StageLevel
+	add_child(stage)
+	stage.process_mode = Node.PROCESS_MODE_DISABLED
+	var player: Player = stage.get("_player")
+	for room in ["A5", "A23", "A24"]:
+		stage.load_room_immediate(room)
+		var nest := stage.get_node("Props/PreBossNest") as EmberNest
+		nest.interact(player)
+		eq(SaveData.data.player.pos, nest.position, "rest saves at the nest")
+	eq(SaveData.lit_nests.size(), 3, "identical leaf names belong to different rooms")
+	player.health.current = 2
+	player.toxin.toxin = 17.0
+	stage.load_room_immediate("A9", "east")
+	var expected := player.position
+	stage.free()
+	StageRoomMemory.clear_all()
+	var restored := GAUNTLET.instantiate() as StageLevel
+	add_child(restored)
+	restored.process_mode = Node.PROCESS_MODE_DISABLED
+	player = restored.get("_player")
+	eq(restored.current_room_id, "A9")
+	eq(player.position, expected, "recover the elevated east entrance")
+	eq(player.controller.facing, -1)
+	eq(player.health.current, 2)
+	eq(player.toxin.toxin, 17.0)
+	eq(SaveData.campaign_rooms("visited_rooms").size(), 5)
+	for room in ["A5", "A23", "A24"]:
+		var key := "gauntlet_%s:Props/PreBossNest" % room
+		ok(SaveData.data.world.get(key, {}).get("lit", false), "saved world remembers " + key)
+		restored.load_room_immediate(room)
+		ok(restored.get_node("Props/PreBossNest").is_lit())
+		eq(player._resolve_lit_nest(), null, "backtracking resets checkpoint to the entrance")

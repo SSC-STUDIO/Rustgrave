@@ -280,7 +280,11 @@ func interact(actor: Node) -> void:
 		var scene_path := GameContext.world_scene_path(self)
 		if scene_path == "":
 			scene_path = SCENE_PATH
-		if SaveData.save_game(scene_path, p):
+		var spawn := Vector2.INF
+		if world is StageLevel and world.stage_id == "gauntlet" and not SaveData.campaign_read_only():
+			spawn = SpawnSafety.safe_position(world, position, world.room_checkpoint_spawn())
+			SaveData.set_extra("checkpoint_nest", SaveData.persist_path(self))
+		if SaveData.save_game(scene_path, p, spawn):
 			GameEvents.announcement.emit("余烬重新点燃 —— 进度已刻入铁锈")
 		else:
 			GameEvents.announcement.emit("余烬亮了，但铁锈没刻住")

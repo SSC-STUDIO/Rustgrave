@@ -545,6 +545,9 @@ func checkpoint_report() -> Dictionary:
 
 ## 校验 Boss 前存档点：不足时 push_warning（不阻塞关卡搭建）。
 func validate_checkpoint() -> bool:
+	# A second room swap can detach this arena before the deferred check.
+	if not is_inside_tree():
+		return false
 	_checkpoint_checked = true
 	var report := checkpoint_report()
 	if not bool(report.ok):

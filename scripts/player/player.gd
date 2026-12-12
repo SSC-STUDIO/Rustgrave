@@ -1047,7 +1047,7 @@ func _on_died() -> void:
 
 ## 存档里的巢路径可能是场景相对路径或旧的绝对 NodePath。
 func _resolve_lit_nest() -> Node2D:
-	var nest_path := SaveData.last_lit_nest()
+	var nest_path := String(SaveData.get_extra("checkpoint_nest", SaveData.last_lit_nest()))
 	if nest_path == "" or get_tree() == null:
 		return null
 	var scene := GameContext.world_root(self)
