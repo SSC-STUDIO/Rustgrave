@@ -331,14 +331,21 @@ var _player_light: OmniLight3D
 var _furnace_lights: Array[Dictionary] = [] # {light: OmniLight3D, base: float, phase: float}
 
 
-enum Quality { DETAIL, PERFORMANCE, FLAT }
+enum Quality { DETAIL, PERFORMANCE }
 var _performance := false
 
 
 static func quality() -> int:
-	var default_mode := Quality.PERFORMANCE if OS.has_feature("mobile") else Quality.DETAIL
-	var selected: Variant = Settings.value(&"stage_quality", default_mode)
-	return int(selected) if selected is int and selected in Quality.values() else default_mode
+	var economy := OS.has_feature("mobile") or RenderingServer.get_current_rendering_method() == "gl_compatibility"
+	return resolve_quality(Settings.value(&"stage_quality", null), economy)
+
+
+static func resolve_quality(selected: Variant, economy: bool) -> int:
+	# A saved 2 used to disable geometry. Honor the lower budget without
+	# changing the player's settings file or losing perspective on GL.
+	if selected is int and selected in [Quality.DETAIL, Quality.PERFORMANCE, 2]:
+		return mini(selected, Quality.PERFORMANCE)
+	return Quality.PERFORMANCE if economy else Quality.DETAIL
 
 
 static func raster_size(physical: Vector2, aspect: float, performance: bool) -> Vector2i:
@@ -350,9 +357,8 @@ static func raster_size(physical: Vector2, aspect: float, performance: bool) -> 
 
 static func supported() -> bool:
 	return (DisplayServer.get_name() != "headless"
-			and RenderingServer.get_current_rendering_method() in ["forward_plus", "mobile"]
-			and OS.get_environment("RUSTGRAVE_STAGE_3D") != "0"
-			and quality() != Quality.FLAT)
+			and RenderingServer.get_current_rendering_method() in ["forward_plus", "mobile", "gl_compatibility"]
+			and OS.get_environment("RUSTGRAVE_STAGE_3D") != "0")
 
 
 func setup(

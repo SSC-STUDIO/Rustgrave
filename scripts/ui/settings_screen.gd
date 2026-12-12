@@ -1504,7 +1504,7 @@ func _display_choice(id: StringName, title: String) -> Control:
 			choice.add_item(text)
 		choice.select(int(Settings.value(id, DisplayFit.FitMode.ADAPTIVE)))
 	elif id == &"stage_quality":
-		var labels := ["精细 · 1440p", "流畅 · 720p", "兼容 · 2D"] if Settings.locale().begins_with("zh") else ["Detail · 1440p", "Fast · 720p", "Legacy · 2D"]
+		var labels := ["精细 · 1440p", "流畅 · 720p"] if Settings.locale().begins_with("zh") else ["Detail · 1440p", "Fast · 720p"]
 		for text in labels:
 			choice.add_item(text)
 		choice.select(Stage3DBackdrop.quality())

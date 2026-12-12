@@ -272,7 +272,7 @@ func translate_panel(s: SettingsScreen) -> void:
 		s._sync_toggle(id)
 	for id in [&"display_fit", &"vsync", &"stage_quality"]:
 		var choice: OptionButton = s._display_choices[id]
-		var options := [["Adaptive", "Expanded", "Integer pixels"], ["Off", "On"], ["Detail · 1440p", "Fast · 720p", "Legacy · 2D"]] if en else [["等比自适应", "扩展视野", "整数像素"], ["关", "开"], ["精细 · 1440p", "流畅 · 720p", "兼容 · 2D"]]
+		var options := [["Adaptive", "Expanded", "Integer pixels"], ["Off", "On"], ["Detail · 1440p", "Fast · 720p"]] if en else [["等比自适应", "扩展视野", "整数像素"], ["关", "开"], ["精细 · 1440p", "流畅 · 720p"]]
 		var labels: Array = options[[&"display_fit", &"vsync", &"stage_quality"].find(id)]
 		for i in labels.size():
 			choice.set_item_text(i, labels[i])

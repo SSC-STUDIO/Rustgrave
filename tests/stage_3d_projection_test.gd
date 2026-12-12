@@ -74,6 +74,17 @@ func test_arch_faces_wind_toward_their_normal() -> void:
 		ok(outward.dot(normals[i]) > 0.0, "triangle %d faces its normal" % (i / 3))
 
 
+func test_legacy_flat_quality_retains_an_economical_3d_room() -> void:
+	for economy in [false, true]:
+		eq(Stage3DBackdrop.resolve_quality(2, economy), Stage3DBackdrop.Quality.PERFORMANCE)
+		for value in Stage3DBackdrop.Quality.values():
+			eq(Stage3DBackdrop.resolve_quality(value, economy), value)
+		for invalid in [null, -1, 3, "2", false]:
+			eq(Stage3DBackdrop.resolve_quality(invalid, economy), 1 if economy else 0)
+	if OS.get_environment("RUSTGRAVE_STAGE_3D") != "0":
+		eq(Stage3DBackdrop.supported(), DisplayServer.get_name() != "headless")
+
+
 func test_raster_caps_preserve_aspect_and_never_supersample() -> void:
 	var qhd := Vector2(2560, 1440)
 	eq(Stage3DBackdrop.raster_size(qhd, 16.0 / 9, false), Vector2i(2560, 1440))
