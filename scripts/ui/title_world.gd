@@ -213,6 +213,7 @@ var _flash: Polygon2D
 var _beam: Sprite2D
 var _beam_mat: ShaderMaterial
 var _river: Sprite2D
+var _pool_mat: ShaderMaterial
 var _hall_mid_mat: ShaderMaterial
 var _bridge_lit_mat: ShaderMaterial
 var _supports: Node2D
@@ -621,6 +622,10 @@ func _build() -> void:
 	_river.position = Vector2(-32.0, 310.0)
 	_river.scale = Vector2(1.0, 1.38)
 	_river.texture_filter = DensityTextures.preferred_canvas_filter()
+	_pool_mat = ShaderMaterial.new()
+	_pool_mat.shader = preload("res://assets/shaders/title_molten_pool.gdshader")
+	_pool_mat.set_shader_parameter("slag", preload("res://assets/hd/title/molten_pool.png"))
+	_river.material = _pool_mat
 	add_child(_river)
 	_register(_river, _river.position, -0.30, CENTER)
 	_river_current = Sprite2D.new()
@@ -1318,7 +1323,8 @@ func _refresh_grade() -> void:
 		river_heat = 0.0
 	var crust := Color(0.17, 0.12, 0.13).lerp(Color(0.98, 0.88, 0.78), river_heat)
 	_river.self_modulate = Color(crust.r, crust.g, crust.b, level)
-	_river_current.self_modulate = Color(1.0, 0.78, 0.52, 0.55 * river_heat * level)
+	_pool_mat.set_shader_parameter("heat", river_heat)
+	_river_current.self_modulate = Color(1.0, 0.78, 0.52, 0.27 * river_heat * level)
 	# 主光对远处墙体 / 中景的暖反光（冷厅也有一点，让铁水真的落在空间里）。
 	var wall_heat := maxf(furnace, main_heat * 0.80)
 	if _hall_mid_mat != null:
@@ -1519,6 +1525,7 @@ func _animate_props(delta: float) -> void:
 		_magma_time += delta * _river_flow / 11.0
 		_river_scroll = fposmod(_river_scroll + delta * _river_flow, 704.0)
 		_current_mat.set_shader_parameter("scroll_uv", _river_scroll / 704.0)
+		_pool_mat.set_shader_parameter("flow_time", _magma_time)
 		_current_mat.set_shader_parameter("flow_time", _magma_time)
 		if not _grade.is_empty():
 			var fc_mag: Color = _grade["furnace_color"]

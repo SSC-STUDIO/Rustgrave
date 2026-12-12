@@ -21,7 +21,7 @@ const RAIL_X1 := 604.0
 ## 装料位在右侧塔后面（x>550 被 MassRight 挡住）。
 const LOAD_X := 572.0
 ## 倒铁水的位置：主桁梁下方的中央天窗槽（左火盆 272 与骑士 326 之间的明河缺口）。
-const POUR_X := 296.0
+const POUR_X := 278.0
 const RIVER_Y := 336.0
 const PIVOT_Y := 183.0
 const STREAM_SECTIONS := 32
@@ -268,56 +268,36 @@ func _draw() -> void:
 				Rect2(float(frame * CUP_FRAME), 0.0, CUP_FRAME, CUP_FRAME))
 
 
-## 铁水是画面主光：颜色要饱和、只让核心轻轻过 bloom。基类 em() 为抵消 CanvasModulate
-## 会把 G/B 放大得比 R 更多（冷厅 lift≈(1.43,1.49,1.33)），铁水会被推成一根白条、
-## 整根柱子都在 bloom 里散开。这里对 lift 做上限、且 G/B 上限更低，保住橙金色。
+## The metal is lit from within. Counter the canvas dimming only on its narrow
+## gold core. Both bridges already draw over the stream, including during parallax.
 func _em_hot(color: Color) -> Color:
-	var m := Color(minf(lift.r, 1.22), minf(lift.g, 1.06), minf(lift.b, 0.90), 1.0)
-	return Color(color.r * m.r, color.g * m.g, color.b * m.b, color.a)
+	return Color(color.r * minf(lift.r, 1.52), color.g * minf(lift.g, 1.52),
+			color.b * minf(lift.b, 1.28), color.a)
 
 
-## 白热 → 余烬 → 暗红，越靠近河面越冷、越细。
-func _metal(u: float) -> Color:
-	var k := clampf(u, 0.0, 1.0)
-	var col := HOT_CORE
-	if k < 0.22:
-		col = HOT_CORE.lerp(HOT, k / 0.22)
-	elif k < 0.62:
-		col = HOT.lerp(HOT_DEEP, (k - 0.22) / 0.40)
-	else:
-		col = HOT_DEEP.lerp(Color(0.42, 0.08, 0.04), (k - 0.62) / 0.38)
-	# 穿过近景桥带时压暗，铁水留在厅的深处，不切断骑士。
-	return _em_hot(col)
-
-
-func _stream_depth(y: float) -> float:
-	# 远景栈桥（y≈224..236）与近景主桥实体（y≈256..292）遮挡铁水柱，避免穿模亮线。
-	if y > 224.0 and y < 236.0:
-		return 0.18
-	if y > 256.0 and y < 292.0:
-		return 0.14
-	return 1.0
-
-
-## 连续的液面从倾嘴下方收细。共用横截面，确保断流时亮芯和外缘仍然连在一起。
 func _draw_stream() -> void:
 	if _stream_bot <= _stream_top:
 		return
-	var h := clampf((heat - 0.10) / 0.55, 0.0, 1.35)
-	var temp := clampf(0.18 + h * 0.95, 0.16, 1.35)
+	var strength := heat01()
 	var span := stream_max()
 	var highlight := _em_hot(HOT_CORE)
-	var highlight_mix := 0.40 * minf(temp, 1.0)
+	var head := stream_point(_stream_top / span)
+	var tail := stream_point(_stream_bot / span)
+	# The haze shortens with the falling tail. Never leave light hanging at the spout.
+	var height := tail.y - head.y
+	var middle := head.lerp(tail, 0.5)
+	draw_set_transform(middle, (tail - head).angle() - PI * 0.5)
+	draw_texture_rect(FxParticles.soft_glow(), Rect2(-11, -height * 0.75, 22, height * 1.5),
+			false, Color(1.0, 0.45, 0.12, 0.18 + 0.15 * strength))
+	draw_set_transform(Vector2.ZERO)
 	for i in STREAM_SECTIONS:
 		var u := lerpf(_stream_top, _stream_bot, float(i) / float(STREAM_SECTIONS - 1)) / span
 		var center := stream_point(u)
-		center.x += 0.34 * sin(PI * u) * sin(center.y * 0.10 - _t * 2.8)
-		var radius := lerpf(1.65, 0.85, sqrt(u))
-		var metal := _metal(u * 0.80)
-		metal.a = _stream_depth(center.y)
-		var edge := metal.darkened(0.45)
-		var core := metal.lerp(highlight, highlight_mix)
-		core.a = metal.a
+		var eddy := sin(center.y * 0.18 - _t * 7.5)
+		center.x += 0.28 * sin(PI * u) * eddy
+		var radius := lerpf(2.05, 1.15, sqrt(u)) + 0.10 * eddy
+		var edge := _em_hot(HOT.lerp(HOT_DEEP, 0.35 + u * 0.55))
+		var core := highlight.lerp(edge, 0.09 + u * 0.22 - 0.08 * strength + eddy * 0.06)
 		var p := i * 3
 		_stream_vertices[p] = center - Vector2.RIGHT * radius
 		_stream_vertices[p + 1] = center - Vector2.RIGHT * radius * 0.22
@@ -332,21 +312,29 @@ func _draw_stream() -> void:
 
 
 func _draw_splash(at: Vector2) -> void:
-	var strength := clampf(heat01(), 0.0, 1.0)
-	var spread := 10.0 + 9.0 * strength + 3.0 * _splash_pulse
-	var reflection_alpha := (0.40 + 0.18 * _impact_flash) * strength
-	draw_set_transform(at, 0.0, Vector2(1.0, 0.22))
-	FxParticles.draw_glow(self, Vector2.ZERO, spread * 2.0, _em_hot(Color(1.0, 0.47, 0.15, reflection_alpha)))
-	draw_set_transform(Vector2.ZERO)
-	for i in 7:
-		var phase := fposmod(_t * (1.6 + 0.12 * i) + 0.37 * i, 1.0)
+	var strength := heat01()
+	var spread := 17.0 + 8.0 * strength + 3.0 * _splash_pulse
+	var flare := 0.32 + 0.19 * strength + 0.24 * _impact_flash
+	var glow := FxParticles.soft_glow()
+	# A foreshortened reflection on the river and a much smaller, hot point of contact.
+	var reach := spread * 2.7
+	draw_texture_rect(glow, Rect2(at - Vector2(reach, 10.0), Vector2(reach * 2.0, 20.0)),
+			false, _em_hot(Color(1.0, 0.42, 0.10, flare)))
+	draw_texture_rect(glow, Rect2(at - Vector2(10, 3), Vector2(20, 6)), false, _em_hot(HOT_CORE))
+	FxParticles.draw_glow(self, at, 14.0, _em_hot(Color(1.0, 0.72, 0.32, flare)))
+	# Parabolic droplets elongate along their instantaneous velocity and cool in flight.
+	for i in 18:
+		var phase := fposmod(_t * (1.45 + 0.18 * (i % 3)) + 0.618 * i, 1.0)
 		var side := -1.0 if i % 2 == 0 else 1.0
-		var reach := spread * (0.42 + 0.17 * float(i % 4))
-		var height := (2.2 + 1.15 * float(i % 4)) * (0.65 + strength * 0.6)
-		var drop := at + Vector2(side * reach * phase, -4.0 * height * phase * (1.0 - phase))
-		var color := HOT_CORE.lerp(HOT, phase)
-		color.a = 0.75 * sin(PI * phase)
-		draw_circle(drop, 0.65 + (1.0 - phase) * 0.4, _em_hot(color), true, -1.0, true)
+		var dx := side * spread * (0.58 + 0.16 * (i % 7))
+		var apex := (3.0 + 2.5 * (i % 6)) * (0.92 + strength * 0.32)
+		var drop := at + Vector2(dx * phase, -4.0 * apex * phase * (1.0 - phase))
+		var tangent := Vector2(dx, 4.0 * apex * (2.0 * phase - 1.0))
+		var color := _em_hot(HOT_CORE.lerp(HOT, phase))
+		color.a = 1.0 - smoothstep(0.5, 1.0, phase)
+		draw_circle(drop, 0.32 + 0.26 * (1.0 - phase), color, true, -1.0, true)
+		FxParticles.draw_glow(self, drop, 4.8, Color(color.r, color.g, color.b, color.a * 0.75))
+		FxParticles.draw_spark(self, drop, tangent, 5.0 + 0.18 * tangent.length(), 3.4, color)
 
 
 # --- 测试 / 工具用 ------------------------------------------------------------

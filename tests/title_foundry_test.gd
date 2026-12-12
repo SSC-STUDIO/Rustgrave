@@ -31,6 +31,14 @@ func test_cold_pours_slowly_and_a_snuffed_forge_does_not_pour() -> void:
 	ok(crucible.is_pouring() or crucible.phase() == Crucible.Phase.POUR, "冷炉开场就在倒铁水")
 	crucible.advance(4.0)
 	ok(crucible.has_landed(), "冷炉的铁水落到熔池")
+	var hit := crucible.impact_point()
+	ok(hit.x > 284.0 and hit.x < 303.0, "倾倒点留在左火盆与骑士的剑尖之间")
+	for offset in [Vector2(-9, 4.5), Vector2(9, -4.5)]:
+		world._shift = offset
+		world._apply_parallax(true)
+		var contact := world._river.to_local(crucible.to_global(hit))
+		almost(contact.x, hit.x + 32.0, 0.01, "落点和池水共用视差")
+		ok(contact.y > 12.0 and contact.y < 30.0, "铁水落在熔池发亮的区域")
 	ok(crucible.pour_count() > 0, "冷炉真的倒过一次 (%d)" % crucible.pour_count())
 	ok(not crucible.stream_polyline().is_empty(), "冷炉也有可见的铁水柱")
 
@@ -170,6 +178,8 @@ func test_mesh_keeps_axle_spacing_and_tooth_phase() -> void:
 
 func test_river_current_loops_and_stops_in_the_snuffed_hall() -> void:
 	var world := _open_world()
+	var pool := world._river.material as ShaderMaterial
+	ok(pool != null and pool.get_shader_parameter("slag") is Texture2D, "河床保留绘制的冷渣和炽流")
 	var cold := world._river_flow
 	ok(cold > 0.0, "冷炉有细流")
 	world.configure(TitleWorld.build_state({"has_save": true, "ending": "keep"}))
@@ -179,7 +189,11 @@ func test_river_current_loops_and_stops_in_the_snuffed_hall() -> void:
 	ok(world._river_scroll < 4.0, "贴图绕回河道起点")
 	world.configure(TitleWorld.build_state({"has_save": true, "ending": "snuff"}))
 	var stopped := world._river_scroll
+	var stopped_time: float = pool.get_shader_parameter("flow_time")
+	ok(stopped_time > 0.0, "有流速时熔面波纹推进")
+	almost(pool.get_shader_parameter("heat"), 0.0, 0.0001, "熄火时暗壳退去热色")
 	world._animate_props(1.0)
+	eq(pool.get_shader_parameter("flow_time"), stopped_time, "熄火后波纹也停下")
 	eq(world._river_scroll, stopped, "熄火后熔面停止流动")
 	eq(world._river_current.self_modulate.a, 0.0, "暗壳上没有流动高光")
 

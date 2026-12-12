@@ -182,6 +182,9 @@
   magenta plates (with the old violet cloud tint) when a derived PNG is absent.
 
 ## AI-generated art (project-original)
+- The molten iron in `assets/hd/title/molten_pool.png` comes from the central
+  strip of a 1536 × 1024 painting generated with `gpt-image-2.6` at high quality
+  via RelayCore on 2026-12-12. The surface motion and impact are rendered in Godot.
 - The distant title hall in `assets/hd/title/foundry_vault.png` was generated
   for Rustgrave on 2026-12-12 with `gpt-image-2.6` at high quality through RelayCore.
   The game adds moving shafts of light and dust over the painted windows.
