@@ -67,13 +67,18 @@ func insert_into_socket(index: int, pouch_index: int = 0) -> bool:
 	return true
 
 
-func synergy() -> String:
+func synergy(index := -1, candidate: RustCore = null) -> String:
+	var abilities := []
+	for i in sockets.size():
+		var core := candidate if i == index else socket_core(i)
+		if core != null:
+			abilities.append(core.ability_id)
 	var en := Settings.locale().begins_with("en")
-	if has_pair(AbilityIds.HEAT_FORGE, AbilityIds.HOOKSHOT_TETHER):
+	if AbilityIds.HEAT_FORGE in abilities and AbilityIds.HOOKSHOT_TETHER in abilities:
 		return "Melt gates from range with the hook" if en else "熔索 · 钩锁可远距离熔门"
-	if has_pair(AbilityIds.HOOKSHOT_TETHER, AbilityIds.EMBER_STEP):
+	if AbilityIds.HOOKSHOT_TETHER in abilities and AbilityIds.EMBER_STEP in abilities:
 		return "Jump again after releasing the hook" if en else "飞跃 · 脱钩后可再跳一次"
-	if has_pair(AbilityIds.HEAT_FORGE, AbilityIds.EMBER_STEP):
+	if AbilityIds.HEAT_FORGE in abilities and AbilityIds.EMBER_STEP in abilities:
 		return "Resonance · combo finisher bursts" if en else "余震 · 共鸣时第三击触发冲击波"
 	return ""
 

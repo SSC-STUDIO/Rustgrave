@@ -48,6 +48,8 @@ const COL_EDGE := Color("#93744F")
 const COL_TRUTH := Color("#7CE8FF")
 const COL_UNLOCKED := Color("#C98A4B")
 
+const RoutePanel := preload("res://scripts/ui/campaign_map.gd")
+var _campaign: RoutePanel
 var _root: Control
 var _shell: Dictionary = {}
 var _closing := false
@@ -91,7 +93,7 @@ func _ready() -> void:
 
 
 func _build() -> void:
-	_order = ChapterText.order()
+	_order = NarrativeCatalog.NODE_ORDER.duplicate()
 	_shell = Modal.build(self, {
 		"object": ObjectKit.Kind.PLATE,
 		"title": "地 图",
@@ -574,6 +576,8 @@ func is_selected_unlocked() -> bool:
 
 
 func can_teleport_selected() -> bool:
+	if _campaign != null and _campaign.visible:
+		return false
 	var id := selected_chapter()
 	if id == "" or not GameContext.LEVELS.has(id):
 		return false
@@ -678,6 +682,8 @@ func _dismiss_for_teleport() -> void:
 	visible = false
 	if _view != null:
 		_view.running = false
+	if _campaign != null:
+		_campaign._view.running = false
 	if _rail != null:
 		_rail.set_breathing(false)
 	if _tree_canvas != null:
@@ -807,6 +813,28 @@ func open() -> void:
 	var player := get_tree().get_first_node_in_group("player") as Node2D if is_inside_tree() else null
 	var world := GameContext.world_root(player) if player != null else null
 	_snapshot = collect(world, player)
+	var column := (_shell.body as Control).get_node("Column") as Control
+	column.visible = not (world is StageLevel and world.stage_id == "gauntlet" and player is Player)
+	if not column.visible:
+		if _campaign == null:
+			_campaign = RoutePanel.new()
+			(_shell.body as Control).add_child(_campaign)
+			_campaign.build(MapView.new())
+			_campaign.back_requested.connect(close)
+			_shell.hint.set_meta("legacy", _shell.hint.text)
+		_shell.hint.add_theme_color_override("font_color", Color("#d6bf9d"))
+		_shell.hint.text = "! Boss    + Route    * Cleared    ○ Nest    ● Lit" if LocaleCatalog.is_english() else "! 首领    + 支路    * 已完成    ○ 余烬巢    ● 已点燃"
+		_campaign.visible = true
+		visible = true
+		_campaign.show_route(world, player, _snapshot)
+		(_shell.get("play_intro") as Callable).call()
+		GameContext.suppress_gameplay_input()
+		Sfx.play(&"ui_select")
+		return
+	if _campaign != null:
+		_campaign.visible = false
+		_shell.hint.remove_theme_color_override("font_color")
+		_shell.hint.text = _shell.hint.get_meta("legacy")
 	_view.setup(_snapshot)
 	_view.running = true
 	_view.visible = not _snapshot.is_empty()
@@ -847,6 +875,8 @@ func close() -> void:
 		return
 	_closing = true
 	_view.running = false
+	if _campaign != null:
+		_campaign._view.running = false
 	if _rail != null:
 		_rail.set_breathing(false)
 	if _tree_canvas != null:
@@ -868,6 +898,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel") or event.is_action_pressed("map"):
 		close()
 		get_viewport().set_input_as_handled()
+	elif _campaign != null and _campaign.visible:
+		return
 	elif event.is_action_pressed("ui_accept"):
 		teleport_to_selected()
 		get_viewport().set_input_as_handled()
@@ -1300,6 +1332,8 @@ class MapView extends Control:
 		var player_pos: Vector2 = _snap["player"]
 		if player_pos != Vector2.INF:
 			box = box.expand(player_pos)
+		if _snap.has("challenge"):
+			box = box.expand(_snap.challenge)
 		_bounds = box.grow(24.0)
 
 	func _fit() -> void:
@@ -1329,6 +1363,11 @@ class MapView extends Control:
 			Glyph.paint(self, to_view(e["pos"]), kind, 1.0)
 		for n in _snap["nests"]:
 			Glyph.paint(self, to_view(n["pos"]), GLYPH_NEST_LIT if n["lit"] else GLYPH_NEST_DIM, 1.0)
+		if _snap.has("challenge"):
+			var marker := to_view(_snap.challenge)
+			draw_circle(marker, 9, Color("#301c0b"))
+			draw_circle(marker, 8, Color("#ffa747"), false, 2)
+			GlassKit.diamond(self, marker, 5, Color("#ffcc77"))
 		var player_pos: Vector2 = _snap["player"]
 		if player_pos != Vector2.INF:
 			var pulse := 0.7 + 0.3 * sin(TAU * _time / 1.2)
