@@ -71,6 +71,21 @@ func _run() -> void:
 			get_tree().quit(3)
 			return
 		print(room, " ", ui.get_size(), " world ", bare.get_size(), " first draw ms ", first)
+		if "--graded" in args:
+			# The world texture precedes screen-space grading. Capture the final
+			# composite as well, hiding only the UI layers that were visible.
+			var hidden: Array[CanvasLayer] = []
+			for layer in shell.get_node("UiHost").get_children():
+				if layer is CanvasLayer and layer.visible:
+					hidden.append(layer)
+					layer.hide()
+			await RenderingServer.frame_post_draw
+			var frame := get_window().get_texture().get_image()
+			for layer in hidden:
+				layer.show()
+			if frame.save_png(stem + "-graded.png") != OK:
+				get_tree().quit(3)
+				return
 		if "--map" in args:
 			var panel := MapScreen.new()
 			panel.layer = 21
