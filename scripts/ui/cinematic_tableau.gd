@@ -8,6 +8,8 @@ extends Control
 ## 只报名那个新动词；三者共用同一张 640×360 画布。
 
 const FONT := preload("res://assets/fonts/NotoSerifCJKsc-Regular.otf")
+const FxParticles := preload("res://scripts/fx/fx_particles.gd")
+const BANNER_PATH := "res://assets/ui/unified/ui_boss_banner_hd.png"
 const INK := Color("100e18")
 const RUST := Color("975336")
 const EMBER := Color("ffc174")
@@ -29,7 +31,7 @@ var kicker := ""
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	texture_filter = DensityTextures.preferred_canvas_filter()
 
 
 func _draw() -> void:
@@ -50,7 +52,12 @@ func _motes(falling: bool) -> void:
 		var y := fposmod(float(i * 79) + age * speed * (1 if falling else -1), 294.0) + 28.0
 		var bright := (sin(age * 1.6 + i) + 1.0) * 0.5
 		var tint := Color(0.8, 0.68, 0.62, 0.18 + bright * 0.25) if falling else Color(1.0, 0.53, 0.24, 0.15 + bright * 0.55)
-		draw_rect(Rect2(Vector2(x, y).floor(), Vector2(2, 2) if i % 9 == 0 else Vector2.ONE), tint)
+		if falling:
+			FxParticles.draw_ash(self, Vector2(x, y), age * 0.8 + float(i),
+					Vector2(3.6, 2.5) if i % 9 == 0 else Vector2(2.4, 1.8), i, tint)
+		else:
+			FxParticles.draw_spark(self, Vector2(x, y), Vector2(0.25, -1.0),
+					4.2 if i % 9 == 0 else 2.8, 1.4, tint)
 
 
 func _card() -> void:
@@ -61,24 +68,23 @@ func _card() -> void:
 	# Boss 名号卡和章节卡一样**居中**：以前 Boss 版把中心放在 410/640 想给左上
 	# 血槽让位，结果整块卡偏右、读起来像没对齐（用户反馈）。战斗是实时进行的，
 	# 卡面在 y≈49–128 的顶部带，居中并不压住脚部、地面危险或攻击预警。
-	var y := 78.0 if boss else 142.0
+	var y := 82.0 if boss else 142.0
 	var center_x := 320.0
-	draw_rect(Rect2(110.0, y - 29.0, 420.0, 79.0), Color(0.04, 0.025, 0.05, 0.88))
-	var extent := (155.0 if boss else 190.0) * smoothstep(0.0, 0.65, age)
-	draw_line(Vector2(center_x - extent, y - 29), Vector2(center_x + extent, y - 29), RUST)
-	draw_line(Vector2(center_x - extent, y + 50), Vector2(center_x + extent, y + 50), RUST)
-	_center_text(subheading, y - 10, 10, Color("c89372"), center_x)
-	_center_text(heading, y + 21, 22, PALE, center_x)
+	var banner_rect := Rect2(80.0, y - 48.0, 480.0, 96.0)
+	var banner := GlassKit._tex(BANNER_PATH)
+	if banner != null:
+		draw_texture_rect(banner, banner_rect, false)
+	else:
+		draw_rect(banner_rect, INK)
+		draw_rect(banner_rect, RUST, false, 1.0)
 	if boss and kicker != "":
 		# 卡面上沿的白话一行：名号是游戏的腔调，这一行告诉玩家「这位是谁」。
-		_center_text(kicker, y - 36.0, 9,
-				Color(EMBER.r, EMBER.g, EMBER.b, 0.85 * smoothstep(0.1, 0.7, age)), center_x)
+		_center_text(kicker, y - 19.0, 9,
+				Color(EMBER.r, EMBER.g, EMBER.b, 0.90 * smoothstep(0.1, 0.7, age)), center_x)
+	_center_text(subheading, y - 6.0, 10, UiKit.FORGED_ASH, center_x)
+	_center_text(heading, y + 17.0, 21, PALE, center_x)
 	if boss:
-		_phase_marks(center_x, y + 50)
-	for side in [-1, 1]:
-		var p := Vector2(center_x + side * (extent + 9), y + 10)
-		draw_polygon(PackedVector2Array([p + Vector2(0, -4), p + Vector2(4, 0), p + Vector2(0, 4), p + Vector2(-4, 0)]), PackedColorArray([EMBER]))
-	if boss:
+		_phase_marks(center_x, y + 23.0)
 		_motes(false)
 
 
@@ -90,13 +96,12 @@ func _skyline() -> void:
 		return
 	var base_y := 360.0
 	var ridge := PackedVector2Array([Vector2(0, base_y)])
-	var steps := 16
+	var steps := 48
 	for i in range(steps + 1):
 		var x := 640.0 * float(i) / float(steps)
-		# 两段正弦叠出一座缓山 + 一座尖一点的；取整保持像素感。
-		var h := (26.0 + sin(float(i) * 0.9) * 9.0 + sin(float(i) * 0.31 + 1.4) * 13.0) * factor
+		var h := (26.0 + sin(float(i) * 0.3) * 9.0 + sin(float(i) * 0.103 + 1.4) * 13.0) * factor
 		h = maxf(4.0, h)
-		ridge.append(Vector2(roundf(x), roundf(base_y - h)))
+		ridge.append(Vector2(x, base_y - h))
 	ridge.append(Vector2(640, base_y))
 	draw_colored_polygon(ridge, Color(0.02, 0.012, 0.03, 0.9))
 	# 余芯：沿一条竖线从山脊后浮起，到卡面高度就淡出去。
@@ -105,8 +110,9 @@ func _skyline() -> void:
 	var ember_x := 320.0
 	var ember_a := clampf(1.0 - lift / 190.0, 0.0, 1.0) * smoothstep(0.0, 0.8, age)
 	if ember_a > 0.01:
-		draw_rect(Rect2(Vector2(ember_x - 1, ember_y).floor(), Vector2(2, 2)), Color(EMBER.r, EMBER.g, EMBER.b, 0.85 * ember_a))
-		draw_rect(Rect2(Vector2(ember_x - 1, ember_y - 3).floor(), Vector2(1, 1)), Color(EMBER.r, EMBER.g, EMBER.b, 0.5 * ember_a))
+		var pos := Vector2(ember_x, ember_y)
+		FxParticles.draw_glow(self, pos, 8.5, Color(EMBER.r, EMBER.g, EMBER.b, 0.35 * ember_a))
+		FxParticles.draw_spark(self, pos, Vector2(0.0, -1.0), 5.0, 2.0, Color(EMBER.r, EMBER.g, EMBER.b, 0.90 * ember_a))
 
 
 ## Boss 名号下的相数刻度：二阶段多刻一格。战斗逻辑自己判相，这里只读数。
@@ -118,7 +124,7 @@ func _phase_marks(center_x: float, y: float) -> void:
 		var x := x0 + float(i) * gap
 		var lit := i < total
 		var col := EMBER if lit else Color(0.4, 0.32, 0.3, 0.5)
-		draw_rect(Rect2(Vector2(x - 3.0, y + 6.0).floor(), Vector2(6, 2)), col)
+		draw_rect(Rect2(x - 3.0, y + 6.0, 6.0, 2.0), col)
 
 
 ## 能力获得：一块紧凑的「新动词」铁牌，不压暗世界、不挡战斗，也不和 Boss 名号
@@ -151,7 +157,8 @@ func _ability_card() -> void:
 		var lift := fposmod(float(i * 23) + age * (8.0 + float(i % 4) * 2.0), h - 8.0)
 		var ey := y + h - 5.0 - lift
 		var a := (1.0 - lift / (h - 8.0)) * 0.4 * shown
-		draw_rect(Rect2(Vector2(ex, ey).floor(), Vector2.ONE), Color(EMBER.r, EMBER.g, EMBER.b, a))
+		FxParticles.draw_spark(self, Vector2(ex, ey), Vector2(0.15, -1.0), 3.0, 1.3,
+				Color(EMBER.r, EMBER.g, EMBER.b, a))
 
 
 func _text(value: String, pos: Vector2, font_size: int, color: Color) -> void:

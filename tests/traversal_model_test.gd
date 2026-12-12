@@ -67,3 +67,12 @@ func test_headroom_is_measured_from_the_underside() -> void:
 	var beam: Array[Rect2] = [Rect2(0.0, 300.0, 80.0, 8.0)]
 	ok(TraversalModel.headroom_ok(beam, 100.0, 140.0, 320.0), "clear to the right of the beam")
 	ok(not TraversalModel.headroom_ok(beam, 10.0, 60.0, 320.0), "but not under it")
+
+
+func test_can_hop_enforces_exact_fall_limit_boundary() -> void:
+	var solids: Array[Rect2] = []
+	var top := LevelSanity.TopSeg.new(0.0, 64.0, -320.0, "Top")
+	var exact := LevelSanity.TopSeg.new(80.0, 200.0, 320.0, "Exact640")
+	var over := LevelSanity.TopSeg.new(80.0, 200.0, 325.0, "Over645")
+	ok(TraversalModel.can_hop(top, exact, solids), "exact 640px drop succeeds")
+	ok(not TraversalModel.can_hop(top, over, solids), "645px drop exceeding FALL_LIMIT is rejected")

@@ -1,5 +1,5 @@
 extends StageRoomBuilder
-## 支线裂·叁 · 司书暗阁（3 房：B1 穹顶书廊 -> B2 暗阁禁卫封锁战 -> B3 原声母盘+真名残片·叁）
+## 支线裂·叁 · 司书暗阁（3 房：B1 穹顶书廊 -> B2 暗阁禁卫封锁战 -> B3 原声母盘+收集物·叁）
 
 
 func _init() -> void:
@@ -43,13 +43,33 @@ func build_room(host: Node2D, p_room_id: String) -> void:
 			_build_b3(host)
 
 
+const CHAIN_HD := "res://assets/env/authored/chain_hd.png"
+const ARCHIVE_STONE := Color(0.80, 0.86, 0.94)
+const ARCHIVE_TORCH := Color(0.96, 0.80, 0.56)
+
+
 func _build_b1(host: Node2D) -> void:
 	room_box(host, 736, true, "stone", -48.0)
 	arch_gate(host, "BackToNave", Vector2(64.0, FLOOR_Y), "返回圣殿中庭",
 			"S3", "loft", "stage03")
-	prop(host, "column", Vector2(256.0, FLOOR_Y))
-	prop(host, "window", Vector2(464.0, FLOOR_Y))
-	torch(host, 360.0, FLOOR_Y)
+	nest(host, "ArchiveEntryNest", 168.0, FLOOR_Y)
+	guide_arrow(host, "ArrowArchiveDeep", Vector2(216.0, FLOOR_Y - 56.0),
+			GuideArrow.Dir.RIGHT, "禁书暗阁", true)
+	step(host, "ScriptoriumStep", Vector2(216.0, FLOOR_Y - 28.0), 80.0, "stone")
+	candle_bridge(host, "ScriptoriumBridge", Vector2(336.0, FLOOR_Y - 56.0), 128.0,
+			Vector2(256.0, FLOOR_Y - 28.0))
+	step(host, "ScriptoriumLoft", Vector2(504.0, FLOOR_Y - 56.0), 112.0, "stone")
+	destructible(host, "ArchiveCache", &"ember_cache", Vector2(560.0, FLOOR_Y - 56.0))
+	prop(host, "door_arch", Vector2(64.0, FLOOR_Y), 1.0, ARCHIVE_STONE, -3)
+	prop(host, "column", Vector2(256.0, FLOOR_Y), 1.0, ARCHIVE_STONE, -3)
+	prop(host, "gargoyle", Vector2(360.0, FLOOR_Y), 1.0, ARCHIVE_STONE, -3)
+	prop(host, "window", Vector2(464.0, FLOOR_Y), 1.0, ARCHIVE_STONE, -3)
+	prop(host, "column", Vector2(616.0, FLOOR_Y), 1.0, ARCHIVE_STONE, -3)
+	prop(host, "rubble_dry", Vector2(540.0, FLOOR_Y), 1.0, ARCHIVE_STONE, -1)
+	hanging(host, CHAIN_HD, Vector2(312.0, -16.0), ARCHIVE_STONE)
+	hanging(host, CHAIN_HD, Vector2(544.0, -16.0), ARCHIVE_STONE)
+	torch(host, 200.0, FLOOR_Y, ARCHIVE_TORCH)
+	torch(host, 360.0, FLOOR_Y, ARCHIVE_TORCH)
 	touch_gate_east(host, "B2", "west")
 
 
@@ -59,9 +79,19 @@ func _build_b2(host: Node2D) -> void:
 	var ge := touch_gate_east(host, "B3", "west")
 	step(host, "ArchiveShelfW", Vector2(224.0, FLOOR_Y - 28.0), 96.0, "stone")
 	step(host, "ArchiveShelfE", Vector2(544.0, FLOOR_Y - 28.0), 96.0, "stone")
-	prop(host, "skull_column", Vector2(432.0, FLOOR_Y))
-	torch(host, 280.0, FLOOR_Y)
-	torch(host, 584.0, FLOOR_Y)
+	step(host, "ArchiveCenterVault", Vector2(376.0, FLOOR_Y - 60.0), 112.0, "stone")
+	hook(host, "ArchiveVaultHook", Vector2(432.0, FLOOR_Y - 124.0))
+	destructible(host, "ArchiveBlastUrn", &"blast_urn", Vector2(432.0, FLOOR_Y - 60.0))
+	prop(host, "column", Vector2(148.0, FLOOR_Y), 1.0, ARCHIVE_STONE, -3)
+	prop(host, "window", Vector2(312.0, FLOOR_Y), 1.0, ARCHIVE_STONE, -3)
+	prop(host, "skull_column", Vector2(432.0, FLOOR_Y), 1.0, ARCHIVE_STONE, -3)
+	prop(host, "window", Vector2(552.0, FLOOR_Y), 1.0, ARCHIVE_STONE, -3)
+	prop(host, "column", Vector2(716.0, FLOOR_Y), 1.0, ARCHIVE_STONE, -3)
+	prop(host, "rubble_dry", Vector2(372.0, FLOOR_Y), 1.0, ARCHIVE_STONE, -1)
+	hanging(host, CHAIN_HD, Vector2(248.0, -16.0), ARCHIVE_STONE)
+	hanging(host, CHAIN_HD, Vector2(616.0, -16.0), ARCHIVE_STONE)
+	torch(host, 280.0, FLOOR_Y, ARCHIVE_TORCH)
+	torch(host, 584.0, FLOOR_Y, ARCHIVE_TORCH)
 
 	var waves := [
 		[
@@ -79,10 +109,19 @@ func _build_b2(host: Node2D) -> void:
 
 
 func _build_b3(host: Node2D) -> void:
-	room_box(host, 672, true, "stone", -48.0)
+	room_box(host, 768, true, "stone", -48.0)
 	touch_gate_west(host, "B2", "east")
-	prop(host, "altar", Vector2(320.0, FLOOR_Y))
-	torch(host, 224.0, FLOOR_Y)
-	truth_terminal(host, "TruthFragment3", Vector2(448.0, FLOOR_Y), "truth_3", "branch03")
-	arch_gate(host, "ExitToCathedral", Vector2(576.0, FLOOR_Y), "返回圣殿地窖",
+	prop(host, "column", Vector2(144.0, FLOOR_Y), 1.0, ARCHIVE_STONE, -3)
+	prop(host, "window", Vector2(232.0, FLOOR_Y), 1.0, ARCHIVE_STONE, -3)
+	prop(host, "altar", Vector2(336.0, FLOOR_Y), 1.0, ARCHIVE_STONE, -3)
+	prop(host, "door_arch", Vector2(656.0, FLOOR_Y), 1.0, ARCHIVE_STONE, -3)
+	prop(host, "rubble_dry", Vector2(288.0, FLOOR_Y), 1.0, ARCHIVE_STONE, -1)
+	hanging(host, CHAIN_HD, Vector2(368.0, -16.0), ARCHIVE_STONE)
+	hanging(host, CHAIN_HD, Vector2(560.0, -16.0), ARCHIVE_STONE)
+	torch(host, 184.0, FLOOR_Y, ARCHIVE_TORCH)
+	torch(host, 576.0, FLOOR_Y, ARCHIVE_TORCH)
+	truth_terminal(host, "TruthFragment3", Vector2(496.0, FLOOR_Y), "truth_3", "branch03")
+	reward(host, "ArchiveProbeRelic", Vector2(400.0, FLOOR_Y - 7.0),
+			"equipment", "scholar_probe", EquipmentCatalog.for_id(&"scholar_probe").display_name)
+	arch_gate(host, "ExitToCathedral", Vector2(656.0, FLOOR_Y), "返回圣殿地窖",
 			"S4", "west", "stage03", "", "branch03")

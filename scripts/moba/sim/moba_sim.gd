@@ -31,6 +31,10 @@ extends RefCounted
 ##   towards the blue base (it waits at its base until the first minion wave has formed).
 ##   It respawns at the red base 6 s after dying. Only the blue hero is player-controlled
 ##   ([method set_move]/[method command_attack] ignore it).
+## - Player hero active skills (Q/R) are deterministic tick commands:
+##   [method command_skill] slot 0 = Ember Burst (instant AoE damage, 6 s CD),
+##   slot 1 = Hollow Guard (self heal + brief invulnerability, 12 s CD). Both are
+##   part of the replay hash; the view only plays the FX.
 ## - Destroying either crystal ends the match ([method outcome] returns the winning
 ##   team) and freezes the simulation; later [method step] calls change nothing.
 ##
@@ -96,6 +100,31 @@ const TOWER_RANGE_MM := 6000
 ## Crystal rules.
 const CRYSTAL_HP := 2400
 
+## Player hero active skills (Q/R). Fixed ticks, no randomness, in the state hash.
+const SKILL_COUNT := 2
+const SKILL_EMBER_BURST := 0
+const SKILL_HOLLOW_GUARD := 1
+const SKILL_BURST_DAMAGE := 110
+const SKILL_BURST_RANGE_MM := 3500
+const SKILL_BURST_CD_TICKS := 6 * TICK_HZ
+const SKILL_GUARD_HEAL := 90
+const SKILL_GUARD_IFRAME_TICKS := 10
+const SKILL_GUARD_CD_TICKS := 12 * TICK_HZ
+
+## Red AI regroup behaviour: an asymmetric AI decision (retreat to the base and
+## recover instead of trading forever), NOT a mirror stat change. Measured window
+## (30 Hz, seed 20261101, plain-command autopilot): active win ~54.6 s,
+## idle-player loss ~87.6 s => ~33 s window (was ~7.5 s).
+const RED_RETREAT_HP_PCT := 35
+const RED_REGROUP_X_MM := BASE_X_MM - 2500
+const RED_REGROUP_HEAL_PER_TICK := 1
+const RED_REGROUP_DONE_PCT := 92
+
+## Red AI stance while pushing: advance / walk back to base / regroup and heal.
+const AI_ADVANCE := 0
+const AI_RETREAT := 1
+const AI_REGROUP := 2
+
 ## Wave schedule, ticks.
 const FIRST_WAVE_TICK := 5 * TICK_HZ
 const WAVE_INTERVAL_TICK := 20 * TICK_HZ
@@ -133,6 +162,13 @@ var _pending_move_delta: Vector2i = Vector2i.ZERO
 var _pending_move_set: bool = false
 var _pending_attack_cmd: int = ATTACK_NONE
 var _pending_attack_set: bool = false
+## Queued active skill (slot, -1 = none). Skills take effect on the next tick.
+var _pending_skill: int = -1
+var _skill_cd: Array[int] = [0, 0]
+## Invulnerability granted by Hollow Guard, in ticks.
+var _invuln_ticks: int = 0
+## Red AI stance; part of the deterministic replay state.
+var _enemy_ai_mode: int = AI_ADVANCE
 
 
 func _init(initial_seed: int = 0) -> void:
@@ -164,6 +200,10 @@ func reset(new_seed: int = 0) -> void:
 	_pending_move_set = false
 	_pending_attack_cmd = ATTACK_NONE
 	_pending_attack_set = false
+	_pending_skill = -1
+	_skill_cd = [0, 0]
+	_invuln_ticks = 0
+	_enemy_ai_mode = AI_ADVANCE
 	_spawn_structures()
 	_spawn_heroes()
 
@@ -237,6 +277,36 @@ func command_attack(target_id: int = -1) -> void:
 	_pending_move_set = true
 
 
+## Requests an active skill for the next tick. [param slot] 0 = Ember Burst
+## (instant damage to the nearest enemy within range), 1 = Hollow Guard (heal +
+## brief invulnerability). Ignored while the hero is dead, while the skill is on
+## cooldown, or after the match ends.
+func command_skill(slot: int) -> void:
+	if slot < 0 or slot >= SKILL_COUNT:
+		return
+	if _outcome != &"" or not bool(_hero["alive"]):
+		return
+	if int(_skill_cd[slot]) > 0:
+		return
+	_pending_skill = slot
+
+
+## Skill cooldowns for the HUD/view. Fixed-size dictionaries; ready = cooldown 0.
+func skill_state() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for slot in SKILL_COUNT:
+		var cd_ticks := int(_skill_cd[slot])
+		out.append({
+			"slot": slot,
+			"ready": cd_ticks == 0 and bool(_hero["alive"]) and _outcome == &"",
+			"cooldown_ticks": cd_ticks,
+			"cooldown_ms": _ticks_to_ms(cd_ticks),
+			"cooldown_max_ms": _ticks_to_ms(
+					SKILL_BURST_CD_TICKS if slot == SKILL_EMBER_BURST else SKILL_GUARD_CD_TICKS),
+		})
+	return out
+
+
 ## Deep-copied snapshots of every entity (hero, minions, towers, crystals) in ascending
 ## id order. Dead minions are removed from the simulation, so they never appear here;
 ## dead heroes/structures stay with "alive": false and anim &"dead".
@@ -279,6 +349,9 @@ func hero_state() -> Dictionary:
 		"respawn_remaining_ticks": respawn_ticks,
 		"facing": int(_hero["facing"]),
 		"attack_target": int(_hero["target_id"]),
+		"iframes": _invuln_ticks > 0,
+		"skill_anim": int(_hero["skill_anim"]),
+		"skill_cast": int(_hero["skill_cast"]),
 	}
 
 
@@ -312,6 +385,11 @@ func state_hash() -> int:
 	hash_value = _mix_i32(hash_value, _pending_move_delta.y)
 	hash_value = _mix_i32(hash_value, 1 if _pending_attack_set else 0)
 	hash_value = _mix_i32(hash_value, _pending_attack_cmd)
+	hash_value = _mix_i32(hash_value, _pending_skill)
+	hash_value = _mix_i32(hash_value, _enemy_ai_mode)
+	hash_value = _mix_i32(hash_value, _invuln_ticks)
+	for skill_cd in _skill_cd:
+		hash_value = _mix_i32(hash_value, int(skill_cd))
 	hash_value = _mix_i32(hash_value, _entities.size())
 	for entity in _entities:
 		var pos: Vector2i = entity["pos"]
@@ -329,6 +407,8 @@ func state_hash() -> int:
 		hash_value = _mix_i32(hash_value, 1 if bool(entity["alive"]) else 0)
 		hash_value = _mix_i32(hash_value, int(entity["target_id"]))
 		hash_value = _mix_i32(hash_value, int(entity["respawn_tick"]))
+		hash_value = _mix_i32(hash_value, int(entity.get("skill_anim", 0)))
+		hash_value = _mix_i32(hash_value, int(entity.get("skill_cast", 0)))
 	return hash_value
 
 
@@ -376,6 +456,8 @@ func _create_entity(team: int, kind: StringName, x_mm: int, y_mm: int) -> Dictio
 		"target_id": -1,
 		"moved": false,
 		"respawn_tick": 0,
+		"skill_anim": 0,
+		"skill_cast": 0,
 	}
 	_next_id += 1
 	_entities.append(entity)
@@ -417,6 +499,9 @@ func _revive_hero(hero: Dictionary) -> void:
 	if team == TEAM_BLUE:
 		_hero_move_delta = Vector2i.ZERO
 		_hero_attack_cmd = ATTACK_NONE
+	else:
+		# A revived red hero starts pushing again instead of staying in regroup.
+		_enemy_ai_mode = AI_ADVANCE
 
 
 func _tick_combat() -> void:
@@ -428,6 +513,14 @@ func _tick_combat() -> void:
 			entity["attack_cd"] = int(entity["attack_cd"]) - 1
 		if int(entity["attack_anim"]) > 0:
 			entity["attack_anim"] = int(entity["attack_anim"]) - 1
+		if int(entity.get("skill_anim", 0)) > 0:
+			entity["skill_anim"] = int(entity["skill_anim"]) - 1
+	for slot in SKILL_COUNT:
+		if _skill_cd[slot] > 0:
+			_skill_cd[slot] = _skill_cd[slot] - 1
+	if _invuln_ticks > 0:
+		_invuln_ticks -= 1
+	_apply_pending_skill(attacks)
 	for entity in _entities:
 		if not bool(entity["alive"]):
 			continue
@@ -447,10 +540,41 @@ func _tick_combat() -> void:
 	# decision pass, so a mirrored duel kills both sides on the same tick.
 	for attack in attacks:
 		var target: Dictionary = attack["target"]
+		# Hollow Guard's brief invulnerability absorbs the queued damage.
+		if int(target["id"]) == _hero_id and _invuln_ticks > 0:
+			continue
 		target["hp"] = int(target["hp"]) - int(attack["damage"])
 	_mark_deaths()
 	_check_outcome()
 	_remove_dead_minions()
+
+
+## Executes a queued active skill inside the deterministic damage pass. Ember
+## Burst queues one attack against the nearest enemy in range (the normal
+## simultaneous-damage pass settles it); Hollow Guard heals and grants i-frames.
+func _apply_pending_skill(attacks: Array[Dictionary]) -> void:
+	if _pending_skill < 0:
+		return
+	var slot := _pending_skill
+	_pending_skill = -1
+	if _outcome != &"" or not bool(_hero["alive"]) or int(_skill_cd[slot]) > 0:
+		return
+	if slot == SKILL_EMBER_BURST:
+		var target := _nearest_enemy(_hero, SKILL_BURST_RANGE_MM)
+		if target.is_empty():
+			return
+		_face_towards(_hero, target)
+		attacks.append({"target": target, "damage": SKILL_BURST_DAMAGE, "attacker": _hero})
+		_skill_cd[slot] = SKILL_BURST_CD_TICKS
+		_hero["skill_anim"] = 6
+		_hero["skill_cast"] = SKILL_EMBER_BURST + 1
+		return
+	var max_hp := int(_hero["max_hp"])
+	_hero["hp"] = mini(max_hp, int(_hero["hp"]) + SKILL_GUARD_HEAL)
+	_invuln_ticks = maxi(_invuln_ticks, SKILL_GUARD_IFRAME_TICKS)
+	_skill_cd[slot] = SKILL_GUARD_CD_TICKS
+	_hero["skill_anim"] = 6
+	_hero["skill_cast"] = SKILL_HOLLOW_GUARD + 1
 
 
 func _decide_hero(attacks: Array[Dictionary], moves: Array[Dictionary]) -> void:
@@ -474,8 +598,30 @@ func _decide_hero(attacks: Array[Dictionary], moves: Array[Dictionary]) -> void:
 ## waits at its base for the first minion wave, so the push arrives with a wave.
 func _decide_enemy_hero(hero: Dictionary, attacks: Array[Dictionary],
 		moves: Array[Dictionary]) -> void:
-	if _wave_index == 0:
+	if _wave_index == 0 and _enemy_ai_mode == AI_ADVANCE:
 		hero["target_id"] = -1
+		return
+	# Asymmetric AI behaviour: when hurt it walks back to its own base and
+	# recovers before pushing again. This is a decision change, not a stat buff.
+	var max_hp := int(hero["max_hp"])
+	var hp := int(hero["hp"])
+	if _enemy_ai_mode == AI_ADVANCE and hp * 100 <= max_hp * RED_RETREAT_HP_PCT:
+		_enemy_ai_mode = AI_RETREAT
+	if _enemy_ai_mode == AI_RETREAT:
+		var pos: Vector2i = hero["pos"]
+		if pos.x >= RED_REGROUP_X_MM:
+			_enemy_ai_mode = AI_REGROUP
+			hero["target_id"] = -1
+			return
+		hero["target_id"] = -1
+		hero["facing"] = 1
+		moves.append({"entity": hero, "delta": Vector2i(HERO_SPEED_MM_TICK, 0)})
+		return
+	if _enemy_ai_mode == AI_REGROUP:
+		hero["target_id"] = -1
+		hero["hp"] = mini(max_hp, hp + RED_REGROUP_HEAL_PER_TICK)
+		if int(hero["hp"]) * 100 >= max_hp * RED_REGROUP_DONE_PCT:
+			_enemy_ai_mode = AI_ADVANCE
 		return
 	var target := _enemy_hero_target(hero)
 	if not target.is_empty():
@@ -705,6 +851,8 @@ func _public_entity(entity: Dictionary) -> Dictionary:
 		"facing": int(entity["facing"]),
 		"anim": _anim_of(entity),
 		"attack_t": int(entity["attack_cd"]) / float(TICK_HZ),
+		"skill_t": int(entity.get("skill_anim", 0)) / float(TICK_HZ),
+		"skill_cast": int(entity.get("skill_cast", 0)),
 		"alive": bool(entity["alive"]),
 	}
 

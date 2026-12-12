@@ -208,43 +208,103 @@ func _draw() -> void:
 	if not _on_screen:
 		return
 	var head := head_local_at(_t)
-	# 吊点支架
-	HazardFx.px_rect(self, Rect2(-6.0, -4.0, 12.0, 5.0), Color(0.2, 0.17, 0.15))
-	HazardFx.px_rect(self, Rect2(-6.0, -4.0, 12.0, 1.0), Color(0.42, 0.34, 0.27))
-	# 链：每 5px 一环，明暗交替
-	var steps := maxi(2, int(head.length() / 5.0))
+	var dir := head.normalized() if head.length_squared() > 0.01 else Vector2.DOWN
+	var perp := Vector2(-dir.y, dir.x)
+	# Heavy forged-iron ceiling mount shackle with riveted bevel
+	draw_rect(Rect2(-8.0, -5.0, 16.0, 6.0), Color(0.14, 0.13, 0.14))
+	draw_rect(Rect2(-7.0, -4.2, 14.0, 1.4), Color(0.36, 0.34, 0.35))
+	draw_circle(Vector2(-5.0, -2.0), 1.1, Color(0.46, 0.40, 0.34))
+	draw_circle(Vector2(5.0, -2.0), 1.1, Color(0.46, 0.40, 0.34))
+	draw_circle(Vector2.ZERO, 3.0, Color(0.24, 0.21, 0.20))
+	draw_circle(Vector2(-0.6, -0.6), 1.0, Color(0.48, 0.42, 0.38))
+	# Linked dark wrought-iron chain ovals with dark core & metallic glint
+	var link_step := 6.0
+	var steps := maxi(2, int(head.length() / link_step))
+	draw_line(Vector2.ZERO, head, Color(0.08, 0.08, 0.09, 0.72), 2.4, true)
 	for i in steps:
-		var p := head * (float(i) / float(steps))
-		var c := Color(0.36, 0.3, 0.26) if i % 2 == 0 else Color(0.2, 0.17, 0.15)
-		HazardFx.px_rect(self, Rect2(p.x - 1.0, p.y - 1.0, 2.0, 3.0), c)
-	# 拖影：两帧前、四帧前的球位置，半透明
+		var t0 := float(i) / float(steps)
+		var t1 := float(i + 1) / float(steps)
+		var p0 := head * t0
+		var p1 := head * t1
+		var mid := (p0 + p1) * 0.5
+		if i % 2 == 0:
+			# Front-facing oval link
+			draw_line(p0 - perp * 1.4, p1 - perp * 1.4, Color(0.32, 0.30, 0.30), 1.1, true)
+			draw_line(p0 + perp * 1.4, p1 + perp * 1.4, Color(0.14, 0.13, 0.14), 1.1, true)
+			draw_circle(mid - perp * 0.8, 0.7, Color(0.56, 0.52, 0.48, 0.75))
+		else:
+			# Edge-on connecting link
+			draw_line(p0, p1, Color(0.22, 0.20, 0.20), 1.8, true)
+			draw_line(p0 - perp * 0.35, p1 - perp * 0.35, Color(0.44, 0.40, 0.38, 0.72), 0.7, true)
+	# Subtle motion trail (dark oxidized smudge)
 	for k in 2:
-		var ghost := head_local_at(_t - 0.035 * float(k + 1))
-		_draw_head(ghost, 0.22 - 0.1 * float(k))
-	_draw_head(head, 1.0)
+		var ghost := head_local_at(_t - 0.03 * float(k + 1))
+		_draw_head(ghost, 0.18 - 0.08 * float(k), dir, perp)
+	_draw_head(head, 1.0, dir, perp)
 
 
-func _draw_head(center: Vector2, alpha: float) -> void:
+func _draw_head(center: Vector2, alpha: float, dir: Vector2, perp: Vector2) -> void:
 	var r := head_radius
 	if skin == "mace":
-		var iron := Color(0.3, 0.28, 0.27, alpha)
-		var light := Color(0.58, 0.54, 0.5, alpha)
-		HazardFx.px_rect(self, Rect2(center.x - r, center.y - r * 0.6, r * 2.0, r * 1.2), iron)
-		HazardFx.px_rect(self, Rect2(center.x - r * 0.6, center.y - r, r * 1.2, r * 2.0), iron)
-		HazardFx.px_rect(self, Rect2(center.x - r * 0.5, center.y - r * 0.6, r * 0.5, r * 0.5), light)
-		for sx in [-1.0, 1.0]:
-			for sy in [-1.0, 1.0]:
-				HazardFx.px_rect(self, Rect2(center.x + sx * r * 0.9 - 1.0, center.y + sy * r * 0.9 - 1.0, 3.0, 3.0),
-						Color(0.72, 0.66, 0.58, alpha))
+		var outline := Color(0.07, 0.07, 0.08, alpha)
+		var iron := Color(0.24, 0.23, 0.25, alpha)
+		var mid := Color(0.36, 0.34, 0.36, alpha)
+		var light := Color(0.62, 0.58, 0.56, alpha)
+		var dark := Color(0.12, 0.11, 0.13, alpha * 0.88)
+		# 8 forged-iron tapered spikes with dark bevel & metallic edge
+		for k in 8:
+			var a := float(k) * (TAU / 8.0)
+			var sd := Vector2(cos(a), sin(a))
+			var sp := Vector2(-sd.y, sd.x)
+			var base := center + sd * (r * 0.72)
+			var tip := center + sd * (r * 1.24)
+			draw_colored_polygon(PackedVector2Array([base - sp * 2.2, tip, base + sp * 2.2]), outline)
+			draw_colored_polygon(PackedVector2Array([base - sp * 1.5, tip, base]), mid)
+			draw_colored_polygon(PackedVector2Array([base, tip, base + sp * 1.5]), dark)
+		draw_circle(center, r * 1.02, outline)
+		draw_circle(center, r * 0.92, iron)
+		draw_circle(center + Vector2(r * 0.18, r * 0.20), r * 0.68, dark)
+		draw_arc(center, r * 0.76, PI * 0.95, PI * 1.55, 12, light, 1.5, true)
+		draw_circle(center + Vector2(-r * 0.26, -r * 0.26), r * 0.28, Color(light.r, light.g, light.b, alpha * 0.65))
 	else:
-		var bronze := Color(0.62, 0.45, 0.22, alpha)
-		var light := Color(0.92, 0.74, 0.36, alpha)
-		var dark := Color(0.28, 0.18, 0.09, alpha)
-		HazardFx.px_rect(self, Rect2(center.x - r * 0.5, center.y - r, r, r * 0.5), bronze)
-		HazardFx.px_rect(self, Rect2(center.x - r, center.y - r * 0.5, r * 2.0, r * 1.2), bronze)
-		HazardFx.px_rect(self, Rect2(center.x - r * 0.7, center.y + r * 0.6, r * 1.4, r * 0.5), dark)
-		HazardFx.px_rect(self, Rect2(center.x - r, center.y - r * 0.5, 3.0, r * 1.2), light)
-		HazardFx.px_rect(self, Rect2(center.x + r - 3.0, center.y - r * 0.5, 3.0, r * 1.2), dark)
+		# Sculpted dark oxidized-bronze gothic bell clapper (NO flat bright yellow ball!)
+		var outline := Color(0.08, 0.06, 0.05, alpha)
+		var bronze_dark := Color(0.18, 0.14, 0.10, alpha)
+		var bronze := Color(0.36, 0.28, 0.19, alpha)
+		var patina := Color(0.25, 0.28, 0.24, alpha * 0.65)
+		var highlight := Color(0.68, 0.54, 0.36, alpha)
+		# Stepped cast-iron collar & stem joining chain to clapper head
+		var neck := center - dir * (r * 0.88)
+		draw_colored_polygon(PackedVector2Array([
+			neck - perp * (r * 0.34),
+			neck + perp * (r * 0.34),
+			center + perp * (r * 0.54),
+			center - perp * (r * 0.54),
+		]), outline)
+		draw_colored_polygon(PackedVector2Array([
+			neck - perp * (r * 0.24),
+			neck + perp * (r * 0.24),
+			center + perp * (r * 0.42),
+			center - perp * (r * 0.42),
+		]), bronze)
+		# Heavy hammered bronze clapper bulb with dark ink rim, oxidized bands, and subdued brass bevel
+		draw_circle(center, r * 1.02, outline)
+		draw_circle(center, r * 0.91, bronze)
+		draw_circle(center + Vector2(r * 0.18, r * 0.20), r * 0.68, bronze_dark)
+		# Central forged equatorial rib band
+		draw_line(center - perp * (r * 0.88), center + perp * (r * 0.88), outline, 2.2, true)
+		draw_line(center - perp * (r * 0.84) - dir * 1.1, center + perp * (r * 0.84) - dir * 1.1, highlight, 1.1, true)
+		# Subtle weathered patina & metallic rim specular
+		draw_arc(center, r * 0.78, 0.15, PI - 0.15, 16, patina, 2.0, true)
+		draw_arc(center, r * 0.76, PI * 1.0, PI * 1.55, 14, highlight, 1.6, true)
+		draw_circle(center + Vector2(-r * 0.26, -r * 0.26), r * 0.24, Color(highlight.r, highlight.g, highlight.b, alpha * 0.55))
+		# Small tapered finial tip at bottom of clapper
+		var tip := center + dir * (r * 1.18)
+		draw_colored_polygon(PackedVector2Array([
+			center + dir * (r * 0.82) - perp * (r * 0.26),
+			tip,
+			center + dir * (r * 0.82) + perp * (r * 0.26),
+		]), bronze_dark)
 
 
 ## 球头在完整时段内不经过世界 x 区间；缺省为吊点下方14px宽的通道。

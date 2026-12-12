@@ -136,6 +136,10 @@ func _connect_sources() -> void:
 	GameEvents.parried.connect(_on_parried)
 	GameEvents.player_died.connect(_on_died)
 	GameEvents.player_respawned.connect(_on_respawned)
+	Director.tableau_visibility_changed.connect(_sync_hint_visibility)
+	var voice := Director.live_voice()
+	if voice != null:
+		voice.banner_visibility_changed.connect(_sync_hint_visibility)
 	var tree := get_tree()
 	if tree != null:
 		tree.node_added.connect(_on_node_added)
@@ -155,6 +159,11 @@ func _disconnect_sources() -> void:
 		GameEvents.player_died.disconnect(_on_died)
 	if GameEvents.player_respawned.is_connected(_on_respawned):
 		GameEvents.player_respawned.disconnect(_on_respawned)
+	if Director.tableau_visibility_changed.is_connected(_sync_hint_visibility):
+		Director.tableau_visibility_changed.disconnect(_sync_hint_visibility)
+	var voice := Director.live_voice()
+	if is_instance_valid(voice) and voice.banner_visibility_changed.is_connected(_sync_hint_visibility):
+		voice.banner_visibility_changed.disconnect(_sync_hint_visibility)
 	var tree := get_tree()
 	if tree != null and tree.node_added.is_connected(_on_node_added):
 		tree.node_added.disconnect(_on_node_added)
@@ -258,7 +267,7 @@ func enter_room() -> void:
 
 
 func is_showing() -> bool:
-	return not _banner_active and _current != &""
+	return not _banner_active and _current != &"" and not _toast_covered()
 
 
 ## 请求显示一条提示。返回 true 表示已进入显示 / 等待位。
@@ -313,7 +322,7 @@ func _show(id: StringName, text: String, once: bool) -> void:
 		_fit_label(compact)
 	if _panel != null:
 		_panel.theme_type_variation = GLASS_PLATE_TINY if compact else GLASS_PLATE
-		_panel.visible = true
+		_sync_hint_visibility()
 	# 18×28 的箭头留给 24px 教学条；12px 的紧凑条放不下它，也不缺它。
 	if _mark != null:
 		_mark.visible = not compact
@@ -346,6 +355,18 @@ static func _cache_text(id: StringName, template: String) -> void:
 
 # --- 显示条件 -----------------------------------------------------------------
 
+func _toast_covered() -> bool:
+	if Director.tableau_visible():
+		return true
+	var voice := Director.live_voice()
+	return is_instance_valid(voice) and voice.is_banner_visible()
+
+
+func _sync_hint_visibility() -> void:
+	if _panel != null:
+		_panel.visible = is_showing()
+
+
 func _can_show_now() -> bool:
 	if _dead or _banner_active or not enabled():
 		return false
@@ -357,6 +378,8 @@ func _can_show_now() -> bool:
 		return false
 	if Director.letterbox_amount() > 0.02:
 		return false
+	if _toast_covered():
+		return false
 	var cap := Director.caption()
 	if cap != null and cap.is_busy():
 		return false
@@ -366,6 +389,7 @@ func _can_show_now() -> bool:
 func _process(delta: float) -> void:
 	_clock += delta
 	_gap_left = maxf(0.0, _gap_left - delta)
+	# Give tableaux and narration the top-center slot. Preserve the hint's remaining time.
 	if is_showing():
 		_hold -= delta
 		# 正在显示的提示也会过期（比如巢被点燃）：直接进入淡出，不再挂满 3.6 秒。
@@ -521,9 +545,7 @@ func _bolt_near(player: Player) -> bool:
 
 # --- 视图 ---------------------------------------------------------------------
 
-## 提示条的玻璃板：暗底半透明 + 锈色细边，与 HUD 的玻璃框同一个 CARD_ALPHA。
-## 用 StyleBoxFlat 而不是 TAG 板：TAG 的切角边距约 16 设计像素，放不进半高的单行提示（<= 26px）。
-## 变体写在主题里（UI 脚本不用 add_theme_stylebox_override，见 ui_kit.gd 的约定）。
+## 锻铁提示条保留普通与单行紧凑版的内边距。
 static var _glass: Theme
 
 ## 变体名 → 横向 / 纵向内边距。
@@ -535,22 +557,10 @@ static func glass_theme() -> Theme:
 	if _glass == null:
 		_glass = Theme.new()
 		_glass.set_type_variation(GLASS_PLATE, &"PanelContainer")
-		_glass.set_stylebox("panel", GLASS_PLATE, _glass_box(16.0, 6.0))
+		_glass.set_stylebox("panel", GLASS_PLATE, GlassKit.toast_box(Vector2(22.0, 10.0), GlassKit.CARD_ALPHA))
 		_glass.set_type_variation(GLASS_PLATE_TINY, &"PanelContainer")
-		_glass.set_stylebox("panel", GLASS_PLATE_TINY, _glass_box(14.0, 3.0))
+		_glass.set_stylebox("panel", GLASS_PLATE_TINY, GlassKit.toast_box(Vector2(14.0, 3.0), GlassKit.CARD_ALPHA))
 	return _glass
-
-
-static func _glass_box(pad_x: float, pad_y: float) -> StyleBoxFlat:
-	var box := StyleBoxFlat.new()
-	box.bg_color = Color(0.05, 0.035, 0.07, GlassKit.CARD_ALPHA)
-	box.set_border_width_all(1)
-	box.border_color = Color("#4A2A18")
-	box.content_margin_left = pad_x
-	box.content_margin_right = pad_x
-	box.content_margin_top = pad_y
-	box.content_margin_bottom = pad_y
-	return box
 
 
 ## 在 parent（HUD 的 Root）下建出提示条。没有 attach 也能工作（测试 / 无界面）。
@@ -561,6 +571,7 @@ func attach(parent: Control) -> void:
 	_panel.theme = glass_theme()
 	_panel.theme_type_variation = GLASS_PLATE
 	_panel.name = "HintPlate"
+	_panel.texture_filter = DensityTextures.preferred_canvas_filter()
 	_panel.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_panel.offset_top = TOP

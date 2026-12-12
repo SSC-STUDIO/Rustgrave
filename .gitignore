@@ -35,6 +35,8 @@ build/
 /artifacts/
 /reports/_last_run/
 /reports/shots/
+.tmp/
+/assets/overhaul_staged/
 
 # Generated asset review data
 /review/manifest.js

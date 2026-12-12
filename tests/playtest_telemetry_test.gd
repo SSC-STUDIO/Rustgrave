@@ -67,16 +67,16 @@ func test_boss_attempts_track_min_hp_ratio_phase_and_outcome() -> void:
 	GameEvents.chapter_started.emit("stage01")
 
 	# 第 1 次尝试：把 Boss 打进二阶段、压到 20% 血时玩家惜败。
-	GameEvents.boss_appeared.emit("守座的刽子手", 100, 100)
+	GameEvents.boss_appeared.emit("守门首领", 100, 100)
 	GameEvents.boss_hp_changed.emit(60, 100)
-	GameEvents.boss_phase_changed.emit("守座的刽子手", 2)
+	GameEvents.boss_phase_changed.emit("守门首领", 2)
 	GameEvents.boss_hp_changed.emit(20, 100)
 	tel.record_death_at(Vector2(400.0, 256.0))
 
 	# 第 2 次尝试：顺利击杀 Boss。
-	GameEvents.boss_appeared.emit("守座的刽子手", 100, 100)
+	GameEvents.boss_appeared.emit("守门首领", 100, 100)
 	GameEvents.boss_hp_changed.emit(45, 100)
-	GameEvents.boss_phase_changed.emit("守座的刽子手", 2)
+	GameEvents.boss_phase_changed.emit("守门首领", 2)
 	GameEvents.boss_defeated.emit()
 
 	eq(tel.boss_attempts.size(), 2, "记录两次独立的 Boss 战尝试")

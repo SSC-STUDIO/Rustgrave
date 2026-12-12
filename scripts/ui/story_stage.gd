@@ -17,7 +17,7 @@ extends Node
 ## Inert inside the test runner unless a test sets `test_enabled`.
 
 ## Chapter-1 gate staging lives in Level01StoryBeats (the oath, the shield).
-const BOSS_SCRIPTED_ELSEWHERE: Array[String] = ["刽子手"]
+const BOSS_SCRIPTED_ELSEWHERE: Array[String] = ["守门首领"]
 ## What each core says the first time it is seated. One line, never repeated.
 ## Text lives in ChapterText (single source); docs/story.md §7.
 const CORE_VOICE := ChapterText.CORE_VOICE
@@ -175,10 +175,10 @@ static func phase_steps(boss: Node2D, line: String) -> Array:
 
 
 static func phase_line(boss_name: String, _phase: int) -> String:
-	if boss_name.contains("刽子手"):
+	if boss_name.contains("守门首领"):
 		return "炉渣在他的斧上重新沸腾。"
-	if boss_name.contains("梦魇") or boss_name.contains("无主"):
-		return "梦魇的鬃毛烧成了白焰。"
+	if boss_name.contains("战马首领") or boss_name.contains("无主"):
+		return "战马首领的鬃毛烧成了白焰。"
 	return "它换了一副样子。"
 
 

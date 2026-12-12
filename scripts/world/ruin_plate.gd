@@ -42,7 +42,7 @@ static func build(root: Node2D, tex: Texture2D, seed_pos: Vector2, max_steps: in
 		var strip := Sprite2D.new()
 		strip.name = "Strip%d" % i
 		strip.texture = tex
-		strip.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		strip.texture_filter = DensityTextures.preferred_canvas_filter()
 		strip.centered = false
 		strip.region_enabled = true
 		var sw := mini(STRIP_W, w - i * STRIP_W)

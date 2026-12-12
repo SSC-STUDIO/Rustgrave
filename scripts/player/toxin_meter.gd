@@ -32,6 +32,52 @@ func band() -> StringName:
 	return band_for(toxin, max_toxin)
 
 
+## 四档的数字下标（0 冷 / 1 温 / 2 炽 / 3 满溢）：同档位比较用它，
+## 比字符串比较稳定，也给 HUD / 音效 / 光环分档用。
+func band_index() -> int:
+	return band_index_for(band())
+
+
+static func band_index_for(id: StringName) -> int:
+	match id:
+		&"overflow":
+			return 3
+		&"hot":
+			return 2
+		&"warm":
+			return 1
+		_:
+			return 0
+
+
+static func band_color_for(id: StringName) -> Color:
+	match id:
+		&"overflow":
+			return Color(1.0, 0.30, 0.24)
+		&"hot":
+			return Color(1.0, 0.58, 0.20)
+		&"warm":
+			return Color(1.0, 0.78, 0.42)
+		_:
+			return Color(0.72, 0.82, 0.86)
+
+
+## 一帧可读的毒素快照（HUD / 玩家光环 / 测试共用同一套口径）。
+func snapshot() -> Dictionary:
+	var id := band()
+	return {
+		"current": toxin,
+		"max": max_toxin,
+		"ratio": clampf(toxin / max_toxin, 0.0, 1.0) if max_toxin > 0.0 else 0.0,
+		"band": id,
+		"band_index": band_index_for(id),
+		"label": band_label_for(id),
+		"potency": potency(),
+		"warn": id == &"overflow",
+		"color": band_color_for(id),
+	}
+
+
 ## HUD / 读档共用同一套档位，避免百分比和战斗加成各算各的。
 static func band_for(current: float, maximum: float) -> StringName:
 	if maximum <= 0.0:

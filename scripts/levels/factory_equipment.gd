@@ -11,12 +11,12 @@ const FUNCTIONS := {
 	"S3": "boiler_watch", "S3_KEEPER": "shift_control",
 	"S4_GATE": "heat_lock", "S5": "furnace_execution_bay",
 }
-const INK := Color("#1a1412")
-const DARK := Color("#2a3434")
-const IRON := Color("#3a3a3a")
-const EDGE := Color("#5e5a56")
-const RUST := Color("#4a2a18")
-const RIVET := Color("#8a8680")
+const INK := Color("#161314")
+const DARK := Color("#23292d")
+const IRON := Color("#363d42")
+const EDGE := Color("#5e646a")
+const RUST := Color("#4c2c1b")
+const RIVET := Color("#8d8b86")
 
 var room_id: String
 var room_width: int
@@ -36,8 +36,8 @@ static func decorate(layout: ChapterLayout, host: Node2D, p_room_id: String, wid
 	node.room_id = p_room_id
 	node.room_width = width
 	node.floor_y = int(ChapterLayout.FLOOR_Y)
-	node.z_index = -5
-	node.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	node.z_index = -4
+	node.texture_filter = DensityTextures.preferred_canvas_filter()
 	node.set_meta("room_function", FUNCTIONS.get(p_room_id, "service"))
 	node.set_meta("rear_plane_only", true)
 	layout.decor_layer(host).add_child(node)
@@ -70,8 +70,8 @@ func configure(host: Node2D) -> void:
 				})
 	match room_id:
 		"S1":
-			# Wheel track continues from the receiving door into the stock room.
-			pipe_routes.append(PackedVector2Array([Vector2(648, 272), Vector2(648, 104)]))
+			# Conduit riser drops behind the control console bench straight to a floor flange.
+			pipe_routes.append(PackedVector2Array([Vector2(676, 318), Vector2(676, 104)]))
 		"S1_PATH":
 			_machine("InactiveStockPress", "press_machine", Vector2(room_width - 160, floor_y))
 			pipe_routes.append(PackedVector2Array([Vector2(room_width - 160, 160), Vector2(room_width - 160, 104)]))
@@ -84,8 +84,8 @@ func configure(host: Node2D) -> void:
 		"S2_FORK":
 			_machine("SealedServiceCabinet", "metal_panel", Vector2(640, floor_y))
 		"S2_BRIDGE":
-			# Hoist trolley bolts into the same I-beam that carries both chains.
-			_machine("HoistTrolley", "beam", Vector2(544, 76))
+			# Hoist trolley bolts into the same I-beam that carries both chains (drawn directly in _draw()).
+			pass
 		"S4":
 			_machine("RestBayToolCabinet", "metal_panel", Vector2(552, floor_y))
 		"S3":
@@ -101,7 +101,7 @@ func configure(host: Node2D) -> void:
 	queue_redraw()
 
 
-func _machine(node_name: String, key: String, feet: Vector2) -> void:
+func _machine(node_name: String, key: String, feet: Vector2, grounded: bool = true) -> void:
 	var texture := DensityTextures.load_texture(ART + key + ".png")
 	if texture == null:
 		return
@@ -109,62 +109,156 @@ func _machine(node_name: String, key: String, feet: Vector2) -> void:
 	sprite.name = node_name
 	sprite.texture = texture
 	sprite.centered = false
-	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	sprite.texture_filter = DensityTextures.preferred_canvas_filter()
 	sprite.position = (feet - Vector2(float(texture.get_width()) * 0.5, float(Level01Env.opaque_bottom_px(texture) + 1))).round()
-	sprite.modulate = Color(0.52, 0.60, 0.62)
+	sprite.modulate = Color(0.66, 0.70, 0.74, 0.96) if DensityTextures.hd_enabled else Color(0.52, 0.60, 0.62)
 	sprite.set_meta("equipment_function", key)
 	sprite.set_meta("inactive", true)
-	sprite.set_meta("feet", feet.round())
+	if grounded:
+		sprite.set_meta("feet", feet.round())
+	else:
+		sprite.set_meta("overhead_anchor", feet.round())
 	add_child(sprite)
 
 
 func _draw() -> void:
-	# Every I-column reaches a bolted foot plate on the solid side bank.
+	var hd := DensityTextures.hd_enabled
+	var edge := Color(0.20, 0.24, 0.27, 0.65) if hd else EDGE
+	if hd:
+		var steel := DensityTextures.load_texture(ART + "metal_panel.png")
+		_draw_hd_soffit(steel)
+		_draw_hd_machine_risers(steel)
+	else:
+		_draw_legacy_structure()
+	_draw_platform_supports(hd, edge)
+	if room_id in ["S1", "S1_PATH"]:
+		# Recessed stock-cart rails sit behind the walkable foreground floor edge.
+		for y in [floor_y - 2, floor_y - 9]:
+			draw_rect(Rect2(72, y, room_width - 144, 2), edge)
+		for x in range(80, room_width - 72, 24):
+			draw_rect(Rect2(x, floor_y - 10, 2, 12), Color("#2a2221") if hd else RUST)
+
+
+func _draw_hd_soffit(steel: Texture2D) -> void:
+	var beam := DensityTextures.load_texture(ART + "beam.png")
+	# In HD perspective mode, BiomePanorama + _ForegroundFrameLayer already frame the walls
+	# and overhead crane; keep only the subtle shadowed ceiling soffit header (y = 2..14)
+	# so no flat procedural column or box floats over the painterly factory windows.
+	var end_x := room_width - 40
+	draw_rect(Rect2(40, 2, end_x - 40, 12), Color(0.035, 0.042, 0.052, 0.72))
+	if beam != null:
+		for x in range(40, end_x, 96):
+			draw_texture_rect(beam, Rect2(x, 2, mini(96, end_x - x), 12), false,
+					Color(0.22, 0.25, 0.28, 0.72))
+
+
+func _draw_hd_machine_risers(steel: Texture2D) -> void:
+	const RISER_TOP := 204.0
+	# Preserve the utility routes. Show the portions that emerge near the machinery.
+	for route_index in range(1, pipe_routes.size()):
+		var route := pipe_routes[route_index]
+		for i in route.size() - 1:
+			var a := route[i]
+			var b := route[i + 1]
+			if maxf(a.y, b.y) <= RISER_TOP:
+				continue
+			a.y = maxf(a.y, RISER_TOP)
+			b.y = maxf(b.y, RISER_TOP)
+			var rim := Vector2.LEFT if is_equal_approx(a.x, b.x) else Vector2.UP
+			draw_line(a, b, Color(0.045, 0.055, 0.065, 0.90), 5.5, true)
+			draw_line(a, b, Color(0.10, 0.12, 0.14, 0.85), 3.8, true)
+			draw_line(a + rim, b + rim, Color(0.24, 0.25, 0.25, 0.44), 0.8, true)
+		if steel != null:
+			for joint in route:
+				if joint.y > RISER_TOP:
+					draw_texture_rect(steel, Rect2(joint - Vector2(4, 4), Vector2(8, 8)), false,
+							Color(0.58, 0.56, 0.53, 0.94))
+
+
+func _draw_legacy_structure() -> void:
 	for end in columns:
 		var x := float(end.x)
-		draw_rect(Rect2(x - 8, 16, 16, floor_y - 16), INK)
-		draw_rect(Rect2(x - 6, 16, 12, floor_y - 16), DARK)
-		draw_rect(Rect2(x - 6, 16, 2, floor_y - 16), EDGE)
-		draw_rect(Rect2(x + 3, 16, 3, floor_y - 16), RUST)
+		draw_rect(Rect2(x - 8, 0, 16, floor_y), INK)
+		draw_rect(Rect2(x - 6, 0, 12, floor_y), DARK)
+		draw_rect(Rect2(x - 6, 0, 2.2, floor_y), EDGE)
+		draw_rect(Rect2(x + 3, 0, 3, floor_y), RUST)
+		draw_rect(Rect2(x - 12, 0, 24, 5), INK)
 		draw_rect(Rect2(x - 12, floor_y - 5, 24, 5), INK)
 		draw_rect(Rect2(x - 10, floor_y - 5, 20, 2), EDGE)
-		for y in range(32, floor_y - 16, 48):
+		for y in range(28, floor_y - 16, 48):
 			draw_rect(Rect2(x - 7, y, 14, 6), IRON)
 			draw_rect(Rect2(x - 5, y + 2, 1, 1), RIVET)
 			draw_rect(Rect2(x + 4, y + 2, 1, 1), RIVET)
-	# Top chord and diagonal bracing are connected to the edge columns. The
-	# overhead crane rail is a distinct lower chord, leaving a clear playfield.
+	for x in range(136, room_width - 100, 192):
+		draw_rect(Rect2(x - 4, 0, 8, 26), INK)
+		draw_rect(Rect2(x - 2.5, 0, 5, 25), IRON)
+		draw_rect(Rect2(x - 7, 0, 14, 4), DARK)
+		draw_rect(Rect2(x - 3, 74, 6, 32), INK)
+		draw_rect(Rect2(x - 1.8, 75, 3.6, 30), DARK)
+		draw_rect(Rect2(x - 5, 99, 10, 8), RUST)
 	for y in [24, 68]:
 		draw_rect(Rect2(40, y, room_width - 80, 8), INK)
 		draw_rect(Rect2(40, y + 1, room_width - 80, 2), EDGE)
 		draw_rect(Rect2(40, y + 5, room_width - 80, 2), RUST)
 	for x in range(40, room_width - 40, 64):
 		var to := mini(x + 64, room_width - 40)
-		draw_line(Vector2(x, 32), Vector2(to, 68), IRON, 4, false)
-		draw_line(Vector2(x, 68), Vector2(to, 32), DARK, 3, false)
+		draw_line(Vector2(x, 32), Vector2(to, 68), IRON, 4.0)
+		draw_line(Vector2(x, 68), Vector2(to, 32), DARK, 3.0)
+	if room_id == "S2_BRIDGE":
+		var tx := 544.0
+		draw_rect(Rect2(tx - 26, 30, 52, 42), INK)
+		draw_rect(Rect2(tx - 24, 32, 48, 38), IRON)
+		draw_rect(Rect2(tx - 28, 66, 56, 11), DARK)
+		draw_line(Vector2(tx - 27, 67), Vector2(tx + 27, 67), EDGE, 1.0)
+		for wx in [tx - 16.0, tx + 16.0]:
+			draw_circle(Vector2(wx, 67.0), 4.5, RUST)
+			draw_circle(Vector2(wx, 67.0), 2.0, RIVET)
+		draw_circle(Vector2(tx, 50.0), 9.0, Color(0.14, 0.16, 0.19, 0.95))
+		draw_circle(Vector2(tx, 50.0), 6.0, Color(0.32, 0.24, 0.16, 0.95))
+		draw_circle(Vector2(tx, 50.0), 2.2, RIVET)
+		draw_rect(Rect2(tx - 4, 75, 8, 7), RUST)
 	for route in pipe_routes:
 		for i in route.size() - 1:
-			draw_line(route[i], route[i + 1], INK, 7, false)
-			draw_line(route[i], route[i + 1], IRON, 5, false)
-			draw_line(route[i] - Vector2.ONE, route[i + 1] - Vector2.ONE, EDGE, 1, false)
+			var a := route[i]
+			var b := route[i + 1]
+			draw_line(a, b, INK, 7.0)
+			draw_line(a, b, IRON, 5.0)
+			var dir := (b - a).normalized()
+			var offset := Vector2(-dir.y, dir.x) * 1.1 if dir.length_squared() > 0.0 else -Vector2.ONE
+			draw_line(a - offset, b - offset, EDGE, 1.0)
 		for corner in route:
 			draw_rect(Rect2(corner - Vector2(4, 4), Vector2(8, 8)), RUST)
 			draw_rect(Rect2(corner - Vector2(3, 3), Vector2(6, 2)), EDGE)
+
+
+func _draw_platform_supports(hd: bool, edge: Color) -> void:
+	var bracket := Color("#312922") if hd else RUST
 	for support in platform_supports:
 		var top: Vector2 = support["top"]
 		var bottom: Vector2 = support["bottom"]
 		if support["kind"] == "chain":
-			for y in range(int(top.y), int(bottom.y), 6):
-				draw_rect(Rect2(top.x - 2, y, 4, 5), INK)
-				draw_rect(Rect2(top.x - 1, y + 1, 2, 3), EDGE, false, 1)
-			draw_rect(Rect2(top.x - 3, bottom.y - 3, 6, 3), RUST)
+			if hd:
+				# Carry each original chain anchor up to the ceiling with a slim hanger.
+				draw_line(Vector2(top.x, 32), top, DARK, 1.8, true)
+				draw_rect(Rect2(top.x - 3, top.y - 2, 6, 4), bracket)
+				var cur := top.y + 1.0
+				var link_idx := 0
+				while cur < bottom.y - 3.0:
+					var lh := minf(6.5, bottom.y - cur)
+					if link_idx % 2 == 0:
+						draw_rect(Rect2(top.x - 2, cur, 4, lh), INK)
+						draw_rect(Rect2(top.x - 1.5, cur + 0.8, 3, maxf(1.0, lh - 1.6)), edge, false, 0.85, true)
+					else:
+						draw_line(Vector2(top.x, cur), Vector2(top.x, cur + lh), INK, 2.3, true)
+						draw_line(Vector2(top.x - 0.5, cur), Vector2(top.x - 0.5, cur + lh), edge, 0.8, true)
+					cur += 5.5
+					link_idx += 1
+			else:
+				for y in range(int(top.y), int(bottom.y), 6):
+					draw_rect(Rect2(top.x - 2, y, 4, 5), INK)
+					draw_rect(Rect2(top.x - 1, y + 1, 2, 3), EDGE, false, 1)
+			draw_rect(Rect2(bottom.x - 3, bottom.y - 3, 6, 3), bracket)
 		else:
 			draw_rect(Rect2(top.x - 4, top.y, 8, bottom.y - top.y), INK)
-			draw_rect(Rect2(top.x - 3, top.y, 2, bottom.y - top.y), EDGE)
-			draw_rect(Rect2(bottom.x - 8, bottom.y - 4, 16, 4), RUST)
-	if room_id in ["S1", "S1_PATH"]:
-		# Recessed stock-cart rails, behind the walkable foreground floor edge.
-		for y in [floor_y - 2, floor_y - 9]:
-			draw_rect(Rect2(72, y, room_width - 144, 2), EDGE)
-		for x in range(80, room_width - 72, 24):
-			draw_rect(Rect2(x, floor_y - 10, 2, 12), RUST)
+			draw_rect(Rect2(top.x - 3, top.y, 2, bottom.y - top.y), edge)
+			draw_rect(Rect2(bottom.x - 8, bottom.y - 4, 16, 4), bracket)

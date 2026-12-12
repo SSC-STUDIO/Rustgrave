@@ -311,35 +311,77 @@ class CandleStand extends Area2D:
 		var lit := bool(owner_bridge.call("is_lit"))
 		var warn := bool(owner_bridge.call("is_warning"))
 		var vt := float(owner_bridge.call("visual_time"))
-		var iron := Color(0.24, 0.21, 0.28)
-		var rim := Color(0.44, 0.39, 0.50)
-		var wax := Color(0.92, 0.84, 0.66)
-		# 铁底座 + 烛柱 + 托盘 + 蜡烛本体（脚点在 (0, 0)）
-		HazardFx.px_rect(self, Rect2(-6.0, -3.0, 12.0, 3.0), iron)
-		HazardFx.px_rect(self, Rect2(-4.0, -4.0, 8.0, 1.0), rim)
-		HazardFx.px_rect(self, Rect2(-2.0, -14.0, 4.0, 10.0), iron)
-		HazardFx.px_rect(self, Rect2(-5.0, -16.0, 10.0, 2.0), rim)
-		HazardFx.px_rect(self, Rect2(-3.0, -24.0, 6.0, 8.0), wax)
-		HazardFx.px_rect(self, Rect2(-1.0, -26.0, 2.0, 2.0), Color(0.18, 0.14, 0.12))
+		var outline := Color(0.08, 0.07, 0.09)
+		var iron := Color(0.20, 0.19, 0.23)
+		var rim := Color(0.42, 0.38, 0.44)
+		var bronze := Color(0.50, 0.40, 0.28)
+		var wax_shadow := Color(0.58, 0.52, 0.42)
+		var wax_mid := Color(0.76, 0.68, 0.54)
+		var wax_lit := Color(0.88, 0.78, 0.58)
+		# Gothic wrought-iron tripod candelabra base + clawed feet + fluted stem + scalloped drip pan
+		draw_colored_polygon(PackedVector2Array([
+			Vector2(-8.0, 0.0), Vector2(-5.5, -3.5), Vector2(-2.2, -5.0),
+			Vector2(2.2, -5.0), Vector2(5.5, -3.5), Vector2(8.0, 0.0),
+		]), outline)
+		draw_colored_polygon(PackedVector2Array([
+			Vector2(-6.8, -0.5), Vector2(-4.8, -3.2), Vector2(4.8, -3.2), Vector2(6.8, -0.5),
+		]), iron)
+		draw_line(Vector2(-4.5, -3.2), Vector2(4.5, -3.2), rim, 1.0, true)
+		# Fluted iron column with central decorative knop
+		draw_rect(Rect2(-2.4, -17.0, 4.8, 12.5), outline)
+		draw_rect(Rect2(-1.6, -16.5, 3.2, 12.0), iron)
+		draw_line(Vector2(-0.8, -16.0), Vector2(-0.8, -5.0), rim, 0.8, true)
+		draw_circle(Vector2(0.0, -10.5), 2.6, outline)
+		draw_circle(Vector2(0.0, -10.5), 1.8, bronze)
+		# Gothic drip dish (bobeche)
+		draw_colored_polygon(PackedVector2Array([
+			Vector2(-6.6, -18.4), Vector2(-5.2, -16.0), Vector2(5.2, -16.0), Vector2(6.6, -18.4),
+		]), outline)
+		draw_colored_polygon(PackedVector2Array([
+			Vector2(-5.6, -17.8), Vector2(-4.4, -16.5), Vector2(4.4, -16.5), Vector2(5.6, -17.8),
+		]), bronze)
+		# Aged weathered beeswax pillar candle with organic melted drips (NOT flat white!)
+		draw_rect(Rect2(-3.2, -26.5, 6.4, 8.6), outline)
+		draw_rect(Rect2(-2.4, -26.0, 4.8, 8.0), wax_mid)
+		draw_rect(Rect2(0.4, -25.8, 2.0, 7.8), wax_shadow)
+		draw_rect(Rect2(-2.2, -26.0, 1.4, 7.6), wax_lit)
+		draw_line(Vector2(-1.8, -25.5), Vector2(-1.8, -20.5), wax_lit, 1.1, true)
+		draw_line(Vector2(1.4, -24.8), Vector2(1.4, -19.2), wax_shadow, 1.0, true)
+		draw_line(Vector2(0.0, -26.2), Vector2(0.0, -28.4), Color(0.14, 0.11, 0.10), 1.2, true)
 		if lit:
-			var flicker := 0.85 + 0.15 * sin(vt * 18.0)
+			var flicker := 0.86 + 0.14 * sin(vt * 18.0)
 			if warn:
 				flicker *= 0.45 + 0.55 * (0.5 + 0.5 * sin(vt * 28.0))
-			var halo_a := 0.22 * flicker
-			HazardFx.px_rect(self, Rect2(-12.0, -36.0, 24.0, 20.0), Color(1.0, 0.68, 0.28, halo_a))
-			HazardFx.px_rect(self, Rect2(-7.0, -33.0, 14.0, 14.0), Color(1.0, 0.78, 0.36, halo_a * 1.4))
-			var sway := roundf(sin(vt * 13.0))
-			var fh := 5.0 if not warn else 3.0
-			HazardFx.px_rect(self, Rect2(-2.0 + sway, -26.0 - fh, 4.0, fh), Color(1.0, 0.62, 0.18, 0.95))
-			HazardFx.px_rect(self, Rect2(-1.0 + sway, -25.0 - fh * 0.6, 2.0, maxf(2.0, fh * 0.6)),
-					Color(1.0, 0.95, 0.72, 0.98))
+			var halo_a := 0.24 * flicker
+			draw_circle(Vector2(0.0, -29.0), 15.0, Color(0.95, 0.54, 0.18, halo_a * 0.45))
+			draw_circle(Vector2(0.0, -29.0), 8.2, Color(1.0, 0.72, 0.30, halo_a * 1.1))
+			var sway := sin(vt * 13.0) * 0.9
+			var fh := 6.4 if not warn else 3.6
+			var outer_flame := PackedVector2Array([
+				Vector2(-2.2 + sway * 0.25, -28.0),
+				Vector2(-1.6 + sway * 0.5, -28.0 - fh * 0.55),
+				Vector2(sway, -28.0 - fh - 1.4),
+				Vector2(1.6 + sway * 0.5, -28.0 - fh * 0.55),
+				Vector2(2.2 + sway * 0.25, -28.0),
+			])
+			draw_colored_polygon(outer_flame, Color(0.98, 0.54, 0.14, 0.95))
+			var inner_flame := PackedVector2Array([
+				Vector2(-1.0 + sway * 0.3, -27.8),
+				Vector2(-0.7 + sway * 0.5, -27.8 - fh * 0.42),
+				Vector2(sway * 0.85, -27.8 - fh * 0.8),
+				Vector2(0.7 + sway * 0.5, -27.8 - fh * 0.42),
+				Vector2(1.0 + sway * 0.3, -27.8),
+			])
+			draw_colored_polygon(inner_flame, Color(1.0, 0.92, 0.64, 0.98))
 		else:
-			# 未点燃时留一点微弱烛芯余温，提示玩家此处可点燃。
-			var pulse := 0.35 + 0.25 * sin(vt * 4.0)
-			HazardFx.px_rect(self, Rect2(-2.0, -28.0, 4.0, 2.0), Color(0.95, 0.65, 0.30, pulse))
+			# Subtle smoldering ember wick hinting at ignition without garish brightness
+			var pulse := 0.32 + 0.22 * sin(vt * 3.8)
+			draw_circle(Vector2(0.0, -28.6), 3.6, Color(0.92, 0.48, 0.18, pulse * 0.28))
+			draw_circle(Vector2(0.0, -28.6), 1.3, Color(0.96, 0.62, 0.26, pulse))
 
 
-## 桥面轮廓描边：未点燃时勾出虚线蜡光剪影，点燃后在顶沿铺一层暖烛光边。
+## Spectral gothic bridge shimmer: subtle silver-stone veil & runic arch marks when unlit;
+## warm candlelight coping rim when solidified.
 class BridgeOverlay extends Node2D:
 	var bridge_size: Vector2 = Vector2(64.0, 16.0)
 	var owner_bridge: Node = null
@@ -351,17 +393,26 @@ class BridgeOverlay extends Node2D:
 		var warn := bool(owner_bridge.call("is_warning"))
 		var vt := float(owner_bridge.call("visual_time"))
 		if lit:
-			var a := 0.75 if not warn else (0.3 + 0.55 * (0.5 + 0.5 * sin(vt * 26.0)))
-			HazardFx.px_rect(self, Rect2(0.0, 0.0, bridge_size.x, 2.0), Color(1.0, 0.82, 0.46, a))
+			var a := 0.65 if not warn else (0.25 + 0.5 * (0.5 + 0.5 * sin(vt * 26.0)))
+			draw_rect(Rect2(0.0, 0.0, bridge_size.x, 1.8), Color(0.98, 0.76, 0.42, a))
+			draw_line(Vector2(0.0, 2.2), Vector2(bridge_size.x, 2.2), Color(0.95, 0.56, 0.20, a * 0.35), 1.0, true)
 		else:
-			var x := 2.0
-			var a := 0.42 + 0.12 * sin(vt * 3.5)
-			var col := Color(0.92, 0.78, 0.52, a)
-			while x < bridge_size.x - 2.0:
-				var seg := minf(6.0, bridge_size.x - 2.0 - x)
-				HazardFx.px_rect(self, Rect2(x, 0.0, seg, 1.0), col)
-				HazardFx.px_rect(self, Rect2(x, bridge_size.y - 1.0, seg, 1.0),
-						Color(col.r, col.g, col.b, a * 0.65))
-				x += 10.0
-			HazardFx.px_rect(self, Rect2(0.0, 1.0, 1.0, bridge_size.y - 2.0), col)
-			HazardFx.px_rect(self, Rect2(bridge_size.x - 1.0, 1.0, 1.0, bridge_size.y - 2.0), col)
+			var a := 0.24 + 0.08 * sin(vt * 2.8)
+			var mist_col := Color(0.66, 0.72, 0.84, a * 0.45)
+			var rim_col := Color(0.78, 0.82, 0.92, a * 1.15)
+			var rune_col := Color(0.88, 0.74, 0.48, a * 0.95)
+			# Soft translucent phantom stone silhouette
+			draw_rect(Rect2(1.0, 1.0, bridge_size.x - 2.0, bridge_size.y - 2.0), mist_col)
+			# Soft beveled spectral top coping line & gothic masonry tick seams (NO cartoon dashed box!)
+			draw_line(Vector2(2.0, 0.8), Vector2(bridge_size.x - 2.0, 0.8), rim_col, 1.2, true)
+			draw_line(Vector2(4.0, bridge_size.y - 1.0), Vector2(bridge_size.x - 4.0, bridge_size.y - 1.0),
+					Color(rim_col.r, rim_col.g, rim_col.b, a * 0.55), 0.9, true)
+			var x := 14.0
+			var idx := 0
+			while x < bridge_size.x - 10.0:
+				var shimmer := 0.55 + 0.45 * sin(vt * 2.4 + float(idx) * 1.3)
+				draw_line(Vector2(x, 2.5), Vector2(x, bridge_size.y - 3.5),
+						Color(rim_col.r, rim_col.g, rim_col.b, a * 0.55 * shimmer), 1.0, true)
+				draw_circle(Vector2(x, 4.0), 1.0, Color(rune_col.r, rune_col.g, rune_col.b, a * shimmer))
+				x += 18.0
+				idx += 1

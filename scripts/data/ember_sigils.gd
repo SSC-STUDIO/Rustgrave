@@ -134,7 +134,7 @@ func _production_ok() -> bool:
 	return recording_enabled and DisplayServer.get_name() != "headless"
 
 
-## 死亡那一刻在哪个章节：当前场景文件反查关卡 id（主线 + 遗留表都认）。
+## Read the authored world's id through the presentation shell.
 func _current_level_id() -> String:
 	var scene_tree := get_tree()
 	if scene_tree == null:

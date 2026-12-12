@@ -166,8 +166,8 @@ func test_migrated_boss_kits_describe_existing_moves() -> void:
 
 	var executioner := await _spawn_executioner(arena)
 	var exec_kit := executioner.boss_kit()
-	eq(exec_kit.validate().size(), 0, "刽子手 Kit 自检通过")
-	eq(exec_kit.max_phases(), 2, "刽子手二阶段")
+	eq(exec_kit.validate().size(), 0, "守门首领 Kit 自检通过")
+	eq(exec_kit.max_phases(), 2, "守门首领二阶段")
 	eq(exec_kit.phase_for_hp(7, 13), 1, "7/13 仍是一阶段")
 	eq(exec_kit.phase_for_hp(6, 13), 2, "<= 半血进入二阶段（和 _on_hp_changed 一致）")
 	eq(exec_kit.boss_title(), ExecutionerBoss.BOSS_TITLE, "Kit 名号和现有台词同源")
@@ -177,9 +177,9 @@ func test_migrated_boss_kits_describe_existing_moves() -> void:
 		exec_ids.append(String(entry.id))
 		for phase in range(1, exec_kit.max_phases() + 1):
 			ok(exec_kit.windup_for(entry, phase) >= BossKit.BOSS_TELEGRAPH_MIN,
-					"刽子手 %s 前摇 >= 0.35s（阶段 %d）" % [entry.id, phase])
+					"守门首领 %s 前摇 >= 0.35s（阶段 %d）" % [entry.id, phase])
 		ok(BossKit.hitbox_reach(entry) <= 200.0,
-				"刽子手 %s 的判定触达不超过本场竞技场半宽" % entry.id)
+				"守门首领 %s 的判定触达不超过本场竞技场半宽" % entry.id)
 	ok(exec_ids.has("slash") and exec_ids.has("bolt"), "斩 + 射都在攻击表里")
 	var slash: Dictionary = _pool_entry(exec_kit, "slash")
 	almost(float(slash.windup), ExecutionerBoss.SLASH_WINDUP, 0.0001,
@@ -193,10 +193,10 @@ func test_migrated_boss_kits_describe_existing_moves() -> void:
 
 	var nightmare := await _spawn_nightmare(arena, Vector2(520, 0))
 	var nm_kit := nightmare.call("boss_kit") as BossKit
-	eq(nm_kit.validate().size(), 0, "梦魇 Kit 自检通过")
-	eq(nm_kit.max_phases(), 3, "梦魇三期重做：三阶段")
+	eq(nm_kit.validate().size(), 0, "战马首领 Kit 自检通过")
+	eq(nm_kit.max_phases(), 3, "战马首领三期重做：三阶段")
 	var nm_phases := nm_kit.phase_thresholds()
-	eq(nm_phases.size(), 3, "梦魇三阶段阈值")
+	eq(nm_phases.size(), 3, "战马首领三阶段阈值")
 	if nm_phases.size() == 3:
 		almost(float(nm_phases[0]), 1.0, 0.0001, "阶段阈值从 1.0 开始")
 		almost(float(nm_phases[1]), 2.0 / 3.0, 0.0001, "2/3 生命进二阶段")
@@ -206,7 +206,7 @@ func test_migrated_boss_kits_describe_existing_moves() -> void:
 		eq(nm_kit.phase_for_hp(5, 16), 3, "5/16 三阶段")
 	var nm_title: Variant = _script_const(nightmare, "BOSS_TITLE")
 	if nm_title is String:
-		eq(nm_kit.boss_title(), String(nm_title), "梦魇 Kit 名号和现有台词同源")
+		eq(nm_kit.boss_title(), String(nm_title), "战马首领 Kit 名号和现有台词同源")
 	var charge: Dictionary = _pool_entry(nm_kit, "charge")
 	ok(not charge.is_empty(), "冲锋在攻击表里")
 	if not charge.is_empty():
@@ -222,7 +222,7 @@ func test_migrated_boss_kits_describe_existing_moves() -> void:
 	for entry in nm_kit.attack_pool():
 		nm_ids.append(String(entry.id))
 	for id in ["ember_rain", "quake", "heat_wave"]:
-		ok(nm_ids.has(id), "梦魇三期招式 %s 在攻击表里" % id)
+		ok(nm_ids.has(id), "战马首领三期招式 %s 在攻击表里" % id)
 	arena.queue_free()
 	await flush(2)
 
@@ -233,7 +233,7 @@ func test_migrated_bosses_report_attacks_and_phases_to_the_director() -> void:
 	build_floor(arena)
 	var executioner := await _spawn_executioner(arena)
 	var director := executioner.boss_director()
-	ok(director != null, "刽子手挂了导演层（协助模式）")
+	ok(director != null, "守门首领挂了导演层（协助模式）")
 	if director != null:
 		eq(director.phase, 1)
 		eq(director.attack_count, 0)

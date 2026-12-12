@@ -5,8 +5,8 @@ extends Node2D
 ## 支持四种交互模式：
 ##   1. CROSS_LINE  无视发光箭头踏入反向禁区/深井，立即高优先级打断引导语音并解锁对应支线；
 ##   2. STRIKE_SEAL 可劈砍的裂纹封印墙（3 刀破封）：每挥砍一刀触发一句递进劝阻，第 3 刀碎墙并解锁隐藏门；
-##   3. LINGER_IDLE 在房间内驻足超过 linger_seconds 不按路标推进时，触发伊尔的催促或漏嘴找补；
-##   4. MERCY_PASS  不攻击静默灰卫直接收剑走过身边时，触发灰卫敬礼与伊尔不满台词。
+##   3. LINGER_IDLE 在房间内驻足超过 linger_seconds 不按路标推进时，触发引导者的催促或漏嘴找补；
+##   4. MERCY_PASS  不攻击静默守卫走过身边时，触发守卫敬礼与可配置语音。
 
 signal triggered(step: int)
 signal seal_broken
@@ -189,19 +189,50 @@ func _draw() -> void:
 	if mode != Mode.STRIKE_SEAL:
 		return
 	if broken:
-		# 破封后在地面留两块碎石痕迹
-		draw_rect(Rect2(-10.0, -4.0, 7.0, 4.0), Color("#3A2C2E"))
-		draw_rect(Rect2(4.0, -3.0, 6.0, 3.0), Color("#4A3638"))
+		draw_rect(Rect2(-12.0, -5.0, 10.0, 5.0), Color(0.14, 0.15, 0.17))
+		draw_line(Vector2(-12.0, -5.0), Vector2(-2.0, -5.0), Color(0.30, 0.34, 0.38), 1.0)
+		draw_rect(Rect2(3.0, -4.0, 8.0, 4.0), Color(0.16, 0.17, 0.20))
+		draw_line(Vector2(3.0, -4.0), Vector2(11.0, -4.0), Color(0.32, 0.36, 0.40), 1.0)
 		return
 	var r := Rect2(-zone_size.x * 0.5, -zone_size.y, zone_size.x, zone_size.y)
-	draw_rect(r, Color("#241B22"))
-	draw_rect(Rect2(r.position, Vector2(r.size.x, 2.0)), Color("#5A4246"))
-	# 琥珀红裂纹随受击次数加宽加深，视觉暗示玩家“这堵墙能劈开”
-	var crack_col := Color("#D9534F") if hits_taken > 0 else Color("#8C4A32")
-	var width := 1.0 + float(hits_taken) * 0.8
-	draw_line(Vector2(-3.0, -zone_size.y + 8.0), Vector2(4.0, -zone_size.y * 0.55), crack_col, width)
-	draw_line(Vector2(4.0, -zone_size.y * 0.55), Vector2(-4.0, -10.0), crack_col, width)
+	var smooth := DensityTextures.hd_enabled
+	var panel_tex := DensityTextures.load_texture("res://assets/env/authored/metal_panel.png") if smooth and DensityTextures.image_exists("res://assets/env/authored/metal_panel.png") else null
+	if panel_tex != null:
+		draw_rect(r, Color(0.04, 0.045, 0.055, 0.96))
+		draw_texture_rect(panel_tex, r.grow(-1.0), true, Color(0.42, 0.45, 0.50, 0.96))
+		draw_rect(Rect2(r.position.x, r.position.y, 2.5, r.size.y), Color(0.18, 0.20, 0.23, 0.95))
+		draw_rect(Rect2(r.end.x - 2.5, r.position.y, 2.5, r.size.y), Color(0.05, 0.055, 0.07, 0.95))
+		draw_rect(Rect2(r.position, Vector2(r.size.x, 3.0)), Color(0.32, 0.35, 0.40, 0.95))
+	else:
+		# Heavy riveted iron-and-masonry bulkhead instead of a flat slab.
+		draw_rect(r, Color(0.085, 0.095, 0.115))
+		var rows := maxi(2, int(zone_size.y / 14.0))
+		var row_h := zone_size.y / float(rows)
+		for ri in rows:
+			var ry := r.position.y + float(ri) * row_h
+			var shade := 0.105 if ri % 2 == 0 else 0.078
+			draw_rect(Rect2(r.position.x + 2.0, ry + 1.0, r.size.x - 4.0, row_h - 2.0), Color(shade, shade * 1.08, shade * 1.18))
+			draw_line(Vector2(r.position.x + 2.0, ry + 1.0), Vector2(r.end.x - 2.0, ry + 1.0), Color(0.24, 0.28, 0.33, 0.6), 0.8)
+		draw_rect(Rect2(r.position.x, r.position.y, 3.0, r.size.y), Color(0.14, 0.15, 0.18))
+		draw_rect(Rect2(r.end.x - 3.0, r.position.y, 3.0, r.size.y), Color(0.05, 0.055, 0.065))
+		draw_rect(Rect2(r.position, Vector2(r.size.x, 3.0)), Color(0.28, 0.31, 0.36))
+	# Glowing ember fracture seams hinting the bulkhead can be broken.
+	var crack_col := Color(0.95, 0.38, 0.16, 0.92) if hits_taken > 0 else Color(0.72, 0.32, 0.14, 0.78)
+	var glow_col := Color(1.0, 0.78, 0.36, 0.65 if hits_taken > 0 else 0.36)
+	var halo_col := Color(1.0, 0.45, 0.16, 0.22 if hits_taken == 0 else 0.42)
+	var width := 1.4 + float(hits_taken) * 0.9
+	var spine := PackedVector2Array([
+		Vector2(-3.0, -zone_size.y + 8.0),
+		Vector2(4.0, -zone_size.y * 0.62),
+		Vector2(-2.0, -zone_size.y * 0.38),
+		Vector2(3.0, -8.0),
+	])
+	for i in spine.size() - 1:
+		if smooth:
+			draw_line(spine[i], spine[i + 1], halo_col, width + 5.5, true)
+		draw_line(spine[i], spine[i + 1], crack_col, width + 1.2, smooth)
+		draw_line(spine[i], spine[i + 1], glow_col, maxf(0.8, width * 0.45), smooth)
 	if hits_taken >= 1:
-		draw_line(Vector2(4.0, -zone_size.y * 0.55), Vector2(8.0, -zone_size.y * 0.3), Color("#FF9E44"), width)
+		draw_line(spine[1], spine[1] + Vector2(9.0, 12.0), Color(1.0, 0.62, 0.24, 0.92), width)
 	if hits_taken >= 2:
-		draw_line(Vector2(-6.0, -zone_size.y * 0.72), Vector2(5.0, -zone_size.y * 0.2), Color("#FFE082"), width)
+		draw_line(spine[2], spine[2] + Vector2(-9.0, -10.0), Color(1.0, 0.88, 0.48, 0.96), width)

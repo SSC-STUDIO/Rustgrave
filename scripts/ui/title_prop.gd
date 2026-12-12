@@ -12,7 +12,7 @@ extends Node2D
 ##   · 不写 class_name：TitleWorld 用 preload 常量取用（避开 .godot 类缓存导致标题黑屏）。
 ##
 ## TitleWorld 每帧把两样东西推进来（set_look）：
-##   heat  = 炉温 × 开屏/退场亮度（0 = 冷死、不动；1 = 正常；>1 = 守炉结局那样更旺）
+##   heat  = 炉温 × 开屏/退场亮度（0 = 冷、不动；1 = 正常；>1 = 更旺）
 ##   lift  = 1 / 环境色：活景是被 CanvasModulate 压暗的，自发光的部分（铁水、火、灯）要乘它
 ##           才读得出来（和 _river / _mouth 的做法一样）。
 
@@ -99,7 +99,7 @@ func em(color: Color) -> Color:
 	return Color(color.r * lift.r, color.g * lift.g, color.b * lift.b, color.a)
 
 
-## 0..1 的「炉温」（给亮度用，不让守炉结局的 >1 把光晕撑爆）。
+## 0..1 的「炉温」（给亮度用，避免大于 1 时把光晕撑爆）。
 func heat01() -> float:
 	return clampf(heat, 0.0, 1.0)
 

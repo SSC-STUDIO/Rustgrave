@@ -10,6 +10,7 @@ signal download_requested
 signal skip_requested
 
 const Modal := preload("res://scripts/ui/ui_modal.gd")
+const ObjectKit := preload("res://scripts/ui/ui_object.gd")
 ## 紧凑卡：四条单行日志不用滚动，更长的内容进日志滚动区。
 const CARD_SIZE := Vector2(680.0, 530.0)
 const CHIP_W := 232.0
@@ -35,6 +36,7 @@ func _build() -> void:
 	_shell = Modal.build(self, {
 		"kicker": "版 本 更 新",
 		"title": "有 新 版 本",
+		"object": ObjectKit.Kind.BOARD,
 		"size": CARD_SIZE,
 		"hint": "Enter 前往下载 · Esc 稍后再说",
 		"back": "Esc 稍后再说",

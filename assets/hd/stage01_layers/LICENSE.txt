@@ -1,0 +1,2 @@
+Rendered 2026-11-14 from free CC0 Poly Haven 4K PBR materials + project-authored box geometry.
+Runtime uses these PNGs only (no 3D). Poly Haven license: CC0.

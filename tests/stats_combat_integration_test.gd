@@ -261,7 +261,12 @@ func test_health_max_hp_sync_and_anti_resurrection() -> void:
 	build_floor(arena)
 	var player := await spawn_player(arena)
 
-	# Initial state: 5/5
+	# 新档玩家会带破誓骑士套装（+2 生命）。这个用例验证的是 Health <-> CharacterStats
+	# 的同步 / 反复活，与装备无关：先清掉外部加成把基线拉回裸装 5/5，再驱动被测逻辑。
+	player.stats.recalculate([])
+	player.health.heal_full()
+
+	# Initial state: 5/5 (bare stats)
 	eq(player.health.current, 5)
 	eq(player.health.max_hp, 5)
 

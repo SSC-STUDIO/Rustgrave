@@ -9,7 +9,7 @@ var _ops: Array = []
 
 
 func _init() -> void:
-	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	texture_filter = DensityTextures.preferred_canvas_filter()
 	texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 
 

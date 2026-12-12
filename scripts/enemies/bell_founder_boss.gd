@@ -1,5 +1,5 @@
 extends EnemyBase
-## 铸钟人（BellFounder）· 名字的炉 —— 第拾章「铸钟厅」的 Boss。
+## 重锤首领（BellFounder）· 炉火巨锤 —— 第拾章「铸钟厅」的 Boss。
 ##
 ## 一个把自己浇进钟里的铸工。他围着浇铸坑走位：用锤头敲地（锤势可以弹反，
 ## 弹回会敲裂他的钟壳、露出破绽），把熔金泼成一片持续燃烧的浇铸区，
@@ -15,8 +15,8 @@ signal slain
 enum State { IDLE, ATTACK, STAGGER }
 enum AttackStep { WINDUP, ACTIVE, RECOVERY }
 
-const BOSS_TITLE := "铸钟人 · 名字的炉"
-const BOSS_SUBTITLE := "名字的炉"
+const BOSS_TITLE := "重锤首领 · 炉火巨锤"
+const BOSS_SUBTITLE := "炉火巨锤"
 const MAX_HP := 20
 const AGGRO_RANGE := 340.0
 const FLAG_DEAD := "founder_dead"
@@ -113,7 +113,7 @@ func announce() -> void:
 	if _boss_director != null:
 		_boss_director.notify_intro()
 		_boss_director.start()
-	GameEvents.announcement.emit("炉温不降。名字在锅里。")
+	GameEvents.announcement.emit("炉温升高，小心重锤。")
 	Fx.attach_ember(visual)
 	Sfx.play_at(CombatRules.sfx_key(&"boss_roar"), global_position, 0.1, -10.0)
 
@@ -686,8 +686,8 @@ class MoltenPool extends Area2D:
 			var ang := TAU * float(i) / 4.0 + _t * 0.7
 			var r := radius * (0.25 + 0.12 * float(i % 2))
 			var p := Vector2(cos(ang), sin(ang) * 0.45) * r
-			draw_rect(Rect2(p.round() - Vector2(1.0, 1.0), Vector2(3, 3)),
-					Color(1.0, 0.78, 0.35, 0.9 * pulse))
+			draw_circle(p, 1.8, Color(1.0, 0.78, 0.35, 0.9 * pulse))
+			draw_circle(p, 0.85, Color(1.0, 0.94, 0.72, 0.85 * pulse))
 
 
 # ---------------------------------------------------------------------------
@@ -730,7 +730,7 @@ func _effects_host() -> Node:
 ## 生成一颗敌方弹丸（走现有 Projectile 管线：可被 slash 弹反）。
 func _spawn_projectile(origin: Vector2, dir: Vector2, speed: float, dmg: int) -> Projectile:
 	const PATH := "res://scenes/combat/Projectile.tscn"
-	if not ResourceLoader.exists(PATH):
+	if not DensityTextures.image_exists(PATH):
 		return null
 	var scene := load(PATH) as PackedScene
 	if scene == null:
@@ -755,7 +755,7 @@ func _on_died() -> void:
 	SaveData.mark_flag(FLAG_DEAD)
 	SaveData.persist_story()
 	_cleanup_transient()
-	_death_burst([] as Array[Texture2D], 12.0, _facing > 0.0, 0.0, "铸钟人把自己浇进了最后一口钟")
+	_death_burst([] as Array[Texture2D], 12.0, _facing > 0.0, 0.0, "重锤首领把自己浇进了最后一口钟")
 
 
 func _cleanup_transient() -> void:

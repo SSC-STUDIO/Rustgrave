@@ -17,6 +17,8 @@ const COMBO_WINDUP := CombatRules.SWING_WINDUP
 const COMBO_ACTIVE := CombatRules.SWING_ACTIVE
 const COMBO_RECOVERY := CombatRules.SWING_RECOVERY
 const COMBO_DAMAGE := CombatRules.SWING_DAMAGE
+## 新 class_name 并行期可能还没进全局类表：用 preload 路径引用。
+const CombatTextScript := preload("res://scripts/combat/combat_text.gd")
 const ATTACK_BUFFER_TIME := CombatRules.ATTACK_BUFFER
 const LINK_EARLY_TIME := CombatRules.LINK_EARLY
 ## 事件线程里记下的按键只在这么多个物理帧内有效：越过过场 / 暂停的陈旧按键作废，
@@ -183,7 +185,28 @@ func try_deflect(bolt: Projectile) -> bool:
 	GameEvents.announcement.emit("弹反！")
 	Sfx.play(&"parry")
 	Fx.burst(&"ring", bolt.global_position)
+	# 弹反 flare + 世界飘字：判定已经完成，这里只补读得出来的反馈。
+	Fx.shockwave(bolt.global_position, CombatRules.PARRY_FLARE_RADIUS,
+			Color(0.78, 1.18, 1.28), 0.22)
+	_spawn_world_text(CombatRules.PARRY_TEXT,
+			bolt.global_position + Vector2(0.0, -14.0), Color(0.85, 1.3, 1.4))
 	return true
+
+
+## 世界表现的宿主：优先 GameContext 的关卡特效根，其次向上找到场景根。
+## 找不到（极端无场景的测试）就静默放弃 —— 飘字永远不影响战斗判定。
+func _spawn_world_text(text: String, at: Vector2, color: Color) -> void:
+	var host: Node = null
+	if GameContext.world_effects(self) != null:
+		host = GameContext.world_effects(self)
+	if host == null:
+		var node := get_parent()
+		while node != null and node.get_parent() != null:
+			node = node.get_parent()
+		host = node
+	if host == null or not host.is_inside_tree():
+		return
+	CombatTextScript.spawn(host, text, at, color)
 
 
 func is_busy() -> bool:

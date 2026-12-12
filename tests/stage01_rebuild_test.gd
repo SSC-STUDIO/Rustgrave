@@ -5,6 +5,7 @@ const EXPECTED_ROOMS: Array[String] = [
 	"S1", "S1_PATH", "S2", "S2_FORK", "S2_BRIDGE", "S4",
 	"S3", "S3_KEEPER", "S4_GATE", "S5",
 ]
+const STAGE01_SCENE := "res://scenes/levels/Stage01_Graveyard.tscn"
 
 
 func setup() -> void:
@@ -25,7 +26,7 @@ func teardown() -> void:
 
 func _load_room(room_id: String, spawn_tag: String = "west") -> StageLevel:
 	StageRoomMemory.set_pending("stage01", room_id, spawn_tag)
-	var level := (load(GameContext.scene_for("stage01")) as PackedScene).instantiate() as StageLevel
+	var level := (load(STAGE01_SCENE) as PackedScene).instantiate() as StageLevel
 	level.instant_room_transitions = true
 	add_child(level)
 	await flush(2)
@@ -47,7 +48,7 @@ func test_ten_rooms_are_authored_in_order_and_walkable_without_hook() -> void:
 	eq(level.layout.theme(), "industrial", "the first chapter takes place inside the factory")
 	ok(level.layout.indoors(), "factory rooms suppress outdoor weather")
 	eq(level.layout.motes(), "sparks", "factory sparks replace cemetery ash")
-	eq(NarrativeCatalog.node_spec("stage01")["rooms"], EXPECTED_ROOMS)
+	ok(NarrativeCatalog.node_spec("stage01").is_empty(), "story catalog stays empty while the physical rooms remain")
 	for i in EXPECTED_ROOMS.size():
 		var room_id := EXPECTED_ROOMS[i]
 		level.load_room_immediate(room_id)
@@ -79,7 +80,7 @@ func test_branch_is_optional_three_strikes_and_returns_to_the_same_fork() -> voi
 	wall.apply_seal_strike()
 	await flush(1)
 	ok(gate.is_gate_open(), "third real seal strike opens the branch")
-	ok(SaveData.has_flag("branch01_unlocked"))
+	ok(not NarrativeCatalog.is_node_unlocked("branch01", SaveData.flags), "empty catalog does not invent a story node")
 	ok(LevelSanity.is_reachable(level, Vector2(240, 320), gate.position, false), "the secret platform needs only normal jumps")
 	eq(gate.target_stage, "branch01")
 	level.free()
@@ -173,11 +174,11 @@ func test_saved_legacy_shrine_discards_obsolete_room_coordinates() -> void:
 	var player := level.get_node("Player") as Player
 	SaveData.set_stage_room("stage01", "S6", "west")
 	player.position = Vector2(120.0, 320.0)
-	SaveData.save_game(GameContext.scene_for("stage01"), player)
+	SaveData.save_game(STAGE01_SCENE, player)
 	level.free()
 	await flush(1)
 	StageRoomMemory.clear_all()
-	var restored := (load(GameContext.scene_for("stage01")) as PackedScene).instantiate() as StageLevel
+	var restored := (load(STAGE01_SCENE) as PackedScene).instantiate() as StageLevel
 	add_child(restored)
 	await flush(2)
 	Director.abort()

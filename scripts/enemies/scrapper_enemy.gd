@@ -27,6 +27,14 @@ const CHARGE_KNOCKBACK_X := 120.0
 const CHARGE_KNOCKBACK_Y := -32.0
 ## 冲满一程却没撞上东西时的喘息（撞墙 / 坑口走 stun_time）。
 const MISS_STUN_TIME := 0.5
+## 缺口追击：面前是台缘、对面 GAP_PROBE_FAR 处有落点且骑士就在对面时，
+## 直接跳过缺口继续追 —— 不能再站在边缘等玩家跳到对面平台就万事大吉。
+## 缺口太宽（对面探不到地）仍是真深渊：不跳（保持「不要乱冲下坑」的既有读法）。
+const GAP_EDGE_PROBE := 14.0
+const GAP_PROBE_FAR := 72.0
+const GAP_HOP_X := 170.0
+const GAP_HOP_Y := -340.0
+const GAP_SAME_LEVEL := 32.0
 
 ## Hell Hound 像素帧动画（ansimuz，原图面朝左）：idle 6 / walk 12 / run 5 / jump 5。
 ## 画布 64x32（run 67x32、jump 78x48），脚底均贴画布底边。
@@ -37,6 +45,9 @@ const HOUND_JUMP_POS := Vector2(0.0, -24.0)   # jump 画布 48 高
 var _state: State = State.PATROL
 var _timer: float = 0.0
 var _cooldown: float = 0.0
+## 缺口跳跃追击运行态。
+var _hopping := false
+var _gap_hops: int = 0
 
 @onready var charge_box: Hitbox = $ChargeBox
 @onready var visual: Node2D = $Visual
@@ -57,8 +68,10 @@ func _build_visual() -> void:
 	_anim = _build_frame_anim(HOUND_CHAR, [
 		["idle", "", 8.0, true, HOUND_POS],
 		["walk", "", 10.0, true, HOUND_POS],
-		["run", "", 14.0, true, HOUND_POS],
+		["run", "", 22.4, true, HOUND_POS],
 		["jump", "", 12.0, true, HOUND_JUMP_POS],
+		["attack", "", 15.0, false, HOUND_JUMP_POS],
+		["hurt", "", 12.0, false, Vector2(0.0, -20.0)],
 	])
 	if _anim == null:
 		return
@@ -72,6 +85,12 @@ func _build_visual() -> void:
 func _update_anim() -> void:
 	if _anim == null:
 		return
+	if is_hurt_locked() and _anim.has_anim("hurt"):
+		_anim.play("hurt")
+		return
+	if _hopping and not is_on_floor():
+		_anim.play("jump")
+		return
 	match _state:
 		State.PATROL:
 			_anim.play("walk")
@@ -79,7 +98,7 @@ func _update_anim() -> void:
 			_anim.set_fps("idle", 14.0)  # 蓄势：急促喘息
 			_anim.play("idle")
 		State.CHARGE:
-			_anim.play("run")
+			_anim.play("attack" if _anim.has_anim("attack") else "run")
 		State.STUN:
 			_anim.set_fps("idle", 4.0)   # 撞墙眩晕：拖慢到近乎定格
 			_anim.play("idle")
@@ -88,6 +107,12 @@ func _update_anim() -> void:
 func _tick_state(delta: float) -> void:
 	if _cooldown > 0.0:
 		_cooldown = maxf(0.0, _cooldown - delta)
+	# 缺口跳跃在空中：不跑巡逻/冲锋状态机，落地后再恢复。
+	if _hopping:
+		if is_on_floor():
+			_hopping = false
+		else:
+			return
 	match _state:
 		State.PATROL:
 			_tick_patrol(delta)
@@ -114,7 +139,66 @@ func _tick_patrol(_delta: float) -> void:
 		var to_player := player.global_position - global_position
 		if absf(to_player.x) < aggro_range * alert_scale() and absf(to_player.y) < 70.0:
 			_dir = signf(to_player.x) if absf(to_player.x) > 4.0 else _dir
+			# 骑士在缺口对面：先跳过去，别在边缘原地起手冲锋。
+			if _should_hop_gap(player):
+				_hop_gap()
+				return
 			_enter_windup()
+
+
+## 缺口判定：脚前探不到地（require_edge_probe 时）、对面 GAP_PROBE_FAR 处有地、
+## 骑士在同一层的对面。冲锋路径传 false：hazard 探针已经确认前方是坑。
+func _should_hop_gap(player: Player, require_edge_probe: bool = true) -> bool:
+	if not is_on_floor() or player == null:
+		return false
+	if absf(player.global_position.y - global_position.y) > GAP_SAME_LEVEL:
+		return false
+	var toward := signf(player.global_position.x - global_position.x)
+	if toward == 0.0:
+		return false
+	_dir = toward
+	if absf(player.global_position.x - global_position.x) <= GAP_EDGE_PROBE:
+		return false
+	if require_edge_probe and _ground_at(_dir * GAP_EDGE_PROBE):
+		return false
+	return _ground_at(_dir * GAP_PROBE_FAR)
+
+
+## 朝前方 offset 处的地面射线（layer 1）。命中 = 有落点。
+func _ground_at(offset_x: float) -> bool:
+	if not is_inside_tree() or get_world_2d() == null:
+		return false
+	var space := get_world_2d().direct_space_state
+	if space == null:
+		return false
+	var from := global_position + Vector2(offset_x, -8.0)
+	var to := global_position + Vector2(offset_x, 12.0)
+	var query := PhysicsRayQueryParameters2D.create(from, to, 1, [get_rid()])
+	query.collide_with_areas = false
+	query.collide_with_bodies = true
+	query.hit_from_inside = true
+	return not space.intersect_ray(query).is_empty()
+
+
+## 跳过缺口：给一段固定起跳速度，空中由基类重力接管，落地后恢复追击。
+func _hop_gap() -> void:
+	if _hopping:
+		return
+	_hopping = true
+	_gap_hops += 1
+	charge_box.disarm()
+	velocity = Vector2(_dir * GAP_HOP_X, GAP_HOP_Y)
+	if _anim != null and _anim.has_anim("jump"):
+		_anim.play("jump", true)
+	Fx.dust_puff(global_position, -PI * 0.5)
+
+
+func gap_hop_count() -> int:
+	return _gap_hops
+
+
+func is_gap_hopping() -> bool:
+	return _hopping
 
 
 func _tick_windup(delta: float) -> void:
@@ -131,8 +215,16 @@ func _tick_charge(delta: float) -> void:
 		_enter_stun()
 		GameEvents.hit.emit(self, self, 0)  # Camera/hear feedback via bus.
 	elif _charge_hazard_ahead():
-		# （bug fix）冲锋不再扎进毒坑/冲出平台：前下方探不到地面或探到
-		# 危害区就地刹车、回头，进入与撞墙同长的眩晕惩罚窗。
+		# 前下方探不到地面或探到危害区。若对面是小缺口且骑士就在缺口对面，
+		# 跳过去继续追（读得懂的追击）；否则仍是「在边缘刹车、回头、露破绽」。
+		var target := knight()
+		# 冲锋的 hazard 探针在身前 20px（比巡逻的 14px 边缘探针更远），所以这里
+		# 不要求 14px 边缘探针先失效 —— hazard 已确认前方是坑，只看对面有没有落点。
+		if target != null and _should_hop_gap(target, false):
+			_hop_gap()
+			return
+		# （bug fix）冲锋不再扎进毒坑/冲出平台：就地刹车、回头，
+		# 进入与撞墙同长的眩晕惩罚窗。
 		velocity.x = 0.0
 		_dir = -_dir
 		_enter_stun()
@@ -217,5 +309,5 @@ func _update_facing() -> void:
 
 
 func _on_died() -> void:
-	# 地狱犬无专用死亡帧 → 通用烟雾。
-	_death_burst([] as Array[Texture2D], 12.0, false, 0.0, "碎甲者崩塌成一堆废铁")
+	var frames := CharFrames.anim(HOUND_CHAR, "death")
+	_death_burst(frames, 13.0, _dir > 0.0, -21.0, "碎甲者崩塌成一堆废铁")

@@ -1,5 +1,5 @@
 extends EnemyBase
-## 空钟（HollowBell）· 沉钟之灵 —— 第贰章「沉钟地窟」的 Boss。
+## 钟形首领（HollowBell）· 沉钟之灵 —— 第贰章「沉钟地窟」的 Boss。
 ##
 ## 一座悬在地窟里的巨钟。它不追人：用摆锤横扫、用钟索把骑士拽向钟心、把落钟
 ## 砸在骑士脚下、用钟鸣波沿地面扩散。**钟锤（弱点头）是它唯一的软处**：打中
@@ -19,7 +19,7 @@ signal slain
 enum State { IDLE, ATTACK, STAGGER }
 enum AttackStep { WINDUP, ACTIVE, RECOVERY }
 
-const BOSS_TITLE := "空钟 · 沉钟之灵"
+const BOSS_TITLE := "钟形首领 · 沉钟之灵"
 const BOSS_SUBTITLE := "沉钟之灵"
 const MAX_HP := 18
 const AGGRO_RANGE := 320.0
@@ -493,7 +493,7 @@ func _tick_toll_wave(delta: float) -> void:
 ## 沿地面左右各一道可弹反的钟鸣波（Projectile 走现有弹反管线）。
 func _fire_wave() -> void:
 	const PATH := "res://scenes/combat/Projectile.tscn"
-	if not ResourceLoader.exists(PATH):
+	if not DensityTextures.image_exists(PATH):
 		return
 	var scene := load(PATH) as PackedScene
 	if scene == null:
@@ -510,13 +510,13 @@ func _fire_wave() -> void:
 	Sfx.play_at(CombatRules.sfx_key(&"bell_toll"), global_position, 0.03, -6.0)
 
 
-## 玩家弹反钟鸣波：空钟短暂破防（破绽 + 硬直）。
+## 玩家弹反钟鸣波：钟形首领短暂破防（破绽 + 硬直）。
 func _on_parried(projectile: Node, _by_actor: Node) -> void:
 	if _dead:
 		return
 	if projectile is Projectile and (projectile as Projectile).source == self:
 		_parried_waves += 1
-		_stagger(WEAK_STAGGER, "钟鸣被弹回来，空钟晃了一下")
+		_stagger(WEAK_STAGGER, "钟鸣被弹回来，钟形首领晃了一下")
 
 
 # ---------------------------------------------------------------------------
@@ -687,7 +687,7 @@ class BellShell extends Node2D:
 		_t += delta
 		_hot = hot
 		_shake = move_toward(_shake, 0.0, delta * 8.0)
-		position.x = roundf(sin(_t * 34.0) * minf(_shake, 2.0))
+		position.x = sin(_t * 34.0) * minf(_shake, 2.0)
 		var action := "stagger" if stagger else (attack if not attack.is_empty() else "idle")
 		var index := int(_t * 6.0) % 4 if action in ["idle", "stagger"] else clampi(step, 0, 2) * 2 + int(_t * 8.0) % 2
 		_frames.pin_frame(("hot_" if hot else "") + action, index)
@@ -748,7 +748,7 @@ func _on_died() -> void:
 	SaveData.mark_flag(FLAG_DEAD)
 	SaveData.persist_story()
 	_cleanup_transient()
-	_death_burst([] as Array[Texture2D], 12.0, _facing > 0.0, 0.0, "空钟停了，钟声散进地窟")
+	_death_burst([] as Array[Texture2D], 12.0, _facing > 0.0, 0.0, "钟形首领停了，钟声散进地窟")
 
 
 func _cleanup_transient() -> void:

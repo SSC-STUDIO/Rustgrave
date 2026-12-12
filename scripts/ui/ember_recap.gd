@@ -32,6 +32,7 @@ const Modal := preload("res://scripts/ui/ui_modal.gd")
 const ObjectKit := preload("res://scripts/ui/ui_object.gd")
 const Boards := preload("res://scripts/data/storyboards.gd")
 const TrialCatalogScript := preload("res://scripts/data/trial_catalog.gd")
+const MobaRunScript := preload("res://scripts/moba/moba_run.gd")
 const ReplayScript := preload("res://scripts/ui/board_replay.gd")
 
 const ID_CONTINUE := &"continue"
@@ -52,7 +53,7 @@ const DOSSIER_GAP := 16.0
 ## 两列题头距卡片正文顶边的距离：左列「行程入口」与右侧「旅程档案」落在同一行。
 const HEAD_TOP := 22.0
 const ENDING_KINDS := ["give", "keep", "snuff", "true_break"]
-## 结局印记与结局三格的颜色：还火金、守炉橙、熄火灰、破真苍。
+## 结局印记与结局格沿用兼容状态的金、橙、灰和苍色。
 const ENDING_COLORS := {
 	"give": Color("#FFC14A"),
 	"keep": Color("#D9743A"),
@@ -305,11 +306,11 @@ func _build_dossier(body: Control) -> void:
 	var card := PanelContainer.new()
 	card.name = "DossierCard"
 	card.theme = ObjectKit.surface_theme(ObjectKit.Kind.JOURNAL)
-	var sheet := ObjectKit.journey_tag_style_box()
-	sheet.content_margin_left = 26.0
-	sheet.content_margin_top = 34.0
-	sheet.content_margin_right = 26.0
-	sheet.content_margin_bottom = 22.0
+	var sheet := ObjectKit.journey_tag_style_box().duplicate() as StyleBoxTexture
+	sheet.content_margin_left = 44.0
+	sheet.content_margin_top = 42.0
+	sheet.content_margin_right = 44.0
+	sheet.content_margin_bottom = 38.0
 	card.add_theme_stylebox_override(&"panel", sheet)
 	card.set_anchors_preset(Control.PRESET_FULL_RECT)
 	card.anchor_left = DOSSIER_SPLIT
@@ -442,7 +443,7 @@ static func seen_endings_for(info: Dictionary) -> Array[String]:
 	return out
 
 
-## 页面标题：「结局 · 还火」/「尚无结局」。不认识的结局 id 写「旅程已终」（旧存档兜底）。
+## 页面标题显示结局名称或「尚无结局」。不认识的结局 id 写「旅程已终」（旧存档兜底）。
 static func heading_for(ending: String) -> String:
 	if ending == "":
 		return LocaleCatalog.translate(NO_ENDING_HEADING)
@@ -451,7 +452,7 @@ static func heading_for(ending: String) -> String:
 	return "结局 · %s" % ending_short_name(ending)
 
 
-## 结局短名：取自结局概述冒号前的几个字（还火 / 守炉 / 熄火），不认识的给 UNKNOWN_ENDING_NAME。
+## 结局短名取自结局概述冒号前的几个字，不认识的给 UNKNOWN_ENDING_NAME。
 static func ending_short_name(kind: String) -> String:
 	var summary := ChapterText.ending_summary_of(kind)
 	var cut := summary.find("：")
@@ -519,7 +520,11 @@ static func rows_for(info: Dictionary) -> Array[Dictionary]:
 			var prefix := "Replay Ending · %s" if LocaleCatalog.is_english() else "重 温 结 局 · %s"
 			rows.append({"id": StringName(ROW_ENDING + kind),
 					"text": prefix % ending_label})
-	rows.append({"id": ID_ARENA, "text": LocaleCatalog.translate("余 烬 竞 技 场")})
+	var arena_text := LocaleCatalog.translate("余 烬 竞 技 场")
+	var arena_records := MobaRunScript.read_records()
+	if int(arena_records.get("matches", 0)) > 0:
+		arena_text += " · " + MobaRunScript.record_summary()
+	rows.append({"id": ID_ARENA, "text": arena_text})
 	var trial_ready := bool(info.get("trial_ready", true))
 	var trial_text := LocaleCatalog.translate("回 火 试 炼")
 	if not trial_ready:

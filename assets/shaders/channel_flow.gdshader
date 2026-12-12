@@ -18,11 +18,12 @@ void fragment() {
 	float fleck = smoothstep(0.57, 0.74, lace * 0.8 + ripple * 0.32);
 	if (pool) {
 		float depth = p.y - 0.7 * sin(p.x * 0.18 + t * 2.4) - 1.5 * ripple;
-		float rim = 1.0 - smoothstep(0.4, 2.4, abs(depth));
-		float film = exp(-max(0.0, depth) * 0.15);
-		vec3 ink = mix(vec3(0.042, 0.070, 0.075), vec3(0.16, 0.28, 0.18), ripple);
-		ink += vec3(0.31, 0.42, 0.15) * (film * (0.23 + lace + fleck) + rim);
-		COLOR = vec4(ink, smoothstep(-1.6, 0.0, depth) * 0.86);
+		float rim = 1.0 - smoothstep(0.4, 2.2, abs(depth));
+		float film = exp(-max(0.0, depth) * 0.18);
+		float edge_fade = smoothstep(0.0, 2.5, UV.y * extent.y) * smoothstep(0.0, 0.25, 1.0 - UV.y);
+		vec3 ink = mix(vec3(0.025, 0.045, 0.045), vec3(0.08, 0.14, 0.10), ripple);
+		ink += vec3(0.14, 0.22, 0.11) * (film * (0.20 + 0.75 * lace + 0.55 * fleck) + rim * 0.85);
+		COLOR = vec4(ink, smoothstep(-1.4, 0.0, depth) * (0.48 + 0.26 * (film + rim)) * max(0.35, edge_fade));
 	} else {
 		float fade = smoothstep(0.0, 0.18, UV.x) * smoothstep(0.0, 0.18, 1.0-UV.x);
 		fade *= smoothstep(0.0, 0.42, UV.y) * smoothstep(0.0, 0.20, 1.0-UV.y);

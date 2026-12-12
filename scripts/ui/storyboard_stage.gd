@@ -14,6 +14,7 @@ const WORLD := Vector2(640.0, 360.0)
 const GROUND_Y := 286.0
 const DIR_TITLE := "res://assets/title/"
 const ART_DIR := "res://assets/story/"
+const FxParticles := preload("res://scripts/fx/fx_particles.gd")
 
 
 ## 关键插图认的扩展名，按顺序找第一个存在的（生成工具给的是 .jpg，手绘 / 导出可能是 .png）。
@@ -105,7 +106,7 @@ func _init() -> void:
 	size = WORLD
 	clip_contents = true
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	texture_filter = DensityTextures.preferred_canvas_filter()
 
 
 func _ready() -> void:
@@ -137,7 +138,7 @@ func _build_base() -> void:
 	_vignette.name = "Vignette"
 	_vignette.centered = false
 	_vignette.z_index = 30
-	_vignette.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_vignette.texture_filter = DensityTextures.preferred_canvas_filter()
 	var vt := UiKit.tex(DIR_TITLE + "vignette.png")
 	if vt != null:
 		_vignette.texture = vt
@@ -401,7 +402,7 @@ func _sprite(tex: Texture2D, tint: Color, additive: bool) -> Sprite2D:
 	var spr := Sprite2D.new()
 	spr.texture = tex
 	spr.centered = false
-	spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	spr.texture_filter = DensityTextures.preferred_canvas_filter()
 	spr.modulate = tint
 	if additive:
 		spr.material = Fx.additive_mat()
@@ -432,7 +433,7 @@ func _build_art(path: String) -> bool:
 	var top := ART_CAPTION_TOP - drawn.y
 	if top > ART_TOP:
 		top = ART_TOP + (ART_CAPTION_TOP - ART_TOP - drawn.y) * 0.25
-	spr.position = Vector2(roundf((WORLD.x - drawn.x) * 0.5), roundf(top))
+	spr.position = Vector2((WORLD.x - drawn.x) * 0.5, top)
 	var holder := Node2D.new()
 	holder.name = "Art"
 	holder.add_child(spr)
@@ -460,7 +461,7 @@ func _add_actor(spec: Array) -> void:
 	if spec.size() < 3:
 		return
 	var kind := String(spec[0])
-	var x := roundf(WORLD.x * clampf(float(spec[1]), 0.0, 1.0))
+	var x := WORLD.x * clampf(float(spec[1]), 0.0, 1.0)
 	var sc := float(spec[2])
 	if kind == "knight":
 		_add_knight(x, sc)
@@ -541,7 +542,7 @@ func _apply_camera(p: float) -> void:
 		"rise":
 			shift_y = lerpf(-CAM_RISE, CAM_RISE, p)
 	_world.scale = Vector2(s, s)
-	_world.position = (WORLD * 0.5 * (1.0 - s)).round()
+	_world.position = WORLD * 0.5 * (1.0 - s)
 	for entry in _layers:
 		var node := entry["node"] as Node2D
 		if not is_instance_valid(node):
@@ -549,13 +550,13 @@ func _apply_camera(p: float) -> void:
 		var sc := entry["scroll"] as Vector2
 		var base := entry["base"] as Vector2
 		var off := Vector2(-shift_x * (0.3 + sc.x), shift_y * (0.4 + sc.y * 2.0))
-		node.position = (base + off).round()
-	_actors.position = Vector2(-shift_x, shift_y).round()
+		node.position = base + off
+	_actors.position = Vector2(-shift_x, shift_y)
 
 
 # ------------------------------------------------------------------ actors ------
 
-## 程序化像素剪影演员。原点在脚底，向上是负 y；Node2D.scale 放大整只。
+## 程序化剪影演员。原点在脚底，向上是负 y；Node2D.scale 放大整只。
 ## `_draw` 画不发光的部分，GlowNode（加色混合）画火光 / 魂光 / 眼光。
 class Actor extends Node2D:
 	var kind := ""
@@ -712,17 +713,17 @@ class Actor extends Node2D:
 			var life := fposmod(t * 0.35 + float(i) * 0.1, 1.0)
 			var x := -14.0 + float((i * 13) % 28) + sin(t + float(i)) * 3.0
 			var y := -66.0 + life * 66.0
-			draw_rect(Rect2(roundf(x), roundf(y), 2.0, 2.0), Color(0.68, 0.66, 0.64, (1.0 - life) * 0.8))
+			FxParticles.draw_ash(self, Vector2(x, y), t * 0.9 + float(i), Vector2(3.6, 2.5), i,
+					Color(0.68, 0.66, 0.64, (1.0 - life) * 0.8))
 
 	# -- 发光的部分（加色混合） --
 
 	func _glow_seed(c: CanvasItem) -> void:
 		var f := 0.8 + 0.2 * sin(t * 5.0 + phase)
 		var o := Vector2(0.0, -22.0)
-		c.draw_circle(o, 17.0, Color(1.0, 0.5, 0.15, 0.10 * f))
-		c.draw_circle(o, 10.0, Color(1.0, 0.62, 0.2, 0.24 * f))
-		c.draw_circle(o, 5.0, Color(1.0, 0.84, 0.5, 0.85))
-		c.draw_circle(o, 2.0, Color(1.0, 1.0, 0.9, 1.0))
+		FxParticles.draw_glow(c, o, 34.0, Color(1.0, 0.5, 0.15, 0.25 * f))
+		FxParticles.draw_glow(c, o, 14.0, Color(1.0, 0.84, 0.5, 0.92 * f))
+		FxParticles.draw_spark(c, o, Vector2(0.15, -1.0), 6.0, 2.5, Color(1.0, 1.0, 0.9, 0.96))
 
 	func _flame_tongue(c: CanvasItem, x: float, w: float, h: float, ph: float, col: Color) -> void:
 		var sway := sin(t * 6.0 + ph) * w * 0.35
@@ -734,8 +735,8 @@ class Actor extends Node2D:
 
 	func _glow_flame(c: CanvasItem) -> void:
 		var f := 0.85 + 0.15 * sin(t * 9.0 + phase) + 0.05 * sin(t * 23.0)
-		c.draw_circle(Vector2(0.0, -26.0), 46.0, Color(1.0, 0.4, 0.1, 0.07 * f))
-		c.draw_circle(Vector2(0.0, -22.0), 28.0, Color(1.0, 0.48, 0.12, 0.10 * f))
+		FxParticles.draw_glow(c, Vector2(0.0, -26.0), 92.0, Color(1.0, 0.4, 0.1, 0.22 * f))
+		FxParticles.draw_glow(c, Vector2(0.0, -22.0), 56.0, Color(1.0, 0.48, 0.12, 0.28 * f))
 		_flame_tongue(c, -11.0, 10.0, 46.0 * f, phase, Color(1.0, 0.42, 0.1, 0.55))
 		_flame_tongue(c, 0.0, 13.0, 64.0 * f, phase + 1.3, Color(1.0, 0.52, 0.14, 0.6))
 		_flame_tongue(c, 12.0, 9.0, 40.0 * f, phase + 2.6, Color(1.0, 0.42, 0.1, 0.55))
@@ -748,11 +749,9 @@ class Actor extends Node2D:
 			var x := sin(ph * 2.3 + t * 0.4) * (30.0 + float(i % 5) * 18.0)
 			var y := -life * 170.0
 			var a := sin(life * PI)
-			c.draw_circle(Vector2(x, y), 5.0, Color(0.6, 0.8, 1.0, a * 0.14))
-			c.draw_rect(Rect2(roundf(x) - 1.0, roundf(y) - 1.0, 3.0, 3.0), Color(0.84, 0.94, 1.0, a * 0.95))
-			for j in range(1, 4):
-				c.draw_rect(Rect2(roundf(x), roundf(y) + float(j) * 5.0, 1.0, 2.0),
-						Color(0.7, 0.86, 1.0, a * 0.5 / float(j)))
+			FxParticles.draw_glow(c, Vector2(x, y), 10.0, Color(0.6, 0.8, 1.0, a * 0.35))
+			FxParticles.draw_spark(c, Vector2(x, y), Vector2(cos(ph) * 0.2, -1.0), 8.5, 2.6,
+					Color(0.84, 0.94, 1.0, a * 0.95))
 
 	func _glow_swords(c: CanvasItem) -> void:
 		var burning := int(t * 0.5) % 9
@@ -761,16 +760,16 @@ class Actor extends Node2D:
 			var h := 70.0 + float((i * 37) % 5) * 7.0
 			var top := Vector2(fi * 20.0 + fi * 1.4, -h)
 			var a := 0.5 + 0.4 * sin(t * 3.0 + float(i) * 1.3)
-			c.draw_rect(Rect2(roundf(top.x) - 1.0, roundf(top.y) - 2.0, 2.0, 3.0), Color(1.0, 0.6, 0.2, a))
+			FxParticles.draw_glow(c, top, 5.0, Color(1.0, 0.6, 0.2, a))
 			if i == burning:
-				c.draw_circle(top, 12.0, Color(1.0, 0.5, 0.12, 0.18 * a))
-				c.draw_line(Vector2(top.x, top.y + 4.0), Vector2(top.x, -24.0), Color(1.0, 0.55, 0.15, 0.4 * a), 2.0)
+				FxParticles.draw_glow(c, top, 24.0, Color(1.0, 0.5, 0.12, 0.38 * a))
+				c.draw_line(Vector2(top.x, top.y + 4.0), Vector2(top.x, -24.0), Color(1.0, 0.55, 0.15, 0.4 * a), 2.0, true)
 
 	func _glow_gate(c: CanvasItem) -> void:
 		var open := clampf(t / 6.0, 0.0, 1.0)
 		var gap := 3.0 + open * 20.0
 		var f := 0.85 + 0.15 * sin(t * 4.0)
-		c.draw_circle(Vector2(0.0, -64.0), 70.0, Color(1.0, 0.45, 0.14, 0.07 * f))
+		FxParticles.draw_glow(c, Vector2(0.0, -64.0), 140.0, Color(1.0, 0.45, 0.14, 0.20 * f))
 		c.draw_rect(Rect2(-gap * 0.5, -118.0, gap, 118.0), Color(1.0, 0.62, 0.22, 0.5 * f))
 		c.draw_rect(Rect2(-gap * 0.2, -112.0, gap * 0.4, 112.0), Color(1.0, 0.92, 0.7, 0.8 * f))
 
@@ -778,15 +777,15 @@ class Actor extends Node2D:
 		var f := 0.7 + 0.3 * sin(t * 2.4 + phase)
 		c.draw_rect(Rect2(-1.0, -104.0, 3.0, 2.0), Color(1.0, 0.5, 0.15, 0.9 * f))
 		c.draw_rect(Rect2(6.0, -104.0, 3.0, 2.0), Color(1.0, 0.5, 0.15, 0.9 * f))
-		c.draw_circle(Vector2(52.0, -118.0), 14.0, Color(1.0, 0.45, 0.12, 0.12 * f))
+		FxParticles.draw_glow(c, Vector2(52.0, -118.0), 28.0, Color(1.0, 0.45, 0.12, 0.30 * f))
 
 	func _glow_yir(c: CanvasItem) -> void:
 		var bob := sin(t * 1.6 + phase) * 3.0
 		var f := 0.8 + 0.2 * sin(t * 3.0)
 		var o := Vector2(0.0, -46.0 + bob)
-		c.draw_circle(o, 40.0, Color(0.9, 0.7, 0.5, 0.07 * f))
-		c.draw_circle(o, 9.0, Color(1.0, 0.62, 0.2, 0.3 * f))
-		c.draw_circle(o, 4.0, Color(1.0, 0.88, 0.6, 0.9))
+		FxParticles.draw_glow(c, o, 80.0, Color(0.9, 0.7, 0.5, 0.20 * f))
+		FxParticles.draw_glow(c, o, 22.0, Color(1.0, 0.62, 0.2, 0.65 * f))
+		FxParticles.draw_glow(c, o, 10.0, Color(1.0, 0.90, 0.65, 0.95))
 
 	func _glow_ring(c: CanvasItem) -> void:
 		var life := fposmod(t * 0.6 + phase, 1.0)
@@ -841,12 +840,15 @@ class Motes extends Node2D:
 
 	func _draw() -> void:
 		for i in pos.size():
-			var p := Vector2(floorf(pos[i].x), floorf(pos[i].y))
+			var p := pos[i]
 			var a := clampf(life[i], 0.0, 1.0)
 			match kind:
 				"embers":
-					draw_rect(Rect2(p, Vector2(2.0, 2.0)), Color(1.0, 0.45 + 0.4 * a, 0.12, a))
+					FxParticles.draw_glow(self, p, 7.0, Color(1.0, 0.45 + 0.4 * a, 0.12, a * 0.45))
+					FxParticles.draw_spark(self, p, vel[i], 5.5, 2.0, Color(1.0, 0.65 + 0.3 * a, 0.22, a))
 				"ash":
-					draw_rect(Rect2(p, Vector2(2.0, 1.0)), Color(0.72, 0.7, 0.68, 0.55 * a))
+					FxParticles.draw_ash(self, p, float(i) * 0.7 + life[i] * 3.0, Vector2(3.6, 2.5), i,
+							Color(0.72, 0.7, 0.68, 0.55 * a))
 				_:
-					draw_rect(Rect2(p, Vector2(1.0, 1.0)), Color(0.85, 0.8, 0.7, 0.28 * a))
+					FxParticles.draw_ash(self, p, float(i) * 0.5 + life[i] * 2.0, Vector2(2.6, 1.9), i,
+							Color(0.85, 0.8, 0.7, 0.28 * a))

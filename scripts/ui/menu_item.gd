@@ -178,7 +178,7 @@ func _ready() -> void:
 	_refresh()
 
 
-## 账簿/手札版式：墨水字，行首余烬点，底部淡墨下划线。
+## 账簿/手札版式：象牙白字，行首余烬点，底部铜色下划线。
 func _build_ink_row() -> void:
 	var width: float = STRIP_WIDTH.get(kind, 344.0)
 	custom_minimum_size = Vector2(width, HEIGHT)
@@ -189,7 +189,7 @@ func _build_ink_row() -> void:
 	_label.position = Vector2(32.0, 0.0)
 	_label.size = Vector2(width - 44.0, HEIGHT)
 	_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_label.add_theme_color_override("font_color", Color("#221A15"))
+	_label.add_theme_color_override("font_color", UiKit.FORGED_IVORY)
 	_label.add_theme_constant_override("outline_size", 0)
 	_label.add_theme_color_override("font_shadow_color", Color.TRANSPARENT)
 	add_child(_label)
@@ -624,14 +624,14 @@ func _paint_ink() -> void:
 	if _label == null or not ink:
 		return
 	if disabled:
-		_label.add_theme_color_override("font_color", Color(0.68, 0.64, 0.60, 0.70))
+		_label.add_theme_color_override("font_color", UiKit.FORGED_ASH)
 		return
 	if selected:
 		var breath := 0.5 + 0.5 * sin(TAU * _time / BREATH_PERIOD)
-		var col: Color = Color("#221A15").lerp(Color("#8A3D16"), breath * 0.5 + 0.25)
+		var col: Color = UiKit.FORGED_IVORY.lerp(UiKit.EMBER, breath * 0.5 + 0.25)
 		_label.add_theme_color_override("font_color", col)
 	else:
-		_label.add_theme_color_override("font_color", Color("#221A15"))
+		_label.add_theme_color_override("font_color", UiKit.FORGED_IVORY)
 
 
 func _draw_ink() -> void:

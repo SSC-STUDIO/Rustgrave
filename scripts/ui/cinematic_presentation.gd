@@ -2,6 +2,8 @@ extends CanvasLayer
 ## Director-owned presentation, below captions and above the world/HUD.
 ## Uses the Director clock: pause/suspend freezes blends, particles and prompts.
 
+signal tableau_visibility_changed
+
 const Tableau := preload("res://scripts/ui/cinematic_tableau.gd")
 
 ## Rising-edge watch for the one-line control hint: first press after it appears hides it.
@@ -24,6 +26,7 @@ var hint_label: Label
 var active_shot := ""
 var _blend := 1.0
 var _leaving := false
+var _tableau_visible := false
 var _hint_age := 0.0
 var _card_left := 0.0
 var _hint_left := 0.0
@@ -44,6 +47,7 @@ func _ready() -> void:
 	PresentationMetrics.bind_layer(self)
 	back = _make_canvas()
 	front = _make_canvas()
+	visibility_changed.connect(_sync_tableau_visibility)
 	var prompt_layer := CanvasLayer.new()
 	prompt_layer.layer = 16
 	add_child(prompt_layer)
@@ -173,6 +177,18 @@ func show_shot(id: String, title: String = "", subtitle: String = "") -> void:
 	else:
 		_card_left = 0.0
 	front.queue_redraw()
+	_sync_tableau_visibility()
+
+
+func tableau_visible() -> bool:
+	return _tableau_visible
+
+
+func _sync_tableau_visibility() -> void:
+	var showing: bool = visible and (front.visible or back.visible)
+	if showing != _tableau_visible:
+		_tableau_visible = showing
+		tableau_visibility_changed.emit()
 
 
 func dismiss(immediate: bool = false) -> void:
@@ -191,6 +207,7 @@ func dismiss(immediate: bool = false) -> void:
 		_boss_title = ""
 		_boss_subtitle = ""
 		_boss_kicker = ""
+	_sync_tableau_visibility()
 
 
 func _on_step(_index: int, step: Dictionary) -> void:
@@ -320,6 +337,7 @@ func _process(delta: float) -> void:
 		if _leaving:
 			front.visible = false
 			_leaving = false
+		_sync_tableau_visibility()
 	if _card_left > 0.0:
 		_card_left -= delta
 		if _card_left <= 0.0:

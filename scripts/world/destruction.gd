@@ -37,9 +37,20 @@ static func spawn_blast(host: Node, pos: Vector2, radius: float, damage: int = 1
 	var tree := host.get_tree()
 	if tree == null:
 		return null
-	# 表现：finisher 级材质打击 + 冲击环，全部走现有预算池（headless 只计数）。
-	Fx.impact(material, pos, Vector2.UP, &"finisher")
-	Fx.burst(&"ring", pos)
+	# 表现：finisher 级材质打击 + 多层爆破演出，全部走现有预算池（headless 只计数）。
+	Fx.impact(material, pos, Vector2.UP, &"finisher", false)
+	Fx.explosion(pos, radius, material)
+	# 爆破是这个系统的收尾时刻，之前只有粒子和一次 shake，读起来没有当量。
+	# 这里补三件事：慢动作（让冲击波可见）、屏幕闪白（爆炸的亮度外溢）、
+	# 按半径缩放的震屏（越大的罐子震得越狠）。
+	# slow_mo 用 PRIORITY_HIT：连锁爆破时第二次不会把第一次的慢动作顶掉，
+	# 也不会盖过弹反（PRIORITY_PARRY）和死亡（PRIORITY_DEATH）的演出。
+	Juice.slow_mo(90, 0.28, Juice.PRIORITY_HIT)
+	Juice.shake(clampf(radius * 0.16, 4.0, 9.0), 220)
+	Juice.flash(Color(1.0, 0.86, 0.62, 0.16), 110)
+	# 气浪掀飞附近已经存在的碎片：连锁爆破时满地碎片会被推开，
+	# 而不是只有新生成的粒子在动。
+	Fx.push_shards(pos, radius)
 	var box := Hitbox.new()
 	box.name = "DestructionBlast"
 	box.damage = maxi(1, damage)

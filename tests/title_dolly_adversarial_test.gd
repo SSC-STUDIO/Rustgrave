@@ -90,8 +90,8 @@ func test_world_skip_intro_at_arbitrary_fractional_offsets() -> void:
 						"%s @ t=%.3fs 帧 %d: 后续帧 _dolly 维持 ZERO" % [variant_id, t_offset, i])
 				for layer in world.parallax_layers():
 					var pos := layer.position
-					ok(pos.is_finite(),
-							"%s @ t=%.3fs 帧 %d: 图层 '%s' 持续坐标有限" % [variant_id, t_offset, i, layer.name])
+					ok(is_finite(pos.x) and is_finite(pos.y),
+							"%s @ t=%.3fs 帧 %d: 图层 '%s' 坐标有效" % [variant_id, t_offset, i, layer.name])
 
 			await _free_world(world)
 
@@ -156,7 +156,7 @@ func test_rapid_consecutive_skip_intro_invocations_stress() -> void:
 		world._process(0.005)
 		eq(world._dolly, Vector2.ZERO, "微步穿插第 %d 次 skip 后 _dolly 为 ZERO" % (i + 1))
 		for layer in world.parallax_layers():
-			ok(layer.position.is_finite(), "微步穿插图层坐标有限")
+			ok(is_finite(layer.position.x) and is_finite(layer.position.y), "微步穿插图层有效")
 
 	await _free_world(world)
 
@@ -178,7 +178,7 @@ func test_play_and_skip_thrashing_reentrancy() -> void:
 		world.skip_intro()
 		eq(world._dolly, Vector2.ZERO, "震荡第 %d 轮 skip 后 _dolly 为 ZERO" % (i + 1))
 		for layer in world.parallax_layers():
-			ok(layer.position.is_finite(), "震荡第 %d 轮图层坐标有限" % (i + 1))
+			ok(is_finite(layer.position.x) and is_finite(layer.position.y), "震荡第 %d 轮图层有效" % (i + 1))
 
 	# 震荡后静置多帧，确保无延迟回调复活已杀灭的 tween
 	for frame in 30:
@@ -224,7 +224,7 @@ func test_pointer_shift_and_dolly_keep_layers_finite() -> void:
 			world._process(0.016)
 			for layer in world.parallax_layers():
 				var pos := layer.position
-				ok(pos.is_finite(),
-						"Pointer %s 持续第 %d 帧图层 '%s' 坐标有限" % [str(ptr), step, layer.name])
+				ok(is_finite(pos.x) and is_finite(pos.y),
+						"Pointer %s 持续第 %d 帧图层 '%s' 坐标有效" % [str(ptr), step, layer.name])
 
 	await _free_world(world)

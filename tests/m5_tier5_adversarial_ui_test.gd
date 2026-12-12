@@ -248,9 +248,11 @@ func test_overwrite_confirmation_adversarial_stress() -> void:
 	title._on_confirm_chosen(TitleScreen.ID_OVERWRITE)
 	await get_tree().process_frame
 	ok(not title.confirm_open(), "Confirm dialog dismissed upon overwrite")
-	ok(char_select.is_open(), "CharacterSelectScreen opened upon overwrite confirmation")
-	ok(not title_menu.active, "Title menu remains inactive while CharacterSelectScreen is active")
+	ok(not char_select.is_open(), "CharacterSelectScreen stays closed on single-character embark")
+	ok(bool(title.get("_started")), "New game embark started upon overwrite confirmation")
+	ok(not title_menu.active, "Title menu remains inactive after overwrite embark")
 
+	Director.abort()
 	title.queue_free()
 	await get_tree().process_frame
 

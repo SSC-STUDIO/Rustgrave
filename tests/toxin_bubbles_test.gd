@@ -1,8 +1,6 @@
 extends TestCase
-## 毒池气泡：用户报告「明明没下雨，水面还有雨滴/扩散特效」。
-## 真相是毒池每 0.4s 冒的"气泡"用了彩色魔法粒子表并缩到 0.06–0.1 倍，
-## 缩小后是乱码白点、还会被误读成雨滴涟漪。现在改成整数像素的上浮泡。
-## 断言：不再缩放贴图、只朝上、坐标取整、寿命有限。
+## 毒池气泡：平滑矢量小气泡，只朝上飘，到顶淡出。
+## 断言：不再缩放魔法贴图、只朝上、连续亚像素平滑移动、寿命有限。
 
 func test_bubble_is_a_pixel_drawn_node_not_a_scaled_sheet() -> void:
 	var bubble: Node2D = Fx.ToxinBubble.new(Color(0.55, 0.95, 0.62))
@@ -24,14 +22,15 @@ func test_bubble_rises_straight_up_at_integer_pixels_and_expires() -> void:
 	var life := float(bubble.get("_lifetime"))
 	ok(life > 0.5 and life < 2.0, "bubble lifetime stays short (%.2fs)" % life)
 	# headless 里物理帧间隔极小、_process 的 delta 不稳定；直接按固定步长驱动。
+	bubble.call(&"_process", 0.02)
+	ok(y0 - bubble.position.y > 0.0, "bubble moves continuously even on small 20ms steps")
 	for _i in 10:
-		bubble.call(&"_process", 0.05)
+		bubble.call(&"_process", 0.048)
 	var up := y0 - bubble.position.y
 	ok(up > 0.0, "bubble rises (moved %.1f px up)" % up)
 	ok(bubble.position.x >= 98.0 and bubble.position.x <= 102.0,
 			"lateral wobble stays within 2px (%.1f)" % bubble.position.x)
-	ok(bubble.position.x == roundf(bubble.position.x)
-			and bubble.position.y == roundf(bubble.position.y), "positions stay on the pixel grid")
+	ok(is_finite(bubble.position.x) and is_finite(bubble.position.y), "positions stay finite and smooth")
 	# 寿命结束后自毁。
 	var guard := 0
 	while is_instance_valid(bubble) and guard < 60:

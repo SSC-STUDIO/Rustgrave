@@ -584,7 +584,7 @@ func _add_cloud_layer(backdrop: Node, layer_name: String, motion: Vector2, y: fl
 	spr.texture = tex
 	spr.centered = false
 	spr.position = Vector2(0, y)
-	spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	spr.texture_filter = DensityTextures.preferred_canvas_filter()
 	layer.add_child(spr)
 	cover_layer(layer)
 	layer.modulate = Color(_cloud_tint().r, _cloud_tint().g, _cloud_tint().b, WorldClock.cloud_alpha())
@@ -605,7 +605,7 @@ func _add_ground_fog(front: Node, tex: Texture2D) -> Parallax2D:
 	spr.centered = false
 	spr.position = Vector2(0, GROUND_FOG_Y)
 	spr.scale = GROUND_FOG_SCALE
-	spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	spr.texture_filter = DensityTextures.preferred_canvas_filter()
 	layer.add_child(spr)
 	cover_layer(layer)
 	layer.modulate = Color(1, 1, 1, WorldClock.ground_fog_alpha())

@@ -26,7 +26,7 @@ func test_motes_enter_upwind_and_cross_the_view() -> void:
 	eq(WindFx.wind_heading(), 1.0)
 	ok(mote.position.x < rect.position.x, "an east wind spawns motes just off the west edge")
 	ok(mote.position.y > rect.position.y and mote.position.y < rect.end.y, "motes spawn inside the view height")
-	eq(mote.position, mote.position.round(), "motes sit on the pixel grid")
+	ok(is_finite(mote.position.x) and is_finite(mote.position.y), "motes spawn at smooth finite coordinates")
 	var x0 := mote.position.x
 	mote._process(0.2)
 	ok(mote.position.x > x0, "motes travel downwind")
@@ -87,3 +87,88 @@ func test_emitter_caps_count_and_respects_zone() -> void:
 	fx._process(1.0)
 	ok(fx.mote_count() > 0, "outdoors in a gale the tick does spawn")
 	ok(fx.mote_count() <= WindFx.MAX_MOTES)
+
+
+func test_density_sets_live_target_and_retires_excess() -> void:
+	var fx := WindFx.new()
+	add_child(fx)
+	fx._headless = false
+	WorldClock.wind_heading = 1.0
+	WorldClock.wind_speed = 0.28
+	WorldClock.gust = 1.0
+	var breeze_target := roundi(WindFx.MAX_MOTES * WorldClock.wind_mote_density())
+	fx._process(10.0)
+	eq(fx.mote_count(), breeze_target, "a breeze fills only its proportional target")
+	WorldClock.wind_speed = 0.8
+	var gale_target := roundi(WindFx.MAX_MOTES * WorldClock.wind_mote_density())
+	fx._process(10.0)
+	eq(fx.mote_count(), gale_target, "strong wind fills a larger target")
+	ok(gale_target > breeze_target and gale_target <= WindFx.MAX_MOTES)
+	WorldClock.wind_speed = 0.2
+	var low_target := roundi(WindFx.MAX_MOTES * WorldClock.wind_mote_density())
+	fx._process(0.1)
+	var retiring := 0
+	for child in fx.get_children():
+		var mote := child as WindFx.Mote
+		if mote != null and mote.is_retiring():
+			retiring += 1
+			mote._process(WindFx.MOTE_FADE_OUT + 0.01)
+	eq(retiring, gale_target - low_target, "excess motes fade away when density falls")
+	eq(fx.mote_count(), low_target, "settled count follows the reduced density")
+
+
+func test_motes_tumble_follow_gusts_and_keep_world_pixels_aligned() -> void:
+	WorldClock.wind_heading = 1.0
+	WorldClock.wind_speed = 0.5
+	WorldClock.gust = 0.7
+	var fx := WindFx.new()
+	fx.position = Vector2(0.37, 0.28)
+	add_child(fx)
+	var mote := fx.spawn_mote(Rect2(Vector2.ZERO, Vector2(640, 360)))
+	mote._speed_k = 1.3
+	mote._spin_rate = 2.0
+	eq(mote.global_position, mote.global_position.round(), "spawn aligns in world space even under an offset parent")
+	var before := mote._pos.x
+	var angle := mote._poly.rotation
+	mote._process(0.1)
+	var breeze := mote._pos.x - before
+	ok(mote._poly.rotation != angle, "the polygon tumbles")
+	eq(mote.global_position, mote.global_position.round(), "movement stays on the world pixel grid")
+	WorldClock.gust = 1.25
+	before = mote._pos.x
+	mote._process(0.1)
+	ok(mote._pos.x - before > breeze, "stronger gusts increase this mote's speed")
+
+
+func test_motes_vary_in_size_and_headless_emitter_stays_empty() -> void:
+	var fx := WindFx.new()
+	add_child(fx)
+	if DisplayServer.get_name() == "headless":
+		fx._process(10.0)
+		eq(fx.mote_count(), 0, "headless processing does not spawn motes")
+	var smallest := INF
+	var largest := 0.0
+	for i in WindFx.MAX_MOTES:
+		var mote := fx.spawn_mote(Rect2(Vector2.ZERO, Vector2(640, 360)))
+		smallest = minf(smallest, mote._poly.scale.x)
+		largest = maxf(largest, mote._poly.scale.x)
+	ok(smallest >= 0.7 and largest <= 1.35, "sizes stay inside the intended range")
+	ok(largest - smallest > 0.01, "individual motes vary in size")
+
+
+func test_frozen_clock_holds_existing_motes_and_emitter() -> void:
+	var fx := WindFx.new()
+	add_child(fx)
+	fx._headless = false
+	var mote := fx.spawn_mote(Rect2(Vector2.ZERO, Vector2(640, 360)))
+	var pos := mote.global_position
+	var age := mote._t
+	var angle := mote._poly.rotation
+	var before_count := fx.mote_count()
+	WorldClock.menu_hold = true
+	fx._process(1.0)
+	mote._process(1.0)
+	eq(fx.mote_count(), before_count, "a frozen emitter neither spawns nor retires motes")
+	eq(mote.global_position, pos, "frozen motes do not move")
+	eq(mote._t, age, "frozen motes do not age")
+	eq(mote._poly.rotation, angle, "frozen motes do not tumble")

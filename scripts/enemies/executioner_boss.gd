@@ -1,6 +1,6 @@
 class_name ExecutionerBoss
 extends GearShieldEnemy
-## 锻炉残室的刽子手。保留正面盾规则；半血后射弹加密并挥斧。
+## 锻炉残室的守门首领。保留正面盾规则；半血后射弹加密并挥斧。
 ##
 ## 原创像素帧见 tools/art/gen_original_executioner_nightmare.py；不再复用盾卫。
 ## 100×100 帧按整数 2 倍绘制（BOSS_SCALE，脚点仍在节点原点 y=0），
@@ -16,10 +16,10 @@ const SLASH_WINDUP := 0.52
 const SLASH_ACTIVE := 0.16
 const SLASH_RECOVERY := 0.65
 ## 与 boss_appeared / boss_intro_started / boss_phase_changed 共用的显示名。
-## 不加字间空格：StoryStage 用 `boss_name.contains("刽子手")` 判断「第一章自己演」，
+## 不加字间空格：StoryStage 用 `boss_name.contains("守门首领")` 判断「第一章自己演」，
 ## 有空格的标题会让它把通用 Boss 登场再叠在拱门入场前面（两段镜头连播）。
-## 名号卡自己会把 "·" 前面压成「炉约刽子手」，显示不受影响。
-const BOSS_TITLE := "炉约刽子手 · 铸渣残躯"
+## 名号卡自己会把 "·" 前面压成「守门首领」，显示不受影响。
+const BOSS_TITLE := "守门首领 · 铸铁巨像"
 
 const BOSS_CHAR := "original_executioner"
 ## 保留原有整数2倍画幅、身体、受击与挥斧判定契约。
@@ -168,11 +168,12 @@ func _apply_body_lift() -> void:
 ## 原创闭面葬甲、碑盾和裂刃巨斧；基线兼容原有2倍画幅。
 func _build_visual() -> void:
 	_indicator = shield
+	var summon_n := maxi(1, CharFrames.anim(BOSS_CHAR, "summon").size())
 	_anim = _build_frame_anim(BOSS_CHAR, [
 		["idle", "", 8.0, true, BOSS_EXEC_POS],
-		["block", "idle2", 8.0, true, BOSS_EXEC_POS],
-		# 蓄力施法 5 帧铺满整个 charge_time，最后一帧正好是释放。
-		["charge", "summon", 5.0 / maxf(charge_time, 0.1), false, BOSS_EXEC_POS],
+		["block", "idle2", 16.0, true, BOSS_EXEC_POS],
+		# 蓄力施法帧铺满整个 charge_time，最后一帧正好是释放。
+		["charge", "summon", float(summon_n) / maxf(charge_time, 0.1), false, BOSS_EXEC_POS],
 	])
 	if _anim == null:
 		return
@@ -308,7 +309,7 @@ func _enter_phase_two() -> void:
 
 
 ## 守芯者站在拱门后的灯下，不在门前踱步：Boss 的位置是竞技场构图的中心，
-## 2× 剪影漂到两侧火膛上会把「门 → 他 → 火种」这条轴读乱。靠近才抬头。
+## 2× 剪影漂到两侧火膛上会把「门 → 他 → 光源」这条轴读乱。靠近才抬头。
 func _tick_patrol(delta: float) -> void:
 	_set_blocking(false)
 	velocity.x = move_toward(velocity.x, 0.0, 300.0 * delta)
@@ -702,7 +703,7 @@ func _on_died() -> void:
 		_presence.extinguish()
 	slain.emit()
 	# 死亡演出钩子：慢动作 + 大震屏 + 双圈 + 碎屑 + 音效；并收掉 Boss 血条
-	# （此前刽子手倒下时 HUD 的血条没人通知）。
+	# （此前守门首领倒下时 HUD 的血条没人通知）。
 	Juice.boss_death_beat(global_position + Vector2(0.0, -24.0))
 	GameEvents.boss_defeated.emit()
 	# 尸体帧同样按 2× 播放（Fx 的一次性帧动画只有 1× 基线，这里自己挂一份）。
@@ -713,7 +714,7 @@ func _on_died() -> void:
 	_disable_combat()
 	Fx.rust_debris(global_position)
 	Fx.hit_sparks(global_position)
-	GameEvents.announcement.emit("刽子手跪进炉灰里")
+	GameEvents.announcement.emit("守门首领跪进炉灰里")
 	Sfx.play_at(CombatRules.sfx_key(&"enemy_die"), global_position)
 	queue_free()
 
@@ -933,9 +934,9 @@ class BossGroundShadow extends Node2D:
 
 	func _draw_ellipse(rx: float, ry: float, color: Color) -> void:
 		var points := PackedVector2Array()
-		for i in 16:
-			var ang := TAU * float(i) / 16.0
-			points.append(Vector2(roundf(cos(ang) * rx), roundf(sin(ang) * ry)))
+		for i in 28:
+			var ang := TAU * float(i) / 28.0
+			points.append(Vector2(cos(ang) * rx, sin(ang) * ry))
 		draw_colored_polygon(points, color)
 
 
@@ -952,7 +953,7 @@ class BossCorpseFrames extends Sprite2D:
 		centered = true
 		scale = Vector2(scale_factor, scale_factor)
 		flip_h = flip
-		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		texture_filter = DensityTextures.preferred_canvas_filter()
 		z_index = 1
 
 	func _process(delta: float) -> void:
@@ -1002,12 +1003,23 @@ class FurnaceWave extends Node2D:
 		var flick := 0.75 + 0.25 * sin(float(Time.get_ticks_msec()) * 0.03)
 		var w := size.x
 		var h := size.y
-		for i in 4:
-			var t := float(i) / 3.0
-			var row_y := -h * t
-			var row_h := maxf(3.0, h * 0.34)
-			draw_rect(Rect2(Vector2(roundf(-w * 0.5), roundf(row_y)), Vector2(roundf(w), roundf(row_h))),
-					Color(1.0, 0.42 + 0.3 * t, 0.14, 0.75 * flick * (1.0 - t * 0.35)))
+		var outer := PackedVector2Array([
+			Vector2(-w * 0.5, 0.0),
+			Vector2(-w * 0.38, -h * 0.65),
+			Vector2(-w * 0.14, -h),
+			Vector2(w * 0.16, -h * 0.94),
+			Vector2(w * 0.40, -h * 0.55),
+			Vector2(w * 0.5, 0.0),
+		])
+		draw_colored_polygon(outer, Color(1.0, 0.45, 0.14, 0.72 * flick))
+		var core := PackedVector2Array([
+			Vector2(-w * 0.28, 0.0),
+			Vector2(-w * 0.18, -h * 0.55),
+			Vector2(0.0, -h * 0.78),
+			Vector2(w * 0.20, -h * 0.50),
+			Vector2(w * 0.28, 0.0),
+		])
+		draw_colored_polygon(core, Color(1.0, 0.80, 0.34, 0.85 * flick))
 
 
 ## 炉膛火柱：地面炉口喷火，贴地一条高判定。预警由 Boss 画，柱子自带判定。
@@ -1046,13 +1058,23 @@ class FurnacePillar extends Node2D:
 	func _draw() -> void:
 		var k := clampf(_age / maxf(lifetime, 0.01), 0.0, 1.0)
 		var height := size.y * clampf(_age / 0.18, 0.0, 1.0)
+		if height <= 1.0:
+			return
 		var a := clampf(1.0 - k, 0.0, 1.0) * 0.7
-		for i in 5:
-			var t := float(i) / 4.0
-			var row_y := -height * t
-			var row_w := size.x * (0.9 - 0.35 * t)
-			draw_rect(Rect2(Vector2(roundf(-row_w * 0.5), roundf(row_y)), Vector2(roundf(row_w), 5)),
-					Color(1.0, 0.52 + 0.25 * (1.0 - t), 0.16, a * (1.0 - t * 0.4)))
+		var hw_bot := size.x * 0.45
+		var hw_top := size.x * 0.26
+		draw_colored_polygon(PackedVector2Array([
+			Vector2(-hw_bot, 0.0),
+			Vector2(-hw_top, -height),
+			Vector2(hw_top, -height),
+			Vector2(hw_bot, 0.0),
+		]), Color(1.0, 0.54, 0.18, a * 0.85))
+		draw_colored_polygon(PackedVector2Array([
+			Vector2(-hw_bot * 0.48, 0.0),
+			Vector2(-hw_top * 0.42, -height * 0.92),
+			Vector2(hw_top * 0.42, -height * 0.92),
+			Vector2(hw_bot * 0.48, 0.0),
+		]), Color(1.0, 0.86, 0.44, a * 0.92))
 
 
 # --- boss framework (M3) -----------------------------------------------------

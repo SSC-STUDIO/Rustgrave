@@ -152,7 +152,16 @@ static func build(host: CanvasLayer, opts: Dictionary) -> Dictionary:
 	footer.custom_minimum_size = Vector2(0.0, 34.0)
 	if kind != null:
 		var foot_style := StyleBoxEmpty.new()
-		foot_style.content_margin_top = 6.0
+		if kind == ObjectKit.Kind.LEDGER:
+			foot_style.content_margin_left = 14.0
+			foot_style.content_margin_right = 14.0
+			foot_style.content_margin_top = 2.0
+			foot_style.content_margin_bottom = 8.0
+		else:
+			foot_style.content_margin_left = 48.0
+			foot_style.content_margin_right = 48.0
+			foot_style.content_margin_top = 0.0
+			foot_style.content_margin_bottom = 16.0
 		footer.add_theme_stylebox_override("panel", foot_style)
 	content.add_child(footer)
 	var footer_row := HBoxContainer.new()

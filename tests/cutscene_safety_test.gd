@@ -112,7 +112,10 @@ func test_forced_cutscene_does_not_replay_after_interruptions() -> void:
 	Director.abort()
 	get_tree().paused = false
 	ok(not SaveData.has_flag(Opening.FLAG), "abort never marks the opening seen")
-	ok(Opening.should_play(), "a clean save may still play it once")
+	if Opening.LINES.size() < 7:
+		ok(not Opening.should_play(), "empty opening content stays disabled after abort")
+	else:
+		ok(Opening.should_play(), "a clean save may still play it once")
 
 	# Skip marks it seen; a second try_start (re-entering the level, loading a save)
 	# must not replay — the flag is persisted, not session-scoped.

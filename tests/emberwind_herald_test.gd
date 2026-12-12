@@ -1,5 +1,5 @@
 extends TestCase
-## 炉风先驱（EmberwindHerald）验收：Kit / 飞行悬停与 airborne 豁免 / 俯冲 / 风推 /
+## 飞行首领（EmberwindHerald）验收：Kit / 飞行悬停与 airborne 豁免 / 俯冲 / 风推 /
 ## 羽刃弹幕 / 上升气流 / 钩锁拉下处决 / 二阶段 / 死亡旗标。
 
 const BOSS := preload("res://scenes/enemies/EmberwindHerald.tscn")
@@ -58,7 +58,7 @@ func test_kit_and_airborne_hover() -> void:
 	ok(kit != null, "Boss 挂了 BossKit")
 	if kit != null:
 		eq(kit.validate().size(), 0, "Kit 自检通过")
-		eq(kit.max_phases(), 2, "炉风先驱两阶段")
+		eq(kit.max_phases(), 2, "飞行首领两阶段")
 		var ids: Array = []
 		for entry in kit.attack_pool():
 			ids.append(String(entry.id))

@@ -86,7 +86,7 @@ func _build_visual() -> void:
 			var spr := Sprite2D.new()
 			spr.texture = tex
 			spr.centered = false
-			spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			spr.texture_filter = DensityTextures.preferred_canvas_filter()
 			spr.position = Vector2(x, 0.0)
 			spr.z_index = -1
 			spr.modulate = SolidPlatform.MOSS_TONE

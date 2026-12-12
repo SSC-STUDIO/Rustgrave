@@ -1,4 +1,4 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://scripts/enemies/furnace_mother_boss.gd" id="1"]
 [ext_resource type="Script" path="res://scripts/player/health.gd" id="2"]
@@ -10,6 +10,9 @@ size = Vector2(44, 68)
 
 [sub_resource type="RectangleShape2D" id="hurt"]
 size = Vector2(54, 72)
+
+[sub_resource type="RectangleShape2D" id="slam_hit"]
+size = Vector2(44, 68)
 
 [node name="FurnaceMotherBoss" type="CharacterBody2D"]
 collision_layer = 4
@@ -45,7 +48,7 @@ damage = 1
 team = &"enemy"
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Hitbox"]
-shape = SubResource("body")
+shape = SubResource("slam_hit")
 
 [node name="Visual" type="Node2D" parent="."]
 

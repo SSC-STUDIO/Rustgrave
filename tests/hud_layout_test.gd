@@ -16,11 +16,13 @@ func setup() -> void:
 	if dirty != "":
 		print("HUD_LAYOUT_SETUP cleaned leaked global state: ", dirty)
 	_reset_global_ui_state()
+	TouchInput.force_show = 0
 	HintService.forget_all()
 	Settings.set_value(&"hints_on", true, false)
 
 
 func teardown() -> void:
+	TouchInput.force_show = 0
 	_reset_global_ui_state()
 	HintService.forget_all()
 
@@ -105,7 +107,7 @@ func test_long_announcement_is_bounded_inside_the_hud() -> void:
 	var hud := HUD_SCENE.instantiate()
 	add_child(hud)
 	await flush(3)
-	GameEvents.announcement.emit("【炉约碑铭】\n" + LONG_ZH.repeat(4))
+	GameEvents.announcement.emit("【遗迹碑铭】\n" + LONG_ZH.repeat(4))
 	await flush(2)
 	var label := hud.find_child("AnnounceLabel", true, false) as Label
 	var panel := hud.find_child("Banner", true, false) as Control
@@ -315,7 +317,7 @@ func test_boss_bar_shows_phase_ticks_and_an_ember_hp_fill() -> void:
 			"boss HP uses the ember variation, not the toxin green")
 	ok(hp.custom_minimum_size.y >= 12.0,
 			"boss HP bar is thick enough (%.0f design px)" % hp.custom_minimum_size.y)
-	GameEvents.boss_appeared.emit("炉约刽子手 · 铸渣残躯", 13, 13)
+	GameEvents.boss_appeared.emit("守门首领 · 铸铁巨像", 13, 13)
 	await flush(2)
 	eq(hud.boss_phase_count(), 1, "phase one shows one tick")
 	ok(hud.boss_bar_rect().size.y <= 52.0,
@@ -327,7 +329,7 @@ func test_boss_bar_shows_phase_ticks_and_an_ember_hp_fill() -> void:
 				"name + ticks stay inside the bar (%s)" % title_row.get_global_rect())
 		ok(title_row.get_combined_minimum_size().x <= 460.0 - 28.0,
 				"name and ticks fit the 460px bar width")
-	GameEvents.boss_phase_changed.emit("炉约刽子手 · 铸渣残躯", 2)
+	GameEvents.boss_phase_changed.emit("守门首领 · 铸铁巨像", 2)
 	await flush(2)
 	eq(hud.boss_phase_count(), 2, "second phase adds a tick")
 	GameEvents.boss_defeated.emit()
@@ -360,6 +362,30 @@ func test_low_health_vignette_is_visible_but_subtle() -> void:
 	GameEvents.player_health_changed.emit(7, 7)
 	var cleared: bool = await wait_until(func() -> bool: return hud.vignette_alpha() <= 0.0, 180)
 	ok(cleared, "healing fades the vignette back out")
+	hud.queue_free()
+	await flush(1)
+
+
+func test_boss_tableau_temporarily_hides_hint_toast() -> void:
+	var hud := HUD_SCENE.instantiate()
+	add_child(hud)
+	var hints: HintService = hud.hint_service()
+	var plate := hud.find_child("HintPlate", true, false) as Control
+	ok(await wait_until(func() -> bool: return hints.is_showing(), 180),
+			"the hint is visible before the boss appears")
+	var id := hints.current_id()
+	GameEvents.boss_appeared.emit("守门首领 · 铸铁巨像", 13, 13)
+	ok(not hints.is_showing() and not plate.visible, "the boss card hides the hint immediately")
+	eq(hints.current_id(), id, "the interrupted hint is kept")
+	GameEvents.boss_defeated.emit()
+	ok(not plate.visible, "the hint stays hidden during the outgoing card fade")
+	await get_tree().create_timer(0.7).timeout
+	# A rank-up from the same victory can take over the slot after the tableau.
+	if hud.banner_text() != "":
+		ok(not hints.is_showing() and not plate.visible, "rank announcement keeps priority")
+		ok(await wait_until(func() -> bool: return hud.banner_text() == "", 240))
+	ok(hints.is_showing() and plate.visible, "the hint resumes after the last overlay fades")
+	eq(hints.current_id(), id, "the same hint resumes")
 	hud.queue_free()
 	await flush(1)
 
@@ -451,7 +477,7 @@ func test_small_window_keeps_critical_glyphs_twelve_physical_pixels_and_restores
 	for label in [toxin, objective, boss]:
 		ok(label.get_theme_font_size("font_size") * 0.5 >= 12.0, "critical Chinese glyphs stay legible at integer 1x")
 	GameEvents.toxin_changed.emit(100.0, 100.0)
-	GameEvents.boss_appeared.emit("炉约刽子手 · 铸渣残躯", 13, 13)
+	GameEvents.boss_appeared.emit("守门首领 · 铸铁巨像", 13, 13)
 	hud.apply_safe_insets(Vector4(28, 16, 24, 30))
 	await flush(3)
 	ok(toxin.get_global_rect().size.x >= toxin.get_minimum_size().x, "overflow readout fits its widened slot")
@@ -462,3 +488,202 @@ func test_small_window_keeps_critical_glyphs_twelve_physical_pixels_and_restores
 	eq(toxin.get_theme_font_size("font_size"), original, "resizing restores the desktop typography")
 	hud.queue_free()
 	await flush(1)
+
+
+## 技能条必须吃安全区：右/下贴安全区边，不再是写死的 -320..-16。
+func test_skill_bar_follows_safe_insets() -> void:
+	var hud := HUD_SCENE.instantiate()
+	add_child(hud)
+	await flush(3)
+	var skill := hud.find_child("SkillBar", true, false) as Control
+	ok(skill != null, "SkillBar exists")
+	if skill == null:
+		hud.queue_free()
+		await flush(1)
+		return
+	var insets := Vector4(28.0, 16.0, 24.0, 30.0)
+	hud.apply_safe_insets(insets)
+	await flush(2)
+	almost(skill.offset_right, -(16.0 + insets.z), 0.01, "技能条右缘吃右边距")
+	almost(skill.offset_left, -(16.0 + insets.z + 304.0), 0.01, "技能条宽度不变")
+	almost(skill.offset_bottom, -(14.0 + insets.w), 0.01, "技能条下缘吃下边距")
+	almost(skill.offset_top, -(14.0 + insets.w + 36.0), 0.01, "技能条高度不变（36px）")
+	hud.queue_free()
+	await flush(1)
+
+
+## 触屏模式：技能条抬到动作簇上方、天气行退到暂停键左侧，三块右键区互不相交。
+func test_touch_pad_pushes_skill_bar_and_atmosphere_clear_of_controls() -> void:
+	var arena := Node2D.new()
+	add_child(arena)
+	build_floor(arena)
+	var player := await spawn_player(arena)
+	TouchInput.force_show = 1
+	var hud := HUD_SCENE.instantiate()
+	add_child(hud)
+	await flush(5)
+	var pad := hud.get_node_or_null("TouchControls") as TouchControls
+	var skill := hud.find_child("SkillBar", true, false) as Control
+	var atmos := hud.find_child("AtmosphereHint", true, false) as Control
+	ok(pad != null and skill != null and atmos != null, "pad / SkillBar / AtmosphereHint exist")
+	if pad == null or skill == null or atmos == null:
+		hud.queue_free()
+		arena.queue_free()
+		await flush(1)
+		return
+	ok(pad.visible, "触控板在 force_show 下显示")
+	ok(skill.visible, "有玩家时技能条可见")
+	var pause_btn := pad.find_child("PauseButton", true, false) as Control
+	ok(pause_btn != null, "PauseButton exists")
+	if pause_btn != null:
+		ok(not atmos.get_global_rect().intersects(pause_btn.get_global_rect()),
+				"天气行不与右上暂停键重叠 (%s vs %s)" % [atmos.get_global_rect(), pause_btn.get_global_rect()])
+	# 触控簇按设计坐标计算；技能条整个抬到它上方。
+	var stack := TouchControls.bottom_right_rect(Vector4.ZERO)
+	ok(not skill.get_global_rect().intersects(stack),
+			"技能条不与触控动作簇重叠 (%s vs %s)" % [skill.get_global_rect(), stack])
+	ok(skill.get_global_rect().end.y <= stack.position.y,
+			"技能条在动作簇上方 (%f <= %f)" % [skill.get_global_rect().end.y, stack.position.y])
+	# 一组刘海边距进来后仍然互不重叠。
+	var insets := Vector4(24.0, 16.0, 30.0, 20.0)
+	hud.apply_safe_insets(insets)
+	pad.apply_safe_insets(insets)
+	await flush(3)
+	stack = TouchControls.bottom_right_rect(insets)
+	var pause_rect := TouchControls.pause_rect(insets)
+	ok(not skill.get_global_rect().intersects(stack),
+			"刘海下技能条仍不与动作簇重叠 (%s vs %s)" % [skill.get_global_rect(), stack])
+	ok(not atmos.get_global_rect().intersects(pause_rect),
+			"刘海下天气行仍不与暂停键重叠 (%s vs %s)" % [atmos.get_global_rect(), pause_rect])
+	ok(skill.get_global_rect().end.x <= 1280.0 - insets.z + 0.01, "技能条不越出安全区右缘")
+	ok(skill.get_global_rect().end.y <= 720.0 - insets.w + 0.01, "技能条不越出安全区下缘")
+	player.queue_free()
+	hud.queue_free()
+	arena.queue_free()
+	await flush(1)
+
+
+## 破势条（M2 → M5 契约）：Boss 节点暴露 has_poise_state/get_poise_state/
+## poise_state_changed 时 BossBar 多一条可读的破势读数；接口缺失/普通敌人时
+## 整行隐藏且不报错（M2 与 M5 可并行开发）。
+func test_boss_poise_bar_binds_the_contract_and_degrades_gracefully() -> void:
+	var hud := HUD_SCENE.instantiate()
+	add_child(hud)
+	await flush(2)
+	ok(hud.boss_poise_bar() != null, "poise bar node exists")
+	# 降级分支：旧信号没有 Boss 节点引用 → 不画破势行、不报错。
+	GameEvents.boss_appeared.emit("守门首领 · 铸铁巨像", 13, 13)
+	await flush(2)
+	ok(not hud.boss_poise_visible(), "no boss contract: poise row stays hidden")
+	eq(hud.boss_bar_rect().size.y, 50.0, "boss bar keeps its 50px baseline height")
+	GameEvents.boss_defeated.emit()
+	await flush(2)
+	# 正常分支：带契约的 Boss 节点进组后，重新播报即可绑定。
+	var boss := FakePoiseBoss.new()
+	boss.name = "FakePoiseBoss"
+	add_child(boss)
+	boss.add_to_group("enemies")
+	GameEvents.boss_appeared.emit("守门首领 · 铸铁巨像", 13, 13)
+	await flush(2)
+	ok(hud.boss_poise_visible(), "boss contract: poise row appears")
+	eq(hud.boss_poise_bar().max_value, 2.0, "poise max comes from the contract (2 finishers)")
+	eq(hud.boss_poise_bar().value, 0.0)
+	ok(hud.boss_poise_text().contains("0/2"), "poise readout shows 0/2: %s" % hud.boss_poise_text())
+	ok(hud.boss_bar_rect().size.y > 50.0, "bar grows to fit the poise row")
+	boss.emit_state(1.0, false)
+	await flush(2)
+	eq(hud.boss_poise_bar().value, 1.0, "poise signal updates the bar")
+	ok(hud.boss_poise_text().contains("1/2"), "poise readout shows 1/2: %s" % hud.boss_poise_text())
+	boss.emit_state(0.0, true)
+	await flush(2)
+	ok(hud.boss_poise_text().contains("空 当"), "broken poise shows the opening: %s" % hud.boss_poise_text())
+	GameEvents.boss_defeated.emit()
+	await flush(2)
+	ok(not hud.boss_poise_visible(), "defeat hides the poise row")
+	hud.queue_free()
+	await flush(1)
+
+
+class FakePoiseBoss extends Node:
+	signal poise_state_changed(current: float, max_poise: float, broken: bool)
+	var state := {"current": 0.0, "max": 2.0, "broken": false}
+
+	func has_poise_state() -> bool:
+		return true
+
+	func get_poise_state() -> Dictionary:
+		return state
+
+	func emit_state(current: float, broken: bool) -> void:
+		state = {"current": current, "max": 2.0, "broken": broken}
+		poise_state_changed.emit(current, 2.0, broken)
+
+
+class FakePlainEnemy extends Node:
+	func has_poise_state() -> bool:
+		return false
+
+
+## 技能条读取 M2 的 get_skill_hud_state()：冷却槽、施法读数、共鸣窗口倒计时。
+func test_skill_bar_shows_cooldown_casting_and_resonance_timer() -> void:
+	var arena := Node2D.new()
+	add_child(arena)
+	build_floor(arena)
+	# 普通敌人即使进组也不该让 BossBar 画出破势行（接口缺失的降级分支）。
+	var plain := FakePlainEnemy.new()
+	add_child(plain)
+	plain.add_to_group("enemies")
+	var player := await spawn_player(arena)
+	player.set_physics_process(false)
+	player.equip_skill(0, &"ember_burst")
+	var hud := HUD_SCENE.instantiate()
+	add_child(hud)
+	await flush(4)
+	ok(hud.skill_chip_count() == 2, "two skill chips")
+	ok(hud.skill_bar_rect().size.x > 0.0, "skill bar has real geometry")
+	var label := hud.find_child("Skill0", true, false) as Label
+	var chip := hud.find_child("Skill0Chip", true, false) as PanelContainer
+	var chip_node := hud.find_child("Skill0Chip", true, false)
+	var cd_bar := chip_node.find_child("Cooldown", true, false) as ProgressBar if chip_node != null else null
+	ok(label != null and chip != null and cd_bar != null, "skill chip exposes label + cooldown bar")
+	if cd_bar != null:
+		ok(not cd_bar.visible or cd_bar.value <= 1.0, "ready skill keeps the cooldown strip empty")
+	# 施法：读数变暖并显示剩余演出时间；冷却槽亮起。
+	ok(player.cast_skill(0), "skill casts")
+	await flush(2)
+	ok(label.text.contains("施法"), "casting readout names the cast: %s" % label.text)
+	if cd_bar != null:
+		ok(cd_bar.visible and cd_bar.value > 0.0, "cooldown strip fills after casting")
+	# 冷却中：半亮 + 剩余秒数。
+	player._tick_skills(1.0)
+	await flush(2)
+	ok(not label.text.contains("施法"), "readout leaves casting state")
+	ok(label.text.contains("余烬冲击"), "still names the skill while cooling down: %s" % label.text)
+	# 共鸣：M2 get_resonance_ratio() 驱动倒计时读数。
+	ok(not hud.resonance_visible(), "resonance hidden while inactive")
+	player.resonance.pulse()
+	await flush(2)
+	ok(hud.resonance_visible(), "resonance window shows a timer")
+	ok(hud.resonance_text().contains("共 鸣"), "resonance timer uses a readable label: %s" % hud.resonance_text())
+	var first_secs := _resonance_seconds(hud.resonance_text())
+	ok(first_secs > 1.7 and first_secs <= 2.05,
+			"resonance timer counts the real 2s window: %.1fs" % first_secs)
+	player.resonance._process(1.0)
+	await flush(2)
+	var half_secs := _resonance_seconds(hud.resonance_text())
+	ok(half_secs > 0.75 and half_secs <= 1.1,
+			"resonance timer follows the shared countdown: %.1fs" % half_secs)
+	player.resonance._process(1.1)
+	await flush(2)
+	ok(not hud.resonance_visible(), "resonance timer hides when the window closes")
+	player.queue_free()
+	hud.queue_free()
+	arena.queue_free()
+	await flush(1)
+
+
+## "共 鸣 1.4s" → 1.4（测试读倒计时数值，不依赖具体帧数）。
+func _resonance_seconds(text: String) -> float:
+	var last := text.split(" ", false)[-1] if text.contains(" ") else text
+	last = last.trim_suffix("s").replace("s", "")
+	return float(last)

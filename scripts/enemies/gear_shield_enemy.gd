@@ -92,7 +92,9 @@ func _build_visual() -> void:
 	_indicator = shield
 	_anim = _build_frame_anim(EXEC_CHAR, [
 		["idle", "", 8.0, true, EXEC_POS],
+		["walk", "", 8.0, true, EXEC_POS],
 		["block", "idle2", 8.0, true, EXEC_POS],
+		["hurt", "", 12.0, false, EXEC_POS],
 		# 蓄力施法 5 帧铺满整个 charge_time，最后一帧正好是释放。
 		["charge", "summon", 5.0 / maxf(charge_time, 0.1), false, EXEC_POS],
 	])

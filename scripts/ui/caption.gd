@@ -4,7 +4,7 @@ extends Control
 ## 再 skip 一次就切下一句或结束。
 ##
 ## 外观：一块玻璃铁框（与 HUD 同一套 TAG 板、同一透明度），左上角外侧挂一块说话人名牌，
-## 名牌字是 12px 的小标（字距拉开，和弹窗题头同一写法）：伊尔用余烬金，其余说话人用淡余烬。
+## 名牌字是 12px 的小标（字距拉开，和弹窗题头同一写法）：引导者用余烬金，其余说话人用淡余烬。
 
 signal finished
 signal line_advanced
@@ -68,7 +68,7 @@ func _ready() -> void:
 	_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_panel.add_child(_label)
 
-	# 说话人名牌：贴在字幕条左上角外侧。台词写成「伊尔：……」，名牌显示「伊尔」，条里只放内容。
+	# 说话人名牌：贴在字幕条左上角外侧。台词写成「引导者：……」，名牌显示「引导者」，条里只放内容。
 	_who_panel = PanelContainer.new()
 	_who_panel.name = "CaptionWho"
 	_who_panel.theme = glass_theme()
@@ -89,7 +89,7 @@ func _ready() -> void:
 
 
 ## 字幕与名牌共用的玻璃铁框：menu_plate 的 TAG 板只改着色透明度（GlassKit.CARD_ALPHA）。
-## 字幕条是冷铁环；名牌在「伊尔」（你背上的声音）时是余烬环，其余说话人是冷铁环。
+## 主引导者使用暖色名牌，其余说话人使用冷色名牌。
 static func glass_theme() -> Theme:
 	if _glass == null:
 		_glass = Theme.new()
@@ -99,10 +99,10 @@ static func glass_theme() -> Theme:
 		_glass.set_stylebox("panel", &"CaptionWhoLit", _glass_box(UiKit.Plate.State.SELECTED, 8.0, 0.0))
 		_glass.set_type_variation(&"CaptionWhoCold", &"PanelContainer")
 		_glass.set_stylebox("panel", &"CaptionWhoCold", _glass_box(UiKit.Plate.State.NORMAL, 8.0, 0.0))
-		# 伊尔（你背上的声音）的名字用余烬金；其余说话人用淡余烬，名牌环也收成冷铁。
+		# 引导者使用余烬金，其余说话人使用淡色名牌。
 		_glass.set_type_variation(&"CaptionSpeakerGold", &"Label")
 		_glass.set_color("font_color", &"CaptionSpeakerGold", UiKit.EMBER)
-		_glass.set_color("font_outline_color", &"CaptionSpeakerGold", Color(0.04, 0.03, 0.06, 0.92))
+		_glass.set_color("font_outline_color", &"CaptionSpeakerGold", Color(0.035, 0.028, 0.024, 0.92))
 		_glass.set_constant("outline_size", &"CaptionSpeakerGold", 1)
 		_glass.set_font_size("font_size", &"CaptionSpeakerGold", 12)
 	return _glass
@@ -225,12 +225,12 @@ func _set_who(who: String) -> void:
 		return
 	_who_panel.visible = who != ""
 	_who_label.text = _spaced(who)
-	var is_ember := who == "伊尔"
+	var is_ember := who == "引导者"
 	_who_panel.theme_type_variation = &"CaptionWhoLit" if is_ember else &"CaptionWhoCold"
 	_who_label.theme_type_variation = &"CaptionSpeakerGold" if is_ember else &"TinyStrongLabel"
 
 
-## 名牌字距拉开（"伊 尔"），与弹窗题头、章节小标同一写法。
+## 名牌字距拉开，与弹窗题头、章节小标同一写法。
 static func _spaced(text: String) -> String:
 	var parts := PackedStringArray()
 	for i in text.length():

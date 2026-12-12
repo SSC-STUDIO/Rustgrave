@@ -1,5 +1,7 @@
 extends TestCase
 
+## 直接按路径预载：新增的 class_name 只有在编辑器/--import 扫过项目后才进全局类表，
+## 并行测试期间不能跑导入，所以这里不依赖全局标识符。
 const VFX := preload("res://scripts/visuals/vfx_textures.gd")
 
 
@@ -8,7 +10,7 @@ func test_unavailable_detail_falls_back_and_cache_does_not_own_texture() -> void
 	var texture := DensityTextures.load_texture(path)
 	var reference: WeakRef = weakref(texture)
 	texture = null
-	ok(reference.get_ref() == null, "weak lookup releases unused detailed image")
+	ok(reference.get_ref() == null, "weak lookup releases unused QHD image")
 	var fallback := "res://assets/title/glow.png"
 	# This file deliberately keeps the original texture until a detailed sibling exists.
 	var loaded := DensityTextures.load_texture(fallback)

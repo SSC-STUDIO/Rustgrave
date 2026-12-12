@@ -1,10 +1,10 @@
 extends Node2D
-## 魂光：从熔河升起来的淡蓝光点——被炉约烧掉名字的人，魂还在火里。
+## 魂光：从熔河升起来的淡蓝光点。
 ##
 ## 一个固定池（16 个）、一个 _draw、加色材质（不加 PointLight2D）。放在 TitleWorld 的 Glow 层
 ## （不被环境色压暗）：它是光，不是被光照的东西。
-##   普通：从河面慢慢浮起一小段（40–110px）就淡掉——魂还困着，上不去；
-##   escape（还火结局）：一路升到屋顶豁口、顺着光柱出去——魂放走了。
+##   普通：从河面慢慢浮起一小段（40–110px）后淡出；
+##   escape：一路升到屋顶豁口，沿光柱移出画面。
 ## rate 决定同时有几个（0..1 × 16）；kick(n) 是一次性多放几个（菜单聚焦「离开锈墓」时）。
 ## 本文件不写 class_name：TitleWorld 按 preload 取用。
 
@@ -14,7 +14,7 @@ const RIVER_X0 := 170.0
 const RIVER_X1 := 520.0
 const RIVER_Y0 := 334.0
 const RIVER_Y1 := 352.0
-## 屋顶豁口（光柱落下来的地方）：逃出去的魂往这里飘。
+## 屋顶豁口（光柱落下来的地方）：上升光点的目标位置。
 const GAP_X := 232.0
 const KICK_SECONDS := 4.0
 const CORE := Color(0.92, 0.97, 1.0)
@@ -52,7 +52,7 @@ func _ready() -> void:
 	_alive.resize(CAP)
 
 
-## rate：0..1（同时有几个）；escape：true = 一路升出屋顶（还火结局）。
+## rate：0..1（同时有几个）；escape：true = 一路升出屋顶。
 func set_flow(new_rate: float, escape: bool) -> void:
 	_rate = clampf(new_rate, 0.0, 1.0)
 	if escape != _escape or _rate <= 0.0:

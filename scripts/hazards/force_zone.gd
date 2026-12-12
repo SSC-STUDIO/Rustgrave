@@ -210,15 +210,15 @@ func _draw_streaks(strength: float, color: Color, dotted: bool) -> void:
 		var a := (0.24 + 0.42 * strength) * (0.65 + 0.35 * sin(_vt * 3.0 + float(i)))
 		var c := Color(color.r, color.g, color.b, a)
 		if dotted:
-			HazardFx.px_rect(self, Rect2(pos, Vector2(2.0, 2.0)), Color(c.r, c.g, c.b, a * 1.3))
+			draw_circle(pos + Vector2(1.0, 1.0), 1.2, Color(c.r, c.g, c.b, a * 1.3))
 		elif dir.x != 0.0:
 			var streak_len := 6.0 + float(i % 3) * 4.0
 			var x := pos.x - streak_len if dir.x > 0.0 else pos.x
-			HazardFx.px_rect(self, Rect2(x, pos.y, streak_len, 1.0), c)
+			draw_line(Vector2(x, pos.y), Vector2(x + streak_len, pos.y), c, 1.2, true)
 		else:
 			var streak_len := 6.0 + float(i % 3) * 4.0
 			var y := pos.y - streak_len if dir.y > 0.0 else pos.y
-			HazardFx.px_rect(self, Rect2(pos.x, y, 1.0, streak_len), c)
+			draw_line(Vector2(pos.x, y), Vector2(pos.x, y + streak_len), c, 1.2, true)
 
 
 func _draw_water(strength: float) -> void:
@@ -240,28 +240,50 @@ func _draw_water(strength: float) -> void:
 		var x := -half.x
 		var phase_x := fposmod(_vt * 60.0 * flow * maxf(strength, 0.2) + float(r) * 7.0, 16.0)
 		while x < half.x:
-			var wob := roundf(sin((x + phase_x) * 0.4 + float(r)))
+			var wob := sin((x + phase_x) * 0.4 + float(r))
 			var a := (0.2 + 0.45 * strength)
-			HazardFx.px_rect(self, Rect2(x + phase_x, y + wob, 6.0, 1.0), Color(0.6, 0.88, 1.0, a))
+			draw_line(
+				Vector2(x + phase_x, y + wob),
+				Vector2(x + phase_x + 6.5, y + wob * 0.85),
+				Color(0.6, 0.88, 1.0, a), 1.3, true
+			)
 			x += 16.0
 	if strength > 0.4:
 		for i in _seeds.size():
 			var s := _seeds[i]
 			var fx := fposmod(s.x * size.x + _vt * 80.0 * flow, size.x) - half.x
-			HazardFx.px_rect(self, Rect2(fx, s.y * size.y - half.y, 2.0, 2.0), Color(1.0, 1.0, 1.0, 0.5 * strength))
+			draw_circle(Vector2(fx + 1.0, s.y * size.y - half.y + 1.0), 1.2, Color(1.0, 1.0, 1.0, 0.5 * strength))
 
 
 func _draw_mud() -> void:
+	# Grounded dark wet mire hugging the floor surface (never a floating translucent brown bar!).
 	var half := size * 0.5
-	HazardFx.px_rect(self, Rect2(-half.x, half.y - 14.0, size.x, 14.0), Color(0.28, 0.17, 0.08, 0.55))
-	HazardFx.px_rect(self, Rect2(-half.x, half.y - 14.0, size.x, 2.0), Color(0.5, 0.32, 0.14, 0.7))
+	var y_floor := half.y
+	# Feathered dark wet mire puddle sitting strictly in the bottom 5px along the stone floor
+	var inset := minf(10.0, size.x * 0.08)
+	draw_colored_polygon(PackedVector2Array([
+		Vector2(-half.x, y_floor),
+		Vector2(-half.x + inset, y_floor - 5.0),
+		Vector2(half.x - inset, y_floor - 5.0),
+		Vector2(half.x, y_floor),
+	]), Color(0.11, 0.08, 0.06, 0.72))
+	draw_colored_polygon(PackedVector2Array([
+		Vector2(-half.x + inset * 1.4, y_floor - 1.0),
+		Vector2(-half.x + inset * 2.0, y_floor - 4.0),
+		Vector2(half.x - inset * 2.0, y_floor - 4.0),
+		Vector2(half.x - inset * 1.4, y_floor - 1.0),
+	]), Color(0.17, 0.13, 0.09, 0.62))
+	# Subtle damp sky-reflection sheen line along top edge of mire
+	draw_line(Vector2(-half.x + inset * 1.5, y_floor - 4.2), Vector2(half.x - inset * 1.5, y_floor - 4.2),
+			Color(0.38, 0.36, 0.30, 0.42), 1.0, true)
+	# Slow subtle mire gas bubbles breaking right at floor level
 	for i in _seeds.size():
 		var s := _seeds[i]
-		var life := fposmod(_vt * 0.5 + s.y * 3.0, 1.0)
-		var r := 1.0 + life * 2.0
-		var bx := s.x * size.x - half.x
-		var by := half.y - 12.0 + s.y * 8.0
-		HazardFx.px_rect(self, Rect2(bx, by - life * 4.0, r, r), Color(0.7, 0.5, 0.2, 0.6 * (1.0 - life)))
+		var life := fposmod(_vt * 0.45 + s.y * 3.0, 1.0)
+		var r := 0.8 + life * 1.6
+		var bx := lerpf(-half.x + inset, half.x - inset, s.x)
+		var by := y_floor - 2.2 - life * 2.4
+		draw_arc(Vector2(bx, by), r, 0.0, TAU, 10, Color(0.42, 0.34, 0.24, 0.45 * (1.0 - life)), 0.9, true)
 
 
 ## 整段停留期间无推力、减速或毒素；常风/泥沼不会假报一个等待即可出现的空窗。

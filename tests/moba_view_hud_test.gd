@@ -45,7 +45,7 @@ func test_tower_health_sits_under_the_crystal_bars() -> void:
 	hud.apply(snapshot)
 	almost(HUD.tower_ratio(snapshot, VIEW_MAP.TEAM_BLUE), 0.25, 0.0001)
 	almost(float(hud.blue_tower_bar["ratio"]), 0.25, 0.0001)
-	eq(hud.blue_tower_bar["label"].text, "灰卫塔 300 / 1200")
+	eq(hud.blue_tower_bar["label"].text, "蓝方塔 300 / 1200")
 	almost(float(hud.red_tower_bar["ratio"]), 0.0, 0.0001)
 	eq(hud.red_tower_bar["label"].text, "锈誓塔 已毁")
 	ok(hud.blue_tower_bar["holder"].position.y > hud.blue_crystal_bar["holder"].position.y,
@@ -62,7 +62,7 @@ func test_crystal_and_hero_bars_follow_the_snapshot() -> void:
 	hud.apply(_snapshot(1200.0, 600.0))
 	almost(float(hud.blue_crystal_bar["ratio"]), 0.5, 0.0001, "blue crystal half health")
 	almost(float(hud.red_crystal_bar["ratio"]), 0.25, 0.0001, "red crystal quarter health")
-	eq(hud.blue_crystal_bar["label"].text, "灰卫水晶 1200 / 2400")
+	eq(hud.blue_crystal_bar["label"].text, "蓝方水晶 1200 / 2400")
 	eq(hud.red_crystal_bar["label"].text, "锈誓水晶 600 / 2400")
 	almost(hud.hero_ratio(), 0.7, 0.0001)
 	eq(hud.hero_bar["label"].text, "余烬骑士 420 / 600")
@@ -97,8 +97,8 @@ func test_death_shows_the_respawn_countdown() -> void:
 
 
 func test_result_banner_uses_original_team_wording() -> void:
-	eq(HUD.result_text(&"blue"), "灰卫攻破锈誓水晶")
-	eq(HUD.result_text(&"red"), "锈誓攻破灰卫水晶")
+	eq(HUD.result_text(&"blue"), "蓝方攻破锈誓水晶")
+	eq(HUD.result_text(&"red"), "锈誓攻破蓝方水晶")
 	eq(HUD.result_text(&""), "")
 	var hud := _hud()
 	eq(hud.result_panel.visible, false, "no banner before the outcome")
@@ -106,11 +106,11 @@ func test_result_banner_uses_original_team_wording() -> void:
 	snapshot["outcome"] = &"blue"
 	hud.apply(snapshot)
 	ok(hud.result_panel.visible)
-	eq(hud.result_label.text, "灰卫攻破锈誓水晶")
-	eq(hud.result_hint.text, "R 重开 · Esc 返回")
+	eq(hud.result_label.text, "蓝方攻破锈誓水晶")
+	eq(hud.result_hint.text, "R 重开 · Esc 暂停")
 	snapshot["outcome"] = &"red"
 	hud.apply(snapshot)
-	eq(hud.result_label.text, "锈誓攻破灰卫水晶")
+	eq(hud.result_label.text, "锈誓攻破蓝方水晶")
 	snapshot["outcome"] = &""
 	hud.apply(snapshot)
 	eq(hud.result_panel.visible, false, "a restart snapshot hides the banner")

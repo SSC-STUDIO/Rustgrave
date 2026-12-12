@@ -125,7 +125,7 @@ func test_true_break_has_its_own_state_grade_and_prop_plan() -> void:
 			"ash", "steam", "gears", "lantern", "flicker"]:
 		ok(grade.has(key), "true_break 调色有 %s" % String(key))
 	eq(grade["furnace_color"], Color(0.45, 0.82, 0.96), "真结局的炉火是冷蓝色")
-	ok(float(grade["forge"]) < float(TitleWorld.GRADES[&"keep"]["forge"]), "真结局比守炉冷")
+	ok(float(grade["forge"]) < float(TitleWorld.GRADES[&"keep"]["forge"]), "真结局比留守冷")
 	var plan := TitleWorld.prop_plan(s)
 	eq(plan["chain_mode"], SwordChain.MODE_EMPTY, "真结局：送剑链停空")
 	eq(plan["ghosts"], 0, "真结局：亡魂都被放走了")
@@ -413,7 +413,7 @@ func test_furnace_mouth_plays_all_sixteen_frames_and_a_cold_forge_holds_a_cold_f
 	await _free_world(cold)
 
 
-## 检查指针偏移、镜头振幅和位置回归。
+## 视差平滑移动：指针推到边上，每一层的位置和摄像机偏移有限且不超出振幅。
 func test_parallax_returns_to_origin_and_preserves_depth() -> void:
 	var world := _make_world(_journey(4))
 	await flush(2)

@@ -1,5 +1,5 @@
 extends StageRoomBuilder
-## 第一章室内工厂：沿用逐房玩法清单；S1..S5保留旧档语义，旧S6炉座映射到战后S5。
+## 厂房场景：墓碑、铁栏和炉火。S1..S5 保留旧档语义，旧 S6 炉座映射到战后 S5。
 
 const ROOM_ORDER: Array[String] = [
 	"S1", "S1_PATH", "S2", "S2_FORK", "S2_BRIDGE", "S4",
@@ -12,6 +12,35 @@ const ROOM_WIDTHS := {
 const OpeningDoorScript := preload("res://scripts/levels/stage01_opening_door.gd")
 const StartForegroundScript := preload("res://scripts/levels/stage01_foreground.gd")
 const FILTER_SCENE := preload("res://scenes/interactables/FilterGear.tscn")
+const MARK := "res://assets/env/authored/grave_marker.png"
+const RAIL := "res://assets/env/authored/fence.png"
+const PIPE := "res://assets/env/authored/pipe_valve_hd.png"
+const COFFIN := "res://assets/env/authored/coffin_rack.png"
+const RELIC := "res://assets/env/authored/keeper_reliquary.png"
+const BONE := "res://assets/env/authored/bone_slag.png"
+const RUBBLE_HD := "res://assets/env/authored/rubble_stone_hd.png"
+const IRON_ARCH := "res://assets/env/authored/iron_arch.png"
+const PRESS_HD := "res://assets/env/authored/press_machine.png"
+const SMELTER_HD := "res://assets/env/authored/smelter.png"
+const CYAN := Color(0.78, 0.90, 0.94)
+const IRON_TINT := Color(0.72, 0.82, 0.86)
+const ARCH_TINT := Color(0.68, 0.76, 0.82)
+const CHAIN_TINT := Color(0.88, 0.82, 0.72, 0.92)
+const POOL_TINT := Color(0.40, 1.05, 0.96)
+## Rear-plane dressing only. Feet sit on floors that already exist; nothing here
+## adds collision, moves a gate, or changes a spawn.
+const DRESS := {
+	"S1": {"props": [[RUBBLE_HD, 316.0, IRON_TINT], [PIPE, 592.0, IRON_TINT], [MARK, 736.0, CYAN]], "chains": [360.0, 620.0], "hearth": 800.0},
+	"S1_PATH": {"props": [[MARK, 152.0, CYAN], [RAIL, 300.0, IRON_TINT], [PIPE, 476.0, IRON_TINT], [RUBBLE_HD, 648.0, IRON_TINT]], "chains": [200.0, 520.0], "hearth": 96.0},
+	"S2": {"props": [[MARK, 140.0, CYAN], [IRON_ARCH, 244.0, ARCH_TINT], [PIPE, 456.0, IRON_TINT], [RUBBLE_HD, 744.0, IRON_TINT], [RAIL, 920.0, IRON_TINT]], "chains": [200.0, 680.0], "hearth": 80.0},
+	"S2_FORK": {"props": [[MARK, 144.0, CYAN], [COFFIN, 336.0, IRON_TINT], [BONE, 560.0, CYAN], [PIPE, 696.0, IRON_TINT], [RELIC, 816.0, CYAN]], "chains": [300.0, 640.0], "hearth": 96.0},
+	"S2_BRIDGE": {"props": [[MARK, 112.0, CYAN], [IRON_ARCH, 172.0, ARCH_TINT], [IRON_ARCH, 812.0, ARCH_TINT], [MARK, 880.0, CYAN]], "chains": [200.0, 512.0, 900.0], "hearth": 96.0},
+	"S4": {"props": [[COFFIN, 160.0, IRON_TINT], [IRON_ARCH, 368.0, ARCH_TINT], [PIPE, 648.0, IRON_TINT]], "chains": [240.0, 480.0], "hearth": 80.0},
+	"S3": {"props": [[MARK, 168.0, CYAN], [IRON_ARCH, 332.0, ARCH_TINT], [RUBBLE_HD, 528.0, IRON_TINT], [PIPE, 736.0, IRON_TINT], [MARK, 968.0, CYAN]], "chains": [420.0, 900.0], "hearth": 112.0},
+	"S3_KEEPER": {"props": [[IRON_ARCH, 180.0, ARCH_TINT], [RELIC, 300.0, CYAN], [PRESS_HD, 464.0, IRON_TINT], [PIPE, 608.0, IRON_TINT], [MARK, 700.0, CYAN]], "chains": [280.0, 480.0], "hearth": 80.0},
+	"S4_GATE": {"props": [[IRON_ARCH, 188.0, ARCH_TINT], [MARK, 320.0, CYAN], [RAIL, 480.0, IRON_TINT], [SMELTER_HD, 640.0, IRON_TINT], [RUBBLE_HD, 768.0, IRON_TINT]], "chains": [240.0, 560.0], "hearth": 400.0},
+	"S5": {"props": [[COFFIN, 232.0, IRON_TINT], [IRON_ARCH, 360.0, ARCH_TINT], [IRON_ARCH, 780.0, ARCH_TINT], [MARK, 968.0, CYAN]], "chains": [360.0, 620.0, 860.0], "hearth": 100.0},
+}
 
 
 func _init() -> void:
@@ -94,6 +123,18 @@ func build_room(host: Node2D, p_room_id: String) -> void:
 		"S3_KEEPER": _build_keeper(host)
 		"S4_GATE": _build_gate(host)
 		"S5": _build_s5(host)
+	_dress_cemetery(host, p_room_id)
+
+
+func _dress_cemetery(host: Node2D, room_id: String) -> void:
+	var spec: Dictionary = DRESS.get(room_id, {})
+	for row in spec.get("props", []):
+		_machine(host, String(row[0]), Vector2(float(row[1]), FLOOR_Y), row[2])
+	for x in spec.get("chains", []):
+		hanging(host, "chain", Vector2(float(x), 0.0), CHAIN_TINT)
+	var hearth := float(spec.get("hearth", -1.0))
+	if hearth >= 0.0:
+		torch(host, hearth)
 
 
 func _links(host: Node2D, west: String, east: String) -> void:
@@ -104,20 +145,14 @@ func _links(host: Node2D, west: String, east: String) -> void:
 
 
 func _machine(host: Node2D, key: String, feet: Vector2, tint: Color = Color.WHITE) -> void:
-	prop(host, key, feet, 1.0, tint, -3)
+	prop(host, key, feet, 1.0, tint, -1)
 
 
 func _lore(host: Node2D, name_key: String, feet: Vector2) -> void:
 	var text := ChapterText.stele_of("level01", name_key)
-	var board := stele(host, name_key, feet, String(text.get("title", "")), String(text.get("text", "")))
-	var fill := board.get_node_or_null("Fill") as Sprite2D
-	if fill != null:
-		var tex := DensityTextures.load_texture("res://assets/env/authored/control_stand.png")
-		fill.texture = tex
-		fill.region_enabled = false
-		fill.scale = Vector2.ONE
-		fill.position = Vector2(-float(tex.get_width()) * 0.5, -float(tex.get_height()))
-		fill.modulate = Color.WHITE
+	# 碑石保留 LoreStele 自带的墓园石像剪影（本关「墓厂合一」的旧墓标），
+	# 不再覆盖成控制台贴图——那会把碑文读成另一台机器，也丢了墓与厂叠印的视觉叙事。
+	stele(host, name_key, feet, String(text.get("title", "")), String(text.get("text", "")))
 
 
 func _build_s1(host: Node2D) -> void:
@@ -156,8 +191,8 @@ func _build_s2(host: Node2D) -> void:
 	# 两个独立毒池，中央完整落脚区，最低台阶28px，横跨间隔均不超过72px。
 	room_box(host, 960, true, "iron", -32.0, Vector2(288.0, 704.0), Vector2.ZERO, false)
 	floor_strip(host, "PoolIsland", 416.0, 576.0, "iron")
-	toxin_pit(host, "RotPitWest", 288.0, 416.0, 32.0, "iron")
-	toxin_pit(host, "RotPitEast", 576.0, 704.0, 32.0, "iron")
+	toxin_pit(host, "RotPitWest", 288.0, 416.0, 32.0, "iron", POOL_TINT)
+	toxin_pit(host, "RotPitEast", 576.0, 704.0, 32.0, "iron", POOL_TINT)
 	step(host, "PitBridgeWest", Vector2(320.0, FLOOR_Y - 28.0), 64.0, "iron_float")
 	step(host, "PitBridgeEast", Vector2(608.0, FLOOR_Y - 28.0), 64.0, "iron_float")
 	_links(host, "S1_PATH", "S2_FORK")
@@ -189,7 +224,7 @@ func _build_fork(host: Node2D) -> void:
 
 func _build_bridge(host: Node2D) -> void:
 	room_box(host, 1024, true, "iron", -32.0, Vector2(288.0, 736.0), Vector2.ZERO, false)
-	toxin_pit(host, "BridgeRot", 288.0, 736.0, 32.0, "iron")
+	toxin_pit(host, "BridgeRot", 288.0, 736.0, 32.0, "iron", POOL_TINT)
 	# 三段浮台接续：24px上升、32px间隔，最后下落回完整东岸。
 	step(host, "BridgeWest", Vector2(320.0, FLOOR_Y - 24.0), 128.0, "iron_float")
 	step(host, "BridgeMiddle", Vector2(480.0, FLOOR_Y - 48.0), 128.0, "iron_float")
@@ -211,7 +246,7 @@ func _build_s4(host: Node2D) -> void:
 	_machine(host, "res://assets/env/authored/ore_cart.png", Vector2(560.0, FLOOR_Y))
 	var shortcut := arch_gate(host, "ReturnGate", Vector2(624.0, FLOOR_Y), "回程检修道", "S1", "east")
 	shortcut.gate_label = "回程检修道"
-	waymark(host, Vector2(320.0, FLOOR_Y), "续火")
+	waymark(host, Vector2(320.0, FLOOR_Y), "前进")
 	guide_arrow(host, "ArrowTower", Vector2(672.0, FLOOR_Y - 56.0), GuideArrow.Dir.RIGHT, "喷渣哨塔", true)
 
 
@@ -241,7 +276,7 @@ func _build_keeper(host: Node2D) -> void:
 	_lore(host, "SteleForge", Vector2(384.0, FLOOR_Y))
 	_machine(host, "res://assets/env/authored/control_stand.png", Vector2(544.0, FLOOR_Y))
 	_machine(host, "res://assets/env/authored/warning_plate.png", Vector2(224.0, FLOOR_Y))
-	waymark(host, Vector2(144.0, FLOOR_Y), "守炉")
+	waymark(host, Vector2(144.0, FLOOR_Y), "通路")
 	guide_arrow(host, "ArrowGate", Vector2(656.0, FLOOR_Y - 56.0), GuideArrow.Dir.RIGHT, "熔铁闸门", true)
 
 
@@ -252,7 +287,7 @@ func _build_gate(host: Node2D) -> void:
 	rusty_gate(host, "KilnGate", Vector2(688.0, FLOOR_Y - 64.0))
 	# 锈门两侧高墙阻止直接跳越，门洞仍有64px站立净空。
 	platform(host, "GateLintel", Vector2(672.0, 96.0), Vector2(48.0, 160.0), "iron", false, false)
-	_machine(host, "res://assets/env/authored/iron_arch.png", Vector2(696.0, FLOOR_Y), Color(0.45, 0.50, 0.50))
+	_machine(host, "res://assets/env/authored/iron_arch.png", Vector2(696.0, FLOOR_Y), Color(0.62, 0.76, 0.80))
 	waymark(host, Vector2(544.0, FLOOR_Y), "热锻")
 	guide_arrow(host, "ArrowBoss", Vector2(768.0, FLOOR_Y - 56.0), GuideArrow.Dir.RIGHT, "处刑车间", true)
 
@@ -268,12 +303,8 @@ func _build_s5(host: Node2D) -> void:
 	_machine(host, "res://assets/env/authored/bone_slag.png", Vector2(624.0, FLOOR_Y))
 	var arr := guide_arrow(host, "ArrowHeart", Vector2(1000.0, FLOOR_Y - 64.0), GuideArrow.Dir.RIGHT, "炉座", false)
 	var heart := forge_heart(host, 1040.0, FLOOR_Y)
-	var heart_fill := heart.get_node_or_null("Fill") as Sprite2D
-	if heart_fill != null:
-		var tex := DensityTextures.load_texture("res://assets/env/authored/control_stand.png")
-		heart_fill.texture = tex
-		heart_fill.scale = Vector2.ONE
-		heart_fill.position = Vector2(8.0 - float(tex.get_width()) * 0.5, 32.0 - float(tex.get_height()))
+	# 炉座保留 ForgeHeart 自带的祭坛/中央区域剪影（bg_altar_cut），不再压成控制台贴图：
+	# 「炉座」和「控制台」是两种不同的叙事物件，剪影必须一眼可辨。
 	if SaveData.has_flag("boss_dead") and not TrialRun.active():
 		StageRoomMemory.mark_cleared(stage_id_val, "S5")
 	var foe := stage_boss(host, "S5", "Executioner", "executioner", Vector2(704.0, FLOOR_Y),

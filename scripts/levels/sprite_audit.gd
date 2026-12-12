@@ -100,6 +100,8 @@ static func decor_units(host: Node) -> Array[Node2D]:
 
 
 static func _is_decor_candidate(node: Node2D) -> bool:
+	if node.name == "MegaProps" and not (node is Sprite2D):
+		return false
 	if node.is_in_group("grounded") or node.has_meta("feet") \
 			or node.has_meta("hang_top") or node.has_meta("prop_key"):
 		return true
@@ -132,7 +134,10 @@ static func _category(unit: Node2D) -> String:
 	if unit.has_meta("hang_top"):
 		return "hanging"
 	var key := String(unit.get_meta("prop_key", ""))
-	if key != "" and WALL_PLATE_KEYS.has(key):
+	var key_base := key.get_file().get_basename().trim_suffix("_hd")
+	if key != "" and (WALL_PLATE_KEYS.has(key) or WALL_PLATE_KEYS.has(key_base) \
+			or (key_base in ["arch", "iron_arch", "door_arch", "door_arch_wall", "door_arch_town", "skull_arch"] \
+				and effective_z(unit) <= -3)):
 		return "wall_plate"
 	if unit is TorchLight:
 		return "torch"
@@ -261,8 +266,9 @@ static func _check_wall_clip(unit: Node2D, box: Rect2, entries: Array[Dictionary
 		return
 	if _category(unit) == "hanging":
 		return  # 悬挂件贴着结构往下垂，不算穿墙
-	if effective_z(unit) <= -3 or WALL_PLATE_KEYS.has(String(unit.get_meta("prop_key", ""))):
-		return  # 墙后挂件：有意的
+	var is_mega := unit.has_meta("mega_prop_id")
+	if _category(unit) == "wall_plate" or (not is_mega and not (unit is TorchLight) and effective_z(unit) <= -3):
+		return  # 墙后挂件：有意的（MegaProps 与 TorchLight 即使在 z=-3 也必须做实心穿墙检测）
 	if _is_wall_clip_exempt(unit):
 		return  # 门洞 / 石栏：嵌在塔身、桥板里是设计
 	var hung_from := _hanging_from(box, entries)  # 藤蔓/链条嵌进自己挂着的天花板不算穿墙
@@ -301,9 +307,10 @@ static func _check_decor_overlap(units: Array[Node2D], boxes: Dictionary, ezs: D
 			var box_b: Rect2 = boxes[b]
 			if not box_b.has_area():
 				continue
+			var any_mega := a.has_meta("mega_prop_id") or b.has_meta("mega_prop_id")
 			# 光晕叠光晕、树叶套树身、碎石叠遗迹底板都是正常组合：
-			# 一方完全含住另一方不算重叠问题。
-			if box_a.encloses(box_b) or box_b.encloses(box_a):
+			# 一方完全含住另一方不算重叠问题（MegaProps 除外，防止大道具吞掉火把或地面装饰）。
+			if not any_mega and (box_a.encloses(box_b) or box_b.encloses(box_a)):
 				continue
 			if "glow" in _texture_name(a) or "glow" in _texture_name(b):
 				continue
@@ -315,8 +322,8 @@ static func _check_decor_overlap(units: Array[Node2D], boxes: Dictionary, ezs: D
 				continue
 			var ratio := (ov.x * ov.y) / min_area
 			# 墙裙层（z≤-3）的互叠是布景手法：废墟里栏杆脚边的碎石、立面后的塔影。
-			# 但同一张贴图叠掉一半以上是重复种植，仍然报。
-			if int(ezs[a]) <= -3 and not (_texture_name(a) == _texture_name(b) and ratio >= 0.5):
+			# 但同一张贴图叠掉一半以上是重复种植，且 MegaProps 在 z=-3 仍须严格审计。
+			if not any_mega and int(ezs[a]) <= -3 and not (_texture_name(a) == _texture_name(b) and ratio >= 0.5):
 				continue
 			if ratio >= OVERLAP_RATIO:
 				out.append(_finding("overlap", a,

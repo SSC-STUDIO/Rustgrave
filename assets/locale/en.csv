@@ -18,6 +18,14 @@ keys,zh_CN,en
 十字下,十字下,D-Down
 十字左,十字左,D-Left
 十字右,十字右,D-Right
+左摇杆左,左摇杆左,LS Left
+左摇杆右,左摇杆右,LS Right
+左摇杆上,左摇杆上,LS Up
+左摇杆下,左摇杆下,LS Down
+右摇杆左,右摇杆左,RS Left
+右摇杆右,右摇杆右,RS Right
+右摇杆上,右摇杆上,RS Up
+右摇杆下,右摇杆下,RS Down
 锈 墓 · 余 烬 骑 士,锈 墓 · 余 烬 骑 士,RUSTGRAVE · EMBER KNIGHT
 继 续 旅 程,继 续 旅 程,CONTINUE
 回 看 余 烬,回 看 余 烬,RECAP EMBER
@@ -37,6 +45,44 @@ keys,zh_CN,en
 回看余烬 · 翻看行程，重温序章与结局,回看余烬 · 翻看行程，重温序章与结局,Recap Ember · Review your journey & endings
 ↑↓ 选择 · Enter 确认 · Tab/Y 档案,↑↓ 选择 · Enter 确认 · Tab/Y 档案,↑↓ Select · Enter Confirm · Tab/Y Dossier
 余 烬 熄 灭。,余 烬 熄 灭。,THE EMBER FADES.
+旅 程,旅 程,Journey
+档 案,档 案,Archive
+行 程 档 案,行 程 档 案,Journey Archive
+阶 位,阶 位,Rank
+外 观,外 观,Appearance
+试 炼,试 炼,Trials
+竞 技 场,竞 技 场,Arena
+印 记,印 记,Sigils
+成 长,成 长,Progression
+余 烬 阶 位,余 烬 阶 位,Ember Rank
+当 前 外 观,当 前 外 观,Appearance
+上 次 行 程,上 次 行 程,Last Journey
+尚无印记,尚无印记,No sigils
+第 %d 次点燃,第 %d 次点燃,Kindled %d times
+ · 殁于%s, · 殁于%s, · Fell at %s
+炉厅记得 · 你已点燃 %d 次,炉厅记得 · 你已点燃 %d 次,The forge remembers %d kindlings.
+上次殁于%s · %s,上次殁于%s · %s,Last fell at %s · %s
+有 新 版 本 · 查 看,有 新 版 本 · 查 看,UPDATE AVAILABLE
+制 作 成 员,制 作 成 员,CREDITS
+制作成员 · 认识做这款游戏的人,制作成员 · 认识做这款游戏的人,Credits · Meet the people who made this game
+谢谢每一位把火添进炉里的人,谢谢每一位把火添进炉里的人,Thanks to everyone who fed the forge
+开发成员,开发成员,Developer
+杨思高级中学,杨思高级中学,Yangsi High School
+学生,学生,Student
+Esc 返回,Esc 返回,Esc Back
+结局 · %s,结局 · %s,%s
+尚无存档,尚无存档,No save
+继续上次旅程,继续上次旅程,Resume journey
+%s章 · %02d/%02d,%s章 · %02d/%02d,%s · %02d/%02d
+继续旅程 · 尚无存档，先点燃余烬,继续旅程 · 尚无存档，先点燃余烬,Kindle Ember to start a journey
+继续旅程 · %s · %02d/%02d,继续旅程 · %s · %02d/%02d,Continue · %s · %02d/%02d
+点燃余烬 · 以余烬骑士的身份启程,点燃余烬 · 以余烬骑士的身份启程,Kindle Ember · Begin as the Ember Knight
+%s后解锁,%s后解锁,After %s
+回火试炼 · 通关%s后解锁,回火试炼 · 通关%s后解锁,Trials · Unlock after %s
+通关%s或任一结局后解锁「回火试炼」,通关%s或任一结局后解锁「回火试炼」,Trials unlock after %s or any ending.
+存档读不出来 · 已保留原文件，可点燃余烬,存档读不出来 · 已保留原文件，可点燃余烬,Could not read the save. The original file is still available.
+无法载入目的地，请重试。,无法载入目的地，请重试。,Could not load the destination. Try again.
+保存失败，请重试；原有旅程已保留。,保存失败，请重试；原有旅程已保留。,Could not save. Try again. Your previous journey was kept.
 炉前演武,炉前演武,Forge Skirmish
 尚无旅程,尚无旅程,No Journey Yet
 未踏足,未踏足,Untested
@@ -48,41 +94,14 @@ keys,zh_CN,en
 音乐,音乐,Music
 音效,音效,SFX
 氛围,氛围,Ambience
+全屏,全屏,Fullscreen
+像素平滑,像素平滑,Pixel Smoothing
+教学提示,教学提示,Tutorial Hints
+震屏强度,震屏强度,Screen Shake
+闪光强度,闪光强度,Flash Intensity
 返 回,返 回,Back
+恢复默认,恢复默认,Reset Defaults
 恢复默认键位,恢复默认键位,Reset Keys
-壹,壹,I
-裂·壹,裂·壹,Rift I
-贰,贰,II
-裂·贰,裂·贰,Rift II
-叁,叁,III
-裂·叁,裂·叁,Rift III
-腐液墓园,腐液墓园,Putrid Graveyard
-废冢尸堆,废冢尸堆,Boneyard Pit
-沉钟水渠,沉钟水渠,Sunken Bell Sluice
-灰铁弃槽,灰铁弃槽,Grey-Iron Chute
-死城圣殿,死城圣殿,Dead-City Sanctuary
-司书暗阁,司书暗阁,Archivist's Vault
-顺着路标去炉座续火,顺着路标去炉座续火,Follow the beacons to feed the hearth
-查验封坟墙后的弃骸,查验封坟墙后的弃骸,Inspect the discarded husks behind the wall
-斩停回声，开闸放渣,斩停回声，开闸放渣,Silence the echo and open the slag gate
-闯过清道夫的回收围剿,闯过清道夫的回收围剿,Break through the scavenger ambush
-穿过圣殿，解放唱诗班,穿过圣殿，解放唱诗班,Cross the sanctuary and free the choir
-听取暗阁里的原声母盘,听取暗阁里的原声母盘,Listen to the master cylinder in the vault
-守 座 的 刽 子 手,守 座 的 刽 子 手,HEARTH EXECUTIONER
-绞 盘 守 渠 人,绞 盘 守 渠 人,CAPSTAN WARDEN
-无 声 唱 诗 班,无 声 唱 诗 班,THE SILENT CHOIR
-伊尔：火种快灭了。顺箭头去炉座续一口火。,伊尔：火种快灭了。顺箭头去炉座续一口火。,Yir: The ember fades. Follow the arrows to the hearth.
-伊尔？：这里只是废铁坑，别往下翻了。,伊尔？：这里只是废铁坑，别往下翻了。,Yir?: Just a scrap pit here. Stop digging deeper.
-伊尔：借系核跃过水渠，别碰底下的排渣口。,伊尔：借系核跃过水渠，别碰底下的排渣口。,Yir: Use the tether core across the sluice. Avoid the drain.
-司炉回声：第四十九号偏离动线，锁死闸门。,司炉回声：第四十九号偏离动线，锁死闸门。,Stoker Echo: Unit 49 off-route. Seal the gates.
-伊尔：顺着圣殿长明灯往下走，别看穹顶。,伊尔：顺着圣殿长明灯往下走，别看穹顶。,Yir: Follow the sanctuary lamps downward. Do not look up.
-伊尔？：别碰那些旧蜡筒，快跳回中庭去！,伊尔？：别碰那些旧蜡筒，快跳回中庭去！,Yir?: Leave those old wax cylinders! Jump back to the nave!
-你斩倒拦路的刽子手，在炉座续火后踏入沉钟水渠。,你斩倒拦路的刽子手，在炉座续火后踏入沉钟水渠。,"You felled the Executioner, fed the hearth, and descended into the Sluice."
-你在废冢坑底发现了四十八具同模残骸，拾得第一枚真名残片。,你在废冢坑底发现了四十八具同模残骸，拾得第一枚真名残片。,Beneath the pit you found forty-eight identical husks and the first True-Name Shard.
-你斩停空钟回声并击败守渠人，开闸升向死城圣殿。,你斩停空钟回声并击败守渠人，开闸升向死城圣殿。,"You silenced the Hollow Bell, defeated the Warden, and rose toward the Sanctuary."
-你杀穿灰铁弃槽的清道夫围剿，识破沿途关卡皆为蓄火流水线。,你杀穿灰铁弃槽的清道夫围剿，识破沿途关卡皆为蓄火流水线。,You cut through the scavenger ambush and exposed the stages as a soul-harvesting line.
-你在圣殿地窖送别无声唱诗班，习得踏空二段跳。,你在圣殿地窖送别无声唱诗班，习得踏空二段跳。,You laid the Silent Choir to rest in the crypt and learned the Ember Step double-jump.
-你在司书暗阁听见原声母盘：剑里的温柔引导只是合成的牧火回声。,你在司书暗阁听见原声母盘：剑里的温柔引导只是合成的牧火回声。,In the vault you heard the master cylinder: the gentle voice in your blade is a synthetic lure.
 行 程 暂 停,行 程 暂 停,JOURNEY PAUSED
 暂 停,暂 停,PAUSED
 回 到 锈 墓,回 到 锈 墓,RESUME
@@ -94,67 +113,171 @@ keys,zh_CN,en
 重 开 本 场,重 开 本 场,RETRY TRIAL
 退 出 试 炼,退 出 试 炼,EXIT TRIAL
 继 续,继 续,RESUME
+结 束,结 束,END
+选 择,选 择,CHOOSE
 重 开 对 局,重 开 对 局,RESTART MATCH
 退 出 竞 技 场,退 出 竞 技 场,LEAVE ARENA
-肆,肆,IV
-伍,伍,V
-陆,陆,VI
-裂·肆,裂·肆,Rift IV
-柒,柒,VII
-裂·伍,裂·伍,Rift V
-捌,捌,VIII
-终,终,Finale
-切槽工坊,切槽工坊,Fluting Workshop
-夜雨锻冢,夜雨锻冢,Rain-Swept Forgebarrow
-无舌钟楼,无舌钟楼,Tongueless Belltower
-无舌钟顶,无舌钟顶,Tongueless Belfry
-熔渣城墙,熔渣城墙,Slag Ramparts
-绝壁古厩,绝壁古厩,Cliffside Old Stables
-炉心门前,炉心门前,Before the Hearth Gate
-归零母模,归零母模,Zeroed Master Mold
-杀穿淬火线，查验剑槽,杀穿淬火线，查验剑槽,Cut through the quench line and inspect the blade groove
-突围冷雨群骸，抵达钟楼,突围冷雨群骸，抵达钟楼,Break through the rain-drenched husks to the belltower
-下铸钟厅，夺取开门火钥,下铸钟厅，夺取开门火钥,Descend to the foundry hall and claim the fire-key
-逆攀钟顶，查验无舌真钟,逆攀钟顶，查验无舌真钟,Climb to the belfry and inspect the tongueless bell
-翻越城墙，击败炉风先驱,翻越城墙，击败炉风先驱,Scale the ramparts and defeat the Furnace-Wind Herald
-探访崖底古厩的战马鞍具,探访崖底古厩的战马鞍具,Search the cliffside stables for the warhorse tack
-迎战梦魇，在炉门前抉择,迎战梦魇，在炉门前抉择,Face the Nightmare and choose before the hearth gate
-越过俯首战马，斩碎炉约母模,越过俯首战马，斩碎炉约母模,Pass the bowing steed and shatter the Master Mold
-铸 钟 人,铸 钟 人,THE BELL-FOUNDER
-炉 风 先 驱,炉 风 先 驱,FURNACE-WIND HERALD
-护 门 战 马 · 梦 魇,护 门 战 马 · 梦 魇,GATE-STEED · NIGHTMARE
-司 炉 母 模 · 牧 火 回 声,司 炉 母 模 · 牧 火 回 声,MASTER MOLD · SHEPHERD ECHO
+旅程已终,旅程已终,Journey Complete
 现 在,现 在,NOW
 人 物,人 物,CAST
 名 词,名 词,TERMS
 重 看,重 看,REPLAY
-炉约,炉约,The Furnace Pact
-炉心,炉心,The Hearth Core
-火种,火种,The Ember Core
-守炉人,守炉人,Hearth-Keepers
 锈核,锈核,Rust Core
 余烬巢,余烬巢,Ember Nest
-真名残片,真名残片,True-Name Shard
 余烬骑士,余烬骑士,Ember Knight
-伊尔,伊尔,Yir
-刽子手,刽子手,Hearth Executioner
-灰卫,灰卫,Ash-Guard
-哈伦,哈伦,Hallen
-薇尔,薇尔,Veil
-梦魇,梦魇,Nightmare
 行 程 入 口,行 程 入 口,JOURNEY ENTRIES
 旅 程 档 案,旅 程 档 案,JOURNEY DOSSIER
 尚无结局,尚无结局,No Ending Yet
 重 温 序 章,重 温 序 章,REPLAY PROLOGUE
 再 入 某 章 · 从 该 章 入 口 出 发,再 入 某 章 · 从 该 章 入 口 出 发,RE-ENTER CHAPTER · START AT ENTRY
-序章 · 炉约与牧火,序章 · 炉约与牧火,Prologue · The Furnace Pact
+↑↓ 选择 · Enter 确认,↑↓ 选择 · Enter 确认,↑↓ Select · Enter Confirm
 滚动字幕,滚动字幕,Credits
-假结局·还火,假结局·还火,False Ending · Return the Fire
-假结局·守炉,假结局·守炉,False Ending · Keep the Vigil
-拒燃·灭芯,拒燃·灭芯,Refusal · Snuff the Core
-真结局·破约,真结局·破约,True Ending · Break the Pact
-真名残片·壹｜第四十九号胸牌,真名残片·壹｜第四十九号胸牌,True-Name Fragment I | Chestplate No. 49
-真名残片·贰｜淬火试炼工单,真名残片·贰｜淬火试炼工单,True-Name Fragment II | Quenching Work Order
-真名残片·叁｜剪接牧火母盘,真名残片·叁｜剪接牧火母盘,True-Name Fragment III | Spliced Herding Master Disc
-真名残片·肆｜钟舌起爆图纸,真名残片·肆｜钟舌起爆图纸,True-Name Fragment IV | Bell-Tongue Detonator Blueprint
-真名残片·伍｜梦魇旧鞍铁誓,真名残片·伍｜梦魇旧鞍铁誓,True-Name Fragment V | Nightmare's Iron Saddle Oath
+Boss 连战,Boss 连战,Boss Rush
+限时疾行,限时疾行,Time Attack
+禁核锈行,禁核锈行,Bare Steel
+按已通关顺序，一场接一场,按已通关顺序，一场接一场,One cleared boss after another
+满编锈核，抢在时限内跑到出口,满编锈核，抢在时限内跑到出口,Full cores—reach the exit before the clock runs out
+不带锈核与补给，只剩一把锈剑,不带锈核与补给，只剩一把锈剑,"No cores, no supplies—just one rusted blade"
+只打已通关的 Boss，一场接一场,只打已通关的 Boss，一场接一场,"Fight only cleared bosses, back to back"
+每胜一场回复 1 点生命，不补满,每胜一场回复 1 点生命，不补满,Recover 1 HP per victory—never a full heal
+死亡即整场从头再来，死亡数计入评级,死亡即整场从头再来，死亡数计入评级,Death restarts the run; deaths count toward your rank
+在已通关的节点里任选一章,在已通关的节点里任选一章,Pick any cleared chapter
+计时从落地说起，到推开终房出口为止,计时从落地说起，到推开终房出口为止,Timer runs from landing to pushing the final exit
+热锻 / 钩锁 / 余烬步三枚锈核固定镶满，路上无补给,热锻 / 钩锁 / 余烬步三枚锈核固定镶满，路上无补给,"Kiln, Tether and Ember-Step cores fixed; no resupply"
+剑鞘空着：没有锈核能力，也没有补给,剑鞘空着：没有锈核能力，也没有补给,Empty sheath: no core powers and no supplies
+计时与限时疾行同口径，评级更苛刻,计时与限时疾行同口径，评级更苛刻,"Same clock as Time Attack, harsher rank thresholds"
+试炼,试炼,Trials
+回火试炼,回火试炼,Tempered Trials
+全 部 Boss,全 部 Boss,ALL BOSSES
+%d 场连战,%d 场连战,%d-match gauntlet
+生命 %d,生命 %d,HP %d
+无锈核,无锈核,No Cores
+锈核 %s,锈核 %s,Cores %s
+袋:%s,袋:%s,Bag: %s
+窑核,窑核,Kiln Core
+系核,系核,Tether Core
+余烬核,余烬核,Ember Core
+热锻,热锻,Kiln
+余烬步,余烬步,Ember Step
+每场回复 1 HP,每场回复 1 HP,Heal 1 HP per match
+计时到出口,计时到出口,Timer to the exit
+%s章,%s章,Chapter %s
+通关%s，或走完任一结局后解锁,通关%s，或走完任一结局后解锁,Clear %s or finish any ending to unlock
+守门首领 · 铸铁巨像,守门首领 · 铸铁巨像,Gate Boss · Iron Colossus
+钟形首领 · 钟鸣,钟形首领 · 钟鸣,Bell Boss · Resonance
+绞盘首领,绞盘首领,Winch Boss
+浮空首领,浮空首领,Floating Boss
+重锤首领,重锤首领,Hammer Boss
+飞行首领,飞行首领,Flying Boss
+战马首领,战马首领,Warhorse Boss
+机械首领,机械首领,Mechanical Boss
+锈 墓 · 试 炼 场,锈 墓 · 试 炼 场,RUSTGRAVE · TRIAL GROUNDS
+←→ 赛道 · ↑↓ 目标 · Enter 开始,←→ 赛道 · ↑↓ 目标 · Enter 开始,←→ Track · ↑↓ Target · Enter Start
+Esc 返回标题,Esc 返回标题,Esc Back to Title
+试 炼 目 标,试 炼 目 标,TRIAL TARGETS
+试 炼 卷 宗,试 炼 卷 宗,TRIAL DOSSIER
+规 则,规 则,RULES
+开 始 试 炼,开 始 试 炼,START TRIAL
+尚 未 解 锁,尚 未 解 锁,LOCKED
+试炼尚未解锁。\n通关%s（%s）或走完任一结局后，这里会亮起来。,试炼尚未解锁。\n通关%s（%s）或走完任一结局后，这里会亮起来。,Trials are locked.\nClear %s (%s) or finish any ending to light this up.
+还没有可以连战的 Boss。\n先推进主线，让 Boss 倒下一次。,还没有可以连战的 Boss。\n先推进主线，让 Boss 倒下一次。,No bosses to chain yet.\nAdvance the campaign and defeat a boss first.
+还没有已通关的章节。\n先在战役里打通一章，再回来计时。,还没有已通关的章节。\n先在战役里打通一章，再回来计时。,"No cleared chapters yet.\nClear a chapter in the campaign, then come back."
+记 录 · 尚 无,记 录 · 尚 无,RECORD · NONE
+记 录 · ,记 录 · ,RECORD · 
+固 定 装 载 · ,固 定 装 载 · ,FIXED LOADOUT · 
+· 已登记 %d 位 Boss,· 已登记 %d 位 Boss,· %d bosses registered
+回 火 试 炼 · 结 算,回 火 试 炼 · 结 算,TRIALS · RESULTS
+试 炼 判 决,试 炼 判 决,TRIAL VERDICT
+Esc 回标题,Esc 回标题,Esc to Title
+用 时,用 时,TIME
+统 计,统 计,STATS
+再 来 一 次,再 来 一 次,RETRY
+换 条 赛 道,换 条 赛 道,CHANGE TRACK
+回 标 题,回 标 题,TO TITLE
+死亡 %d,死亡 %d,Deaths %d
+第 %d/%d 场,第 %d/%d 场,Match %d/%d
+无 伤,无 伤,NO HIT
+首 次 通 过,首 次 通 过,FIRST CLEAR
+新 纪 录 ！  之 前 最 佳 · ,新 纪 录 ！  之 前 最 佳 · ,NEW RECORD!  PREVIOUS BEST · 
+最 佳 记 录 · ,最 佳 记 录 · ,BEST RECORD · 
+首 通,首 通,FIRST
+新 纪 录,新 纪 录,NEW RECORD
+试炼尚未解锁,试炼尚未解锁,Trials locked
+回 火 试 炼 · %s,回 火 试 炼 · %s,TEMPERED TRIALS · %s
+余烬熄灭 · 重试中…,余烬熄灭 · 重试中…,Ember out · retrying...
+Esc 暂停,Esc 暂停,Esc Pause
+锈誓,锈誓,Rust-Oath
+蓝方水晶 %d / %d,蓝方水晶 %d / %d,Blue Crystal %d / %d
+锈誓水晶 %d / %d,锈誓水晶 %d / %d,Rust-Oath Crystal %d / %d
+%s水晶 %d / %d,%s水晶 %d / %d,%s Crystal %d / %d
+%s塔 %d / %d,%s塔 %d / %d,%s Tower %d / %d
+%s塔 已毁,%s塔 已毁,%s Tower destroyed
+余烬骑士 %d / %d,余烬骑士 %d / %d,Ember Knight %d / %d
+锈誓骑士 %d / %d,锈誓骑士 %d / %d,Rust-Oath Knight %d / %d
+锈誓骑士,锈誓骑士,Rust-Oath Knight
+余烬骑士阵亡 · 等待复活,余烬骑士阵亡 · 等待复活,Ember Knight down · awaiting revival
+余烬骑士阵亡 · %s 后复活,余烬骑士阵亡 · %s 后复活,Ember Knight down · revives in %s
+第 %d 波 · 兵线交战中,第 %d 波 · 兵线交战中,Wave %d · lane fighting
+首波 %s,首波 %s,First wave %s
+第 %d 波 · 下一波 %s,第 %d 波 · 下一波 %s,Wave %d · next %s
+%s攻破%s水晶,%s攻破%s水晶,%s destroyed the %s crystal
+锈誓推进中,锈誓推进中,RUST-OATH PUSHING
+等待模拟核心,等待模拟核心,Waiting for sim core
+R 重开 · Esc 返回,R 重开 · Esc 返回,R Rematch · Esc Back
+余烬竞技场 · 炉城演武,余烬竞技场 · 炉城演武,EMBER ARENA · FORGE SKIRMISH
+返回标题,返回标题,Back to Title
+场,场,Arena
+%s塔,%s塔,%s Tower
+←→↑↓ 选节点 · Enter 跃迁重玩 · ✦ = 收集物,←→↑↓ 选节点 · Enter 跃迁重玩 · ✦ = 收集物,←→↑↓ Select node · Enter travel/replay · ✦ = Collectible
+Esc / M 返回,Esc / M 返回,Esc / M Back
+地 图 · 节 点 树,地 图 · 节 点 树,MAP · NODE TREE
+✦ 收集物 %d / %d,✦ 收集物 %d / %d,✦ Collectibles %d / %d
+已过 %d / %d 章,已过 %d / %d 章,Cleared %d / %d chapters
+当前区域剖面暂不可用,当前区域剖面暂不可用,Room cross-section unavailable here
+返 回  [Esc / M],返 回  [Esc / M],BACK [Esc / M]
+已通关,已通关,Cleared
+当前节点,当前节点,Current Node
+可跃迁,可跃迁,Travelable
+未解锁,未解锁,Locked
+房间门,房间门,Room Gate
+你,你,You
+余烬巢 %d / %d 已点燃,余烬巢 %d / %d 已点燃,Ember Nests %d / %d lit
+出口 封锁,出口 封锁,Exit sealed
+出口 已开,出口 已开,Exit open
+支线节点,支线节点,Branch Node
+特殊节点,特殊节点,Special Node
+主线节点,主线节点,Main Node
+%s 幕 · %s · %s,%s 幕 · %s · %s,Act %s · %s · %s
+✦ %s（已拾取）,✦ %s（已拾取）,✦ %s (collected)
+✧ 此处藏有【收集物】,✧ 此处藏有【收集物】,✧ A collectible is hidden here
+？？ 此处有一条隐藏路线,？？ 此处有一条隐藏路线,?? A hidden route leads here
+✦ 条件已满足 · 通路已开启,✦ 条件已满足 · 通路已开启,✦ Requirements met · Route open
+需收集指定物品（当前 %d）,需收集指定物品（当前 %d）,Collect the required items (now %d)
+当 前 所 在,当 前 所 在,YOU ARE HERE
+已 通 关,已 通 关,CLEARED
+可 跃 迁,可 跃 迁,TRAVELABLE
+未 解 锁,未 解 锁,LOCKED
+目 标 · ,目 标 · ,OBJECTIVE · 
+满足收集条件后可进入该节点。,满足收集条件后可进入该节点。,Meet the collection requirements to enter this node.
+尚未解锁此路线。,尚未解锁此路线。,This route is not unlocked yet.
+尚未抵达此节点。,尚未抵达此节点。,This node is not reachable yet.
+试 炼 / 竞 技 中 不 可 跃 迁,试 炼 / 竞 技 中 不 可 跃 迁,NO TRAVEL DURING TRIALS / ARENA
+重 返 本 节 起 点  [Enter],重 返 本 节 起 点  [Enter],RETURN TO NODE START [Enter]
+跃 迁 至 此 节 点  [Enter],跃 迁 至 此 节 点  [Enter],TRAVEL TO THIS NODE [Enter]
+节 点 未 解 锁,节 点 未 解 锁,NODE LOCKED
+房 %s,房 %s,Room %s
+现 况,现 况,STATUS
+章 节,章 节,CHAPTER
+目 标,目 标,OBJECTIVE
+剑 与 巢,剑 与 巢,BLADE & NESTS
+锈 核,锈 核,CORES
+余 烬 巢,余 烬 巢,EMBER NESTS
+显 示,显 示,DISPLAY
+视 口,视 口,VIEWPORT
+剑核随时可在插座台换装 · 进度在余烬巢刻录,剑核随时可在插座台换装 · 进度在余烬巢刻录,Swap cores at any socket stand · progress is recorded at Ember Nests
+已刻录 %d 处,已刻录 %d 处,%d recorded
+剑 %d/%d · 囊 %d,剑 %d/%d · 囊 %d,Blade %d/%d · Bag %d
+Esc 继续,Esc 继续,Esc Resume
+蓝方,蓝方,Blue
+旅程仍在继续。,旅程仍在继续。,The journey continues.
+R 重开 · Esc 暂停,R 重开 · Esc 暂停,R Rematch · Esc Pause

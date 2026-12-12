@@ -1,8 +1,8 @@
 class_name SilentChoirBoss
 extends EnemyBase
-## 无声唱诗班（level04b · 圣殿地窖的 Boss）。驾驶模式接入 BossKit/BossDirector/BossArena。
+## 浮空首领（level04b · 圣殿地窖的 Boss）。驾驶模式接入 BossKit/BossDirector/BossArena。
 ##
-## 人物（docs/story.md §2/§5）：账本末页被他们守着 —— 没有声音的唱诗班，还在唱。
+## 悬浮主体与伴随机关共同组成首领战。
 ## 原创管风琴面具指挥与三种唱诗壳；均为独立1倍像素帧，不读取ghost素材。
 ## 可读性：声波锥（lane）/ 烛雨区（zone）/ 静默区（zone，里面歌声听不见你）/
 ## 二阶段合声光束（可弹反 -> 打回指挥身上破防）。指挥是唯一受击点；壳只是和声。
@@ -14,8 +14,8 @@ const GHOST_CHAR := "original_silent_choir"
 ## ghost 帧 64×80，内容居中（bbox 20..44 × 19..61）：centered Sprite 原点即内容中心。
 const CONDUCTOR_SCALE := 1
 const CONDUCTOR_POS := Vector2(0.0, -46.0)
-const BOSS_TITLE := "无声唱诗班 · 末页的守夜"
-const BOSS_SUBTITLE := "把名字唱成账的人"
+const BOSS_TITLE := "浮空首领 · 回响"
+const BOSS_SUBTITLE := "回响"
 const BOSS_ID := &"silent_choir"
 const MAX_HP := 15
 const DEATH_FLAG := &"choir_dead"
@@ -56,7 +56,7 @@ const BEAM_COLOR := Color(0.82, 0.92, 1.0, 0.95)
 const TRANSITION_TIME := 1.2
 const IDLE_SPEED := 30.0
 const MIN_INTERVAL := 0.8
-## 关卡里没有独立闸门触发器：骑士走进竞技场（接近唱诗班）就开战。
+## 关卡里没有独立闸门触发器：骑士走进竞技场（接近浮空首领）就开战。
 const WAKE_RANGE := 320.0
 const FLOAT_HEIGHT := 0.0
 
@@ -132,7 +132,7 @@ func body_clearance() -> Vector2:
 	return Vector2(BODY_SIZE.x * 0.5 + 7.0, BODY_SIZE.y)
 
 
-## 唱诗班浮在空中：LevelSanity 不按「落地敌人」检查脚点。
+## 浮空首领浮在空中：LevelSanity 不按「落地敌人」检查脚点。
 func is_airborne() -> bool:
 	return true
 
@@ -322,7 +322,7 @@ func _on_died() -> void:
 	SaveData.mark_flag(DEATH_FLAG)
 	SaveData.persist_story()
 	var vanish := CharFrames.anim(GHOST_CHAR, "death")
-	_death_burst(vanish, 12.0, false, CONDUCTOR_POS.y, "唱诗班停了。没有声音")
+	_death_burst(vanish, 12.0, false, CONDUCTOR_POS.y, "浮空首领停了。没有声音")
 
 
 # ---------------------------------------------------------------------------
@@ -541,7 +541,7 @@ func _tick_state(delta: float) -> void:
 	# 浮空：抵消重力，悬停在地面线以上。
 	velocity.y = 0.0
 	if not _announced:
-		# 走进竞技场就开战（没有独立闸门触发器；和梦魇同一条靠近唤醒逻辑）。
+		# 走进竞技场就开战（没有独立闸门触发器；和战马首领同一条靠近唤醒逻辑）。
 		var near := knight()
 		if near != null and global_position.distance_to(near.global_position) <= WAKE_RANGE:
 			announce()
@@ -704,7 +704,7 @@ class ChoirShell extends Node2D:
 			_sprite.texture = _frames[0]
 			FrameAnimSprite.apply_surface(_sprite, _frames[0])
 		_sprite.centered = true
-		_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		_sprite.texture_filter = DensityTextures.preferred_canvas_filter()
 		_sprite.modulate = tint
 		add_child(_sprite)
 		_t = randf() * TAU
@@ -826,10 +826,9 @@ class CandleRain extends Node2D:
 		for i in _offsets.size():
 			var x := _offsets[i]
 			var y := lerpf(-210.0, -6.0, fall)
-			draw_rect(Rect2(Vector2(roundf(x) - 1.0, roundf(y) - 6.0), Vector2(3, 9)),
-					Color(1.0, 0.82, 0.48, 0.95))
-			draw_rect(Rect2(Vector2(roundf(x) - 2.0, roundf(y) + 3.0), Vector2(5, 3)),
-					Color(1.0, 0.62, 0.30, 0.8))
+			draw_circle(Vector2(x, y), 3.6, Color(1.0, 0.62, 0.30, 0.35))
+			draw_line(Vector2(x, y - 6.0), Vector2(x, y + 3.0), Color(1.0, 0.82, 0.48, 0.95), 2.8, true)
+			draw_circle(Vector2(x, y + 3.0), 2.4, Color(1.0, 0.72, 0.38, 0.88))
 
 
 ## 静默区：一圈暗下去的吸音雾。里面歌声听不见骑士（判定逻辑在 Boss 上）。
@@ -854,12 +853,12 @@ class SilenceZone extends Node2D:
 		var k := clampf(_age / maxf(lifetime, 0.01), 0.0, 1.0)
 		var a := clampf(0.35 * sin(k * PI), 0.0, 1.0)
 		var r := size * 0.5 * (1.0 - 0.06 * k)
-		for i in 14:
-			var a0 := TAU * float(i) / 14.0
-			var a1 := TAU * float(i + 1) / 14.0
-			draw_line(Vector2(roundf(cos(a0) * r.x), roundf(sin(a0) * r.y)),
-					Vector2(roundf(cos(a1) * r.x), roundf(sin(a1) * r.y)),
-					Color(0.48, 0.56, 0.92, a), 2.0)
+		for i in 28:
+			var a0 := TAU * float(i) / 28.0
+			var a1 := TAU * float(i + 1) / 28.0
+			draw_line(Vector2(cos(a0) * r.x, sin(a0) * r.y),
+					Vector2(cos(a1) * r.x, sin(a1) * r.y),
+					Color(0.48, 0.56, 0.92, a), 2.0, true)
 		draw_circle(Vector2.ZERO, 12.0, Color(0.30, 0.36, 0.68, a * 0.4))
 
 
@@ -871,10 +870,10 @@ class ChoirKit extends BossKit:
 		return &"silent_choir"
 
 	func boss_title() -> String:
-		return "无声唱诗班 · 末页的守夜"
+		return "浮空首领 · 回响"
 
 	func boss_subtitle() -> String:
-		return "把名字唱成账的人"
+		return "回响"
 
 	func max_phases() -> int:
 		return 2

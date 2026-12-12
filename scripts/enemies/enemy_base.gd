@@ -10,7 +10,12 @@ extends CharacterBody2D
 
 ## 开始读招时发出（kind 是 CombatRules.TELEGRAPH 的键，duration 是暗号亮起到判定出现的秒数）。
 signal telegraph_started(kind: StringName, duration: float)
+## 破势条状态（PROJECT.md § Interface Contracts 1）：Boss 节点本身可绑定的转发信号。
+## 普通敌人没有 BossDirector，永不发这个信号；M5 用 has_method/has_signal 容错绑定。
+signal poise_state_changed(current: float, max_poise: float, broken: bool)
 
+## 新 class_name 并行期可能还没进全局类表：用 preload 路径引用。
+const CombatTextScript := preload("res://scripts/combat/combat_text.gd")
 const GRAVITY := 980.0
 ## Overbright modulate clamps to a white silhouette in the LDR framebuffer,
 ## which reads as a hit flash for sprites and ColorRect bodies alike.
@@ -80,6 +85,51 @@ func _ready() -> void:
 	_enemy_ready()
 	if variant_on:
 		EnemyVariants.apply_post(self, variant)
+	# Boss 在 _enemy_ready() 里挂 BossDirector；这里把它的破势信号转发到节点本身，
+	# 让 M5 只认 Boss 节点（has_signal）就能绑定。普通敌人绑定失败无副作用。
+	_bind_poise_director()
+
+
+# ---------------------------------------------------------------------------
+# 破势条对外接口（PROJECT.md § Interface Contracts 1）：Boss 节点本身上代理。
+# 不引用 BossDirector 类型，改用鸭子类型，避免 EnemyBase <-> BossDirector 循环依赖。
+# ---------------------------------------------------------------------------
+## 当前节点上的 BossDirector（没有则为 null）。
+func _poise_director() -> Node:
+	var director := get_node_or_null("BossDirector")
+	if director == null and has_method(&"boss_director"):
+		director = call(&"boss_director") as Node
+	return director
+
+
+## 绑定转发信号（幂等）。拿不到导演层返回 null。
+func _bind_poise_director() -> Node:
+	var director := _poise_director()
+	if director == null or not director.has_signal(&"poise_state_changed"):
+		return director
+	if not director.is_connected(&"poise_state_changed", _forward_poise_state):
+		director.connect(&"poise_state_changed", _forward_poise_state)
+	return director
+
+
+func _forward_poise_state(current: float, max_poise: float, broken: bool) -> void:
+	poise_state_changed.emit(current, max_poise, broken)
+
+
+## 契约快照 {"current": float, "max": float, "broken": bool}。
+## 非 Boss / 导演层尚未挂载时返回零值（M5 据此隐藏破势条）。
+func get_poise_state() -> Dictionary:
+	var director := _bind_poise_director()
+	if director != null and director.has_method(&"get_poise_state"):
+		var state: Variant = director.call(&"get_poise_state")
+		if state is Dictionary:
+			return state
+	return {"current": 0.0, "max": 0.0, "broken": false}
+
+
+## 这个节点是否真的有破势条（Boss 才是 true）。M5 用来决定 BossHud 要不要画。
+func has_poise_state() -> bool:
+	return _bind_poise_director() != null
 
 
 ## 子类初始化钩子：设 max_hp、装配视觉、接特有信号等。
@@ -138,6 +188,8 @@ func _physics_process(delta: float) -> void:
 		return
 	if _hurt_lock > 0.0:
 		_hurt_lock = maxf(0.0, _hurt_lock - delta)
+		if _hurt_lock <= 0.0:
+			_recover_from_hurt()
 		if _mobile:
 			if not is_on_floor():
 				velocity.y += GRAVITY * delta
@@ -216,7 +268,27 @@ func _on_hit(attacker: Node, target: Node, amount: int) -> void:
 	var killed := health != null and health.current <= 0
 	var row := CombatRules.feel(hit_material, CombatRules.weight_for(attacker, amount, killed))
 	_hurt_lock = maxf(_hurt_lock, float(row["lock"]))
+	var anim := _hurt_sprite()
+	if not killed and anim != null and anim.has_anim("hurt"):
+		anim.play("hurt", true)
 	_pixel_recoil(attacker, float(row["recoil"]))
+
+
+func _hurt_sprite() -> FrameAnimSprite:
+	if _flash_target is FrameAnimSprite:
+		return _flash_target as FrameAnimSprite
+	var raw: Variant = get("_anim")
+	return raw as FrameAnimSprite if raw is FrameAnimSprite else null
+
+
+func _recover_from_hurt() -> void:
+	var anim := _hurt_sprite()
+	if anim == null or anim.current() != "hurt":
+		return
+	for fallback in ["walk", "idle", "fly"]:
+		if anim.has_anim(fallback):
+			anim.play(fallback)
+			return
 
 
 ## 受击往攻击者反方向挪 px 像素，再弹回。只动视觉节点，不改碰撞原点。
@@ -299,7 +371,15 @@ func consume_riposte() -> int:
 	if _riposte_left <= 0.0:
 		return 1
 	_clear_riposte()
-	Fx.burst(&"ring", hit_point())
+	var at := hit_point()
+	Fx.burst(&"ring", at)
+	# 世界飘字：玩家能直接读到「这一击翻倍」，而不只是头顶菱形消失。
+	var host := GameContext.world_effects(self)
+	if host == null:
+		host = get_parent()
+	if host != null and host.is_inside_tree():
+		CombatTextScript.spawn(host, "%s ×%d" % [CombatRules.RIPOSTE_TEXT, CombatRules.RIPOSTE_MULT],
+				at + Vector2(0.0, -10.0), Color(1.0, 0.82, 0.45))
 	return CombatRules.RIPOSTE_MULT
 
 

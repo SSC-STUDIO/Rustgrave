@@ -25,8 +25,11 @@ const REPHASE_OFFSET := 88.0
 const REPHASE_HEIGHT := 26.0
 const APPEAR_FPS := 10.0
 const IDLE_FPS := 8.0
-const ATTACK_FPS := 10.0
+const ATTACK_FPS := 15.0
 const VANISH_FPS := 12.0
+## 死亡 burst 用独立 fps：M4 把 death 帧从 4 张升到 6 张，18fps 保持 0.33s 原时长；
+## vanish 帧数不变（7 张），仍用 12fps 以保持原 0.58s 的散雾时长。
+const DEATH_FPS := 18.0
 const ATTACK_WINDUP := 0.28
 const ATTACK_ACTIVE := 0.22
 const ATTACK_COOLDOWN := 1.1
@@ -39,6 +42,15 @@ const FACE_DEADZONE := 10.0
 const BOB_AMP := 5.0
 const BOB_RATE := 2.2
 const GLOW_COLOR := Color(0.45, 0.95, 1.0)
+## 地形碰撞感知：幽魂仍保留「穿墙飘行」的设定（现有回归测试锁定了这个行为），
+## 但不再对地形一无所知 —— 实体阶段用射线探到墙体就记录接触点并给一手灵雾反馈，
+## 凝出/重定位时用点查询保证不生成在实体内部（否则玩家会看到它嵌进墙里）。
+const TERRAIN_PROBE := 22.0
+const TERRAIN_FX_COOLDOWN := 0.28
+const REPHASE_FREE_OFFSETS: Array[Vector2] = [
+	Vector2(0.0, -28.0), Vector2(0.0, -56.0), Vector2(0.0, -84.0),
+	Vector2(24.0, 0.0), Vector2(-24.0, 0.0), Vector2(0.0, -112.0),
+]
 
 var _state: State = State.DORMANT
 var _timer: float = 0.0
@@ -49,6 +61,11 @@ var _attack_cd: float = 0.0
 var _recover_left: float = 0.0
 var _facing: float = -1.0
 var _rephases: int = 0
+## 地形感知状态：探到的地形接触次数 / 最近法线 / 重定位纠偏次数。
+var _terrain_contacts: int = 0
+var _rephase_adjusted: int = 0
+var _last_terrain_normal := Vector2.ZERO
+var _terrain_fx_cd: float = 0.0
 
 @onready var visual: Node2D = $Visual
 @onready var hitbox: Hitbox = $Hitbox
@@ -77,6 +94,7 @@ func _build_visual() -> void:
 		["appear", "appear", APPEAR_FPS, false, GHOST_POS],
 		["idle", "idle", IDLE_FPS, true, GHOST_POS],
 		["attack", "attack", ATTACK_FPS, false, GHOST_POS],
+		["hurt", "hurt", 18.0, false, GHOST_POS],
 		["vanish", "vanish", VANISH_FPS, false, GHOST_POS],
 	])
 	if _anim != null:
@@ -125,6 +143,7 @@ func _set_tangible(on: bool) -> void:
 
 func _tick_state(delta: float) -> void:
 	_attack_cd = maxf(0.0, _attack_cd - delta)
+	_terrain_fx_cd = maxf(0.0, _terrain_fx_cd - delta)
 	_bob_t += delta * BOB_RATE
 	var player := _player()
 	match _state:
@@ -134,6 +153,8 @@ func _tick_state(delta: float) -> void:
 		State.APPEAR:
 			_timer -= delta
 			if _timer <= 0.0:
+				if _point_inside_solid(global_position):
+					_escape_from_solid()
 				_state = State.HAUNT
 				_timer = haunt_time
 				_set_tangible(true)
@@ -156,11 +177,13 @@ func _tick_state(delta: float) -> void:
 				_face_toward(player)
 				if to.length() <= attack_range and _attack_cd <= 0.0:
 					_begin_attack(to)
+			_scan_terrain_ahead(TERRAIN_PROBE)
 			global_position += velocity * delta
 			if _timer <= 0.0:
 				_vanish()
 		State.ATTACK:
 			_timer -= delta
+			_scan_terrain_ahead(TERRAIN_PROBE * 0.8)
 			global_position += velocity * delta
 			velocity = velocity.move_toward(Vector2.ZERO, 240.0 * delta)
 			if _timer <= ATTACK_ACTIVE and not hitbox.monitoring and _timer > 0.0:
@@ -187,6 +210,109 @@ func _tick_state(delta: float) -> void:
 			if _timer <= 0.0:
 				_rephase(player)
 	global_position.x = clampf(global_position.x, arena_left + 12.0, arena_right - 12.0)
+
+
+# ---------------------------------------------------------------------------
+# 地形碰撞感知（只读感知 + 反馈；穿墙本身仍是幽魂的设定）
+# ---------------------------------------------------------------------------
+## 实体阶段朝移动方向探一次地形：撞到实体就记一次接触并撒灵雾。
+## 不改速度 —— 幽魂穿过墙体是设计，但玩家现在能看见它「擦过」实体。
+func _scan_terrain_ahead(distance: float) -> void:
+	if velocity.length_squared() < 1.0:
+		return
+	var hit := _probe_terrain(velocity.normalized(), distance)
+	if hit.is_empty():
+		return
+	_terrain_contacts += 1
+	# 从实体内部打到背面的射线可能给出零法线（hit_from_inside），不要把已读到的
+	# 墙面法线覆盖掉：最近一次有效法线比「零」更有诊断价值。
+	var normal: Vector2 = hit.get("normal", Vector2.ZERO)
+	if normal.length_squared() > 0.0001:
+		_last_terrain_normal = normal
+	if _terrain_fx_cd > 0.0 or not is_inside_tree():
+		return
+	_terrain_fx_cd = TERRAIN_FX_COOLDOWN
+	var at: Vector2 = hit.get("position", global_position)
+	Fx.burst(&"ghost", at)
+	Fx.dust_puff(global_position)
+
+
+## 前方射线（世界静态层 1）。命中返回 PhysicsRayQuery 结果字典，否则 {}。
+func _probe_terrain(dir: Vector2, distance: float) -> Dictionary:
+	if not is_inside_tree() or get_world_2d() == null:
+		return {}
+	var space := get_world_2d().direct_space_state
+	if space == null:
+		return {}
+	var query := PhysicsRayQueryParameters2D.create(
+			global_position, global_position + dir * distance, 1, [get_rid()])
+	query.collide_with_areas = false
+	query.collide_with_bodies = true
+	query.hit_from_inside = true
+	return space.intersect_ray(query)
+
+
+## 世界点是否落在实体地形里（凝出 / 重定位前的安全校验）。
+func _point_inside_solid(point: Vector2) -> bool:
+	if not is_inside_tree() or get_world_2d() == null:
+		return false
+	var space := get_world_2d().direct_space_state
+	if space == null:
+		return false
+	var query := PhysicsPointQueryParameters2D.new()
+	query.position = point
+	query.collision_mask = 1
+	query.collide_with_areas = false
+	query.collide_with_bodies = true
+	return not space.intersect_point(query, 1).is_empty()
+
+
+## 当前是否嵌在实体地形里（诊断 / 测试用；穿墙的瞬间也会为 true）。
+func is_inside_geometry() -> bool:
+	return _point_inside_solid(global_position)
+
+
+## 被卡进实体里时朝最近的安全方向挪出来（优先向上，其次左右）。
+func _escape_from_solid() -> bool:
+	var best := Vector2.ZERO
+	var found := false
+	for offset in REPHASE_FREE_OFFSETS:
+		if not _point_inside_solid(global_position + offset):
+			best = offset
+			found = true
+			break
+	if not found:
+		return false
+	global_position += best
+	_terrain_contacts += 1
+	Fx.dust_puff(global_position)
+	return true
+
+
+## 重定位落点纠偏：目标点嵌在墙里就沿预设偏移找最近的空位。
+func _safe_rephase_point(target: Vector2) -> Vector2:
+	if not _point_inside_solid(target):
+		return target
+	for offset in REPHASE_FREE_OFFSETS:
+		var candidate := target + offset
+		if not _point_inside_solid(candidate):
+			_rephase_adjusted += 1
+			_terrain_contacts += 1
+			return candidate
+	_rephase_adjusted += 1
+	return target
+
+
+func terrain_contacts() -> int:
+	return _terrain_contacts
+
+
+func rephase_adjusted() -> int:
+	return _rephase_adjusted
+
+
+func last_terrain_normal() -> Vector2:
+	return _last_terrain_normal
 
 
 func _player() -> Player:
@@ -239,13 +365,16 @@ func _vanish() -> void:
 
 
 ## 从骑士背后凝出：骑士面朝哪边，就落在相反的一侧。
+## 地形感知：默认落点若在实体内部（例如背后正好是一根立柱/墙体），先在附近
+## 找一个空位再凝出 —— 幽魂可以穿墙，但不能「生成在墙里」让玩家看见半截身子。
 func _rephase(player: Player) -> void:
 	_rephases += 1
 	if player != null:
 		var behind := -signf(player.visual.scale.x)
 		if behind == 0.0:
 			behind = -1.0
-		global_position = player.global_position + Vector2(behind * REPHASE_OFFSET, -REPHASE_HEIGHT)
+		var target := player.global_position + Vector2(behind * REPHASE_OFFSET, -REPHASE_HEIGHT)
+		global_position = _safe_rephase_point(target)
 		_facing = -behind
 	_appear()
 
@@ -267,5 +396,7 @@ func _physics_process(delta: float) -> void:
 
 
 func _on_died() -> void:
-	var frames := CharFrames.anim(GHOST_CHAR, "vanish")
-	_death_burst(frames, VANISH_FPS, _facing > 0.0, 0.0, "幽魂散进苔雾里")
+	var frames := CharFrames.anim(GHOST_CHAR, "death")
+	if frames.is_empty():
+		frames = CharFrames.anim(GHOST_CHAR, "vanish")
+	_death_burst(frames, DEATH_FPS, _facing > 0.0, 0.0, "幽魂散进苔雾里")

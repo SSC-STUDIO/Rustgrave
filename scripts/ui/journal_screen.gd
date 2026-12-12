@@ -23,6 +23,7 @@ signal replay_started(id: String)
 signal replay_finished(id: String)
 
 const Modal := preload("res://scripts/ui/ui_modal.gd")
+const ObjectKit := preload("res://scripts/ui/ui_object.gd")
 const Ornaments := preload("res://scripts/ui/ui_ornament.gd")
 const Boards := preload("res://scripts/data/storyboards.gd")
 const ReplayScript := preload("res://scripts/ui/board_replay.gd")
@@ -50,7 +51,7 @@ const GRID_V_SEP := 12
 const RAIL_WIDTH := 276.0
 const PAGE_INDEX_WIDTH := 96.0
 ## 取不到本章目标时的兜底（章节表里 14 章都有目标，这只是防御）。
-const GOAL_FALLBACK := "把火种带去炉心。"
+const GOAL_FALLBACK := ""
 const REPLAY_EMPTY_HEAD := "还没有可重看的分镜"
 const REPLAY_EMPTY_NOTE := "看过的序章、章间和结局，会留在这里。"
 
@@ -86,8 +87,7 @@ var _replayer = ReplayScript.new()
 ## 人物卡：一人一张玻璃卡。左侧一粒「初见」菱形：所在章节已通关 = 余烬点亮，还没通关 = 冷铁。
 ## 名字在上（Name），一句话在下（Text），右上角写初见的章节（Met）。
 class CastCard extends Control:
-	const HEIGHT := 128.0
-	var _plate: StyleBox
+	const HEIGHT := 152.0
 	var _lit := false
 	var _name_label: Label
 	var _text_label: Label
@@ -97,26 +97,27 @@ class CastCard extends Control:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		custom_minimum_size = Vector2(0.0, HEIGHT)
 		size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var base := UiKit.extras_theme().get_stylebox(&"panel", &"HintPanel") as StyleBoxTexture
-		if base != null:
-			var glass := base.duplicate() as StyleBoxTexture
-			glass.modulate_color = Color(1.0, 1.0, 1.0, GlassKit.CARD_ALPHA)
-			_plate = glass
 
 	func setup(who: String, text: String, first_chapter: String, lit: bool) -> void:
 		_lit = lit
 		_name_label = UiKit.label(who, &"KeyCapLabel")
 		_name_label.name = "Name"
+		_name_label.add_theme_color_override("font_color", UiKit.EMBER)
+		_name_label.add_theme_constant_override("outline_size", 0)
 		add_child(_name_label)
 		_text_label = UiKit.label(text, &"BodyLabel")
 		_text_label.name = "Text"
 		_text_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_text_label.add_theme_color_override("font_color", UiKit.FORGED_IVORY)
+		_text_label.add_theme_constant_override("outline_size", 0)
 		add_child(_text_label)
 		var met := "初 见 · 序 章" if first_chapter == "" \
 				else "初 见 · %s" % ChapterText.subtitle_of(first_chapter)
 		_met_label = UiKit.label(met, &"FootnoteLabel", HORIZONTAL_ALIGNMENT_RIGHT)
 		_met_label.name = "Met"
-		_met_label.modulate = UiKit.EMBER if _lit else UiKit.ASH
+		_met_label.modulate = Color.WHITE
+		_met_label.add_theme_color_override("font_color", UiKit.EMBER if _lit else UiKit.FORGED_ASH)
+		_met_label.add_theme_constant_override("outline_size", 0)
 		add_child(_met_label)
 		_layout()
 
@@ -134,21 +135,20 @@ class CastCard extends Control:
 		_name_label.size = Vector2(maxf(size.x - 200.0, 40.0), 30.0)
 		_met_label.position = Vector2(size.x - 160.0, 16.0)
 		_met_label.size = Vector2(144.0, 24.0)
-		_text_label.position = Vector2(40.0, 50.0)
-		_text_label.size = Vector2(maxf(size.x - 62.0, 40.0), maxf(size.y - 58.0, 20.0))
+		_text_label.position = Vector2(40.0, 46.0)
+		_text_label.size = Vector2(maxf(size.x - 62.0, 40.0), maxf(size.y - 54.0, 20.0))
 		queue_redraw()
 
 	func _draw() -> void:
-		if _plate != null:
-			draw_style_box(_plate, Rect2(Vector2.ZERO, size))
+		draw_style_box(ObjectKit.journey_tag_style_box(), Rect2(Vector2.ZERO, size))
 		var c := Vector2(20.0, 28.0)
 		if _lit:
-			GlassKit.diamond(self, c, 9.0, Color(GlassKit.EMBER.r, GlassKit.EMBER.g, GlassKit.EMBER.b, 0.25))
-			GlassKit.diamond(self, c, 6.0, GlassKit.EMBER)
-			GlassKit.diamond(self, c, 2.0, GlassKit.EMBER_HOT)
+			GlassKit.diamond(self, c, 8.5, Color(0.75, 0.36, 0.12, 0.24))
+			GlassKit.diamond(self, c, 5.8, Color("#9E4612"))
+			GlassKit.diamond(self, c, 2.4, Color("#F2A83B"))
 		else:
-			GlassKit.diamond(self, c, 5.0, GlassKit.COLD_EDGE)
-			GlassKit.diamond(self, c, 2.0, GlassKit.COLD)
+			GlassKit.diamond(self, c, 4.8, Color("#5C4E41"))
+			GlassKit.diamond(self, c, 2.0, Color("#998A7A"))
 
 
 ## 名词行：左列名字（琥珀），右列白话；行底一根锈色发丝线，两栏之间一根竖线（left_column 的那一栏右缘）。
@@ -174,19 +174,23 @@ class TermEntry extends HBoxContainer:
 		name_label.custom_minimum_size = Vector2(NAME_WIDTH, 0.0)
 		name_label.size_flags_vertical = Control.SIZE_FILL
 		name_label.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+		name_label.add_theme_color_override("font_color", UiKit.EMBER)
+		name_label.add_theme_constant_override("outline_size", 0)
 		add_child(name_label)
 		var body := UiKit.label(text, &"BodyLabel")
 		body.name = "Text"
 		body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		body.size_flags_vertical = Control.SIZE_FILL
+		body.add_theme_color_override("font_color", UiKit.FORGED_IVORY)
+		body.add_theme_constant_override("outline_size", 0)
 		# 名与白话都从这一行的顶边起排：同一行里两栏的字高要对齐，不能一栏居中一栏贴顶。
 		body.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 		add_child(body)
 
 	func _draw() -> void:
 		# 发丝线画在格子之间的缝里（网格的 v_separation 的一半处），两栏之间的竖线同理。
-		var rust := Color(UiKit.RUST_MID.r, UiKit.RUST_MID.g, UiKit.RUST_MID.b, 0.55)
+		var rust := Color(0.40, 0.26, 0.14, 0.36)
 		draw_rect(Rect2(0.0, size.y + GAP_V * 0.5, size.x, 1.0), rust)
 		if left_column:
 			draw_rect(Rect2(size.x + GAP_H * 0.5, 0.0, 1.0, size.y + GAP_V * 0.5), rust)
@@ -211,13 +215,14 @@ func _exit_tree() -> void:
 func _build() -> void:
 	_shell = Modal.build(self, {
 		"title": "故 事",
+		"kicker": "行 程 札 记",
+		"object": ObjectKit.Kind.JOURNAL,
 		"size": CARD_SIZE,
 		"hint": TAB_HINTS[TAB_NOW],
 		"back": "Esc 返回",
 		"veil": VEIL,
 	})
 	_root = _shell["root"] as Control
-	_root.theme = UiKit.extras_theme()
 	_hint = _shell["hint"] as Label
 	_root.gui_input.connect(func(event: InputEvent) -> void:
 		if event is InputEventMouseButton and event.pressed \
@@ -288,7 +293,9 @@ func _tab_strip() -> Control:
 	row.add_child(fill)
 	_index_label = UiKit.label("", &"TinyStrongLabel", HORIZONTAL_ALIGNMENT_RIGHT)
 	_index_label.name = "PageIndex"
-	_index_label.modulate = UiKit.EMBER_ASH
+	_index_label.modulate = Color.WHITE
+	_index_label.add_theme_color_override("font_color", UiKit.FORGED_ASH)
+	_index_label.add_theme_constant_override("outline_size", 0)
 	_index_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_index_label.custom_minimum_size = Vector2(PAGE_INDEX_WIDTH, UiKit.TOUCH_MIN)
 	row.add_child(_index_label)
@@ -328,8 +335,11 @@ func _page_head(text: String) -> Control:
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var tag := GlassKit.kicker(text)
 	tag.name = "Kicker"
+	tag.modulate = Color.WHITE
+	tag.add_theme_color_override("font_color", UiKit.EMBER)
+	tag.add_theme_constant_override("outline_size", 0)
 	row.add_child(tag)
-	var stub := Ornaments.stub_rule(false)
+	var stub := _hairline()
 	stub.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	stub.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(stub)
@@ -340,12 +350,14 @@ func _build_now_page(host: Control) -> void:
 	var list := _add_page(host, "NowPage", 0)
 	_chapter_label = UiKit.label("", &"HeadLabel")
 	_chapter_label.name = "Chapter"
+	_chapter_label.add_theme_color_override("font_color", UiKit.FORGED_IVORY)
+	_chapter_label.add_theme_constant_override("outline_size", 0)
 	list.add_child(_chapter_label)
 	_chapter_rail = GlassKit.ChapterRail.new()
 	_chapter_rail.name = "ChapterRail"
 	# 刻度条按自己的宽度居中画；标题是左对齐的，所以刻度条也贴左：宽 276 = 13 格 × 20 + 两端各 8，
 	# 第一粒的光晕正好落在文字列的左缘上。
-	_chapter_rail.custom_minimum_size = Vector2(RAIL_WIDTH, 14.0)
+	_chapter_rail.custom_minimum_size = Vector2(RAIL_WIDTH, 16.0)
 	_chapter_rail.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	list.add_child(_chapter_rail)
 	list.add_child(_section("现在要做什么"))
@@ -354,7 +366,7 @@ func _build_now_page(host: Control) -> void:
 	list.add_child(_section("前情"))
 	_recap_label = _body_label("Recap")
 	list.add_child(_recap_label)
-	list.add_child(_section("真名残片"))
+	list.add_child(_section("收集物"))
 	_truth_label = _body_label("TruthFragments")
 	list.add_child(_truth_label)
 
@@ -436,10 +448,14 @@ func _build_replay_page(host: Control) -> void:
 	stack.add_child(empty)
 	var head := UiKit.label(REPLAY_EMPTY_HEAD, &"SubHeadLabel", HORIZONTAL_ALIGNMENT_CENTER)
 	head.name = "EmptyHead"
-	head.modulate = Color("#E4DCCC")
+	head.modulate = Color.WHITE
+	head.add_theme_color_override("font_color", UiKit.FORGED_IVORY)
+	head.add_theme_constant_override("outline_size", 0)
 	empty.add_child(head)
 	var note := UiKit.label(REPLAY_EMPTY_NOTE, &"FootnoteLabel", HORIZONTAL_ALIGNMENT_CENTER)
 	note.name = "EmptyNote"
+	note.add_theme_color_override("font_color", UiKit.FORGED_ASH)
+	note.add_theme_constant_override("outline_size", 0)
 	empty.add_child(note)
 	_replay_empty = empty
 
@@ -451,10 +467,12 @@ func _section(text: String) -> Control:
 	row.add_theme_constant_override("separation", 10)
 	var tag := UiKit.label(text, &"TinyStrongLabel")
 	tag.name = "Tag"
-	tag.modulate = UiKit.EMBER_ASH
+	tag.modulate = Color.WHITE
+	tag.add_theme_color_override("font_color", UiKit.EMBER)
+	tag.add_theme_constant_override("outline_size", 0)
 	tag.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	row.add_child(tag)
-	var stub := Ornaments.stub_rule(false)
+	var stub := _hairline()
 	stub.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	stub.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(stub)
@@ -464,7 +482,7 @@ func _section(text: String) -> Control:
 func _hairline() -> Control:
 	var line := ColorRect.new()
 	line.name = "Hairline"
-	line.color = Color(UiKit.RUST_MID.r, UiKit.RUST_MID.g, UiKit.RUST_MID.b, 0.45)
+	line.color = Color(0.38, 0.24, 0.13, 0.36)
 	line.custom_minimum_size = Vector2(0.0, 1.0)
 	line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -476,6 +494,8 @@ func _body_label(label_name: String) -> Label:
 	label.name = label_name
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	label.add_theme_color_override("font_color", UiKit.FORGED_IVORY)
+	label.add_theme_constant_override("outline_size", 0)
 	return label
 
 
@@ -534,12 +554,15 @@ func refresh() -> void:
 	var goal := ChapterText.objective_of(_chapter_id)
 	_objective_label.text = goal if goal != "" else GOAL_FALLBACK
 	_recap_label.text = StoryFlow.recap_text()
-	if _truth_label != null:
+	if _truth_label != null and NarrativeCatalog.FRAGMENT_IDS.is_empty():
+		_truth_label.text = ""
+	elif _truth_label != null:
 		var fcnt := NarrativeCatalog.fragment_count(SaveData.flags)
+		var total := NarrativeCatalog.FRAGMENT_IDS.size()
 		if fcnt <= 0:
-			_truth_label.text = LocaleCatalog.translate("已拾得 0 / 5 枚。顺从路标只会重蹈柴薪覆辙；试着违抗指引探查裂隙。")
+			_truth_label.text = ("Collected 0 / %d." % total) if LocaleCatalog.is_english() else ("已拾得 0 / %d 枚。" % total)
 		else:
-			var head := ("Collected %d / 5:" % fcnt) if LocaleCatalog.is_english() else ("已拾得 %d / 5 枚：" % fcnt)
+			var head := ("Collected %d / %d:" % [fcnt, total]) if LocaleCatalog.is_english() else ("已拾得 %d / %d 枚：" % [fcnt, total])
 			var lines := PackedStringArray([head])
 			for fid in NarrativeCatalog.FRAGMENT_IDS:
 				if SaveData.flags.has(fid):

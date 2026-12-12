@@ -14,7 +14,7 @@ func test_boss_health_bar_tracks_events() -> void:
 	ok(not boss_bar.visible, "BossBar hidden by default")
 
 	# Boss appears
-	GameEvents.boss_appeared.emit("炉约刽子手 · 铸渣残躯", 13, 13)
+	GameEvents.boss_appeared.emit("守门首领 · 铸铁巨像", 13, 13)
 	await flush(1)
 	ok(boss_bar.visible, "BossBar visible after boss_appeared")
 

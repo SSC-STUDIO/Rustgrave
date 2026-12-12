@@ -12,20 +12,40 @@ const TIMBER := "timber"
 static var _cache: Dictionary = {}
 
 
-## Masonry face for a material family. The stone family samples the intact middle
-## course of the lavender church slab its decks are cut from.
+## Masonry face for a material family. In HD mode uses each biome's authored seamless
+## ground surface material so arches, piers, and plinths match the floor seamlessly.
 static func masonry(family: String) -> Texture2D:
-	var key := "masonry:" + family
+	var key := "masonry:%s:%s" % [family, "hd" if DensityTextures.hd_enabled else "px"]
 	if _cache.has(key):
 		return _cache[key]
 	var texture: Texture2D
+	if DensityTextures.hd_enabled:
+		var mat_name := "mat_stone_weathered.png"
+		if family == "moss":
+			mat_name = "mat_moss_masonry.png"
+		elif family == "basalt":
+			mat_name = "mat_basalt_forge.png"
+		elif family == "iron":
+			mat_name = "mat_iron_riveted.png"
+		var mat_path := "res://assets/env/authored/" + mat_name
+		var raw := DensityTextures.load_texture(mat_path)
+		if raw != null:
+			var img := _readable(raw.get_image())
+			if img != null:
+				var itex := ImageTexture.create_from_image(img)
+				itex.set_size_override(Vector2i(64, 64))
+				_cache[key] = itex
+				return itex
 	if family == "stone":
 		var slab := DensityTextures.load_texture(SolidPlatform.STONE_SLABS[0])
-		var image := _readable(slab.get_image())
-		var density := image.get_width() / int(slab.get_width())
-		var course := ImageTexture.create_from_image(image.get_region(Rect2i(0, 16 * density, 48 * density, 16 * density)))
-		course.set_size_override(Vector2i(48, 16))
-		texture = course
+		var image := _readable(slab.get_image()) if slab != null else null
+		if slab != null and image != null and int(slab.get_width()) > 0:
+			var density := image.get_width() / int(slab.get_width())
+			var course := ImageTexture.create_from_image(image.get_region(Rect2i(0, 16 * density, 48 * density, 16 * density)))
+			course.set_size_override(Vector2i(48, 16))
+			texture = course
+		else:
+			texture = DensityTextures.load_texture("res://assets/env/nave_fill.png")
 	else:
 		var path := "res://assets/env/%s_fill.png" % family
 		if not DensityTextures.image_exists(path):

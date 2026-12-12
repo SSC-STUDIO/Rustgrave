@@ -1,7 +1,7 @@
 extends EnemyBase
-## 炉风先驱（EmberwindHerald）· 最后的灰卫 —— 第拾叁章「炉风崖道」的 Boss。
+## 飞行首领（EmberwindHerald）· 最后的守卫 —— 第拾叁章「炉风崖道」的 Boss。
 ##
-## 一个不肯落地的灰卫。他悬在风口上：俯冲穿过竞技场、用风把骑士往崖边推、
+## 一个不肯落地的守卫。他悬在风口上：俯冲穿过竞技场、用风把骑士往崖边推、
 ## 甩出羽刃、在脚下点起上升气流。**钩锁的链条能把他从空中拉下来** —— 拉下的
 ## 那几秒是唯一能稳稳砍到他的窗口（破绽 + 硬直）。
 ## 二阶段炉风更热：俯冲更快、上升气流更强、羽刃更密。
@@ -15,8 +15,8 @@ signal slain
 enum State { IDLE, ATTACK, DOWNED }
 enum AttackStep { WINDUP, ACTIVE, RECOVERY }
 
-const BOSS_TITLE := "炉风先驱 · 最后的灰卫"
-const BOSS_SUBTITLE := "最后的灰卫"
+const BOSS_TITLE := "飞行首领 · 最后的守卫"
+const BOSS_SUBTITLE := "最后的守卫"
 const MAX_HP := 19
 const AGGRO_RANGE := 420.0
 const FLAG_DEAD := "herald_dead"
@@ -120,7 +120,7 @@ func announce() -> void:
 	if _boss_director != null:
 		_boss_director.notify_intro()
 		_boss_director.start()
-	GameEvents.announcement.emit("灰卫让开了风，让开了路，就是不肯落地")
+	GameEvents.announcement.emit("守卫让开了风，让开了路，就是不肯落地")
 	Fx.attach_ember(visual)
 	Sfx.play_at(CombatRules.sfx_key(&"horse_charge"), global_position, 0.1, -8.0)
 
@@ -460,7 +460,7 @@ func is_yankable() -> bool:
 	return not _dead and _state != State.DOWNED and _transition_left <= 0.0
 
 
-## 钩锁命中：把灰卫从空中拽到骑士面前，硬直 + 破绽（唯一稳定的输出窗口）。
+## 钩锁命中：把守卫从空中拽到骑士面前，硬直 + 破绽（唯一稳定的输出窗口）。
 func yank_to(point: Vector2, _duration: float = 0.22) -> bool:
 	if _dead or not is_yankable():
 		return false
@@ -752,7 +752,7 @@ func _effects_host() -> Node:
 
 func _spawn_projectile(origin: Vector2, dir: Vector2, speed: float, dmg: int) -> Projectile:
 	const PATH := "res://scenes/combat/Projectile.tscn"
-	if not ResourceLoader.exists(PATH):
+	if not DensityTextures.image_exists(PATH):
 		return null
 	var scene := load(PATH) as PackedScene
 	if scene == null:

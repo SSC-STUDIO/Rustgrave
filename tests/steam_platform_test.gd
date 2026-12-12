@@ -67,17 +67,17 @@ func test_game_events_unlock_achievements_persist_and_forward_to_steam() -> void
 	eq(String(backend.rich_presence.get("status", "")), ChapterText.title_of("stage01"))
 
 	# 2. Boss 击杀（中文与英文名均可匹配）+ Rich Presence 切换与恢复
-	GameEvents.boss_intro_started.emit("守 座 的 刽 子 手")
-	eq(s.rich_presence_status(), "Boss · 守座的刽子手", "Boss 战期间 Rich Presence 显示当前 Boss")
+	GameEvents.boss_intro_started.emit("守 门 首 领")
+	eq(s.rich_presence_status(), "Boss · 守门首领", "Boss 战期间 Rich Presence 显示当前 Boss")
 	GameEvents.boss_defeated.emit()
-	ok(s.is_unlocked(SteamPlatform.ACH_BOSS_EXECUTIONER), "击败刽子手解锁 ACH_BOSS_EXECUTIONER")
+	ok(s.is_unlocked(SteamPlatform.ACH_BOSS_EXECUTIONER), "击败守门首领解锁 ACH_BOSS_EXECUTIONER")
 	eq(s.rich_presence_status(), ChapterText.title_of("stage01"), "击败 Boss 后 Rich Presence 恢复为当前章节")
 
 	GameEvents.boss_intro_started.emit("THE SILENT CHOIR")
 	GameEvents.boss_defeated.emit()
-	ok(s.is_unlocked(SteamPlatform.ACH_BOSS_CHOIR), "英文名下击败唱诗班解锁 ACH_BOSS_CHOIR")
+	ok(s.is_unlocked(SteamPlatform.ACH_BOSS_CHOIR), "英文名下击败浮空首领解锁 ACH_BOSS_CHOIR")
 
-	# 3. 首次弹反、首次违抗与真名残片收集
+	# 3. 首次弹反、首次违抗与收集物收集
 	GameEvents.parried.emit(null, null)
 	ok(s.is_unlocked(SteamPlatform.ACH_FIRST_PARRY), "首次弹反解锁 ACH_FIRST_PARRY")
 

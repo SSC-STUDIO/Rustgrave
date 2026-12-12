@@ -11,8 +11,8 @@ extends CanvasLayer
 signal closed
 
 const Modal := preload("res://scripts/ui/ui_modal.gd")
-const INK := Color("#30251D")
-const FADED_INK := Color("#65513E")
+const INK := UiKit.FORGED_IVORY
+const FADED_INK := UiKit.FORGED_ASH
 const ObjectKit := preload("res://scripts/ui/ui_object.gd")
 
 ## 压暗到 0.76：盖在暂停菜单上，底下的左列铁条要压到看不出字来，玻璃课卡才干净。
@@ -217,15 +217,8 @@ func _render_keys(text: String) -> void:
 func _chip(text: String) -> Control:
 	var plate := UiKit.panel(&"KeyCapPanel")
 	plate.name = "Chip"
-	var stamp := StyleBoxFlat.new()
-	stamp.bg_color = Color("#B9A785")
-	stamp.border_color = Color("#79664A")
-	stamp.set_border_width_all(1)
-	stamp.content_margin_left = 8.0
-	stamp.content_margin_right = 8.0
-	stamp.content_margin_top = 2.0
-	stamp.content_margin_bottom = 2.0
-	plate.add_theme_stylebox_override("panel", stamp)
+	plate.add_theme_stylebox_override("panel", GlassKit.forged_box(
+			UiKit.TEX_FORGED_KEYCAP, Vector2(12.0, 10.0), Vector2(8.0, 2.0)))
 	var key := UiKit.label(text, &"KeyCapLabel", HORIZONTAL_ALIGNMENT_CENTER)
 	key.add_theme_color_override("font_color", INK)
 	key.add_theme_constant_override("outline_size", 0)

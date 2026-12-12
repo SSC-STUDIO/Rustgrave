@@ -103,13 +103,16 @@ static func draw_wisp(canvas: CanvasItem, pos: Vector2, tilt: float, size: Vecto
 
 static func _load_or_build(path: String, fallback_builder: Callable) -> Texture2D:
 	var img: Image = null
-	var abs_path := ProjectSettings.globalize_path(path)
-	if FileAccess.file_exists(abs_path):
-		img = Image.load_from_file(abs_path)
-	elif DensityTextures.image_exists(path):
-		var res := load(path) as Texture2D
+	if ResourceLoader.exists(path):
+		var res := DensityTextures.load_texture(path)
+		if res == null:
+			res = load(path) as Texture2D
 		if res != null:
 			img = res.get_image()
+	if (img == null or img.is_empty()) and not OS.has_feature("standalone"):
+		var abs_path := ProjectSettings.globalize_path(path)
+		if FileAccess.file_exists(abs_path):
+			img = Image.load_from_file(abs_path)
 	if img == null or img.is_empty():
 		img = fallback_builder.call()
 	if DensityTextures.generate_mipmaps and not img.has_mipmaps():

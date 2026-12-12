@@ -212,6 +212,10 @@ func test_an_overlapping_enemy_is_hit_the_moment_active_begins() -> void:
 	skel._state = SkeletonEnemy.State.WALK
 	skel._set_tangible(true)
 	skel.visual.visible = true
+	# 加厚血池：新档初始装备/流派可能抬高单刀伤害，这个用例验证的是「判定期
+	# 第一帧就结算」，不该因为目标两刀被打死而失去可观测的扣血差值。
+	skel.health.max_hp = 20
+	skel.health.heal_full()
 	await flush(1)
 	var hp := skel.health.current
 	ok(player.melee.start_swing())
@@ -220,7 +224,11 @@ func test_an_overlapping_enemy_is_hit_the_moment_active_begins() -> void:
 			break
 		player.melee.tick(1.0 / 60.0)
 	eq(player.melee.phase_name(), "active")
-	eq(skel.health.current, hp - 1,
+	# 伤害取剑刃本帧的判定值（= 连段基础 + 攻击加成），不写死 1：
+	# 新档破誓骑士剑自带 +1 攻击，写死会变成装备数值的隐性断言。
+	var sword_damage: int = int(player.melee.hitbox.damage)
+	ok(sword_damage >= 1)
+	eq(skel.health.current, hp - sword_damage,
 			"a bone already inside the blade is cut on the active-entry frame")
 
 

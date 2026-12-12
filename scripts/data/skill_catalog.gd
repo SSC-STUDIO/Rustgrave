@@ -3,6 +3,13 @@ extends Object
 ##
 ## 只描述"是什么"和"冷却多久"；实际效果在 Player.cast_skill 里按 effect 分发。
 ## 技能 id 与 EmberRank 解锁表对应（3 阶 ember_burst、6 阶 hollow_guard、9 阶 rust_lance）。
+##
+## 施法演出字段（纯新增，旧字段语义不变）：
+##   cast_time  施法姿势/前摇演出时长（秒）。姿势在 Player 里钉帧，不锁移动。
+##   iframes    施法瞬间的无敌窗口（秒），由 Player.cast_skill -> Health.grant_iframes 落地。
+##   cast_anim  施法姿势使用的骑士帧动作名（缺帧回退待机）。
+##   color      技能主色：施法光环 / 飘字 / 命中特效共用。
+##   vfx        Fx.burst 的种类键（ember / ring / rust ...）。
 
 const SKILLS := {
 	&"ember_burst": {
@@ -11,13 +18,23 @@ const SKILLS := {
 		"cooldown": 6.0,
 		"effect": &"burst",
 		"unlock_rank": 3,
+		"cast_time": 0.22,
+		"iframes": 0.10,
+		"cast_anim": "attack1",
+		"color": Color(1.0, 0.62, 0.28),
+		"vfx": &"ember",
 	},
 	&"hollow_guard": {
-		"name": "炉心格挡",
+		"name": "铁壁格挡",
 		"desc": "2 秒内防御 +2、毒素抗性 +40%。",
 		"cooldown": 10.0,
 		"effect": &"guard",
 		"unlock_rank": 6,
+		"cast_time": 0.16,
+		"iframes": 0.30,
+		"cast_anim": "attack2",
+		"color": Color(0.62, 0.92, 1.0),
+		"vfx": &"ring",
 	},
 	&"rust_lance": {
 		"name": "锈枪突进",
@@ -25,6 +42,11 @@ const SKILLS := {
 		"cooldown": 8.0,
 		"effect": &"lance",
 		"unlock_rank": 9,
+		"cast_time": 0.14,
+		"iframes": 0.18,
+		"cast_anim": "attack_combo",
+		"color": Color(0.95, 0.48, 0.36),
+		"vfx": &"rust",
 	},
 	&"toxin_purge": {
 		"name": "滤毒净化",
@@ -32,6 +54,11 @@ const SKILLS := {
 		"cooldown": 12.0,
 		"effect": &"purge",
 		"unlock_rank": 999,
+		"cast_time": 0.25,
+		"iframes": 0.08,
+		"cast_anim": "attack1",
+		"color": Color(0.55, 0.95, 0.72),
+		"vfx": &"ring",
 	},
 }
 
@@ -73,6 +100,28 @@ static func cooldown_of(id: StringName) -> float:
 
 static func effect_of(id: StringName) -> StringName:
 	return StringName(def(id).get("effect", &""))
+
+
+## --- 施法演出字段（缺省安全：未配的技能按 0/白/空处理，不会 null） ---
+static func cast_time_of(id: StringName) -> float:
+	return float(def(id).get("cast_time", 0.0))
+
+
+static func iframes_of(id: StringName) -> float:
+	return float(def(id).get("iframes", 0.0))
+
+
+static func cast_anim_of(id: StringName) -> String:
+	return String(def(id).get("cast_anim", ""))
+
+
+static func color_of(id: StringName) -> Color:
+	var value: Variant = def(id).get("color", Color.WHITE)
+	return value if value is Color else Color.WHITE
+
+
+static func vfx_of(id: StringName) -> StringName:
+	return StringName(def(id).get("vfx", &"ring"))
 
 
 static func input_action(slot: int) -> StringName:

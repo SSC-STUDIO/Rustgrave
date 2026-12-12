@@ -120,9 +120,15 @@ static func can_hop(a: LevelSanity.TopSeg, b: LevelSanity.TopSeg, solids: Array[
 	var gap := LevelSanity._gap(a, b)
 	if gap > gap_for_drop(maxf(0.0, b.y - a.y)):
 		return false
-	var dir := 1.0 if (b.x0 + b.x1) * 0.5 >= (a.x0 + a.x1) * 0.5 else -1.0
 	if absf(a.y - b.y) <= 0.5 and gap <= 0.5 and _walk_clear(a, b, solids):
 		return true
+	var primary := 1.0 if (b.x0 + b.x1) * 0.5 >= (a.x0 + a.x1) * 0.5 else -1.0
+	if _can_hop_dir(a, b, solids, primary):
+		return true
+	return _can_hop_dir(a, b, solids, -primary)
+
+
+static func _can_hop_dir(a: LevelSanity.TopSeg, b: LevelSanity.TopSeg, solids: Array[Rect2], dir: float) -> bool:
 	var edge: float = a.x1 + PLAYER_HALF - EDGE_MARGIN if dir > 0.0 else a.x0 - PLAYER_HALF + EDGE_MARGIN
 	# Stepping off a lower ledge needs no upward arc; low roofs can forbid jumping
 	# while leaving the intended walk-off route completely clear.
@@ -136,10 +142,13 @@ static func can_hop(a: LevelSanity.TopSeg, b: LevelSanity.TopSeg, solids: Array[
 	var candidates: Array[float] = [edge]
 	for back: float in BACKOFFS:
 		candidates.append(clampf(edge - dir * back, lo, hi))
-	# A long floor can be below a short ledge. Sample near that ledge instead of
-	# jumping from the unrelated far end of the floor.
-	for x: float in [b.x0 - 12.0, b.x1 + 12.0, (b.x0 + b.x1) * 0.5]:
-		candidates.append(clampf(x, lo, hi))
+	# A long floor can be below a short ledge, or a stepped wall can sit flush at dx=0.
+	# Sample near both edges of b (and backoffs from those edges) so nested ledges and
+	# adjacent 32px staircases test clean jump clearance.
+	for back: float in [PLAYER_HALF, PLAYER_HALF + 1.0, 12.0, 16.0, 24.0, 32.0]:
+		candidates.append(clampf(b.x0 - back, lo, hi))
+		candidates.append(clampf(b.x1 + back, lo, hi))
+	candidates.append(clampf((b.x0 + b.x1) * 0.5, lo, hi))
 	for from_x in candidates:
 		if _body_hits(solids, from_x, a.y):
 			continue
@@ -200,16 +209,16 @@ static func _arc_lands(from_x: float, top: float, dir: float, b: LevelSanity.Top
 		feet += vy * STEP
 		x += dir * speed * STEP
 		t += STEP
-		if feet > top + FALL_LIMIT:
-			return false
-		# 落到 b 上：脚下已经到/过上表面，且身体与 b 的台面有重叠。
-		# 落点窗口按一帧位移放宽：欧拉积分累加的 x 在临界 gap 上会和台缘
-		# 差一个 ulp（108px/s × 1/60s），而物理引擎是在跨过台面的那一帧
-		# 就把角色停住的，不会因为浮点尾巴把他弹出落地窗口。
+		# 落到 b 上：脚下已经到/过上表面，落差不超过 FALL_LIMIT，且身体与 b 的台面有重叠。
+		# 先判定落地再截断 FALL_LIMIT，避免正好 640px 的安全垂直落差在落脚帧被误杀，
+		# 同时用 b.y <= top + FALL_LIMIT 防止落脚帧把超出 FALL_LIMIT（~7px）的台面误判为可达。
 		var frame_travel := speed * STEP
 		if vy > 0.0 and previous_feet <= b.y and feet >= b.y \
+				and b.y <= top + FALL_LIMIT \
 				and x >= land_lo - frame_travel and x <= land_hi:
 			return not _body_hits(solids, x, b.y)
+		if feet > top + FALL_LIMIT:
+			return false
 		if _body_hits(solids, x, feet):
 			return false
 		if dir > 0.0 and x > land_hi:

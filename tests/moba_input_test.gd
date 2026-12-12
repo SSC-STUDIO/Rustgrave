@@ -5,19 +5,20 @@ const Spike := preload("res://scripts/moba/spike/render_spike.gd")
 const Camera := preload("res://scripts/moba/view/pixel_camera.gd")
 const Run := preload("res://scripts/moba/moba_run.gd")
 
-var _left_events: Array[InputEvent] = []
+var _action_events: Dictionary = {}
+var _old_key_overrides: Dictionary = {}
 var _old_shake := 1.0
 var _old_hold := false
-var _old_jump := 0
 var _old_device := &"keyboard"
 
 
 func setup() -> void:
 	_old_shake = Settings.shake_scale
 	_old_hold = WorldClock.menu_hold
-	_old_jump = Settings.key_for(&"jump")
 	_old_device = KeyLabels.device()
-	_left_events = InputMap.action_get_events("move_left")
+	_old_key_overrides = Settings._key_overrides.duplicate()
+	for action in Settings.REBINDABLE:
+		_action_events[action] = InputMap.action_get_events(action)
 	Run.abandon()
 	Director._fading = false
 	Director._queued_fade_path = ""
@@ -27,11 +28,13 @@ func setup() -> void:
 
 func teardown() -> void:
 	_release_actions()
-	InputMap.action_erase_events("move_left")
-	for event in _left_events:
-		InputMap.action_add_event("move_left", event)
+	Settings._key_overrides = _old_key_overrides.duplicate()
+	for action in _action_events:
+		InputMap.action_erase_events(action)
+		for event in _action_events[action]:
+			InputMap.action_add_event(action, event)
+	Settings.changed.emit(&"keys")
 	Settings.set_shake_scale(_old_shake, false)
-	Settings.rebind_action(&"jump", _old_jump, false)
 	KeyLabels.set_device(_old_device)
 	Run.abandon()
 	WorldClock.menu_hold = _old_hold
@@ -70,6 +73,24 @@ func _pad_button(action: StringName) -> InputEventJoypadButton:
 	return null
 
 
+func _cancel(kind: String) -> void:
+	var event: InputEvent
+	if kind == "keyboard":
+		var key := InputEventKey.new()
+		key.physical_keycode = KEY_ESCAPE
+		key.keycode = KEY_ESCAPE
+		key.pressed = true
+		event = key
+	else:
+		event = _pad_button(&"ui_cancel")
+	Input.parse_input_event(event)
+	await get_tree().process_frame
+	var released := event.duplicate() as InputEvent
+	released.pressed = false
+	Input.parse_input_event(released)
+	await get_tree().process_frame
+
+
 func test_normal_overlay_keeps_render_controls_behind_f3() -> void:
 	var spike := await _spike()
 	ok(Run.active(), "a standalone preview attaches its protected session")
@@ -89,10 +110,15 @@ func test_normal_overlay_keeps_render_controls_behind_f3() -> void:
 	ok(viewport_bounds.encloses(button_bounds), "a later minimum-size increase cannot clip the frame")
 	almost(button_bounds.end.x, right_edge, 0.01, "resizing preserves the original right inset")
 	KeyLabels.set_device(KeyLabels.DEVICE_KEYBOARD)
-	Settings.rebind_action(&"jump", KEY_V, false)
+	Settings.rebind_action(&"move_left", KEY_Z, false)
 	spike._refresh_player_hint()
-	ok(spike._player_hint.text.contains(" / V"), "the alternate swing prompt follows the rebound jump action")
-	ok(not spike._player_hint.text.contains("空格"), "the old Space hint is removed after rebinding")
+	ok(spike._player_hint.text.contains("Z"), "movement prompt follows the rebound left key")
+	ok(spike._player_hint.text.contains("技能1") and spike._player_hint.text.contains("技能2"),
+			"hint documents the Q/R hero skills")
+	ok(spike._player_hint.text.contains("Esc 暂停"), "hint documents the pause board")
+	var before_hint: String = spike._player_hint.text
+	spike._refresh_player_hint()
+	eq(spike._player_hint.text, before_hint, "the hint is not rewritten every frame")
 	_key(spike, KEY_M)
 	_key(spike, KEY_3)
 	eq(spike._stress.size(), 0, "the normal map key cannot spawn forty units")
@@ -195,27 +221,85 @@ func test_arrival_fade_blocks_input_until_the_scene_is_ready() -> void:
 	await flush(2)
 
 
-func test_escape_and_gamepad_cancel_return_without_quitting_or_double_fading() -> void:
+func test_escape_opens_the_arena_pause_board_and_resumes_cleanly() -> void:
 	for kind in ["keyboard", "gamepad"]:
 		var spike := await _spike()
+		# The overlay is restored by RenderSpike._process after the menu closes.
+		spike.set_process(true)
+		ok(not spike._pause_menu.is_open(), "the arena pause board starts closed")
 		spike._touch_index = 4
 		spike._touch_goal = Vector3.ONE
+		spike._pad_actions[&"move_left"]["5:button:123"] = 1.0
+		await _cancel(kind)
+		ok(spike._pause_menu.is_open(), "%s opens the arena pause board" % kind)
+		ok(not spike._leaving, "%s Esc no longer hard-exits the match" % kind)
+		ok(get_tree().paused, "the pause board owns the tree")
+		ok(spike._pause_was_open, "%s ran the arena pause entry" % kind)
+		ok(not spike._pad_actions[&"move_left"].has("5:button:123"),
+				"%s pausing clears held gamepad inputs" % kind)
+		eq(spike._touch_index, -1, "%s pausing drops an in-flight touch drag" % kind)
+		eq(spike._touch_goal, Vector3.ZERO, "%s pausing clears the touch goal" % kind)
+		ok(not spike._overlay.visible, "%s arena overlay yields to the pause board" % kind)
+		ok(spike._pause_menu.arena_menu().visible, "arena rows are shown")
+		eq(spike._pause_menu.arena_menu().items().size(), 4,
+				"arena pause offers continue / rematch / settings / leave")
+		spike._pause_menu.close()
+		ok(await wait_until(func() -> bool: return not spike._pause_menu.is_open(), 60),
+				"closing resumes the match")
+		ok(await wait_until(func() -> bool: return not get_tree().paused, 60), "tree resumes")
+		ok(await wait_until(func() -> bool: return spike._overlay.visible, 60),
+				"the arena overlay comes back after resume")
+		# Deliver input through the viewport so the pause menu receives cancel
+		# while the game is paused, just as it does for real input.
+		await _cancel(kind)
+		ok(spike._pause_menu.is_open(), "Esc reopens the board")
+		await _cancel(kind)
+		ok(await wait_until(func() -> bool: return not spike._pause_menu.is_open(), 60),
+				"a second Esc closes the board instead of leaving")
+		spike.queue_free()
+		await flush(2)
+		ok(not Run.active(), "save protection only ends when the 3D owner leaves")
+
+
+func test_direct_arena_pause_entry_prepares_gameplay() -> void:
+	for kind in ["keyboard", "gamepad"]:
+		var spike := await _spike()
+		spike.set_process(true)
+		spike._touch_index = 4
+		spike._touch_goal = Vector3.ONE
+		spike._pad_actions[&"move_left"]["5:button:123"] = 1.0
 		if kind == "keyboard":
 			_key(spike, KEY_ESCAPE)
 		else:
 			spike._unhandled_input(_pad_button(&"ui_cancel"))
-		ok(spike._leaving, "%s starts the title return" % kind)
-		eq(spike._touch_index, -1)
-		eq(spike._touch_goal, Vector3.ZERO)
-		ok(spike._return_button.disabled)
-		spike._return_to_title()
-		eq(Director._queued_fade_path, "", "a duplicate return cannot queue a second transition")
-		ok(await wait_until(func() -> bool: return not Director.is_fading(), 90))
-		eq(Director.last_fade_target, Run.TITLE_SCENE, "cancel requests the title instead of process quit")
-		ok(Run.active(), "save protection lasts until the 3D owner leaves")
+		ok(spike._pause_menu.is_open(), "%s direct input opens the pause board" % kind)
+		ok(spike._pause_was_open, "%s direct input ran the arena pause entry" % kind)
+		ok(not spike._pad_actions[&"move_left"].has("5:button:123"),
+				"%s direct input clears held gamepad inputs" % kind)
+		eq(spike._touch_index, -1, "%s direct input clears the touch drag" % kind)
+		eq(spike._touch_goal, Vector3.ZERO, "%s direct input clears the touch goal" % kind)
+		ok(not spike._overlay.visible, "%s direct input hides the arena overlay" % kind)
+		spike._pause_menu.close()
+		ok(await wait_until(func() -> bool: return not get_tree().paused, 60), "direct pause resumes")
+		ok(await wait_until(func() -> bool: return spike._overlay.visible, 60), "overlay returns")
 		spike.queue_free()
 		await flush(2)
-		ok(not Run.active())
+
+
+func test_return_button_still_requests_the_title_without_double_fading() -> void:
+	var spike := await _spike()
+	ok(Run.active(), "a standalone preview attaches its protected session")
+	spike._return_button.pressed.emit()
+	ok(spike._leaving, "the native return button starts the title return")
+	ok(spike._return_button.disabled)
+	spike._return_to_title()
+	eq(Director._queued_fade_path, "", "a duplicate return cannot queue a second transition")
+	ok(await wait_until(func() -> bool: return not Director.is_fading(), 90))
+	eq(Director.last_fade_target, Run.TITLE_SCENE, "the return requests the title scene")
+	ok(Run.active(), "save protection lasts until the 3D owner leaves")
+	spike.queue_free()
+	await flush(2)
+	ok(not Run.active())
 
 
 func test_native_return_button_consumes_mouse_input_and_freezes_leaving_controls() -> void:

@@ -12,14 +12,21 @@ func test_pixel_grid_matches_world_render_texel() -> void:
 
 
 func test_snap_to_world_pixels() -> void:
+	var was_hd := DensityTextures.hd_enabled
 	var cam := GameCamera.new()
 	add_child(cam)
+	DensityTextures.set_hd_enabled(true)
+	var hd_p := cam.snap_to_pixel(Vector2(10.13, -3.37))
+	almost(hd_p.x, 10.13, 0.0001, "HD mode keeps smooth subpixel x")
+	almost(hd_p.y, -3.37, 0.0001, "HD mode keeps smooth subpixel y")
+	DensityTextures.set_hd_enabled(false)
 	var p := cam.snap_to_pixel(Vector2(10.13, -3.37))
 	almost(p.x, 10.0, 0.0001)
 	almost(p.y, -3.0, 0.0001)
 	var q := cam.snap_to_pixel(Vector2(2.5, 1.0))
 	almost(q.x, 3.0, 0.0001)
 	almost(q.y, 1.0, 0.0001)
+	DensityTextures.set_hd_enabled(was_hd)
 
 
 func test_physics_snaps_position_without_player() -> void:
@@ -27,9 +34,8 @@ func test_physics_snaps_position_without_player() -> void:
 	add_child(cam)
 	cam.global_position = Vector2(100.13, 200.19)
 	cam._physics_process(1.0 / 60.0)
-	var snapped := cam.snap_to_pixel(cam.global_position)
-	almost(cam.global_position.x, snapped.x, 0.0001)
-	almost(cam.global_position.y, snapped.y, 0.0001)
+	almost(cam.global_position.x, 100.13, 0.0001)
+	almost(cam.global_position.y, 200.19, 0.0001)
 
 
 func test_idle_look_ahead_stays_inside_deadzone() -> void:

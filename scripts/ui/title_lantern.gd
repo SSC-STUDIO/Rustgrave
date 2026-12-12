@@ -3,10 +3,11 @@ extends TitleChain
 ## A swaying lantern on a chain for the title hall: cold iron cage when unlit, a
 ## flickering point light plus a local additive halo when lit.
 
-const SHEET := "res://assets/title/lantern.png"
+const ART := "res://assets/title/lantern.png"
 const GLOW := "res://assets/title/glow.png"
-const FRAME_W := 12
-const FRAME_H := 17
+const FLAME_SHADER := preload("res://assets/shaders/title_lantern_flame.gdshader")
+## 单帧画布：逻辑 12x17（与老两帧图集 24x17 的单帧一致），HD 源图 768x1088。
+const BODY_SIZE := Vector2(12, 17)
 ## Where the glass core sits below the chain end.
 const CORE := Vector2(0.0, 10.0)
 
@@ -20,6 +21,7 @@ var emits_light := true
 var casts_shadows := false
 
 var _body: Sprite2D
+var _body_mat: ShaderMaterial
 var _halo: Sprite2D
 var _light: PointLight2D
 var _lit_amount := 0.0
@@ -30,16 +32,23 @@ var _seed := 0.0
 var _last_energy := -1.0
 
 
+static func flame_material() -> ShaderMaterial:
+	var mat := ShaderMaterial.new()
+	mat.shader = FLAME_SHADER
+	return mat
+
+
 func _ready() -> void:
 	super._ready()
 	weight = false
 	_seed = swing_phase * 3.7
 	_body = Sprite2D.new()
 	_body.name = "Body"
-	_body.texture = DensityTextures.load_texture(SHEET)
-	_body.hframes = 2
+	_body.texture = DensityTextures.load_texture(ART)
+	_body_mat = flame_material()
+	_body.material = _body_mat
 	_body.centered = false
-	_body.offset = Vector2(-FRAME_W * 0.5, -1.6)
+	_body.offset = Vector2(-BODY_SIZE.x * 0.5, -1.6)
 	_body.texture_filter = DensityTextures.preferred_canvas_filter()
 	add_child(_body)
 	_halo = Sprite2D.new()
@@ -127,7 +136,7 @@ func _refresh(force: bool) -> void:
 	if not force and is_equal_approx(energy, _last_energy):
 		return
 	_last_energy = energy
-	_body.frame = 1 if amount > 0.08 else 0
+	_body_mat.set_shader_parameter("lit_amount", amount)
 	# 没点亮的铁笼是厅里的暗铁件：压下去，别让它比周围环境亮一截（老版本里它们几乎只剩剪影）。
 	_body.modulate = Color(0.56, 0.53, 0.55).lerp(Color(0.92, 0.80, 0.68), clampf(amount, 0.0, 1.0))
 	var on := amount > 0.01

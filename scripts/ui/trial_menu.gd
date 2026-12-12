@@ -14,6 +14,7 @@ extends CanvasLayer
 signal closed
 
 const Modal := preload("res://scripts/ui/ui_modal.gd")
+const ObjectKit := preload("res://scripts/ui/ui_object.gd")
 const TrialRunScript := preload("res://scripts/autoload/trial_run.gd")
 const Catalog := preload("res://scripts/data/trial_catalog.gd")
 const Records := preload("res://scripts/data/trial_records.gd")
@@ -82,11 +83,12 @@ func _exit_tree() -> void:
 
 func _build() -> void:
 	_shell = Modal.build(self, {
-		"title": "回 火 试 炼",
-		"kicker": "锈 墓 · 试 炼 场",
+		"title": LocaleCatalog.translate("回 火 试 炼"),
+		"kicker": LocaleCatalog.translate("锈 墓 · 试 炼 场"),
+		"object": ObjectKit.Kind.PLATE,
 		"size": Vector2(1120.0, 640.0),
-		"hint": "←→ 赛道 · ↑↓ 目标 · Enter 开始",
-		"back": "Esc 返回标题",
+		"hint": LocaleCatalog.translate("←→ 赛道 · ↑↓ 目标 · Enter 开始"),
+		"back": LocaleCatalog.translate("Esc 返回标题"),
 		"veil": 0.58,
 	})
 	_root = _shell["root"] as Control
@@ -150,7 +152,7 @@ func _build_target_side(parent: HBoxContainer) -> void:
 	top.custom_minimum_size = Vector2(0.0, DOSSIER_INSET - 6.0)
 	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	side.add_child(top)
-	side.add_child(GlassKit.kicker("试 炼 目 标"))
+	side.add_child(GlassKit.kicker(LocaleCatalog.translate("试 炼 目 标")))
 	# 说明文字排在题头下面、列表上面：没有目标时它就贴着题头落下（列表那一格是展开的，排在后面会被挤到底部）。
 	_empty_label = UiKit.label("", &"DimLabel", HORIZONTAL_ALIGNMENT_LEFT)
 	_empty_label.name = "Empty"
@@ -189,7 +191,7 @@ func _build_dossier_side(parent: HBoxContainer) -> void:
 	inner.add_theme_constant_override("separation", 6)
 	scroll.add_child(inner)
 
-	inner.add_child(GlassKit.kicker("试 炼 卷 宗"))
+	inner.add_child(GlassKit.kicker(LocaleCatalog.translate("试 炼 卷 宗")))
 	_title_label = _dossier_title()
 	inner.add_child(_title_label)
 	_sub_label = UiKit.label("", &"TinyLabel", HORIZONTAL_ALIGNMENT_LEFT)
@@ -197,7 +199,7 @@ func _build_dossier_side(parent: HBoxContainer) -> void:
 	var rule := GlassKit.rule(120.0)
 	rule.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	inner.add_child(rule)
-	_rules_kicker = GlassKit.kicker("规 则")
+	_rules_kicker = GlassKit.kicker(LocaleCatalog.translate("规 则"))
 	inner.add_child(_rules_kicker)
 	_rule_label = _footnote("")
 	inner.add_child(_rule_label)
@@ -237,10 +239,10 @@ func _build_footer(parent: VBoxContainer) -> void:
 	footer.add_theme_constant_override("separation", 16)
 	parent.add_child(footer)
 	# 主行动（开始）用铆钉板；返回标题退成次行动的铁按钮。
-	_start_button = _plate_button("开 始 试 炼", &"Start", &"PlateButton")
+	_start_button = _plate_button(LocaleCatalog.translate("开 始 试 炼"), &"Start", &"PlateButton")
 	_start_button.pressed.connect(start_selected)
 	footer.add_child(_start_button)
-	_back_button = _plate_button("返 回 标 题", &"Back", &"SettingsButton")
+	_back_button = _plate_button(LocaleCatalog.translate("返 回 标 题"), &"Back", &"SettingsButton")
 	_back_button.pressed.connect(_back_to_title)
 	footer.add_child(_back_button)
 
@@ -307,12 +309,13 @@ func _rebuild_targets() -> void:
 
 func _empty_text() -> String:
 	if _locked:
-		return Catalog.unlock_requirement()
+		return LocaleCatalog.translate("试炼尚未解锁。\n通关%s（%s）或走完任一结局后，这里会亮起来。") % [
+			Catalog.unlock_chapter_label(), ChapterText.name_of(Catalog.UNLOCK_CHAPTER)]
 	match _track:
 		Catalog.Track.BOSS_RUSH:
-			return "还没有可以连战的 Boss。\n先推进主线，让 Boss 倒下一次。"
+			return LocaleCatalog.translate("还没有可以连战的 Boss。\n先推进主线，让 Boss 倒下一次。")
 		_:
-			return "还没有已通关的章节。\n先在战役里打通一章，再回来计时。"
+			return LocaleCatalog.translate("还没有已通关的章节。\n先在战役里打通一章，再回来计时。")
 
 
 func _on_target_focus(id: StringName) -> void:
@@ -352,7 +355,7 @@ func _refresh_dossier() -> void:
 	_loadout_label.visible = not _locked
 	_locked_label.visible = _locked
 	if _locked:
-		_title_label.text = "尚 未 解 锁"
+		_title_label.text = LocaleCatalog.translate("尚 未 解 锁")
 		_sub_label.text = ""
 		_record_label.text = ""
 		_loadout_label.text = ""
@@ -371,13 +374,14 @@ func _refresh_dossier() -> void:
 	var summary := Records.summary_line(_track, key) if has_target else ""
 	if assisted:
 		_sub_label.text += " · Custom" if LocaleCatalog.is_english() else " · 自定义辅助"
-	_record_label.text = ("记 录 · " + summary) if summary != "" else "记 录 · 尚 无"
-	_loadout_label.text = "固 定 装 载 · " + Catalog.loadout_summary(_track)
+	_record_label.text = (LocaleCatalog.translate("记 录 · ") + summary) \
+			if summary != "" else LocaleCatalog.translate("记 录 · 尚 无")
+	_loadout_label.text = LocaleCatalog.translate("固 定 装 载 · ") + Catalog.loadout_summary(_track)
 	var rules := PackedStringArray()
 	for line in Catalog.track_rules(_track, _selected_target):
 		rules.append("· " + String(line))
 	if _track == Catalog.Track.BOSS_RUSH and not Catalog.campaign_target(_selected_target):
-		rules.append("· 已登记 %d 位 Boss" % Catalog.available_bosses().size())
+		rules.append(LocaleCatalog.translate("· 已登记 %d 位 Boss") % Catalog.available_bosses().size())
 	_rule_label.text = "\n".join(rules)
 	_start_button.disabled = not has_target
 

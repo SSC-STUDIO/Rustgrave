@@ -347,9 +347,9 @@ func _open_menu():
 
 func test_trial_menu_lists_cleared_targets_records_and_sizes() -> void:
 	_unlock()
-	SaveData.mark_flag("stage01_done")
 	SaveData.mark_flag("boss_dead")
-	SaveData.mark_flag("stage05_done")
+	for id in GameContext.LEVEL_ORDER:
+		SaveData.mark_flag(Catalog.chapter_flag(id))
 	var menu = await _open_menu()
 	ok(not menu.locked(), "已解锁时菜单可用")
 	eq(menu.track(), Catalog.Track.BOSS_RUSH, "默认停在 Boss 连战")
@@ -357,10 +357,10 @@ func test_trial_menu_lists_cleared_targets_records_and_sizes() -> void:
 	eq(menu.selected_target_id(), Catalog.CAMPAIGN_RUSH if SaveData.has_flag("gauntlet_cleared") else Catalog.ALL_BOSSES_ID)
 	menu.select_track(Catalog.Track.TIME_ATTACK)
 	await get_tree().process_frame
-	eq(menu.target_count(), 2, "限时列表 = 已通关章节")
+	eq(menu.target_count(), GameContext.LEVEL_ORDER.size(), "限时列表 = 已通关章节")
 	menu.select_track(Catalog.Track.BARE_STEEL)
 	await get_tree().process_frame
-	eq(menu.target_count(), 2, "禁核列表同样按已通关章节")
+	eq(menu.target_count(), GameContext.LEVEL_ORDER.size(), "禁核列表同样按已通关章节")
 	ok(menu.loadout_text().contains("无锈核"), "右侧写明固定装载")
 	ok(menu.record_text().contains("尚 无"), "没有记录时说明")
 	# 触控 / 键盘可达：所有可点元素 ≥52 设计像素且在设计画布内。
@@ -371,7 +371,7 @@ func test_trial_menu_lists_cleared_targets_records_and_sizes() -> void:
 	for child in menu.target_menu().get_children():
 		if child is MenuItem:
 			controls.append(child)
-	ok(controls.size() >= 6, "菜单有 tab / 目标行 / 开始 / 返回")
+	ok(controls.size() >= 5 + GameContext.LEVEL_ORDER.size(), "菜单有 tab / 目标行 / 开始 / 返回")
 	for control in controls:
 		var rect := control.get_global_rect()
 		ok(rect.size.y >= UiKit.TOUCH_MIN,
@@ -379,13 +379,14 @@ func test_trial_menu_lists_cleared_targets_records_and_sizes() -> void:
 		ok(rect.position.x >= -0.5 and rect.end.x <= 1280.5,
 				"%s 在设计画布内（%s）" % [control.name, rect])
 	# 记录会显示在右侧档案里。
-	Records.submit(Catalog.Track.TIME_ATTACK, "stage01",
-			{"elapsed_ms": 95000, "deaths": 0, "rank": "A"})
-	menu.select_track(Catalog.Track.TIME_ATTACK)
-	await get_tree().process_frame
-	menu.target_menu().select(0, false)
-	await get_tree().process_frame
-	ok(menu.record_text().contains("01:35.0"), "档案显示最佳记录（%s）" % menu.record_text())
+	if not GameContext.LEVEL_ORDER.is_empty():
+		Records.submit(Catalog.Track.TIME_ATTACK, GameContext.LEVEL_ORDER[0],
+				{"elapsed_ms": 95000, "deaths": 0, "rank": "A"})
+		menu.select_track(Catalog.Track.TIME_ATTACK)
+		await get_tree().process_frame
+		menu.target_menu().select(0, false)
+		await get_tree().process_frame
+		ok(menu.record_text().contains("01:35.0"), "档案显示最佳记录（%s）" % menu.record_text())
 	RunScript.abandon()
 	menu.queue_free()
 	await flush(1)
@@ -403,17 +404,23 @@ func test_trial_menu_locked_state_and_start_flow() -> void:
 
 func test_trial_menu_start_keyboard_flow_and_esc() -> void:
 	_unlock()
-	SaveData.mark_flag("stage03_done")
+	if not GameContext.LEVEL_ORDER.is_empty():
+		SaveData.mark_flag(Catalog.chapter_flag(GameContext.LEVEL_ORDER[0]))
 	var menu = await _open_menu()
 	menu.select_track(Catalog.Track.TIME_ATTACK)
 	await get_tree().process_frame
 	eq(menu.track(), Catalog.Track.TIME_ATTACK)
 	# 列表第一行 Enter = 开始（MenuList 的 chosen → start）。
-	menu.target_menu().select(0, false)
-	var started: bool = menu.start_selected()
-	ok(started, "开始键启动试炼")
-	eq(_requested[_requested.size() - 1], GameContext.PRESENTATION_PATH, "开始后走表现层")
-	eq(RunScript.track(), Catalog.Track.TIME_ATTACK)
+	if not GameContext.LEVEL_ORDER.is_empty():
+		menu.target_menu().select(0, false)
+		var started: bool = menu.start_selected()
+		ok(started, "开始键启动试炼")
+		ok(not _requested.is_empty(), "开赛请求场景")
+		if not _requested.is_empty():
+			eq(_requested[-1], GameContext.PRESENTATION_PATH, "开始后走表现层")
+		eq(RunScript.track(), Catalog.Track.TIME_ATTACK)
+	else:
+		ok(not menu.start_selected(), "没有关卡时不能开赛")
 	RunScript.abandon()
 	RequestedReset()
 	# Esc = 回标题。
@@ -461,7 +468,7 @@ func test_menu_fits_three_design_resolutions() -> void:
 		var metrics := PresentationMetrics.calculate(size, DisplayFit.FitMode.INTEGER)
 		var scale := int(metrics.scale)
 		eq(metrics.physical_rect.size, Vector2(PresentationMetrics.WORLD_SIZE) * scale,
-				"%s 用最大整数倍世界内容矩形" % str(size))
+				"%s INTEGER 用最大整数倍世界内容矩形" % str(size))
 		var ui: Transform2D = metrics["ui_transform"]
 		var canvas_rect: Rect2 = metrics["canvas_rect"]
 		ok(ui.origin.is_equal_approx(canvas_rect.position),
@@ -470,6 +477,26 @@ func test_menu_fits_three_design_resolutions() -> void:
 				"%s：设计画布映射到内容矩形右/下边" % str(size))
 		var physical_scale := Vector2(size) / design
 		ok((canvas_rect.size * physical_scale).is_equal_approx(metrics.physical_rect.size),
-				"%s：只按整数世界倍率伸缩" % str(size))
+				"%s：INTEGER 只按整数世界倍率伸缩" % str(size))
 	menu.queue_free()
 	await flush(1)
+
+
+## 触屏模式：试炼条必须退到右上暂停键左侧（PauseButton 52px 会压住墨带）。
+func test_trial_strip_clears_the_touch_pause_button() -> void:
+	var insets := Vector4(20.0, 12.0, 24.0, 18.0)
+	var desktop_left := RunScript.strip_left_edge(insets, false)
+	var touch_left := RunScript.strip_left_edge(insets, true)
+	ok(touch_left < desktop_left, "触控板出现时试炼条整体左移（%.1f < %.1f）" % [touch_left, desktop_left])
+	var top := RunScript.STRIP_TOP + insets.y
+	var touch_strip := Rect2(Vector2(PresentationMetrics.UI_SIZE.x + touch_left, top),
+			Vector2(RunScript.STRIP_W, 120.0))
+	var pause := TouchControls.pause_rect(insets)
+	ok(not touch_strip.intersects(pause),
+			"试炼条不与触控暂停键重叠 (%s vs %s)" % [touch_strip, pause])
+	var desktop_strip := Rect2(Vector2(PresentationMetrics.UI_SIZE.x + desktop_left, top),
+			Vector2(RunScript.STRIP_W, 120.0))
+	ok(PresentationMetrics.UI_SIZE.x + desktop_left + RunScript.STRIP_W <= 1280.0 - insets.z + 0.01,
+			"桌面档贴右缘且不越出安全区")
+	ok(not desktop_strip.intersects(Rect2(120.0, 180.0, 1040.0, 400.0)),
+			"桌面档仍不压骑士/预警区")

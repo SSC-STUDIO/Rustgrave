@@ -19,6 +19,7 @@ signal script_finished
 signal step_started(index: int, step: Dictionary)
 signal step_finished(index: int, step: Dictionary)
 signal scene_load_failed(path: String)
+signal tableau_visibility_changed
 
 const FADE_DEFAULT := 0.45
 const Storyboards := preload("res://scripts/data/storyboards.gd")
@@ -75,7 +76,9 @@ const LETTER_SPEED := 3.4
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_build_overlay()
-	add_child(preload("res://scripts/ui/cinematic_presentation.gd").new())
+	var presentation := preload("res://scripts/ui/cinematic_presentation.gd").new()
+	presentation.tableau_visibility_changed.connect(tableau_visibility_changed.emit)
+	add_child(presentation)
 	_board = preload("res://scripts/ui/storyboard_player.gd").new()
 	add_child(_board)
 	_board.connect("board_finished", _on_board_finished)
@@ -175,6 +178,11 @@ func narrative() -> NarrativeDirector:
 
 func live_voice() -> LiveVoiceBar:
 	return _narrative.voice_bar if _narrative != null else null
+
+
+func tableau_visible() -> bool:
+	var presentation := get_node_or_null("CinematicPresentation")
+	return presentation != null and presentation.tableau_visible()
 
 
 ## 分镜播放器（故事页回放直接用它：play_board(id, {"replay": true})）。

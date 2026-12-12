@@ -1,12 +1,13 @@
 extends Node2D
-## 一次环境打击留下的像素痕迹（焦痕 / 裂口 / 金属坑 / 水渍 / 木屑痕）。
+## 一次环境打击留下的矢量表面痕迹（焦痕 / 裂口 / 金属坑 / 水渍 / 木屑痕）。
 ##
-## 全部用 2px 栅格画在 _draw 里，不加贴图、不参与碰撞；寿命到了自己淡出释放。
+## 在 _draw 里用抗锯齿矢量轮廓/裂纹绘制，不参与碰撞；寿命到了自己淡出释放。
 ## 形状按 (材质, 位置) 做确定性随机，同一个落点重载后仍是同一块痕迹。
 ## 贴花画在地形贴图之上一层（DecalField.z_index=1），所以能盖住草皮/石面；
-## 位置只沿法线外抬 1px，读起来是"印在表面上"而不是浮在空中。
+## 位置沿法线外抬 1px，读起来是"印在表面上"而不是浮在空中。
 
 const CELL := 2
+const FxParticles := preload("res://scripts/fx/fx_particles.gd")
 ## 焦痕/裂口的滞留时间（秒）。余烬贴花比冷痕短一点，免得地上一直亮。
 const LIFETIME := 16.0
 const FADE_TIME := 2.5
@@ -28,7 +29,7 @@ func setup(kind: StringName, pos: Vector2, normal: Vector2, weight_scale: float 
 	# 地面碰撞面在地皮之下 ~8px（草冠/石板顶沿在地表线上方）；贴花整体上抬，
 	# 让 V 形缺口咬住可见地表线，而不是埋进草叶中间。
 	var lift := 1.0
-	position = Vector2(roundf(pos.x + n.x * lift), roundf(pos.y + n.y * lift))
+	position = Vector2(pos.x + n.x * lift, pos.y + n.y * lift)
 	rotation = 0.0
 	_inverted = false
 	if absf(n.x) > 0.5:
@@ -78,97 +79,129 @@ func _build(weight_scale: float) -> void:
 	queue_redraw()
 
 
-func _add_cell(x: int, y: int, color: Color) -> void:
-	var row := y if not _inverted else 4 - y
-	_cells.append({"rect": Rect2(x * CELL, row * CELL, CELL, CELL), "color": color})
+func _add_poly(pts: PackedVector2Array, color: Color) -> void:
+	_cells.append({"shape": "poly", "pts": pts, "color": color})
 
 
-func _add_ember_cell(x: int, y: int, color: Color) -> void:
-	var row := y if not _inverted else 4 - y
-	_ember_cells.append({"rect": Rect2(x * CELL, row * CELL, CELL, CELL), "color": color})
+func _add_line(a: Vector2, b: Vector2, width: float, color: Color) -> void:
+	_cells.append({"shape": "line", "a": a, "b": b, "width": width, "color": color})
 
 
-## 焦痕：实心阶梯椭圆，外圈锈色，内部近黑，再撒几粒将熄的余烬。
-## 地面焚痕：只把地表压暗成一块抖动的小焦痕（不描边、不画土沿、不实心纯黑），
-## 3.5 秒内淡掉。这样从侧面看是"地上刚被烧过"，不会出现悬浮的黑色几何块。
+func _add_circle(pos: Vector2, r: float, color: Color) -> void:
+	_cells.append({"shape": "circle", "pos": pos, "r": r, "color": color})
+
+
+func _add_ember_speck(pos: Vector2, r: float, color: Color) -> void:
+	_ember_cells.append({"shape": "circle", "pos": pos, "r": r, "color": color})
+
+
+## 地面焚痕：锯齿多瓣焦黑烟炱 + 炭裂外圈 + 热余烬点，3.5 秒内淡掉。
 func _scorch(rng: RandomNumberGenerator, big: int) -> void:
-	_life = 3.5
-	var half := 4 + big            # 半宽（格，1 格 = 2px）
-	var ash := Color(0.07, 0.05, 0.08, 0.62)
-	var ember_dark := Color(0.16, 0.09, 0.07, 0.62)
-	var rows := 3 + big
-	for y in range(0, rows):
-		for x in range(-half, half + 1):
-			# 抖动/稀疏：只压暗大约一半的像素，保留下面的草与土纹理。
-			if (x + y) % 2 != 0:
-				continue
-			if absi(x) > half - 2:
-				continue
-			_add_cell(x, y, ember_dark if y == 0 else ash)
-	for _e in rng.randi_range(1, 2):
-		_add_ember_cell(rng.randi_range(-2, 2), 0,
-				Palette.EMBER.lerp(Color("#FF8C00"), rng.randf() * 0.5))
+	_life = 3.6
+	var y_sign := -1.0 if _inverted else 1.0
+	var rx := float((4 + big) * CELL) * 0.85
+	var ry := float(3 + big) * CELL * 0.58
+	var center := Vector2(0.0, y_sign * ry * 0.35)
+	_add_poly(_jagged_ellipse(rng, center, rx, ry, 18, 0.24), Color(0.05, 0.04, 0.06, 0.44))
+	_add_poly(_jagged_ellipse(rng, center, rx * 0.62, ry * 0.62, 14, 0.28), Color(0.10, 0.05, 0.04, 0.58))
+	_add_poly(_jagged_ellipse(rng, center, rx * 0.34, ry * 0.36, 10, 0.22), Color(0.24, 0.11, 0.05, 0.48))
+	for arm in 3 + big:
+		var ang := rng.randf_range(-PI * 0.85, -PI * 0.15) if not _inverted else rng.randf_range(0.15 * PI, 0.85 * PI)
+		var l := rng.randf_range(rx * 0.45, rx * 1.15)
+		var p1 := center + Vector2(cos(ang), sin(ang) * 0.52) * l
+		_add_line(center, p1, 1.0, Color(0.04, 0.03, 0.04, 0.72))
+	for _e in rng.randi_range(3, 5):
+		var ex := rng.randf_range(-rx * 0.55, rx * 0.55)
+		var ey := center.y + rng.randf_range(-ry * 0.35, ry * 0.35)
+		_add_ember_speck(Vector2(ex, ey), rng.randf_range(0.7, 1.35),
+				Palette.EMBER.lerp(Color("#FF7A18"), rng.randf() * 0.6))
 
 
-## 石面裂口：一小块暗坑 + 从中心放射的浅灰裂纹。
+func _jagged_ellipse(rng: RandomNumberGenerator, center: Vector2, rx: float, ry: float,
+		segs: int, jitter: float) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	for i in segs:
+		var ang := TAU * float(i) / float(segs)
+		var n := rng.randf_range(1.0 - jitter, 1.0 + jitter)
+		pts.append(center + Vector2(cos(ang) * rx * n, sin(ang) * ry * n))
+	return pts
+
+
+## 石面裂口：深色碎坑 + 分叉抗锯齿岩缝 + 高光石沿与碎屑点。
 func _chip(rng: RandomNumberGenerator, big: int) -> void:
-	var pit := Color("#120E14")
-	var pale := Color("#8A8680").lerp(Palette.CONCRETE, 0.55)
-	for y in 2:
-		for x in 2:
-			_add_cell(x - 1, y - 1, pit)
+	var pit := Color("#0B090D")
+	var rim := Color("#8A8680").lerp(Palette.CONCRETE, 0.62)
+	_add_poly(_jagged_ellipse(rng, Vector2.ZERO, 2.2 + float(big) * 0.7, 1.6 + float(big) * 0.45, 8, 0.3), pit)
 	for arm in 4 + big:
-		var ang := rng.randf() * TAU
-		var x := 0
-		var y := 0
-		for step in 3:
-			x += int(round(cos(ang)))
-			y += int(round(sin(ang)))
-			_add_cell(clampi(x, -5, 5), clampi(y, -4, 4), pale if step % 2 == 0 else pit)
+		var ang := TAU * float(arm) / float(4 + big) + rng.randf_range(-0.35, 0.35)
+		var len_px := rng.randf_range(5.0, 9.5 + float(big) * 2.0)
+		var elbow := Vector2(cos(ang + rng.randf_range(-0.28, 0.28)), sin(ang + rng.randf_range(-0.28, 0.28))) * (len_px * 0.52)
+		var tip := Vector2(cos(ang), sin(ang)) * len_px
+		_add_line(Vector2.ZERO, elbow, 1.35, pit)
+		_add_line(elbow, tip, 0.9, Color(pit.r, pit.g, pit.b, 0.78))
+		_add_line(Vector2(0.4, 0.6), elbow + Vector2(0.5, 0.6), 0.7, Color(rim.r, rim.g, rim.b, 0.45))
+		if rng.randf() < 0.6:
+			var fork := elbow + Vector2(cos(ang + 0.55), sin(ang + 0.55)) * (len_px * 0.35)
+			_add_line(elbow, fork, 0.75, Color(pit.r, pit.g, pit.b, 0.68))
 
 
-## 金属坑：暗坑 + 一圈亮铁屑。
+## 金属坑：凿痕凹坑 + 撕裂铁边高光与溅射划痕。
 func _pit(rng: RandomNumberGenerator, big: int) -> void:
-	var hole := Color("#120E14")
-	var bright := Color("#FFC14A").lerp(Palette.RUST_LIGHT, 0.35)
-	_add_cell(0, 0, hole)
-	_add_cell(-1, 0, hole)
-	_add_cell(0, 1, hole)
-	for i in 6 + big * 2:
+	var hole := Color("#0A090C")
+	var steel := Color("#B8C2CC")
+	var bright := Color("#FFC14A").lerp(Palette.RUST_LIGHT, 0.45)
+	_add_poly(_jagged_ellipse(rng, Vector2(0.0, 0.3), 2.4 + float(big) * 0.5, 1.5 + float(big) * 0.4, 7, 0.25), hole)
+	for i in 4 + big * 2:
 		var ang := rng.randf() * TAU
-		var r := rng.randi_range(2, 3)
-		_add_cell(int(round(cos(ang) * r)), int(round(sin(ang) * r)), bright)
+		var r := rng.randf_range(2.8, 6.8 + float(big))
+		var tangent := Vector2(-sin(ang), cos(ang))
+		var pos := Vector2(cos(ang) * r, sin(ang) * r * 0.75)
+		_add_line(pos - tangent * 1.1, pos + tangent * 1.2, 1.0, steel if i % 2 == 0 else bright)
 
 
-## 水渍：一小滩暗色湿痕 + 两点青绿反光。
+## 水渍：柔和椭圆湿痕 + 光泽反光线。
 func _puddle(rng: RandomNumberGenerator, big: int) -> void:
 	var wet := Color(0.10, 0.14, 0.16, 0.72)
 	var glint := Color("#7FA8A0")
-	var widths := [1, 3, 4, 3, 1]
-	for y in widths.size():
-		var w := int(widths[y])
-		for i in range(-w, w + 1):
-			_add_cell(i, y - 2, wet)
-	for i in 2 + big:
-		_add_cell(rng.randi_range(-2, 2), rng.randi_range(-2, 1), glint)
+	_add_poly(_jagged_ellipse(rng, Vector2.ZERO, 8.5 + float(big) * 1.6, 3.8 + float(big) * 0.6, 12, 0.15), wet)
+	for _i in 2 + big:
+		var gx := rng.randf_range(-4.5, 3.5)
+		var gy := rng.randf_range(-2.2, 1.8)
+		_add_line(Vector2(gx, gy), Vector2(gx + rng.randf_range(1.5, 3.0), gy), 0.9, glint)
 
 
-## 木屑痕：几道短木色划痕。
+## 木屑痕：深劈木裂隙 + 撕裂浅木纤维。
 func _gash(rng: RandomNumberGenerator, big: int) -> void:
-	var pale := Color("#E8B090").lerp(Palette.RUST_DARK, 0.4)
+	var pale := Color("#E8B090").lerp(Palette.RUST_DARK, 0.35)
 	var dark := Color("#120E14")
 	for _arm in 3 + big:
-		var x := rng.randi_range(-3, 2)
-		var y := rng.randi_range(-2, 2)
-		_add_cell(x, y, dark)
-		_add_cell(x + 1, y, pale)
+		var x := rng.randf_range(-5.5, 3.5)
+		var y := rng.randf_range(-3.5, 3.5)
+		var ang := rng.randf_range(-0.32, 0.32)
+		var d := Vector2(cos(ang), sin(ang)) * rng.randf_range(2.8, 5.0)
+		_add_line(Vector2(x, y), Vector2(x, y) + d, 1.5, dark)
+		_add_line(Vector2(x, y + 0.8), Vector2(x, y + 0.8) + d * 0.9, 0.8, pale)
 
 
 func _draw() -> void:
-	for cell in _cells:
-		draw_rect(cell["rect"] as Rect2, cell["color"] as Color)
-	for cell in _ember_cells:
-		draw_rect(cell["rect"] as Rect2, cell["color"] as Color)
+	for entry in _cells:
+		var d: Dictionary = entry
+		match String(d.get("shape", "")):
+			"poly":
+				draw_colored_polygon(d["pts"] as PackedVector2Array, d["color"] as Color)
+			"line":
+				draw_line(d["a"] as Vector2, d["b"] as Vector2, d["color"] as Color, float(d["width"]), true)
+			"circle":
+				var rr := float(d["r"])
+				var cc: Color = d["color"] as Color
+				FxParticles.draw_glow(self, d["pos"] as Vector2, rr * 4.5, Color(cc.r, cc.g, cc.b, cc.a * 0.7))
+	for idx in _ember_cells.size():
+		var d: Dictionary = _ember_cells[idx]
+		var rr := float(d["r"])
+		var cc: Color = d["color"] as Color
+		FxParticles.draw_glow(self, d["pos"] as Vector2, rr * 5.0, Color(cc.r, cc.g, cc.b, cc.a * 0.45))
+		FxParticles.draw_ash(self, d["pos"] as Vector2, float(idx) * 1.37,
+				Vector2.ONE * (rr * 3.2), idx, cc)
 
 
 ## 测试用：当前痕迹的格子总数（0 = none）。

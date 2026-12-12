@@ -52,7 +52,10 @@ func test_spawn_blast_creates_a_compliant_hitbox() -> void:
 	eq(box.damage, 1)
 	eq(box.collision_layer, 8)
 	eq(box.collision_mask, 32)
-	await flush(8)
+	# The blast tween runs on scaled game time; slow motion means eight
+	# physics frames are not necessarily enough for BLAST_LIFE to elapse.
+	await get_tree().create_timer(Destruction.BLAST_LIFE + 0.05).timeout
+	await get_tree().process_frame
 	ok(not is_instance_valid(box), "爆破 Hitbox 寿命结束后自毁")
 
 

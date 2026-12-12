@@ -149,7 +149,7 @@ func _build_ui() -> void:
 	_text.max_lines_visible = 2
 	_text.clip_text = true
 	_panel.add_child(_text)
-	# 名牌画在渐变之上。实时拼的脚在屏上 y≈572，条顶在 640，脚和火种不会被字压住。
+	# 名牌画在渐变之上。实时拼的脚在屏上 y≈572，条顶在 640，脚和光源不会被字压住。
 	_who_panel = Control.new()
 	_who_panel.name = "BoardWho"
 	_who_panel.position = Vector2(36.0, 16.0)
@@ -457,7 +457,7 @@ func _next_line() -> void:
 	var named := parts[0] != ""
 	_who_panel.visible = named
 	_who.add_theme_color_override("font_color",
-			UiKit.EMBER if parts[0] == "伊尔" else UiKit.EMBER_ASH)
+			UiKit.EMBER if parts[0] == "引导者" else UiKit.EMBER_ASH)
 	# 有名牌时台词让到右边，没有就铺满渐变条。
 	_text.position.x = 184.0 if named else 40.0
 	_text.size.x = UI_SIZE.x - _text.position.x - 40.0

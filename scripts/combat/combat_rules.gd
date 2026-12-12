@@ -59,7 +59,22 @@ const RIPOSTE_TIME := 1.2
 const RIPOSTE_MULT := 2
 ## 非盾类敌人被弹丸打中后的硬直（盾类走自己的 stagger_time）。
 const RIPOSTE_STAGGER := 0.55
-## 两次真正命中的剑刃终结击，在这个窗口内积累一次首领破势。
+## 弹反打击感（纯表现，不改判定）：被弹回的弹丸在出手点「定住」这么久再飞回，
+## 让弹反的瞬间读得出来；随后由 Juice 的 PARRY_FEEL 做慢动作/闪屏/震屏。
+const PARRY_FREEZE := 0.06
+## 弹反 flare 的扩散半径与浮字寿命（世界坐标表现层，headless 不生成几何）。
+const PARRY_FLARE_RADIUS := 26.0
+const PARRY_TEXT := "弹 反"
+const RIPOSTE_TEXT := "破 绽"
+## 世界飘字：寿命 / 上浮像素 / 同屏上限（CombatText）。
+const COMBAT_TEXT_LIFE := 0.7
+const COMBAT_TEXT_RISE := 18.0
+const COMBAT_TEXT_SIZE := 9
+## 可弹反弹丸的电报：贴图缺失/headless 时也画，脉冲频率给玩家「这是可弹反的」信号。
+const PARRY_CUE_RADIUS := 8.5
+const PARRY_CUE_PULSE_HZ := 6.0
+const PARRY_CUE_COLOR := Color(0.55, 1.35, 1.55, 0.9)
+## 破势条：两次真正命中的剑刃终结击，在这个窗口内积累一次首领破势。
 const BOSS_POISE_HITS := 2
 const BOSS_POISE_WINDOW := 5.0
 const BOSS_POISE_RECOVERY := 0.8
@@ -208,6 +223,8 @@ const SFX_FALLBACK := {
 const BUDGET := {
 	&"afterimages": 6, &"sparks": 6, &"oneshots": 8, &"markers": 8,
 	&"projectiles": 8, &"fire_trails": 3, &"blasts": 1, &"motes": 48, &"rings": 4,
+	## 世界飘字（CombatText）同屏上限：弹反/破绽/技能名共用。
+	&"combat_texts": 6,
 	## 环境打击留下的痕迹（焦痕/裂口/水渍）。与 DecalField.MAX_DECALS 对齐。
 	&"decals": 24,
 }
@@ -252,11 +269,11 @@ const TELEGRAPH := {
 	&"nightmare": {"time": 0.70, "punish": 1.10, "cue": &"lane",
 		"color": Color(1.3, 0.78, 0.72), "signature": &"lane_lock"},
 }
-## 梦魇二阶段：前摇与喘息收紧（前摇仍远大于 TELEGRAPH_MIN，锁向仍留最后 0.2 秒）。
+## 战马首领二阶段：前摇与喘息收紧（前摇仍远大于 TELEGRAPH_MIN，锁向仍留最后 0.2 秒）。
 const NIGHTMARE_P2_WINDUP := 0.58
 const NIGHTMARE_P2_REST := 0.90
 const NIGHTMARE_P2_SPEED_K := 1.12
-## 刽子手二阶段：斩后紧接的射弹延迟（原为整个 shoot_interval）。
+## 守门首领二阶段：斩后紧接的射弹延迟（原为整个 shoot_interval）。
 const EXECUTIONER_P2_FOLLOWUP := 0.55
 
 

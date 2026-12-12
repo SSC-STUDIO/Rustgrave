@@ -14,6 +14,8 @@ const FURNACE_FIRE_Y := 70.0
 const CROWN_MAX_STEPS := 6
 ## 火焰加法光晕：点光照不到的高光芯，让 8fps 的火苗读得出"在烧"。
 const GLOW_TEX := "res://assets/env/glow_soft.png"
+const PLATE_FEATHER_SHADER := preload("res://assets/shaders/torch_plate_feather.gdshader")
+static var _feather_mat: ShaderMaterial
 
 ## "wall" = church torch plate (indoor chapels); "furnace" = brick hearth.
 @export_enum("wall", "furnace") var style: String = "wall"
@@ -43,8 +45,6 @@ func _setup_sprite() -> void:
 	if style == "furnace":
 		_setup_furnace()
 		return
-	if not DensityTextures.image_exists(TORCH_TEX):
-		return
 	var tex := DensityTextures.load_texture(TORCH_TEX)
 	if tex == null:
 		return
@@ -54,6 +54,13 @@ func _setup_sprite() -> void:
 	_sprite.position = -Vector2(float(tex.get_width()), float(tex.get_height())) * 0.5
 	add_child(_sprite)
 	RuinPlate.build(_sprite, tex, global_position, CROWN_MAX_STEPS)
+	if DensityTextures.hd_enabled:
+		if _feather_mat == null:
+			_feather_mat = ShaderMaterial.new()
+			_feather_mat.shader = PLATE_FEATHER_SHADER
+		for child in _sprite.get_children():
+			if child is CanvasItem:
+				(child as CanvasItem).material = _feather_mat
 
 
 func _setup_furnace() -> void:
@@ -64,7 +71,7 @@ func _setup_furnace() -> void:
 	spr.name = "FurnaceSprite"
 	spr.texture = tex
 	spr.centered = false
-	spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	spr.texture_filter = DensityTextures.preferred_canvas_filter()
 	# Origin is the old plate centre: feet are 96px below it.
 	spr.position = Vector2(-float(tex.get_width()) * 0.5, 96.0 - float(tex.get_height()))
 	add_child(spr)

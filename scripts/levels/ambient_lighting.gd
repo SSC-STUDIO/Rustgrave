@@ -53,7 +53,7 @@ const LIGHT_CONFIGS := {
 		"flicker_speed": 0.0,
 	},
 	LightType.FURNACE: {
-		"color": Color(1.0, 0.76, 0.29),      # 炉心辉光（art-spec Ember）
+		"color": Color(1.0, 0.76, 0.29),      # 中央区域辉光（art-spec Ember）
 		"energy": 1.2,
 		"radius": 160.0,
 		"flicker_amount": 0.35,
@@ -129,7 +129,7 @@ func add_light(pos: Vector2, type: LightType) -> WorldLight:
 	return light
 
 
-## 把灯锚定到真实地标（余烬巢 / 毒池 / 门 / Boss 门 / 炉心 …）：
+## 把灯锚定到真实地标（余烬巢 / 毒池 / 门 / Boss 门 / 中央区域 …）：
 ## 灯位 = 地标节点的全局位置 + offset，不再把坐标写死在关卡里（缺陷 P2-1：
 ## 光池落在空处）。地标不在树里/已释放时返回 null，调用方跳过即可。
 func add_light_on(anchor: Node2D, offset: Vector2, type: LightType) -> WorldLight:

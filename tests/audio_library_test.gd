@@ -411,12 +411,12 @@ func test_boss_track_for_level_prefers_level_id() -> void:
 			ok(ResourceLoader.exists("%s%s_%s.ogg" % [MUSIC_STEMS, track, role]),
 					"level boss track %s is missing %s stem" % [track, role])
 	# 同一 theme 的两个 Boss 必须落到不同曲目。
-	eq(Music.boss_track_for_level("level02"), &"boss_hollow_bell", "level02 = 空钟")
-	eq(Music.boss_track_for_level("level02b"), &"boss_capstan", "level02b = 绞盘守渠人")
-	eq(Music.boss_track_for_level("level07b"), &"boss_bell_founder", "level07b = 铸钟人")
-	eq(Music.boss_track_for_level("level09b"), &"boss_emberwind_herald", "level09b = 炉风先驱")
-	eq(Music.boss_track_for_level("level10"), &"boss_nightmare", "level10 = 梦魇")
-	eq(Music.boss_track_for_level("level01"), &"boss_executioner", "level01 = 刽子手")
+	eq(Music.boss_track_for_level("level02"), &"boss_hollow_bell", "level02 = 钟形首领")
+	eq(Music.boss_track_for_level("level02b"), &"boss_capstan", "level02b = 绞盘绞盘首领")
+	eq(Music.boss_track_for_level("level07b"), &"boss_bell_founder", "level07b = 重锤首领")
+	eq(Music.boss_track_for_level("level09b"), &"boss_emberwind_herald", "level09b = 飞行首领")
+	eq(Music.boss_track_for_level("level10"), &"boss_nightmare", "level10 = 战马首领")
+	eq(Music.boss_track_for_level("level01"), &"boss_executioner", "level01 = 守门首领")
 	# 未登记的关卡退回 theme 映射 / 默认曲，不会返回空。
 	var fallback := Music.boss_track_for_level("level99")
 	ok(fallback != &"", "unknown level still gets a boss track")
@@ -444,3 +444,38 @@ func test_music_stinger_rules_are_sane() -> void:
 		eq(rule.size(), 3, "STINGER_RULES[%s] should be [priority, duck_db, seconds]" % id)
 		ok(float(rule[1]) <= 0.0, "STINGER_RULES[%s] duck must be <= 0 dB" % id)
 		ok(float(rule[2]) > 0.0, "STINGER_RULES[%s] duck seconds must be positive" % id)
+
+
+## M4 / R3: 3D 余烬竞技场音频桥（PROJECT.md 接口契约 #3）。
+## 入口全部容错：headless 下只走 Music/Sfx 的记账，不碰音频设备也不误改对局状态。
+func test_moba_audio_bridge_drives_music_and_sfx_safely() -> void:
+	# 直接 load 脚本对象：新 class_name 要等 --import 才进全局类表，测试不依赖它。
+	var moba: GDScript = load("res://scripts/moba/present/moba_audio.gd")
+	ok(moba != null, "MobaAudio script loads")
+	if moba == null:
+		return
+	var saved_theme := Music.theme_id
+	var saved_state := Music.state_id
+	moba.reset_state()
+	moba.play_theme()
+	eq(Music.theme_id, &"slag", "arena theme is the ember slag track")
+	eq(Music.state_id, &"danger", "live match adds the danger layer")
+	# 全事件路径都必须在 headless 下安全（无声播放、只走记账）。
+	moba.on_match_start()
+	moba.on_attack()
+	moba.on_attack(true)
+	moba.on_hit()
+	moba.on_hit(&"bone")
+	moba.on_kill()
+	moba.on_tower_fall()
+	moba.on_pause(true)
+	moba.on_pause(false)
+	moba.on_ui_click()
+	moba.on_match_end(true)
+	eq(Music.state_id, &"calm", "victory returns the score to calm")
+	moba.on_ui_click()
+	moba.on_exit()
+	eq(Music.theme_id, &"title", "leaving the arena restores the menu theme")
+	moba.reset_state()
+	Music.set_state(saved_state)
+	Music.set_theme(saved_theme)

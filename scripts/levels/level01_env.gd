@@ -131,7 +131,7 @@ static func plant_texture(parent: Node2D, tex: Texture2D, path: String, feet: Ve
 	var spr := Sprite2D.new()
 	spr.texture = tex
 	spr.centered = false
-	spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	spr.texture_filter = DensityTextures.preferred_canvas_filter()
 	spr.scale = Vector2(scale, scale)
 	if tint != Color.WHITE:
 		spr.modulate = tint

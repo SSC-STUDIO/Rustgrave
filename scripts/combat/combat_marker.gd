@@ -42,7 +42,7 @@ static func spawn(parent: Node, p_kind: Kind, at: Vector2, p_lifetime: float,
 	return marker
 
 
-## 路径线锁向：变成实线并提亮（梦魇冲锋最后 0.2 秒）。
+## 路径线锁向：变成实线并提亮（战马首领冲锋最后 0.2 秒）。
 func lock() -> void:
 	_locked = true
 	queue_redraw()
@@ -112,7 +112,7 @@ func _tint(alpha: float) -> Color:
 
 
 func _dot(p: Vector2, c: Color) -> void:
-	draw_rect(Rect2(Vector2(roundf(p.x) - 1.0, roundf(p.y) - 1.0), Vector2(2, 2)), c)
+	draw_circle(p, 1.15, c)
 
 
 ## 圆环越收越亮：亮到最实的那一帧就是判定出现的时刻。
@@ -120,10 +120,7 @@ func _draw_ring() -> void:
 	var k := _progress()
 	var radius := lerpf(radius_from, radius_to, k)
 	var c := _tint(color.a * (0.35 + 0.65 * k))
-	var dots := 14
-	for i in dots:
-		var ang := TAU * float(i) / float(dots)
-		_dot(Vector2(cos(ang), sin(ang)) * radius, c)
+	draw_arc(Vector2.ZERO, radius, 0.0, TAU, 36, c, 1.8, true)
 
 
 ## 落点框：细线 + 极淡的底色，越接近出招闪得越快。
@@ -132,7 +129,7 @@ func _draw_zone() -> void:
 	var blink := 0.55 + 0.45 * sin(_age * lerpf(10.0, 34.0, k))
 	var c := _tint(color.a * (0.35 + 0.65 * k) * blink)
 	draw_rect(rect, _tint(0.10 * color.a * k), true)
-	draw_rect(rect, c, false, 1.0)
+	draw_rect(rect, c, false, 1.2)
 
 
 ## 冲锋路径：虚线，锁向后实线转白。
@@ -140,16 +137,19 @@ func _draw_lane() -> void:
 	var c := _tint(color.a * 0.55)
 	if _locked:
 		c = Color(1.6, 1.6, 1.6, 0.9)
-	var step := 4.0 if _locked else 8.0
+		draw_line(Vector2.ZERO, Vector2(facing * length, 0.0), c, 1.6, true)
+		return
+	var step := 8.0
 	var x := 0.0
 	while x < length:
-		draw_rect(Rect2(Vector2(facing * x - (1.0 if facing < 0.0 else 0.0), 0.0), Vector2(2, 1)), c)
+		var x1 := minf(length, x + 3.2)
+		draw_line(Vector2(facing * x, 0.0), Vector2(facing * x1, 0.0), c, 1.4, true)
 		x += step
 
 
 ## 破绽箭头：停在头顶，上下浮动。
 func _draw_opening() -> void:
-	var bob := roundf(sin(_age * 9.0) * 1.5)
+	var bob := sin(_age * 9.0) * 1.5
 	var c := _tint(color.a * (0.85 if lifetime <= 0.0 else 1.0 - 0.5 * _progress()))
 	var pts := PackedVector2Array([Vector2(-4, -5 + bob), Vector2(4, -5 + bob), Vector2(0, 1 + bob)])
 	draw_colored_polygon(pts, c)
@@ -160,10 +160,10 @@ func _draw_opening() -> void:
 func _draw_riposte() -> void:
 	var pulse := 0.75 + 0.25 * sin(_age * 12.0)
 	var c := _tint(color.a * pulse)
-	var bob := roundf(sin(_age * 6.0))
+	var bob := sin(_age * 6.0)
 	var ox := 6.0
 	var pts := PackedVector2Array([Vector2(ox, -6 + bob), Vector2(ox + 4, -2 + bob),
 			Vector2(ox, 2 + bob), Vector2(ox - 4, -2 + bob)])
 	draw_colored_polygon(pts, c)
 	draw_polyline(PackedVector2Array([pts[0], pts[1], pts[2], pts[3], pts[0]]),
-			Color(1.0, 1.0, 1.0, 0.7 * pulse), 1.0)
+			Color(1.0, 1.0, 1.0, 0.7 * pulse), 1.0, true)

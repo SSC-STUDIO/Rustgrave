@@ -12,9 +12,18 @@ func test_flame_keeps_colour_and_extinguishes() -> void:
 	flame.set_look(1.0, Color(2.0, 2.0, 2.0))
 	flame.advance(0.2)
 	var strip := flame.get_node("RootedFlame")
-	var mat := strip.material as CanvasItemMaterial
-	eq(mat.blend_mode, CanvasItemMaterial.BLEND_MODE_MIX, "Orange edges use normal blending")
-	eq(mat.light_mode, CanvasItemMaterial.LIGHT_MODE_UNSHADED, "Ambient colour cannot turn fire green")
+	if strip.material is ShaderMaterial:
+		var smat := strip.material as ShaderMaterial
+		ok(smat.shader != null, "Volumetric fire shader is attached")
+		if smat.shader != null:
+			ok(smat.shader.code.contains("unshaded"), "Ambient colour cannot turn fire green")
+			ok(smat.shader.code.contains("blend_mix"), "Orange edges use normal blending")
+	else:
+		var mat := strip.material as CanvasItemMaterial
+		ok(mat != null, "Fallback fire material exists")
+		if mat != null:
+			eq(mat.blend_mode, CanvasItemMaterial.BLEND_MODE_MIX, "Orange edges use normal blending")
+			eq(mat.light_mode, CanvasItemMaterial.LIGHT_MODE_UNSHADED, "Ambient colour cannot turn fire green")
 	eq(flame.glow_node().material, Fx.additive_mat(), "Glow remains a separate additive layer")
 	ok(strip.levels[0] > 0.0, "Burning flame has a connected body")
 	flame.burning = false

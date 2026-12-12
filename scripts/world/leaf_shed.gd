@@ -107,13 +107,15 @@ class Leaf extends Node2D:
 		var tint := LeafShed.LEAF_TINTS[randi_range(0, LeafShed.LEAF_TINTS.size() - 1)]
 		_flat = Polygon2D.new()
 		_flat.polygon = PackedVector2Array([
-			Vector2(-1.5, -0.5), Vector2(1.5, -0.5), Vector2(1.5, 0.5), Vector2(-1.5, 0.5),
+			Vector2(-2.0, 0.0), Vector2(-0.6, -0.75), Vector2(0.9, -0.6),
+			Vector2(2.0, 0.0), Vector2(0.9, 0.6), Vector2(-0.6, 0.75),
 		])
 		_flat.color = tint
 		add_child(_flat)
 		_tall = Polygon2D.new()
 		_tall.polygon = PackedVector2Array([
-			Vector2(-0.5, -1.0), Vector2(0.5, -1.0), Vector2(0.5, 1.0), Vector2(-0.5, 1.0),
+			Vector2(0.0, -1.35), Vector2(0.65, -0.2), Vector2(0.4, 0.9),
+			Vector2(0.0, 1.35), Vector2(-0.4, 0.9), Vector2(-0.65, -0.2),
 		])
 		_tall.color = tint.darkened(0.15)
 		_tall.visible = false
@@ -124,7 +126,7 @@ class Leaf extends Node2D:
 		_pos = position
 		# Start the pendulum exactly where the leaf was spawned (no first-frame jump).
 		_anchor_x = position.x - sin(_phase) * _amp
-		position = _pos.round()
+		position = _pos
 
 
 	func landed() -> bool:
@@ -168,4 +170,4 @@ class Leaf extends Node2D:
 			var flat := absf(cos(swing)) > 0.45
 			_flat.visible = flat
 			_tall.visible = not flat
-		position = _pos.round()
+		position = _pos

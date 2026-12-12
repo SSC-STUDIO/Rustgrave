@@ -86,7 +86,7 @@ func test_guard_applies_temporary_defense_modifier() -> void:
 	player.equip_skill(0, &"hollow_guard")
 	var base := player.stats.get_defense_reduction()
 	ok(player.cast_skill(0))
-	eq(player.stats.get_defense_reduction(), base + 2, "炉心格挡防御 +2")
+	eq(player.stats.get_defense_reduction(), base + 2, "铁壁格挡防御 +2")
 	ok(player.stats.has_modifier(&"skill_hollow_guard"))
 	player.free()
 

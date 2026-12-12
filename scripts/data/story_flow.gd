@@ -1,31 +1,13 @@
 class_name StoryFlow
 extends RefCounted
-## 节点进度、结局分镜衔接与动态前情提要（v4「焚名轮回」实时叙事版）。
-##
-## 关键改动：
-##   · 彻底取消进出大区的 13 段强制黑屏章间播片（arrival_steps 恒返回空数组 []），
-##     所有区域推进、岔路劝阻、串台破防与残片真相均由 NarrativeDirector + LiveVoiceBar 实时演绎。
-##   · 保留序章（prologue）、四大结局（give / keep / snuff / true_break）与滚动字幕（credits）分镜。
-##   · DONE_FLAGS 完整覆盖 14 个树状节点，并向下兼容旧版 level01..level10 完成旗标。
+## 剧情内容暂时有意留空，等待新剧本；保留节点进度、结局衔接与前情查询接口。
+## 完成旗标兼容旧存档。
 
-const SPECIALS := {
-	"pre_ending": {
-		"staging": "heart",
-		"lines": [
-			"伊尔：到了。炉心门后就是终点。",
-			"还火：顺着箭头把剑推进炉膛；守炉：停在门外替长明灯守夜。",
-		],
-	},
-	"post_ending": {
-		"give": "第四十九块焦黑胸牌落进坑底。第五十具泥模正在冷却。",
-		"keep": "炉门外多了一尊不说话的灰卫。牧火信号转向下一座坟。",
-		"snuff": "火种掐灭在掌心。这一次，没有人偶替骗局烧成灰。",
-		"true_break": "二百年的炉约碎作废铁。你握着自己的真名，走进地面的天光。",
-	},
-}
+const SPECIALS := {}
 
-## 14 节点完成旗标（与 NarrativeCatalog.STAGE_NODES 一一对应）。
+## 完成旗标保留以兼容存档和关卡流程。
 const DONE_FLAGS := {
+	## 当前唯一的战役关卡（GameContext.LEVEL_ORDER）。
 	"gauntlet": "gauntlet_cleared",
 	"stage01": "stage01_done",
 	"branch01": "branch01_done",
@@ -60,12 +42,14 @@ const LEGACY_DONE_FLAGS := {
 	"level10": "game_complete",
 }
 
-const RECAP_FALLBACK := "你在腐液墓园苏醒。剑中女声自称伊尔，点亮路标催你送火种去炉心。"
+const RECAP_FALLBACK := ""
 const BOARD_FLAG_PREFIX := "board_seen_"
 
 
-## 四大结局分镜步骤（give / keep / snuff / true_break）→ 滚动字幕（credits）。
+## 仅在结局文本已配置时生成结局和字幕步骤。
 static func ending_steps(kind: String) -> Array:
+	if ChapterText.ending_lines_of(kind).is_empty():
+		return []
 	return [
 		{"kind": "board", "id": "ending_%s" % kind, "skip_all": false},
 		{"kind": "board", "id": "credits", "skip_all": false},
@@ -73,7 +57,7 @@ static func ending_steps(kind: String) -> Array:
 
 
 static func post_ending_line(kind: String) -> String:
-	return String((SPECIALS["post_ending"] as Dictionary).get(kind, ""))
+	return String((SPECIALS.get("post_ending", {}) as Dictionary).get(kind, ""))
 
 
 static func post_ending_steps(kind: String) -> Array:
@@ -106,15 +90,12 @@ static func cleared_chapters() -> Array[String]:
 
 static func recap_text() -> String:
 	var cleared := cleared_chapters()
-	var frags := NarrativeCatalog.fragment_count(SaveData.flags)
-	if cleared.is_empty() and frags == 0:
+	if cleared.is_empty():
 		return RECAP_FALLBACK
 	var recent: Array = []
 	for i in range(maxi(cleared.size() - 2, 0), cleared.size()):
 		recent.append(cleared[i])
 	var lines := ChapterText.recap_lines_for(recent)
-	if frags > 0:
-		lines.append("已寻回真名残片 %d / 5。" % frags)
 	if lines.is_empty():
 		return RECAP_FALLBACK
 	return "  ".join(lines)

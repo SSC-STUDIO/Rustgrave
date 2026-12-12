@@ -113,6 +113,7 @@ func _rebuild_visual() -> void:
 	for child in get_children():
 		if child is CollisionShape2D:
 			continue
+		remove_child(child)
 		child.queue_free()
 	_scum_sprites.clear()
 	_scum_frames.clear()
@@ -123,48 +124,83 @@ func _rebuild_visual() -> void:
 	if sludge == null:
 		sludge = scum
 	if sludge != null:
-		var rng := RandomNumberGenerator.new()
-		rng.seed = hash(Vector4(position.x, position.y, _pool_size.x, _pool_size.y))
-		var cols := maxi(1, int(ceil(_pool_size.x / WORLD)))
-		var rows := maxi(1, int(ceil(_pool_size.y / WORLD)))
-		for r in rows:
-			for c in cols:
-				var spr := Sprite2D.new()
-				spr.texture = sludge
-				spr.centered = false
-				spr.flip_h = rng.randf() < 0.5
-				spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-				spr.position = Vector2(c * WORLD, r * WORLD)
-				var src := float(sludge.get_width())
-				var s := WORLD / maxf(1.0, src)
-				spr.scale = Vector2(s, s)
-				var remain_x := _pool_size.x - c * WORLD
-				var remain_y := _pool_size.y - r * WORLD
-				if remain_x < WORLD - 0.01 or remain_y < WORLD - 0.01:
-					spr.region_enabled = true
-					spr.region_rect = Rect2(0, 0, minf(src, remain_x / s), minf(float(sludge.get_height()), remain_y / s))
-				# Liquid darkens with depth; texture already fades, rows push further.
-				var k := lerpf(0.9, 0.45, float(r) / maxf(1.0, float(rows - 1)))
-				spr.modulate = Color(k * tint.r, k * tint.g, k * tint.b, tint.a)
-				add_child(spr)
-		if scum != null:
-			_scum_frames.append(scum)
-			if scum_b != null:
-				_scum_frames.append(scum_b)
-			var scum_h := float(scum.get_height())
-			for c in cols:
-				var spr := Sprite2D.new()
-				spr.texture = scum
-				spr.centered = false
-				spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-				spr.position = Vector2(c * WORLD, 0)
-				var remain_x := _pool_size.x - c * WORLD
-				if remain_x < WORLD - 0.01:
-					spr.region_enabled = true
-					spr.region_rect = Rect2(0, 0, minf(float(scum.get_width()), remain_x), scum_h)
-				spr.modulate = tint
-				add_child(spr)
-				_scum_sprites.append(spr)
+		if DensityTextures.hd_enabled:
+			# Continuous macro-tiled fluid layer (eliminates 16x16 wallpaper repetition).
+			var fluid_scale := 3.5
+			var src_w := maxf(1.0, float(sludge.get_width()))
+			var src_h := maxf(1.0, float(sludge.get_height()))
+			var base_spr := Sprite2D.new()
+			base_spr.texture = sludge
+			base_spr.centered = false
+			base_spr.texture_filter = DensityTextures.preferred_canvas_filter()
+			base_spr.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+			base_spr.scale = Vector2(fluid_scale, fluid_scale)
+			base_spr.region_enabled = true
+			base_spr.region_rect = Rect2(0.0, 0.0, _pool_size.x / fluid_scale, _pool_size.y / fluid_scale)
+			base_spr.modulate = Color(0.90 * tint.r, 0.90 * tint.g, 0.90 * tint.b, tint.a)
+			add_child(base_spr)
+
+			if scum != null:
+				_scum_frames.append(scum)
+				if scum_b != null:
+					_scum_frames.append(scum_b)
+				var scum_h := float(scum.get_height())
+				var scum_spr := Sprite2D.new()
+				scum_spr.texture = scum
+				scum_spr.centered = false
+				scum_spr.texture_filter = DensityTextures.preferred_canvas_filter()
+				scum_spr.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+				scum_spr.position = Vector2(0.0, -0.5)
+				scum_spr.scale = Vector2(2.5, 1.0)
+				scum_spr.region_enabled = true
+				scum_spr.region_rect = Rect2(0.0, 0.0, _pool_size.x / 2.5, scum_h)
+				scum_spr.modulate = tint
+				add_child(scum_spr)
+				_scum_sprites.append(scum_spr)
+			_add_basin_shading()
+		else:
+			var rng := RandomNumberGenerator.new()
+			rng.seed = hash(Vector4(position.x, position.y, _pool_size.x, _pool_size.y))
+			var cols := maxi(1, int(ceil(_pool_size.x / WORLD)))
+			var rows := maxi(1, int(ceil(_pool_size.y / WORLD)))
+			for r in rows:
+				for c in cols:
+					var spr := Sprite2D.new()
+					spr.texture = sludge
+					spr.centered = false
+					spr.flip_h = rng.randf() < 0.5
+					spr.texture_filter = DensityTextures.preferred_canvas_filter()
+					spr.position = Vector2(c * WORLD, r * WORLD)
+					var src := float(sludge.get_width())
+					var s := WORLD / maxf(1.0, src)
+					spr.scale = Vector2(s, s)
+					var remain_x := _pool_size.x - c * WORLD
+					var remain_y := _pool_size.y - r * WORLD
+					if remain_x < WORLD - 0.01 or remain_y < WORLD - 0.01:
+						spr.region_enabled = true
+						spr.region_rect = Rect2(0, 0, minf(src, remain_x / s), minf(float(sludge.get_height()), remain_y / s))
+					# Liquid darkens with depth; texture already fades, rows push further.
+					var k := lerpf(0.9, 0.45, float(r) / maxf(1.0, float(rows - 1)))
+					spr.modulate = Color(k * tint.r, k * tint.g, k * tint.b, tint.a)
+					add_child(spr)
+			if scum != null:
+				_scum_frames.append(scum)
+				if scum_b != null:
+					_scum_frames.append(scum_b)
+				var scum_h := float(scum.get_height())
+				for c in cols:
+					var spr := Sprite2D.new()
+					spr.texture = scum
+					spr.centered = false
+					spr.texture_filter = DensityTextures.preferred_canvas_filter()
+					spr.position = Vector2(c * WORLD, 0)
+					var remain_x := _pool_size.x - c * WORLD
+					if remain_x < WORLD - 0.01:
+						spr.region_enabled = true
+						spr.region_rect = Rect2(0, 0, minf(float(scum.get_width()), remain_x), scum_h)
+					spr.modulate = tint
+					add_child(spr)
+					_scum_sprites.append(spr)
 	else:
 		var fill := ColorRect.new()
 		fill.name = "Fill"
@@ -187,6 +223,48 @@ func _rebuild_visual() -> void:
 		col.shape = RectangleShape2D.new()
 	(col.shape as RectangleShape2D).size = _pool_size
 	col.position = _pool_size * 0.5
+
+
+func _add_basin_shading() -> void:
+	# Feather the masonry shadow across the waterline and animated scum.
+	const RIM_OVERHANG := 2.0
+	var shade_height := _pool_size.y + RIM_OVERHANG
+	var rim_fade := minf(6.0, _pool_size.y * 0.5)
+	var rim_col := Color(0.024, 0.039, 0.035, 0.78)
+	var depth_grad := Gradient.new()
+	depth_grad.offsets = PackedFloat32Array([
+		0.0, RIM_OVERHANG / shade_height, (RIM_OVERHANG + rim_fade) / shade_height, 1.0,
+	])
+	depth_grad.colors = PackedColorArray([
+		Color(rim_col, 0.0), rim_col, Color(rim_col, 0.12), Color(0.01, 0.015, 0.012, 0.80),
+	])
+	_add_basin_gradient("WaterlineShade", depth_grad,
+			Rect2(0.0, -RIM_OVERHANG, _pool_size.x, shade_height), Vector2.DOWN)
+
+	var bank_width := minf(7.0, _pool_size.x * 0.5)
+	var bank_grad := Gradient.new()
+	bank_grad.colors = PackedColorArray([rim_col, Color(rim_col, 0.0)])
+	_add_basin_gradient("WestBankShade", bank_grad, Rect2(0.0, 0.0, bank_width, _pool_size.y), Vector2.RIGHT)
+	_add_basin_gradient("EastBankShade", bank_grad,
+			Rect2(_pool_size.x - bank_width, 0.0, bank_width, _pool_size.y), Vector2.LEFT)
+
+
+func _add_basin_gradient(layer_name: String, grad: Gradient, bounds: Rect2, direction: Vector2) -> void:
+	var tex := GradientTexture2D.new()
+	tex.gradient = grad
+	tex.width = 64 if direction.x != 0.0 else 1
+	tex.height = 64 if direction.y != 0.0 else 1
+	tex.fill_from = Vector2.ONE * 0.5 - direction * 0.5
+	tex.fill_to = Vector2.ONE * 0.5 + direction * 0.5
+	var shade := TextureRect.new()
+	shade.name = layer_name
+	shade.texture = tex
+	shade.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	shade.position = bounds.position
+	shade.size = bounds.size
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(shade)
 
 
 func _load_tex(path: String) -> Texture2D:
@@ -298,9 +376,9 @@ func _bubble_tint() -> Color:
 	return base.lerp(Color.WHITE, 0.18)
 
 
-## 一缕毒雾：3–5 个方点松散成簇，几乎垂直上升，只轻微摇摆；风只推一点点，
+## 一缕毒雾：3–5 个柔和圆晕松散成簇，几乎垂直上升，只轻微摇摆；风只推一点点，
 ## 且 x 被夹在池面 `span` 内——雾不会飘到岸上，看起来像是池子在往外扩。
-## 坐标取整以免 NEAREST 发糊。alpha 先起后落，寿命 2.4–3.6s。
+## 亚像素平滑移动；alpha 先起后落，寿命 2.4–3.6s。
 class Wisp extends Node2D:
 	const WIND_DRIFT := 5.0
 	const WOBBLE := 1.6
@@ -313,7 +391,6 @@ class Wisp extends Node2D:
 	var _life := 3.0
 	var _rise := 9.0
 	var _phase := 0.0
-	## Sub-pixel state; node positions are snapped from these.
 	var _pos := Vector2.ZERO
 	var _cells: Array[Polygon2D] = []
 	var _cell_pos: Array[Vector2] = []
@@ -327,15 +404,16 @@ class Wisp extends Node2D:
 		var n := randi_range(3, 5)
 		for i in n:
 			var cell := Polygon2D.new()
-			# 2px 与 3px 方点混合：全 2px 在 640×360 上只剩噼里啪啦的噪点。
-			var half := 1.0 if randf() < 0.5 else 1.5
-			cell.polygon = PackedVector2Array([
-				Vector2(-half, -half), Vector2(half, -half), Vector2(half, half), Vector2(-half, half),
-			])
+			var r := 1.15 if randf() < 0.5 else 1.7
+			var pts := PackedVector2Array()
+			for k in 8:
+				var a := TAU * float(k) / 8.0
+				pts.append(Vector2(cos(a) * r, sin(a) * r * 0.85))
+			cell.polygon = pts
 			cell.color = ToxinPool.VAPOR_TINT.lerp(Palette.FOG, randf() * 0.14)
 			cell.material = Fx.additive_mat()
 			var p := Vector2(randf_range(-4.0, 4.0), randf_range(-3.0, 1.0))
-			cell.position = p.round()
+			cell.position = p
 			add_child(cell)
 			_cells.append(cell)
 			_cell_pos.append(p)
@@ -358,8 +436,8 @@ class Wisp extends Node2D:
 			-_rise * (1.0 - 0.35 * k))
 		_pos += drift * delta
 		_pos.x = clampf(_pos.x, span.x, span.y)
-		position = _pos.round()
+		position = _pos
 		for i in _cells.size():
 			_cell_pos[i] += _spread[i] * delta
-			_cells[i].position = _cell_pos[i].round()
+			_cells[i].position = _cell_pos[i]
 		modulate.a = minf(k * 4.0, 1.0) * (1.0 - k) * ToxinPool.VAPOR_PEAK_ALPHA

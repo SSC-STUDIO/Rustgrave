@@ -155,10 +155,13 @@ func test_death_respawn_retains_equipment() -> void:
 		"bag": ["iron_blade"]
 	}
 
-	# Kill the player
+	# Kill the player. A fresh save carries the Broken Knight starter armour
+	# (defense 2), so a fixed 99 raw hit is mitigated below the health pool;
+	# use an intentionally overwhelming hit so this contract stays about death
+	# handling, not about mitigation numbers.
 	var died_emitted := [false]
 	player.health.died.connect(func(): died_emitted[0] = true)
-	player.health.take_damage(player.health.current, null)
+	player.health.take_damage(9999, null)
 
 	ok(died_emitted[0], "player died signal fired")
 	eq(player.health.current, 0, "player health reduced to zero")

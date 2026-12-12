@@ -49,6 +49,7 @@ const BrazierScript := preload("res://scripts/ui/title_braziers.gd")
 const FlameScript := preload("res://scripts/ui/title_flame.gd")
 const GhostScript := preload("res://scripts/ui/title_ghosts.gd")
 const FarBackdropScript := preload("res://scripts/ui/title_far_backdrop.gd")
+const FlueCouplingScript := preload("res://scripts/ui/title_flue_coupling.gd")
 const SoulScript := preload("res://scripts/ui/title_souls.gd")
 const MachineStationScript := preload("res://scripts/ui/title_machine_station.gd")
 const ControlRoomStageScript := preload("res://scripts/ui/title_control_room_stage.gd")
@@ -68,13 +69,27 @@ const LIGHT_POOL_FIXTURES := [1, 4, 7, 10, 13]
 
 const DECK_Y := 266.0
 const KNIGHT_X := 326.0
-## 'keep': a seated knight beside the furnace, clear of the foreground housing.
-const KEEP_X := 380.0
+## 'keep': a seated knight beside the furnace, clear of the foreground housing & right brazier.
+const KEEP_X := 368.0
 const FEET := Vector2(KNIGHT_X, DECK_Y)
-const BRIDGE_POS := Vector2(24.0, DECK_Y - 26.0)
+const BRIDGE_POS := Vector2(24.0, DECK_Y - 29.0)
 const MASS_LEFT_POS := Vector2(-16.0, -8.0)
 const MASS_RIGHT_POS := Vector2(400.0, -8.0)
 const MOUTH_IN_MASS := Vector2(50.0, 210.0)
+## 熔河贴图（pit_river.png，逻辑 704x40）左上角的世界 y。
+## 河面高度是全项目的公共基准：坩埚倒料落点（title_crucible.gd RIVER_Y := 336）、
+## 魂光升起带（title_souls.gd RIVER_Y0/Y1 := 334/352）、远景暖反光下沿
+## （title_far_haze.gd BOUNCE_BOTTOM_Y := 340）都按河面在 y≈336 设计。改这个值必须同步改那三处。
+const RIVER_Y := 310.0
+## pit_river.png / river_current.png 的逻辑高度。
+const RIVER_TEX_H := 40.0
+## 熔河带的纵向铺放倍率。贴图 40 逻辑行 × 1.38 = 55 行，铺在世界 y 310..365：
+## 底边越过画面下沿（360）5 行，hall_far 底部的熔岩坑暗红竖条被整条盖住，
+## 不会在熔岩带下面再露一条。1.38 是原设计值：贴图顶部 12 行是 alpha 0→1 的
+## 抖动软边、亮纹集中在第 20-27 行，乘 1.38 后亮带中心落在 y≈343，与上面的 336 基准同档。
+const RIVER_SCALE_Y := 1.38
+## 熔河带铺放后的世界高度（RIVER_TEX_H * RIVER_SCALE_Y）。
+const RIVER_BAND_H := RIVER_TEX_H * RIVER_SCALE_Y
 const BEAM_POS := Vector2(146.0, 16.0)
 ## The furnace mouth is one pre-rendered strip: `forge_mouth.png` holds MOUTH_FRAMES whole
 ## frames (`hframes`), stepped at MOUTH_FPS without sub-frame crop interpolation.
@@ -213,12 +228,13 @@ var _beam: Sprite2D
 var _beam_mat: ShaderMaterial
 var _river: Sprite2D
 var _pool_mat: ShaderMaterial
-var _hall_mid_mat: ShaderMaterial
-var _bridge_lit_mat: ShaderMaterial
-var _far_haze: Node2D
+## 熔河流动亮纹叠加层（river_current.png，加法混合，随流速滚动）。
 var _river_current: Sprite2D
 var _current_mat: ShaderMaterial
 var _river_scroll := 0.0
+var _hall_mid_mat: ShaderMaterial
+var _bridge_lit_mat: ShaderMaterial
+var _far_haze: Node2D
 var _magma_time := 0.0
 ## 当前流速（px/s，炉温驱动；0 = 冷死不动）。
 var _river_flow := 0.0
@@ -229,6 +245,10 @@ var _heat_haze: Polygon2D
 var _heat_haze_mat: ShaderMaterial
 var _knight_rim_mat: ShaderMaterial
 var _knight_foot_shadow: Sprite2D
+var _standing_shadow_tex: Texture2D
+var _seated_shadow_tex: Texture2D
+var _nest_shadow_tex: Texture2D
+var _planted_shadow_tex: Texture2D
 var _stage: Node2D
 var _knight: Node2D
 var _knight_visual: Node2D
@@ -616,8 +636,8 @@ func _build() -> void:
 	_river.name = "PitRiver"
 	_river.texture = _tex("pit_river.png")
 	_river.centered = false
-	_river.position = Vector2(-32.0, 310.0)
-	_river.scale = Vector2(1.0, 1.38)
+	_river.position = Vector2(-32.0, RIVER_Y)
+	_river.scale = Vector2(1.0, RIVER_SCALE_Y)
 	_river.texture_filter = DensityTextures.preferred_canvas_filter()
 	_pool_mat = ShaderMaterial.new()
 	_pool_mat.shader = preload("res://assets/shaders/title_molten_pool.gdshader")
@@ -634,6 +654,7 @@ func _build() -> void:
 	_river_current.material = _current_mat
 	_river.add_child(_river_current)
 	_beam = _layer("Beam", "beam.png", BEAM_POS, -0.20, 0, self)
+	_beam.scale = Vector2(2.02, 1.08)
 	var beam_mat := CanvasItemMaterial.new()
 	beam_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 	beam_mat.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
@@ -650,10 +671,11 @@ func _build() -> void:
 	_hall_mid_mat = ShaderMaterial.new()
 	_hall_mid_mat.shader = _hall_mid_shader
 	hall_mid.material = _hall_mid_mat
-	_pit_glow = _layer("PitGlow", "glow.png", Vector2(320.0, 344.0), -0.1, 2, self)
+	# 辉光中心对齐熔河亮带（贴图第 20-27 行 × 1.38 → 世界 y≈343），纵向压在带内并取整像素。
+	_pit_glow = _layer("PitGlow", "glow.png", Vector2(320.0, roundf(RIVER_Y + RIVER_BAND_H * 0.6)), -0.1, 2, self)
 	_pit_glow.texture = glow_tex
 	_pit_glow.centered = true
-	_pit_glow.scale = Vector2(2.6, 0.85) * glow_scale
+	_pit_glow.scale = Vector2(2.6, 0.55) * glow_scale
 	_pit_glow.material = beam_mat
 	_pit_glow.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 
@@ -671,14 +693,14 @@ func _build() -> void:
 		_bridge_lit_mat.shader = load("res://assets/shaders/title_bridge_lit.gdshader") as Shader
 	else:
 		_bridge_lit_mat = null
-	# 精确按中柱中心线拼接（0..176 接 93..352），桁架斜撑与铆接板严丝合缝，无断梁错位。
+	# 精确按铆接立柱中心线（288 接 64）无缝拼接前后台阶与栏杆，保证中央 X 桁架完整且栏柱间距均匀。
 	var bridge := Sprite2D.new()
 	bridge.name = "Bridge"
 	bridge.texture = _tex("bridge.png")
 	bridge.centered = false
 	bridge.position = BRIDGE_POS
 	bridge.region_enabled = true
-	bridge.region_rect = Rect2(0.0, 0.0, 176.0, 76.0)
+	bridge.region_rect = Rect2(0.0, 0.0, 288.0, 76.0)
 	bridge.z_index = -5
 	bridge.texture_filter = DensityTextures.preferred_canvas_filter()
 	if _bridge_lit_mat != null:
@@ -688,9 +710,9 @@ func _build() -> void:
 	bridge_ext.name = "BridgeExt"
 	bridge_ext.texture = bridge.texture
 	bridge_ext.centered = false
-	bridge_ext.position = Vector2(176.0, 0.0)
+	bridge_ext.position = Vector2(288.0, 0.0)
 	bridge_ext.region_enabled = true
-	bridge_ext.region_rect = Rect2(93.0, 0.0, 259.0, 76.0)
+	bridge_ext.region_rect = Rect2(64.0, 0.0, 148.0, 76.0)
 	bridge_ext.texture_filter = bridge.texture_filter
 	if _bridge_lit_mat != null:
 		bridge_ext.material = _bridge_lit_mat
@@ -700,14 +722,14 @@ func _build() -> void:
 	decals.z_index = -4
 	_stage.add_child(decals)
 	_occluder(_stage, "BridgeShadow", Rect2(24, DECK_Y + 2, 428, 9))
-	# 近侧栏杆单独一层画在演员前面，按哥特栏柱中心线（176 接 101）无缝拼接。
+	# 近侧栏杆单独一层画在演员和火盆前面（z_index 5），与 Bridge 同用 288 <- 64 拼接，避免错位重柱。
 	var rail := Sprite2D.new()
 	rail.name = "BridgeFront"
 	rail.texture = _tex("bridge_front.png")
 	rail.centered = false
-	rail.position = BRIDGE_POS
+	rail.position = BRIDGE_POS + Vector2(0.0, 8.0)
 	rail.region_enabled = true
-	rail.region_rect = Rect2(0.0, 0.0, 176.0, 76.0)
+	rail.region_rect = Rect2(0.0, 0.0, 288.0, 76.0)
 	rail.z_index = 5
 	rail.texture_filter = DensityTextures.preferred_canvas_filter()
 	_stage.add_child(rail)
@@ -715,9 +737,9 @@ func _build() -> void:
 	rail_ext.name = "BridgeFrontExt"
 	rail_ext.texture = rail.texture
 	rail_ext.centered = false
-	rail_ext.position = Vector2(176.0, 0.0)
+	rail_ext.position = Vector2(288.0, 0.0)
 	rail_ext.region_enabled = true
-	rail_ext.region_rect = Rect2(101.0, 0.0, 251.0, 76.0)
+	rail_ext.region_rect = Rect2(64.0, 0.0, 148.0, 76.0)
 	rail_ext.texture_filter = rail.texture_filter
 	rail.add_child(rail_ext)
 	_build_braziers()
@@ -748,15 +770,16 @@ func _build() -> void:
 	_station.name = "ServiceBoard"
 	_station.position = Vector2(175.0, DECK_Y - MachineStationScript.BASE_Y) - MASS_LEFT_POS
 	mass_left.add_child(_station)
+	_add_bridge_abutment_left(mass_left)
 	var mass_right := _layer("MassRight", "mass_right.png", MASS_RIGHT_POS, 1.0, 40, self, CENTER)
 	# 右墙同理：炉门在它左侧，暖光从左边/炉门那边掠射过来。
 	if ResourceLoader.exists("res://assets/shaders/title_surface_warmth.gdshader"):
 		_mass_right_mat = ShaderMaterial.new()
-		_mass_right_mat.shader = _mass_left_mat.shader if _mass_left_mat != null 				else load("res://assets/shaders/title_surface_warmth.gdshader") as Shader
+		_mass_right_mat.shader = _mass_left_mat.shader if _mass_left_mat != null \
+				else load("res://assets/shaders/title_surface_warmth.gdshader") as Shader
 		_mass_right_mat.set_shader_parameter("light_on_right", 0.0)
-		# Blend the plate's vertical cut into the bridge and its pier.
-		_mass_right_mat.set_shader_parameter("joint_fade", Vector2(0.075, 0.175))
 		mass_right.material = _mass_right_mat
+	_add_bridge_abutment_right(mass_right)
 	_mouth = Sprite2D.new()
 	_mouth.name = "ForgeMouth"
 	_mouth.texture = _tex("forge_mouth.png")
@@ -814,6 +837,96 @@ func _layer(node_name: String, file: String, pos: Vector2, depth: float, z: int,
 		parallax_center = pos + (spr.texture.get_size() * 0.5 if spr.texture != null else Vector2.ZERO)
 	_register(spr, pos, depth, parallax_center)
 	return spr
+
+
+class _AbutmentDraw:
+	extends Node2D
+	var is_right := false
+
+	func _draw() -> void:
+		var ink := Color(0.055, 0.044, 0.048, 0.96)
+		var steel := Color(0.155, 0.130, 0.120, 0.96)
+		var web := Color(0.105, 0.088, 0.084, 0.96)
+		var rim := Color(0.32, 0.17, 0.09, 0.72)
+		var rivet := Color(0.24, 0.19, 0.16, 0.92)
+		if not is_right:
+			FlueCouplingScript.draw_into(self)
+			# 左侧铸铁弧形牛腿（世界 x=77..118，稳固兜住钢桥左侧底梁）
+			var arch := PackedVector2Array([
+				Vector2(90.0, 319.5), Vector2(130.0, 319.5), Vector2(130.0, 323.0),
+				Vector2(118.0, 325.0), Vector2(107.0, 331.0), Vector2(99.5, 342.0),
+				Vector2(96.5, 356.0), Vector2(90.0, 356.0),
+			])
+			draw_colored_polygon(arch, ink)
+			draw_colored_polygon(PackedVector2Array([
+				Vector2(92.0, 320.5), Vector2(128.0, 320.5), Vector2(116.0, 324.0),
+				Vector2(105.5, 330.0), Vector2(98.5, 341.0), Vector2(95.5, 353.0), Vector2(92.0, 353.0),
+			]), web)
+			# 上支座压板与弧底炉火反光边缘
+			draw_rect(Rect2(92.0, 320.0, 36.0, 3.0), steel)
+			draw_polyline(PackedVector2Array([
+				Vector2(128.0, 323.0), Vector2(117.0, 324.8), Vector2(106.5, 330.6),
+				Vector2(99.2, 341.5), Vector2(96.2, 354.0),
+			]), rim, 1.0, true)
+			for rv in [Vector2(96.0, 321.5), Vector2(107.0, 321.5), Vector2(118.0, 321.5)]:
+				draw_circle(rv, 0.8, rivet)
+		else:
+			# 右侧铸铁弧形牛腿 + 墙面接触暗缝（局部 x=19 为右炉塔实体墙面）
+			var arch_r := PackedVector2Array([
+				Vector2(-20.0, 319.5), Vector2(21.0, 319.5), Vector2(21.0, 362.0),
+				Vector2(12.5, 362.0), Vector2(10.0, 344.0), Vector2(3.0, 332.0),
+				Vector2(-7.5, 325.0), Vector2(-20.0, 323.0),
+			])
+			draw_colored_polygon(arch_r, ink)
+			draw_colored_polygon(PackedVector2Array([
+				Vector2(-18.0, 320.5), Vector2(18.5, 320.5), Vector2(18.5, 359.0),
+				Vector2(13.5, 359.0), Vector2(11.0, 343.0), Vector2(4.0, 331.0),
+				Vector2(-6.5, 324.2), Vector2(-18.0, 322.2),
+			]), web)
+			draw_rect(Rect2(-18.0, 320.0, 36.5, 3.0), steel)
+			draw_polyline(PackedVector2Array([
+				Vector2(-18.5, 322.8), Vector2(-7.0, 324.8), Vector2(3.2, 331.6),
+				Vector2(10.2, 343.6), Vector2(12.8, 360.0),
+			]), rim, 1.0, true)
+			for rv in [Vector2(-11.0, 321.5), Vector2(0.0, 321.5), Vector2(11.0, 321.5)]:
+				draw_circle(rv, 0.8, rivet)
+			# 桥身插入右墙接缝处的柔和环境光遮蔽暗角（跟随 MassRight 视差移动，始终咬合墙缘 x=19）。
+			draw_polygon(
+				PackedVector2Array([Vector2(7.0, 250.0), Vector2(20.0, 250.0), Vector2(20.0, 321.0), Vector2(7.0, 321.0)]),
+				PackedColorArray([
+					Color(0.02, 0.015, 0.02, 0.0),
+					Color(0.02, 0.015, 0.02, 0.54),
+					Color(0.02, 0.015, 0.02, 0.62),
+					Color(0.02, 0.015, 0.02, 0.0),
+				])
+			)
+
+
+class _NestAnchor:
+	extends Node2D
+	var shadow_tex: Texture2D
+
+	func _draw() -> void:
+		if shadow_tex != null:
+			draw_texture_rect(shadow_tex, Rect2(-16.0, 11.2, 32.0, 6.2), false)
+
+
+## 左侧桥头铆接铸铁牛腿斜撑：把钢桥底梁稳固支进 MassLeft 砖石桥台与楼梯钢梁之间（留出左侧机务牌空间）。
+func _add_bridge_abutment_left(mass_left: Node2D) -> void:
+	var gusset := _AbutmentDraw.new()
+	gusset.name = "BridgeAbutmentLeft"
+	gusset.is_right = false
+	gusset.z_index = 1
+	gusset.show_behind_parent = true
+	mass_left.add_child(gusset)
+
+
+## 右侧桥头铸铁牛腿斜撑 + 墙面接触咬合阴影：让主桥右侧真正插进并承托在 MassRight 炉壁桥台上。
+func _add_bridge_abutment_right(mass_right: Node2D) -> void:
+	var gusset := _AbutmentDraw.new()
+	gusset.name = "BridgeAbutmentRight"
+	gusset.is_right = true
+	mass_right.add_child(gusset)
 
 
 func _register(node: Node2D, base: Vector2, depth: float, centre: Vector2) -> void:
@@ -980,7 +1093,7 @@ func _build_braziers() -> void:
 func _build_overhead_props() -> void:
 	_sword_chain = SwordChainScript.new()
 	_sword_chain.name = "SwordChain"
-	# 在屋架前面、炉房墙后面：横着送过去的剑能被看见，垂进炉口的那段仍被墙挡住。
+	# 传送带走向炉房外墙后，在完全遮挡处复位。
 	_sword_chain.z_index = 29
 	add_child(_sword_chain)
 	_sword_chain.delivered.connect(_on_sword_delivered)
@@ -1116,7 +1229,7 @@ func _apply_state() -> void:
 			pass
 		VARIANT_KEEP:
 			_place_knight(skin, KEEP_X, true)
-			_place_nest(KEEP_X - 40.0)
+			_place_nest(KEEP_X - 48.0)
 		_:
 			_place_knight(skin, KNIGHT_X)
 	# lanterns
@@ -1182,37 +1295,36 @@ func _place_knight(skin: StringName, x: float, seated: bool = false) -> void:
 	visual.scale.x = float(rest_facing_for(variant()))
 	var anim := FrameAnimSprite.new()
 	anim.name = "KnightSprite"
-	# Title knight only. Level gameplay still uses player_ember_knight.
-	# The doll sheet has no sit: the furnace loop is its rest poses.
+	# Title-only frames share the same foot anchor across idle, walk and seated poses.
 	var stand_at := Vector2(0, -40)
 	if seated:
 		var seated_frames := CharFrames.anim("ember_doll_knight", "seated")
 		if not seated_frames.is_empty():
-			anim.register("seated", seated_frames, 2.0, true, stand_at)
+			anim.register("seated", seated_frames, 4.0, true, stand_at)
 			anim.play("seated")
 			_occluder(visual, "KnightShadow", Rect2(-12, -68, 24, 68))
 	else:
 		var doll_frames := CharFrames.anim("ember_doll_knight", "idle")
 		var walk_frames := CharFrames.anim("ember_doll_knight", "walk")
 		if not doll_frames.is_empty():
-			anim.register("idle", doll_frames, 4.0, true, stand_at)
+			anim.register("idle", doll_frames, 5.6, true, stand_at)
 			anim.play("idle")
 			_knight_anim = anim
 			_knight_walk_frames = walk_frames if not walk_frames.is_empty() else doll_frames
 			_knight_run_offset = stand_at
-			anim.register("walk", _knight_walk_frames, 8.0, true, stand_at)
+			anim.register("walk", _knight_walk_frames, 16.0, true, stand_at)
 			# One-shots from the matching ember-doll sheets. Death holds its last frame.
 			for action in ["attack", "dash", "air", "hurt", "death"]:
 				var extra := CharFrames.anim("ember_doll_knight", action)
 				if extra.is_empty():
 					continue
-				var fps := 6.0 if action == "death" else 8.0
+				var fps := 12.0 if action == "death" else (16.0 if action == "attack" else 8.0)
 				anim.register(action, extra, fps, false, stand_at)
 			if not anim.finished.is_connected(_on_knight_pose_finished):
 				anim.finished.connect(_on_knight_pose_finished)
 			_occluder(visual, "KnightShadow", Rect2(-12, -68, 24, 68))
 	anim.modulate = SkinCatalog.tint_of(skin)
-	_attach_knight_lighting(anim, visual)
+	_attach_knight_lighting(anim, visual, seated)
 	visual.add_child(anim)
 	var sword := Greatsword.new()
 	visual.add_child(sword)
@@ -1221,54 +1333,121 @@ func _place_knight(skin: StringName, x: float, seated: bool = false) -> void:
 	sword.hide()
 
 
-func _attach_knight_lighting(anim: FrameAnimSprite, visual: Node2D) -> void:
+## Bakes a smooth multi-lobe elliptical contact AO texture ([cx, cy, rx, ry, weight] in normalized -1..1 coords).
+static func _bake_ao_tex(w: int, h: int, lobes: Array, max_alpha: float = 0.92) -> Texture2D:
+	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	var hw := float(w) * 0.5
+	var hh := float(h) * 0.5
+	for y in h:
+		var ny := (float(y) + 0.5 - hh) / hh
+		for x in w:
+			var nx := (float(x) + 0.5 - hw) / hw
+			var a := 0.0
+			for lobe in lobes:
+				var dx := (nx - float(lobe[0])) / float(lobe[2])
+				var dy := (ny - float(lobe[1])) / float(lobe[3])
+				a = maxf(a, exp(-dx * dx - dy * dy) * float(lobe[4]))
+			img.set_pixel(x, y, Color(0.015, 0.010, 0.014, clampf(a, 0.0, max_alpha)))
+	return ImageTexture.create_from_image(img)
+
+
+func _make_foot_shadow_tex(seated: bool) -> Texture2D:
+	if seated:
+		if _seated_shadow_tex == null:
+			_seated_shadow_tex = _bake_ao_tex(64, 16, [
+				[0.0, 0.0, 0.72, 0.68, 0.70],
+				[0.04, 0.0, 0.24, 0.42, 0.90],
+				[0.54, 0.0, 0.14, 0.36, 0.85],
+			], 0.94)
+		return _seated_shadow_tex
+	if _standing_shadow_tex == null:
+		_standing_shadow_tex = _bake_ao_tex(64, 16, [
+			[-0.26, 0.0, 0.56, 0.70, 0.62],
+			[-0.58, 0.0, 0.26, 0.42, 0.92],
+			[0.0, 0.0, 0.25, 0.42, 0.92],
+		], 0.94)
+	return _standing_shadow_tex
+
+
+func _attach_knight_lighting(anim: FrameAnimSprite, visual: Node2D, seated: bool = false) -> void:
 	_knight_rim_mat = ShaderMaterial.new()
 	_knight_rim_mat.shader = preload("res://assets/shaders/title_knight_rim.gdshader")
 	anim.material = _knight_rim_mat
-	var shadow_texture := _tex("glow.png")
+	var shadow_texture := _make_foot_shadow_tex(seated)
 	if shadow_texture == null:
 		return
 	_knight_foot_shadow = Sprite2D.new()
 	_knight_foot_shadow.name = "FootShadow"
 	_knight_foot_shadow.texture = shadow_texture
-	_knight_foot_shadow.position.y = 0.5
-	_knight_foot_shadow.scale = Vector2(36.0, 8.5) / shadow_texture.get_size()
-	_knight_foot_shadow.modulate = Color(0.01, 0.008, 0.014, 0.72)
+	_knight_foot_shadow.position = Vector2(0.0, 0.5)
+	var span := Vector2(46.0, 8.0) if seated else Vector2(34.0, 7.2)
+	_knight_foot_shadow.scale = span / shadow_texture.get_size()
+	_knight_foot_shadow.modulate = Color(1.0, 1.0, 1.0, 0.92)
 	_knight_foot_shadow.z_index = -1
 	_knight_foot_shadow.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	visual.add_child(_knight_foot_shadow)
 
 
+func _make_nest_shadow_tex() -> Texture2D:
+	if _nest_shadow_tex == null:
+		_nest_shadow_tex = _bake_ao_tex(64, 16, [
+			[0.0, 0.0, 0.66, 0.66, 0.50],
+			[-0.72, 0.04, 0.22, 0.36, 0.86],
+			[-0.08, -0.04, 0.20, 0.32, 0.72],
+			[0.58, 0.04, 0.22, 0.36, 0.86],
+		], 0.88)
+	return _nest_shadow_tex
+
+
+func _make_planted_shadow_tex() -> Texture2D:
+	if _planted_shadow_tex == null:
+		_planted_shadow_tex = _bake_ao_tex(48, 16, [
+			[0.0, 0.0, 0.70, 0.65, 0.58],
+			[0.0, 0.0, 0.28, 0.36, 0.90],
+		], 0.90)
+	return _planted_shadow_tex
+
+
 func _place_planted() -> void:
 	_planted = Greatsword.spawn_planted(_stage, Vector2(KNIGHT_X - 6.0, DECK_Y + 2.0))
+	if _planted != null:
+		var slot := Sprite2D.new()
+		slot.name = "PlantedShadow"
+		slot.texture = _make_planted_shadow_tex()
+		slot.position = Vector2(17.0, 62.6)
+		slot.scale = Vector2(22.0, 6.0) / slot.texture.get_size()
+		slot.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		slot.show_behind_parent = true
+		_planted.add_child(slot)
 
 
 func _place_nest(x: float) -> void:
-	_nest = Node2D.new()
+	_nest = _NestAnchor.new()
 	_nest.name = "EmberNest"
+	(_nest as _NestAnchor).shadow_tex = _make_nest_shadow_tex()
 	_nest.position = Vector2(x, DECK_Y - 14.0)
 	_stage.add_child(_nest)
 	var base := Sprite2D.new()
 	base.name = "Base"
 	base.texture = DensityTextures.load_texture("res://assets/env/ember_nest.png")
 	base.centered = false
-	base.position = Vector2(-16.0, -20.0)
+	base.position = Vector2(-22.0, -20.0)
 	base.texture_filter = DensityTextures.preferred_canvas_filter()
 	_nest.add_child(base)
 	var coals := Sprite2D.new()
 	coals.name = "Coals"
 	coals.texture = DensityTextures.load_texture("res://assets/env/ember_nest_coals.png")
 	coals.centered = false
-	coals.position = Vector2(-16.0, -20.0)
+	coals.position = Vector2(-22.0, -20.0)
 	coals.material = Fx.additive_mat()
 	coals.z_index = 1
 	coals.texture_filter = DensityTextures.preferred_canvas_filter()
 	_nest.add_child(coals)
 	# 巢火和桥头火盆同一条粒子火焰（升起 / 受风 / 渐冷），不再是 8 帧贴图条。
-	# 守炉结局里它是骑士望着的那团火：体量给到 1.0，比火盆的单口略足。
+	# `keep` 状态的火焰体量为 1.0，比火盆的单口略足。
 	var flame := FlameScript.new()
 	flame.name = "Flame"
-	flame.position = Vector2(6.3, -15.4)
+	flame.position = Vector2(0.3, -15.4)
 	flame.z_index = 2
 	flame.scale01 = 1.0
 	_nest.add_child(flame)
@@ -1284,8 +1463,8 @@ func _refresh_grade() -> void:
 	_ambient.color = Color(ambient.r, ambient.g, ambient.b).lerp(Color(0.02, 0.015, 0.03), 1.0 - lerpf(0.25, 1.0, level))
 	var shaft := float(_grade["shaft"]) * level
 	var sc: Color = _grade["shaft_color"]
-	# the shaft is additive on the dimmed canvas: lift it by the ambient so it reads true
-	_beam_alpha = 0.5 * shaft
+	# the shaft is additive on the dimmed canvas: lift it by the ambient so diagonal moonbeams read clearly
+	_beam_alpha = 0.88 * shaft
 	_beam.modulate = Color(sc.r / maxf(ambient.r, 0.2), sc.g / maxf(ambient.g, 0.2),
 			sc.b / maxf(ambient.b, 0.2), _beam_alpha * _cloud)
 	var fc: Color = _grade["furnace_color"]
@@ -1312,9 +1491,11 @@ func _refresh_grade() -> void:
 			base_fire = base_fire.lerp(fc, 0.58)
 		heat = Color(0.07, 0.026, 0.016).lerp(base_fire * glow_curve, clampf(glow_curve * 0.86, 0.0, 0.80))
 	elif forge > 0.04:
-		heat = Color(0.06, 0.022, 0.015) * level
+		# Cold forge keeps static frame (no flickering) while revealing rich smoldering hearth embers behind grate bars
+		heat = Color(0.76, 0.36, 0.11) * level
 	# The unshaded fire already carries its colour; ambient compensation clips it yellow-green.
 	_mouth.modulate = heat
+	# 熔河自发光贴图：保留贴图自带的玄武岩暗壳与橙金岩浆壳缝明暗反差，不压死成暗红泥糊。
 	var river_heat := clampf(maxf(furnace, main_heat * 0.78), 0.0, 1.0)
 	if variant() == VARIANT_SNUFF:
 		river_heat = 0.0
@@ -1584,7 +1765,7 @@ func _push_prop_look() -> void:
 	if _station != null and is_instance_valid(_station):
 		_station.set_look(heat, lift)
 	_braziers.boost = _brazier_boost
-	# 巢火不是 §6.1 的常驻道具（只有守炉结局在）：单独喂炉温与环境色。
+	# 巢火不是常驻道具（仅 `keep` 状态出现）：单独设置炉温与环境色。
 	if _nest_flame != null and is_instance_valid(_nest_flame):
 		_nest_flame.set_look(heat, lift)
 	for banner in _banners:
@@ -1623,15 +1804,14 @@ func _update_gaze(delta: float) -> void:
 		gaze_at_forge(GAZE_HOLD)
 
 
-## 骑士的呼吸：平滑亚像素起伏（4.2s 周期），配合转头让桥上的人有呼吸感。
+## 待机呼吸只交给骑士手里的巨剑帧序列本身；双脚与盔甲本体严格贴合桥面 DECK_Y 不上下浮动。
 func _update_knight_breath(delta: float) -> void:
 	if _knight_visual == null or not is_instance_valid(_knight_visual):
 		return
 	_knight_breath_t = fposmod(_knight_breath_t + delta, 4.2)
-	var bob := 0.5 + 0.5 * sin(_knight_breath_t / 4.2 * TAU)
-	_knight_visual.position.y = -bob
+	_knight_visual.position.y = 0.0
 	if _knight_foot_shadow != null:
-		_knight_foot_shadow.position.y = 0.5 + bob
+		_knight_foot_shadow.position.y = 0.5
 
 
 ## The knight turns to look at the furnace for `hold` seconds (the forge flares a little as he
@@ -1927,7 +2107,7 @@ func _knight_walk_step(dir: int) -> void:
 func _end_knight_walk() -> void:
 	if _knight_anim == null or not is_instance_valid(_knight_anim):
 		return
-	_knight_anim.set_fps("walk", 8.0)
+	_knight_anim.set_fps("walk", 16.0)
 	if _control_room_open:
 		_set_facing(-1)
 	var showing := _knight_anim.current()

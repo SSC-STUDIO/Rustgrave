@@ -11,6 +11,12 @@ var _saved_flags: PackedStringArray
 func setup() -> void:
 	Director.choice_hold = false
 	Director._fading = false
+	# 前一条用例可能 emit 过 boss_appeared（BossBar 用例）：名号卡 tableau 会一直
+	# 挂在顶部，并让 HintService 正确地判定"提示槽位被占"。每条用例开始前把
+	# Director 的演出层显式收干净，避免用例间状态污染（产品逻辑本身不变）。
+	var presentation := Director.get_node_or_null("CinematicPresentation")
+	if presentation != null and presentation.has_method("dismiss"):
+		presentation.call("dismiss", true)
 	_saved_nests = SaveData.lit_nests.duplicate()
 	_saved_flags = SaveData.flags.duplicate()
 	if get_tree().paused:

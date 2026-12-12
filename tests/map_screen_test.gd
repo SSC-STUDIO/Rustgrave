@@ -1,8 +1,8 @@
 extends TestCase
 ## 树状节点选关图（MapScreen）测试：
 ##   1. 14 节点树状画布（NodeTree）与顶缘冲孔带（Route）同步渲染，整像素对齐；
-##   2. 真名残片计数从 0 / 5 实时刷新至 5 / 5；
-##   3. 未解锁支线禁止跃迁；已解锁支线与归零母模可通过 teleport_to_selected() 跃迁并设置入口房间。
+##   2. 收集物计数从 0 / 5 实时刷新至 5 / 5；
+##   3. 未解锁支线禁止跃迁；已解锁支线与终章区域可通过 teleport_to_selected() 跃迁并设置入口房间。
 
 
 func setup() -> void:
@@ -23,59 +23,63 @@ func teardown() -> void:
 func test_node_tree_fragments_alignment_and_teleport() -> void:
 	var map := MapScreen.new()
 	add_child(map)
-	await get_tree().process_frame
+	await flush(2)
 	map.open()
-	await get_tree().process_frame
-	await get_tree().process_frame
-
-	ok(map.visible, "MapScreen opens visible")
-	ok(map.node_tree() != null, "NodeTreeCanvas is mounted")
-	eq(map.truth_count_text(), "✦ 真名残片 0 / 5", "initial truth fragment counter is 0 / 5")
-
+	await flush(3)
+	ok(map.visible, "map opens")
+	ok(map.node_tree() != null, "tree remains mounted")
+	eq(map.truth_count_text(), "✦ 收集物 0 / 0", "empty collection has a safe counter")
 	var card := map.get_node_or_null("ModalRoot/Card") as Control
-	ok(card != null, "ModalRoot/Card exists")
+	ok(card != null, "card exists")
 	if card != null:
-		almost(card.position.x, roundf(card.position.x), 0.01, "Card x is integer-aligned")
-		almost(card.position.y, roundf(card.position.y), 0.01, "Card y is integer-aligned")
-
-	# 选中未解锁的 branch01：应拒绝跃迁
-	map.select_node_id("branch01")
-	eq(map.selected_chapter(), "branch01", "selected branch01")
-	ok(not map.is_selected_unlocked(), "branch01 starts locked")
-	ok(not map.can_teleport_selected(), "locked branch01 cannot teleport")
-	ok(not map.teleport_to_selected(), "teleport_to_selected() returns false on locked node")
-
-	# 解锁 branch01 + 集齐 5 枚残片并解锁归零母模后重新打开
-	SaveData.unlock_node("branch01")
-	for frag_id in NarrativeCatalog.FRAGMENT_IDS:
-		SaveData.mark_flag(frag_id)
+		almost(card.position.x, roundf(card.position.x), 0.01)
+		almost(card.position.y, roundf(card.position.y), 0.01)
+	SaveData.mark_flag("truth_1")
 	SaveData.mark_flag("true_ending_unlocked")
-	SaveData.unlock_node("stage08_true")
-
-	var sink := [""]
-	map.teleport_requester = func(path: String) -> void:
-		sink[0] = path
-
 	map.open()
-	await get_tree().process_frame
-	eq(map.truth_count_text(), "✦ 真名残片 5 / 5", "truth fragment counter updates to 5 / 5")
-
+	await flush(2)
+	eq(map.truth_count_text(), "✦ 收集物 0 / 0", "legacy flags do not create configured collectibles")
 	map.select_node_id("branch01")
-	ok(map.is_selected_unlocked(), "branch01 is now unlocked")
-	ok(map.can_teleport_selected(), "branch01 can teleport")
-	ok(map.teleport_to_selected(), "teleport_to_selected() succeeds for branch01")
-	eq(sink[0], String(GameContext.LEVELS["branch01"]), "teleports to Branch01_Scrapyard.tscn")
-	ok(StageRoomMemory.has_pending_for("branch01"), "StageRoomMemory has pending room for branch01")
-	var pend := StageRoomMemory.consume_pending_for("branch01")
-	eq(String(pend.get("room_id", "")), "B1", "branch01 entry room is B1")
+	eq(map.selected_chapter(), "", "unknown node is not selected")
+	ok(not map.is_selected_unlocked())
+	ok(not map.can_teleport_selected())
+	ok(not map.teleport_to_selected(), "unconfigured nodes cannot be replayed")
+	map.queue_free()
+	await flush(1)
 
-	# 跃迁至隐藏真结局节点 stage08_true
-	map.open()
+
+func test_teleport_button_is_touch_sized_and_focusable() -> void:
+	var map := MapScreen.new()
+	add_child(map)
 	await get_tree().process_frame
-	map.select_node_id("stage08_true")
-	ok(map.can_teleport_selected(), "stage08_true can teleport at 5/5 fragments")
-	ok(map.teleport_to_selected(), "teleport_to_selected() succeeds for stage08_true")
-	eq(sink[0], String(GameContext.LEVELS["stage08_true"]), "teleports to Stage08_TrueCore.tscn")
-
+	map.open()
+	await flush(3)
+	var card := map.get_node("ModalRoot/Card") as Control
+	var teleport := map.find_child("TeleportButton", true, false) as Button
+	var back := map.find_child("MapBackButton", true, false) as Button
+	ok(teleport != null, "TeleportButton exists")
+	ok(back != null, "MapBackButton exists")
+	if teleport != null:
+		ok(teleport.custom_minimum_size.y >= UiKit.TOUCH_MIN,
+				"teleport keeps the 52px touch minimum (%.1f)" % teleport.custom_minimum_size.y)
+		eq(teleport.focus_mode, Control.FOCUS_ALL, "teleport joins the focus chain")
+		ok(teleport.get_global_rect().size.y >= UiKit.TOUCH_MIN,
+				"teleport is really 52px tall after layout (%.1f)" % teleport.get_global_rect().size.y)
+		ok(card.get_global_rect().encloses(teleport.get_global_rect()),
+				"teleport stays inside the map card %s" % teleport.get_global_rect())
+	if back != null:
+		ok(back.custom_minimum_size.y >= UiKit.TOUCH_MIN,
+				"back keeps the 52px touch minimum (%.1f)" % back.custom_minimum_size.y)
+		eq(back.focus_mode, Control.FOCUS_ALL, "back joins the focus chain")
+	if teleport != null and back != null:
+		var neighbor := teleport.get_node_or_null(teleport.focus_neighbor_bottom) as Control
+		eq(neighbor, back, "teleport has a focusable neighbour to move to")
+		if neighbor != null:
+			eq(neighbor.focus_mode, Control.FOCUS_ALL, "the neighbour can take focus")
+		var returned := back.get_node_or_null(back.focus_neighbor_top) as Control
+		eq(returned, teleport, "back returns focus to teleport")
+	map.close()
+	await flush(3)
+	ok(not map.visible, "map closes from the back button")
 	map.queue_free()
 	await get_tree().process_frame

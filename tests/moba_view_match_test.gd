@@ -132,8 +132,8 @@ func test_result_banner_and_restart_clear_the_previous_match() -> void:
 	spike._note_outcome(&"blue")
 	spike.sync_now(0.0)
 	ok(spike._hud.result_panel.visible, "the result banner appears on an outcome")
-	eq(spike._hud.result_label.text, "灰卫攻破锈誓水晶")
-	eq(spike._hud.result_hint.text, "R 重开 · Esc 返回")
+	eq(spike._hud.result_label.text, "蓝方攻破锈誓水晶")
+	eq(spike._hud.result_hint.text, "R 重开 · Esc 暂停")
 	var seed_before: int = spike._match_seed
 	spike.restart_match()
 	eq(spike._match_seed, seed_before + 1, "a rematch records the next seed")

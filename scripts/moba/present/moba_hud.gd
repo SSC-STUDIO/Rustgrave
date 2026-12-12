@@ -1,6 +1,9 @@
 extends Node
 ## Match HUD for the sim-driven 3D arena.
 ##
+## 结算页有两颗真按钮（重赛 / 返回标题），鼠标、触屏与手柄焦点都能用；
+## 技能栏显示 Q/R 两个主动技能的冷却读数。
+##
 ## The HUD never reads MobaSim directly. RenderSpike hands it one plain
 ## snapshot dictionary every frame, which keeps the display unit-testable with
 ## crafted values and keeps all formatting in one place:
@@ -16,6 +19,11 @@ const DEAD_COLOR := Color("#e8735a")
 const BAR_BACK := Color(0.05, 0.03, 0.04, 0.92)
 const BAR_BORDER := Color(0.02, 0.01, 0.015, 0.98)
 const PLATE_COLOR := Color(0.06, 0.04, 0.05, 0.86)
+
+## 结算页按钮：重赛 / 返回标题（RenderSpike 接这两个信号）。
+signal rematch_requested
+signal title_requested
+
 const HERO_COLOR := Color("#ffc14a")
 const BAR_HEIGHT := 16.0
 const MIN_BAR_WIDTH := 200.0
@@ -34,6 +42,10 @@ var respawn_label: Label
 var result_panel: Control
 var result_label: Label
 var result_hint: Label
+var result_actions: Control
+var rematch_button: Button
+var title_button: Button
+var skill_label: Label
 
 var _last_wave := ""
 var _last_respawn := ""
@@ -45,19 +57,23 @@ func build(overlay: CanvasLayer) -> void:
 	root.name = "MobHud"
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	overlay.add_child(root)
-	blue_crystal_bar = _make_bar("BlueCrystal", VIEW_MAP.team_name(VIEW_MAP.TEAM_BLUE),
+	blue_crystal_bar = _make_bar("BlueCrystal", _team_label(VIEW_MAP.TEAM_BLUE),
 			_hud_color(VIEW_MAP.TEAM_BLUE), HORIZONTAL_ALIGNMENT_LEFT, VIEW_MAP.TEAM_BLUE)
-	red_crystal_bar = _make_bar("RedCrystal", VIEW_MAP.team_name(VIEW_MAP.TEAM_RED),
+	red_crystal_bar = _make_bar("RedCrystal", _team_label(VIEW_MAP.TEAM_RED),
 			_hud_color(VIEW_MAP.TEAM_RED), HORIZONTAL_ALIGNMENT_RIGHT, VIEW_MAP.TEAM_RED)
 	# The tower gates the crystal, so its health sits right under the same bar.
-	blue_tower_bar = _make_bar("BlueTower", VIEW_MAP.team_name(VIEW_MAP.TEAM_BLUE) + "塔",
+	blue_tower_bar = _make_bar("BlueTower",
+			LocaleCatalog.translate("%s塔") % _team_label(VIEW_MAP.TEAM_BLUE),
 			_hud_color(VIEW_MAP.TEAM_BLUE).darkened(0.25), HORIZONTAL_ALIGNMENT_LEFT,
 			VIEW_MAP.TEAM_BLUE, 9.0, 11)
-	red_tower_bar = _make_bar("RedTower", VIEW_MAP.team_name(VIEW_MAP.TEAM_RED) + "塔",
+	red_tower_bar = _make_bar("RedTower",
+			LocaleCatalog.translate("%s塔") % _team_label(VIEW_MAP.TEAM_RED),
 			_hud_color(VIEW_MAP.TEAM_RED).darkened(0.25), HORIZONTAL_ALIGNMENT_RIGHT,
 			VIEW_MAP.TEAM_RED, 9.0, 11)
-	hero_bar = _make_bar("HeroBar", "余烬骑士", HERO_COLOR, HORIZONTAL_ALIGNMENT_LEFT, -1)
-	enemy_bar = _make_bar("EnemyHeroBar", "锈誓骑士", _hud_color(VIEW_MAP.TEAM_RED),
+	hero_bar = _make_bar("HeroBar", LocaleCatalog.translate("余烬骑士"),
+			HERO_COLOR, HORIZONTAL_ALIGNMENT_LEFT, -1)
+	enemy_bar = _make_bar("EnemyHeroBar", LocaleCatalog.translate("锈誓骑士"),
+			_hud_color(VIEW_MAP.TEAM_RED),
 			HORIZONTAL_ALIGNMENT_RIGHT, VIEW_MAP.TEAM_RED)
 	(enemy_bar["label"] as Label).add_theme_color_override("font_color",
 			_hud_color(VIEW_MAP.TEAM_RED).lightened(0.4))
@@ -67,7 +83,7 @@ func build(overlay: CanvasLayer) -> void:
 	enemy_push_label.name = "EnemyPush"
 	enemy_push_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	enemy_push_label.add_theme_color_override("font_color", _hud_color(VIEW_MAP.TEAM_RED).lightened(0.35))
-	enemy_push_label.text = "锈誓推进中"
+	enemy_push_label.text = LocaleCatalog.translate("锈誓推进中")
 	enemy_push_label.visible = false
 	root.add_child(enemy_push_label)
 	wave_label = _make_label(14)
@@ -81,6 +97,10 @@ func build(overlay: CanvasLayer) -> void:
 	respawn_label.add_theme_color_override("font_color", DEAD_COLOR)
 	respawn_label.visible = false
 	root.add_child(respawn_label)
+	skill_label = _make_label(14)
+	skill_label.name = "SkillCooldowns"
+	skill_label.add_theme_color_override("font_color", HERO_COLOR)
+	root.add_child(skill_label)
 	_build_result()
 	reset()
 
@@ -110,8 +130,26 @@ func _build_result() -> void:
 	result_hint.name = "ResultHint"
 	result_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	result_hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	result_hint.text = "R 重开 · Esc 返回"
+	result_hint.text = LocaleCatalog.translate("R 重开 · Esc 暂停")
 	result_panel.add_child(result_hint)
+	# 结算按钮：鼠标点、手指触、手柄焦点都能重赛/回标题（不再只有一行提示字）。
+	result_actions = HBoxContainer.new()
+	result_actions.name = "Actions"
+	result_actions.add_theme_constant_override("separation", 16)
+	result_actions.alignment = BoxContainer.ALIGNMENT_CENTER
+	result_panel.add_child(result_actions)
+	rematch_button = _make_result_button("REMATCH", 1)
+	rematch_button.name = "RematchButton"
+	rematch_button.pressed.connect(func() -> void:
+		UiKit.sfx(&"ui_select")
+		rematch_requested.emit())
+	result_actions.add_child(rematch_button)
+	title_button = _make_result_button("TITLE", 2)
+	title_button.name = "TitleButton"
+	title_button.pressed.connect(func() -> void:
+		UiKit.sfx(&"ui_back")
+		title_requested.emit())
+	result_actions.add_child(title_button)
 
 
 ## Places everything in the overlay's uniform units (the window is always
@@ -138,19 +176,23 @@ func layout(width: float) -> void:
 	enemy_push_label.size = Vector2(enemy_width, 20.0)
 	respawn_label.position = Vector2(18.0, 538.0)
 	respawn_label.size = Vector2(hero_width + 160.0, 22.0)
+	skill_label.position = Vector2(18.0, 602.0)
+	skill_label.size = Vector2(maxf(width * 0.5, 320.0), 20.0)
 	var result_width := minf(width - 96.0, 760.0)
-	result_panel.position = Vector2(centre - result_width * 0.5, 286.0)
-	result_panel.size = Vector2(result_width, 150.0)
+	result_panel.position = Vector2(centre - result_width * 0.5, 262.0)
+	result_panel.size = Vector2(result_width, 196.0)
 	var plate: Control = result_panel.get_node("Plate")
 	plate.position = Vector2(4.0, 4.0)
-	plate.size = Vector2(result_width - 8.0, 142.0)
+	plate.size = Vector2(result_width - 8.0, 188.0)
 	var border: Control = result_panel.get_node("Border")
 	border.position = Vector2.ZERO
-	border.size = Vector2(result_width, 150.0)
-	result_label.position = Vector2(0.0, 24.0)
+	border.size = Vector2(result_width, 196.0)
+	result_label.position = Vector2(0.0, 14.0)
 	result_label.size = Vector2(result_width, 52.0)
-	result_hint.position = Vector2(0.0, 92.0)
-	result_hint.size = Vector2(result_width, 26.0)
+	result_hint.position = Vector2(0.0, 62.0)
+	result_hint.size = Vector2(result_width, 24.0)
+	result_actions.position = Vector2(centre - result_width * 0.5 + result_width * 0.5 - 200.0, 96.0)
+	result_actions.size = Vector2(400.0, 52.0)
 
 
 ## One snapshot of the match; see the class comment for the keys.
@@ -174,18 +216,37 @@ func apply(snapshot: Dictionary) -> void:
 	if banner != _result_text:
 		_result_text = banner
 		result_label.text = banner
-	result_panel.visible = not banner.is_empty()
+		if not banner.is_empty() and rematch_button != null:
+			rematch_button.text = LocaleCatalog.translate("再 战")
+			title_button.text = LocaleCatalog.translate("返回标题")
+		result_panel.visible = not banner.is_empty()
+	# Q/R 主动技能冷却读数。
+	var skills: Array = snapshot.get("skills", [])
+	var skill_bits := PackedStringArray()
+	for raw in skills:
+		if raw is Dictionary:
+			var row: Dictionary = raw
+			var key := "Q" if int(row.get("slot", 0)) == 0 else "R"
+			var cd_ms := int(row.get("cooldown_ms", 0))
+			skill_bits.append(key + (" " + LocaleCatalog.translate("就绪") if cd_ms <= 0
+					else " " + clock_text(cd_ms)))
+	if skill_label != null:
+		var skill_text := " · ".join(skill_bits)
+		if skill_label.text != skill_text:
+			skill_label.text = skill_text
 
 
 func reset() -> void:
 	_last_wave = ""
 	_last_respawn = ""
 	_result_text = ""
-	wave_label.text = "等待模拟核心"
+	wave_label.text = LocaleCatalog.translate("等待模拟核心")
 	respawn_label.visible = false
 	respawn_label.text = ""
 	result_panel.visible = false
 	result_label.text = ""
+	if skill_label != null:
+		skill_label.text = ""
 	var full := {
 		"crystal_hp": VIEW_MAP.CRYSTAL_HP, "crystal_max": VIEW_MAP.CRYSTAL_HP,
 		"tower_hp": VIEW_MAP.TOWER_HP, "tower_max": VIEW_MAP.TOWER_HP, "tower_alive": true,
@@ -207,6 +268,11 @@ static func hp_ratio(current: float, maximum: float) -> float:
 	return clampf(current / maxf(maximum, 1.0), 0.0, 1.0)
 
 
+## 阵营显示名（蓝方 / 锈誓）走本地化词表；英文为 Ash-Guard / Rust-Oath。
+static func _team_label(team: int) -> String:
+	return LocaleCatalog.translate(VIEW_MAP.team_name(team))
+
+
 ## Crystal health fractions, exposed for the tests and the render layer.
 static func crystal_ratio(snapshot: Dictionary, team: int) -> float:
 	var side: Dictionary = snapshot.get("blue", {}) if team == VIEW_MAP.TEAM_BLUE else snapshot.get("red", {})
@@ -220,8 +286,8 @@ static func tower_ratio(snapshot: Dictionary, team: int) -> float:
 
 
 static func crystal_text(side: Dictionary, team: int) -> String:
-	return "%s水晶 %d / %d" % [
-		VIEW_MAP.team_name(team),
+	return LocaleCatalog.translate("%s水晶 %d / %d") % [
+		_team_label(team),
 		int(round(float(side.get("crystal_hp", 0.0)))),
 		int(round(float(side.get("crystal_max", VIEW_MAP.CRYSTAL_HP)))),
 	]
@@ -229,23 +295,23 @@ static func crystal_text(side: Dictionary, team: int) -> String:
 
 static func tower_text(side: Dictionary, team: int) -> String:
 	if not bool(side.get("tower_alive", true)):
-		return "%s塔 已毁" % VIEW_MAP.team_name(team)
-	return "%s塔 %d / %d" % [
-		VIEW_MAP.team_name(team),
+		return LocaleCatalog.translate("%s塔 已毁") % _team_label(team)
+	return LocaleCatalog.translate("%s塔 %d / %d") % [
+		_team_label(team),
 		int(round(float(side.get("tower_hp", 0.0)))),
 		int(round(float(side.get("tower_max", VIEW_MAP.TOWER_HP)))),
 	]
 
 
 static func hero_text(hero: Dictionary) -> String:
-	return "余烬骑士 %d / %d" % [
+	return LocaleCatalog.translate("余烬骑士 %d / %d") % [
 		int(round(float(hero.get("hp", 0.0)))),
 		int(round(float(hero.get("max_hp", VIEW_MAP.HERO_HP)))),
 	]
 
 
 static func enemy_text(hero: Dictionary) -> String:
-	return "锈誓骑士 %d / %d" % [
+	return LocaleCatalog.translate("锈誓骑士 %d / %d") % [
 		int(round(float(hero.get("hp", 0.0)))),
 		int(round(float(hero.get("max_hp", VIEW_MAP.HERO_HP)))),
 	]
@@ -254,29 +320,31 @@ static func enemy_text(hero: Dictionary) -> String:
 static func respawn_text(hero: Dictionary) -> String:
 	var seconds := float(hero.get("respawn_ms", 0.0)) / 1000.0
 	if seconds <= 0.01:
-		return "余烬骑士阵亡 · 等待复活"
-	return "余烬骑士阵亡 · %s 后复活" % clock_text(seconds * 1000.0)
+		return LocaleCatalog.translate("余烬骑士阵亡 · 等待复活")
+	return LocaleCatalog.translate("余烬骑士阵亡 · %s 后复活") % clock_text(seconds * 1000.0)
 
 
 static func wave_text(wave_index: int, next_wave_ms: int, wave_active: bool = false) -> String:
 	if wave_active:
-		return "第 %d 波 · 兵线交战中" % maxi(wave_index, 1)
+		return LocaleCatalog.translate("第 %d 波 · 兵线交战中") % maxi(wave_index, 1)
 	if wave_index <= 0:
-		return "首波 %s" % clock_text(next_wave_ms)
-	return "第 %d 波 · 下一波 %s" % [wave_index, clock_text(next_wave_ms)]
+		return LocaleCatalog.translate("首波 %s") % clock_text(next_wave_ms)
+	return LocaleCatalog.translate("第 %d 波 · 下一波 %s") % [wave_index, clock_text(next_wave_ms)]
 
 
 static func clock_text(ms: int) -> String:
 	return "%.1fs" % maxf(float(ms) / 1000.0, 0.0)
 
 
-## Original Rustgrave wording: 灰卫 is the blue side, 锈誓 the red side.
+## Original Rustgrave wording: 蓝方 is the blue side, 锈誓 the red side.
 static func result_text(outcome: StringName) -> String:
 	match String(outcome):
 		"blue":
-			return "%s攻破%s水晶" % [VIEW_MAP.team_name(VIEW_MAP.TEAM_BLUE), VIEW_MAP.team_name(VIEW_MAP.TEAM_RED)]
+			return LocaleCatalog.translate("%s攻破%s水晶") % [
+					_team_label(VIEW_MAP.TEAM_BLUE), _team_label(VIEW_MAP.TEAM_RED)]
 		"red":
-			return "%s攻破%s水晶" % [VIEW_MAP.team_name(VIEW_MAP.TEAM_RED), VIEW_MAP.team_name(VIEW_MAP.TEAM_BLUE)]
+			return LocaleCatalog.translate("%s攻破%s水晶") % [
+					_team_label(VIEW_MAP.TEAM_RED), _team_label(VIEW_MAP.TEAM_BLUE)]
 	return ""
 
 
@@ -398,6 +466,30 @@ func _place_bar(bar: Dictionary, origin: Vector2, width: float) -> void:
 	(bar["back"] as Control).size = Vector2(width - 4.0, height - 4.0)
 	(bar["fill"] as Control).position = Vector2(2.0, 19.0)
 	_set_bar(bar, float(bar.get("ratio", 1.0)))
+
+
+func _make_result_button(text: String, _order: int) -> Button:
+	var button := Button.new()
+	button.text = text
+	button.custom_minimum_size = Vector2(184.0, 48.0)
+	button.focus_mode = Control.FOCUS_ALL
+	button.add_theme_font_size_override("font_size", 20)
+	button.add_theme_color_override("font_color", HERO_COLOR)
+	button.add_theme_color_override("font_hover_color", Color("#fff1cc"))
+	button.add_theme_color_override("font_pressed_color", Color("#ffd88a"))
+	var normal := StyleBoxFlat.new()
+	normal.bg_color = Color(0.10, 0.07, 0.05, 0.96)
+	normal.border_color = Color("#6b4423")
+	normal.set_border_width_all(2)
+	normal.set_corner_radius_all(3)
+	var hot := normal.duplicate() as StyleBoxFlat
+	hot.bg_color = Color(0.18, 0.12, 0.07, 0.98)
+	hot.border_color = HERO_COLOR
+	button.add_theme_stylebox_override("normal", normal)
+	button.add_theme_stylebox_override("hover", hot)
+	button.add_theme_stylebox_override("pressed", hot)
+	button.add_theme_stylebox_override("focus", hot)
+	return button
 
 
 func _make_label(font_size: int) -> Label:

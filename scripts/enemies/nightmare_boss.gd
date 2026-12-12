@@ -1,5 +1,5 @@
 extends EnemyBase
-## 梦魇（终关 Boss）：一匹无主的战马。站在竞技场一侧等骑士靠近，之后循环
+## 战马首领（终关 Boss）：一匹无主的战马。站在竞技场一侧等骑士靠近，之后循环
 ## 「蓄势 → 直线冲锋 → 撞墙/冲过头后喘息」；身体低矮，起跳能越过。
 ##
 ## 三期重做（M3b）：保留原有「冲锋 + 火骷髅 + 撞墙」行为与测试语义，在其上叠
@@ -8,7 +8,7 @@ extends EnemyBase
 ##   二阶段（<= 2/3 生命）：冲锋更快 + 火骷髅 + **余烬雨**（鬃毛火星周期性落
 ##          在竞技场地面，落点先亮预警框）。
 ##   三阶段（<= 1/3 生命）：**地裂**（沿地面三段爆裂）与**热浪**（左右扩散的
-##          可弹反热浪）加入轮转；竞技场边界向内收，炉心的热度再上一档。
+##          可弹反热浪）加入轮转；竞技场边界向内收，中央区域的热度再上一档。
 ## 入场 / 死亡演出不锁输入（Director 层可随时 skip），演出步骤数据在 Kit 里。
 
 signal slain
@@ -33,7 +33,7 @@ const HORSE_POS := Vector2(0.0, -48.0)
 const IDLE_FPS := 6.0
 const WINDUP_IDLE_FPS := 11.0
 const GALLOP_FPS := 12.0
-const BOSS_TITLE := "锈 墓 梦 魇 · 无 主 之 马"
+const BOSS_TITLE := "战马首领"
 const MAX_HP := 16
 const WINDUP_TINT := Color(1.3, 0.78, 0.72)
 const DIRECTION_LOCK_TIME := 0.2
@@ -61,7 +61,7 @@ const PHASE_COUNT := 3
 ## 阈值：2/3 生命进二阶段，1/3 生命进三阶段（Kit 与本脚本同源）。
 const PHASE2_RATIO := 2.0 / 3.0
 const PHASE3_RATIO := 1.0 / 3.0
-## 三阶段竞技场每侧向内收这么多像素（炉心的地缝把它困住）。
+## 三阶段竞技场每侧向内收这么多像素（中央区域的地缝把它困住）。
 const PHASE3_ARENA_INSET := 96.0
 const PHASE_TRANSITION_TIME := 1.2
 ## 余烬雨：二阶段起，每隔 EMBER_RAIN_EVERY 秒从鬃毛落一阵火星（预警 0.5s）。
@@ -219,7 +219,7 @@ func _enter_phase_two() -> void:
 	_ember_timer = EMBER_RAIN_EVERY * 0.5
 	Juice.boss_phase_beat(global_position + Vector2(0.0, -40.0), Color(1.0, 0.82, 0.7))
 	Fx.attach_heat_lick(visual)
-	GameEvents.announcement.emit("梦魇的鬃毛烧成了白焰——余烬开始落")
+	GameEvents.announcement.emit("战马首领的鬃毛烧成了白焰——余烬开始落")
 	GameEvents.boss_phase_changed.emit(BOSS_TITLE, 2)
 
 
@@ -235,7 +235,7 @@ func _enter_phase_three() -> void:
 	Juice.boss_phase_beat(global_position + Vector2(0.0, -40.0), Color(1.0, 0.42, 0.18))
 	Fx.attach_ember(visual)
 	_apply_phase_bounds()
-	GameEvents.announcement.emit("地裂开了。炉心把梦魇和骑士一起往中间挤")
+	GameEvents.announcement.emit("地裂开了。中央区域把战马首领和骑士一起往中间挤")
 	GameEvents.boss_phase_changed.emit(BOSS_TITLE, 3)
 
 
@@ -447,7 +447,7 @@ func _do_quake() -> void:
 	Sfx.play_at(CombatRules.sfx_key(&"boss_axe_slam"), global_position, 0.1, -3.0)
 
 
-## 热浪：左右各一道可弹反的热浪（Projectile 管线）。弹回来会让梦魇露出破绽。
+## 热浪：左右各一道可弹反的热浪（Projectile 管线）。弹回来会让战马首领露出破绽。
 func _begin_heat_wave() -> void:
 	_state = State.HEAT_WAVE
 	_timer = WAVE_WINDUP
@@ -510,7 +510,7 @@ func _tick_ember_rain(delta: float) -> void:
 	_spawn_ember_rain()
 
 
-## 在骑士（或梦魇自己）附近落一柱余烬：0.5s 预警框 -> 0.25s 判定。
+## 在骑士（或战马首领自己）附近落一柱余烬：0.5s 预警框 -> 0.25s 判定。
 ## 返回生成的柱数（测试 / 诊断用）。
 func _spawn_ember_rain() -> int:
 	if _ember_rain >= EMBER_RAIN_MAX or _dead:
@@ -697,7 +697,7 @@ func _begin_neigh() -> void:
 	hitbox.disarm()
 	_clear_tint()
 	Juice.shake(4.0, 300)
-	GameEvents.announcement.emit("梦魇嘶鸣，火星从鬃毛里落下")
+	GameEvents.announcement.emit("战马首领嘶鸣，火星从鬃毛里落下")
 	Fx.hit_sparks(global_position + Vector2(0.0, -48.0))
 	Fx.burst(&"ring", global_position + Vector2(0.0, -36.0))
 	Sfx.play_at(CombatRules.sfx_key(&"boss_roar"), global_position, 0.15, -4.0)
@@ -853,7 +853,7 @@ func _on_died() -> void:
 	GameEvents.boss_defeated.emit()
 	SaveData.mark_flag("nightmare_dead")
 	SaveData.persist_story()
-	_death_burst(CharFrames.anim(HORSE_CHAR, "death"), 12.0, _facing > 0.0, HORSE_POS.y, "梦魇跪进炉灰里")
+	_death_burst(CharFrames.anim(HORSE_CHAR, "death"), 12.0, _facing > 0.0, HORSE_POS.y, "战马首领跪进炉灰里")
 
 
 func _cleanup_transient() -> void:
@@ -965,14 +965,14 @@ func _boss_kit_config() -> Dictionary:
 			{"kind": "step", "id": "player"},
 			{"kind": "cam_focus", "target": "Boss", "zoom": 1.35, "duration": 0.9},
 			{"kind": "letterbox", "on": true, "duration": 0.25},
-			{"kind": "caption", "text": "梦魇 · 无主之马", "hold": 1.4},
+			{"kind": "caption", "text": "战马首领 · 无主之马", "hold": 1.4},
 			{"kind": "letterbox", "on": false, "duration": 0.35},
 			{"kind": "cam_release", "duration": 0.5},
 		],
 		"death_steps": [
 			{"kind": "slowmo", "ms": 700, "scale": 0.2, "seconds": 0.0},
 			{"kind": "shake", "px": 6.0, "ms": 500, "seconds": 0.0},
-			{"kind": "caption", "text": "梦魇跪进炉灰里", "hold": 1.6},
+			{"kind": "caption", "text": "战马首领跪进炉灰里", "hold": 1.6},
 		],
 	}
 

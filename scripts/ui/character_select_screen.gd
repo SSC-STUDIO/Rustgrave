@@ -18,6 +18,7 @@ signal embark_requested(origin_id: StringName, loadout: Dictionary)
 signal cancelled
 
 const Modal := preload("res://scripts/ui/ui_modal.gd")
+const ObjectKit := preload("res://scripts/ui/ui_object.gd")
 const Ornaments := preload("res://scripts/ui/ui_ornament.gd")
 const Plate := preload("res://scripts/ui/menu_plate.gd")
 const SkinCatalog := preload("res://scripts/data/skin_catalog.gd")
@@ -29,7 +30,7 @@ const CARD_SIZE := Vector2(1120.0, 700.0)
 const RIGHT_W := 408.0
 const COLUMN_GAP := 16
 ## Origin card body height (the card itself is LIFT taller so the selected card can rise).
-const CARD_BODY_H := 200.0
+const CARD_BODY_H := 178.0
 const CARD_LIFT := 4.0
 
 const COLOR_ATTACK := Color("#FFC14A")   # Warm yellow
@@ -136,6 +137,7 @@ func _build() -> void:
 	_shell = Modal.build(self, {
 		"title": "身 份 与 启 程 配 装",
 		"kicker": "选 择 角 色",
+		"object": ObjectKit.Kind.BOARD,
 		"size": CARD_SIZE,
 		"hint": "方向键/点击 切换流派与信物 · Enter 出发 · Esc 取消",
 		"back": "",
@@ -219,7 +221,7 @@ func _build_left_column(parent: Control) -> void:
 	col.name = "LeftColumn"
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	col.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	col.add_theme_constant_override("separation", 10)
+	col.add_theme_constant_override("separation", 6)
 	parent.add_child(col)
 
 	col.add_child(GlassKit.kicker("选 择 流 派"))
@@ -261,7 +263,7 @@ static func _portrait_for(skin_id: StringName) -> Texture2D:
 
 
 func _build_lore_card(parent: Control) -> void:
-	var box := _glass_card(parent, "LorePlaque", 12, 4)
+	var box := _glass_card(parent, "LorePlaque", 10, 3)
 
 	_origin_lore_lbl = UiKit.label("", &"BodyLabel")
 	_origin_lore_lbl.name = "OriginLore"
@@ -432,7 +434,7 @@ func _style_compact_tab(btn: Button, font_size: int = 14) -> void:
 	btn.add_theme_color_override("font_hover_pressed_color", UiKit.EMBER)
 	btn.add_theme_color_override("font_disabled_color", Color("#5E574F"))
 	btn.add_theme_constant_override("outline_size", 2)
-	btn.add_theme_color_override("font_outline_color", Color(0.04, 0.03, 0.06, 0.92))
+	btn.add_theme_color_override("font_outline_color", Color(0.035, 0.028, 0.024, 0.92))
 
 	var states := {
 		"normal": Plate.State.NORMAL,
@@ -969,7 +971,7 @@ func get_preview_stats() -> Dictionary:
 class OriginCard extends Control:
 	const EDGE := Color("#4A2A18")
 	const EMBER := Color("#FFC14A")
-	const FILL := Color(0.055, 0.04, 0.075, 0.82)
+	const FILL := Color(0.075, 0.06, 0.052, 0.94)
 
 	var origin_id: StringName = &""
 	var button: Button
@@ -978,7 +980,7 @@ class OriginCard extends Control:
 	var _name: Label
 	var _focus: Label
 	var _tint := Color.WHITE
-	var _body_h := 224.0
+	var _body_h := 178.0
 	var _lift := 4.0
 	var _selected := false
 	var _hot := false
@@ -1008,16 +1010,16 @@ class OriginCard extends Control:
 		margin.name = "Margin"
 		margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		margin.set_anchors_preset(Control.PRESET_FULL_RECT)
-		margin.add_theme_constant_override("margin_left", 14)
-		margin.add_theme_constant_override("margin_right", 14)
-		margin.add_theme_constant_override("margin_top", 14)
-		margin.add_theme_constant_override("margin_bottom", 12)
+		margin.add_theme_constant_override("margin_left", 12)
+		margin.add_theme_constant_override("margin_right", 12)
+		margin.add_theme_constant_override("margin_top", 10)
+		margin.add_theme_constant_override("margin_bottom", 10)
 		_body.add_child(margin)
 
 		var col := VBoxContainer.new()
 		col.name = "Content"
 		col.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		col.add_theme_constant_override("separation", 6)
+		col.add_theme_constant_override("separation", 4)
 		margin.add_child(col)
 
 		_portrait = Portrait.new()
@@ -1025,7 +1027,7 @@ class OriginCard extends Control:
 		_portrait.set_art(tex)
 		_portrait.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_portrait.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		_portrait.custom_minimum_size = Vector2(0.0, 110.0)
+		_portrait.custom_minimum_size = Vector2(0.0, 92.0)
 		col.add_child(_portrait)
 
 		_name = UiKit.label(title, &"SubHeadLabel", HORIZONTAL_ALIGNMENT_CENTER)
@@ -1073,55 +1075,56 @@ class OriginCard extends Control:
 	func _current_lift() -> float:
 		return _body.offset_top if _body != null else _lift
 
-	## Moves the card body vertically (integer pixels, so the pixel art stays on the 2px grid).
+	## Moves the card body vertically with smooth subpixel motion.
 	func _apply_lift(y: float) -> void:
-		var py := roundf(y)
 		if _body == null:
 			return
-		_body.offset_top = py
-		_body.offset_bottom = py + _body_h
+		_body.offset_top = y
+		_body.offset_bottom = y + _body_h
 		queue_redraw()
 
 	func _draw() -> void:
-		if _body == null:
+		if _body == null or size.x < 16.0 or _body_h < 16.0:
 			return
 		var w := size.x
 		var y0 := _body.offset_top
 		var h := _body_h
 		var lit := _selected or _hot
-		var edge := EMBER if lit else EDGE
-		var line := 2.0 if _selected else 1.0
-		# 落影
-		draw_rect(Rect2(6.0, y0 + 6.0, w - 6.0, h - 2.0), Color(0.0, 0.0, 0.0, 0.30))
-		# 本体：四角各切 6px，2px 阶梯
-		draw_rect(Rect2(6.0, y0, w - 12.0, h), FILL)
-		draw_rect(Rect2(2.0, y0 + 2.0, w - 4.0, h - 4.0), FILL)
-		draw_rect(Rect2(0.0, y0 + 6.0, w, h - 12.0), FILL)
+		var body_rect := Rect2(0.0, y0, w, h)
+		draw_rect(Rect2(4.0, y0 + 5.0, maxf(w - 2.0, 0.0), maxf(h - 2.0, 0.0)), Color(0.0, 0.0, 0.0, 0.26))
+		if not has_meta("_tablet_sb"):
+			set_meta("_tablet_sb", GlassKit.forge_tablet_box(0.90, 0.0, 0.0))
+		var tablet := get_meta("_tablet_sb") as StyleBoxTexture
+		tablet.modulate_color.a = 0.96 if _selected else 0.90
+		draw_style_box(tablet, body_rect)
 		if _selected:
-			# 选中：卡顶的余烬底光，三级阶梯向下淡出（不用渐变，保持像素感）
-			for step in 3:
-				draw_rect(Rect2(6.0, y0 + 2.0 + float(step) * 8.0, w - 12.0, 8.0),
-						Color(EMBER.r, EMBER.g, EMBER.b, 0.08 - 0.025 * float(step)))
-		# 描边：直边 + 切角的阶梯小段
-		draw_rect(Rect2(6.0, y0, w - 12.0, line), edge)
-		draw_rect(Rect2(6.0, y0 + h - line, w - 12.0, line), edge)
-		draw_rect(Rect2(0.0, y0 + 6.0, line, h - 12.0), edge)
-		draw_rect(Rect2(w - line, y0 + 6.0, line, h - 12.0), edge)
-		draw_rect(Rect2(2.0, y0 + 2.0, 4.0, line), edge)
-		draw_rect(Rect2(2.0, y0 + 2.0, line, 4.0), edge)
-		draw_rect(Rect2(w - 6.0, y0 + 2.0, 4.0, line), edge)
-		draw_rect(Rect2(w - 2.0 - line, y0 + 2.0, line, 4.0), edge)
-		draw_rect(Rect2(2.0, y0 + h - 2.0 - line, 4.0, line), edge)
-		draw_rect(Rect2(2.0, y0 + h - 6.0, line, 4.0), edge)
-		draw_rect(Rect2(w - 6.0, y0 + h - 2.0 - line, 4.0, line), edge)
-		draw_rect(Rect2(w - 2.0 - line, y0 + h - 6.0, line, 4.0), edge)
+			draw_polygon(
+				PackedVector2Array([
+					Vector2(6.0, y0 + 2.0), Vector2(w - 6.0, y0 + 2.0),
+					Vector2(w - 6.0, y0 + 34.0), Vector2(6.0, y0 + 34.0),
+				]),
+				PackedColorArray([
+					Color(EMBER.r, EMBER.g, EMBER.b, 0.14),
+					Color(EMBER.r, EMBER.g, EMBER.b, 0.14),
+					Color(EMBER.r, EMBER.g, EMBER.b, 0.0),
+					Color(EMBER.r, EMBER.g, EMBER.b, 0.0),
+				]))
+		if lit:
+			var cham := 5.0
+			var rim := PackedVector2Array([
+				Vector2(cham, y0 + 0.5), Vector2(w - cham, y0 + 0.5),
+				Vector2(w - 0.5, y0 + cham), Vector2(w - 0.5, y0 + h - cham),
+				Vector2(w - cham, y0 + h - 0.5), Vector2(cham, y0 + h - 0.5),
+				Vector2(0.5, y0 + h - cham), Vector2(0.5, y0 + cham),
+				Vector2(cham, y0 + 0.5),
+			])
+			draw_polyline(rim, EMBER if _selected else Color(EMBER.r, EMBER.g, EMBER.b, 0.72), 1.8 if _selected else 1.2, true)
 		if _selected:
-			# 顶边一道亮线：选中卡独有的余烬标记
-			draw_rect(Rect2(12.0, y0, w - 24.0, 2.0), EMBER)
+			draw_line(Vector2(14.0, y0 + 1.5), Vector2(w - 14.0, y0 + 1.5), Color(1.0, 0.85, 0.48, 0.95), 2.0, true)
 
 
-## Portrait: the drawn pixels of the idle frame (transparent margins cropped away), scaled by a whole
-## number and centred, so the three characters read at a similar figure height. Missing art falls back
+## Portrait: the drawn silhouette of the idle frame (transparent margins cropped away), proportionally
+## fitted and centred, so the three characters read at a similar figure height. Missing art falls back
 ## to a diamond seal.
 class Portrait extends Control:
 	const MAX_SCALE := 5.0
@@ -1131,7 +1134,7 @@ class Portrait extends Control:
 
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
-		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		texture_filter = DensityTextures.preferred_canvas_filter()
 
 	static var _crops: Dictionary = {}
 
@@ -1182,19 +1185,17 @@ class Portrait extends Control:
 
 	func _draw() -> void:
 		if texture == null or _crop.size.x <= 0.0 or _crop.size.y <= 0.0:
-			GlassKit.diamond(self, Vector2(floorf(size.x * 0.5), floorf(size.y * 0.5)), 18.0,
-					Color(tint.r, tint.g, tint.b, 0.6))
 			return
-		var k := maxf(1.0, floorf(minf(size.x / _crop.size.x, size.y / _crop.size.y)))
+		var k := minf(size.x / _crop.size.x, size.y / _crop.size.y)
 		k = minf(k, MAX_SCALE)
 		var dw := _crop.size.x * k
 		var dh := _crop.size.y * k
-		var x := floorf((size.x - dw) * 0.5)
-		var y := floorf((size.y - dh) * 0.5)
+		var x := (size.x - dw) * 0.5
+		var y := (size.y - dh) * 0.5
 		draw_texture_rect_region(texture, Rect2(x, y, dw, dh), _crop, tint)
 
 
-## Segmented pip meter: COUNT segments, each worth UNIT. A partly filled segment is drawn to the 2px grid.
+## Segmented pip meter: COUNT segments, each worth UNIT, with smooth proportional fill.
 class PipMeter extends Control:
 	const GAP := 3.0
 	const TRACK := Color("#241C22")
@@ -1219,14 +1220,14 @@ class PipMeter extends Control:
 		var h := size.y
 		var seg := (size.x - GAP * float(count - 1)) / float(count)
 		for i in count:
-			var x := floorf(float(i) * (seg + GAP))
-			var w := floorf(seg)
+			var x := float(i) * (seg + GAP)
+			var w := seg
 			draw_rect(Rect2(x, 0.0, w, h), TRACK)
 			var frac := clampf(value / unit - float(i), 0.0, 1.0)
 			if frac >= 0.999:
 				draw_rect(Rect2(x, 0.0, w, h), color)
 			elif frac > 0.0:
-				var fw := floorf(w * frac / 2.0) * 2.0
+				var fw := w * frac
 				if fw > 0.0:
 					draw_rect(Rect2(x, 0.0, fw, h), color)
 

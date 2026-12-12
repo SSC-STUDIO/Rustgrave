@@ -24,7 +24,7 @@ static func ember_vanguard() -> CharacterOrigin:
 	return CharacterOrigin.new(
 		ORIGIN_EMBER_VANGUARD,
 		"余烬重骑",
-		"身负厚重残铠的守望骑士，余烬火种在胸膛低语，赋予其抵御一切冲击的磐石体魄。",
+		"身负厚重残铠的守望骑士，余烬光源在胸膛低语，赋予其抵御一切冲击的磐石体魄。",
 		"稳固防御与高生存",
 		{
 			"max_hp": 1,

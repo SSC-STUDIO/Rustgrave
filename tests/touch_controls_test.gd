@@ -75,7 +75,7 @@ func test_pad_buttons_stay_inside_design_rect_and_touch_sized() -> void:
 	add_child(pad)
 	await flush(3)
 	var buttons := pad.buttons()
-	eq(buttons.size(), 10, "two move + four action + three secondary + pause")
+	eq(buttons.size(), 14, "two move + four action + three secondary + four parity + pause")
 	var screen := Rect2(Vector2.ZERO, Vector2(PresentationMetrics.UI_SIZE))
 	for button in buttons:
 		var rect := button.get_global_rect()
@@ -106,4 +106,91 @@ func test_safe_insets_keep_the_pad_inside_the_notch() -> void:
 		ok(safe.encloses(rect), "%s stays inside the safe area %s" % [button.name, rect])
 	pad.apply_safe_insets(Vector4.ZERO)
 	pad.queue_free()
+	await flush(1)
+
+
+## 触控板安全区必须和 HUD/TrialHud 同源：PresentationMetrics.layer_insets（层坐标）。
+## 旧实现直接用 TouchInput.safe_insets_ui(root) 的根画布值，绕过内容矩形换算。
+func test_safe_area_uses_presentation_metrics_layer_insets() -> void:
+	var root := get_tree().root
+	eq(TouchControls.safe_area_insets(root), PresentationMetrics.safe_layer_insets(root),
+			"touch pad reads the same PresentationMetrics insets as the HUD")
+	# 层坐标语义：16:9 全屏时根画布边距原样进入画布；带黑边的窗口里，
+	# 落在黑边内的刘海不该把 UI 往里推。
+	var raw := Vector4(44.0, 24.0, 44.0, 20.0)
+	eq(PresentationMetrics.layer_insets(raw, Vector2i(1280, 720)), raw,
+			"16:9 full window keeps the notch insets")
+	var letterboxed := PresentationMetrics.layer_insets(raw, Vector2i(1280, 1024))
+	eq(Vector2(letterboxed.x, letterboxed.z), Vector2(44.0, 44.0),
+			"side notches still apply inside the letterboxed content")
+	eq(Vector2(letterboxed.y, letterboxed.w), Vector2.ZERO,
+			"top/bottom notches inside the black bars cost nothing")
+
+
+func _find_button(pad: TouchControls, action: StringName) -> Control:
+	for control in pad.buttons():
+		if StringName(control.get_meta("action", &"")) == action:
+			return control
+	return null
+
+
+## 桌面/触控对等：Q/R 技能、M 地图、I/Tab 装备必须都有 52px 触控键。
+func test_parity_buttons_cover_skills_map_and_equipment() -> void:
+	TouchInput.force_show = 1
+	var pad := TouchControls.new()
+	add_child(pad)
+	await flush(3)
+	var expected: Array[StringName] = [&"skill_1", &"skill_2", &"map", &"equipment"]
+	for action in expected:
+		var button := _find_button(pad, action)
+		ok(button != null, "touch pad has a %s button" % String(action))
+		if button != null:
+			var rect := button.get_global_rect()
+			ok(rect.size.x >= UiKit.TOUCH_MIN and rect.size.y >= UiKit.TOUCH_MIN,
+					"%s keeps the 52px touch minimum (%.1f×%.1f)" % [String(action), rect.size.x, rect.size.y])
+			ok(Rect2(Vector2.ZERO, Vector2(PresentationMetrics.UI_SIZE)).encloses(rect),
+					"%s stays inside the design canvas %s" % [String(action), rect])
+	# 技能键立刻发 InputMap 动作（瞬发后自动释放）。
+	var skill := _find_button(pad, &"skill_1")
+	if skill != null:
+		var press := InputEventScreenTouch.new()
+		press.index = 1
+		press.pressed = true
+		skill.gui_input.emit(press)
+		ok(Input.is_action_pressed("skill_1") or Input.is_action_just_pressed("skill_1"),
+				"skill button presses the skill_1 action")
+		await flush(2)
+		ok(not Input.is_action_pressed("skill_1"), "skill pulse releases on the next tick")
+	pad.queue_free()
+	await flush(1)
+
+
+## 地图 / 装备键走暂停菜单同一条入口：开暂停板 + 对应子页，关闭语义同桌面热键。
+func test_touch_map_and_equipment_buttons_open_the_same_screens_as_keys() -> void:
+	TouchInput.force_show = 1
+	var pause := PauseMenu.new()
+	add_child(pause)
+	await flush(2)
+	var pad := TouchControls.new()
+	pad.bind_pause(pause)
+	add_child(pad)
+	await flush(2)
+	pad.touch_map()
+	await flush(3)
+	ok(pause.is_open(), "touch map opens the pause board")
+	ok(pause.map_screen().visible, "touch map shows the map page")
+	pause.map_screen().close()
+	await flush(3)
+	ok(not pause.is_open(), "closing the map resumes the game (desktop M semantics)")
+	pad.touch_equipment()
+	await flush(3)
+	ok(pause.is_open(), "touch equipment opens the pause board")
+	ok(pause.equipment_panel().visible, "touch equipment shows the equipment panel")
+	if pause.equipment_panel().has_method("close_panel"):
+		pause.equipment_panel().call("close_panel")
+	await flush(2)
+	pause.close()
+	await flush(2)
+	pad.queue_free()
+	pause.queue_free()
 	await flush(1)

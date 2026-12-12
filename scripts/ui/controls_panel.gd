@@ -18,8 +18,8 @@ const Modal := preload("res://scripts/ui/ui_modal.gd")
 const ObjectKit := preload("res://scripts/ui/ui_object.gd")
 const SettingsUi := preload("res://scripts/ui/settings_screen.gd")
 const FxParticles := preload("res://scripts/fx/fx_particles.gd")
-const INK := Color("#30251D")
-const FADED_INK := Color("#65513E")
+const INK := UiKit.FORGED_IVORY
+const FADED_INK := UiKit.FORGED_ASH
 ## 压暗到 0.76：这一层通常盖在暂停菜单上，底下的卡片要压到看不出字来，玻璃卡才不会透出串行。
 const VEIL := 0.76
 const CARD_GAP_H := 16
@@ -40,7 +40,7 @@ const ROWS: Array[Array] = [
 	["{hookshot}", "钩锁 · 先镶钩锁核"],
 	["{attack} / 鼠标左键", "挥砍 · 判定帧弹反"],
 	["{attack2} / 鼠标右键", "同为挥砍 · 末段/收刀接三连"],
-	["{skill_1} / {skill_2}", "技能 1 / 2 · 冷却后放"],
+	["{skill_1} / {skill_2}", "技能 1/2 · 冷却后放 · 施法无敌"],
 	["{interact}", "交互 · 废料/插座/祠"],
 	["{socket_1} / {socket_2}", "镶核 · 剑插座 1 / 2"],
 	["按住 Tab", "目标 · 天气 · 剑核"],
@@ -128,8 +128,8 @@ class ControlRoomBoardFrame:
 				draw_rect(Rect2(collar_x, pipe_y - 6.0, 6.0, 12.0), Color("#6B4B2A"))
 				draw_rect(Rect2(collar_x + 1.0, pipe_y - 5.0, 2.0, 10.0), Color("#C28A48"))
 		SettingsUi._draw_cr_plate(self, "cr_rack_unit_lit.png", jbox, 5.0)
-		var top_col := Color("#FF9B3E") if ember_first else Color("#68E870")
-		var bot_col := Color("#68E870") if ember_first else Color("#FF9B3E")
+		var top_col := Color("#FF9B3E") if ember_first else Color("#D86A28")
+		var bot_col := Color("#D86A28") if ember_first else Color("#FF9B3E")
 		var cx := jbox.position.x + jbox.size.x * 0.5
 		SettingsUi._draw_glow_orb(self, Vector2(cx, jbox.position.y + jbox.size.y * 0.32), 11.0, 3.2, top_col, 0.50)
 		SettingsUi._draw_glow_orb(self, Vector2(cx, jbox.position.y + jbox.size.y * 0.68), 11.0, 3.2, bot_col, 0.50)
@@ -184,8 +184,8 @@ class ControlRoomBoardFrame:
 			var shelf := Rect2(2.0, sjbox.position.y - 38.0, sjbox.position.x - 6.0, 30.0)
 			if shelf.size.x >= 28.0:
 				SettingsUi._draw_cr_plate(self, "cr_diorama_frame.png", shelf, 4.0)
-				draw_rect(Rect2(shelf.position + Vector2(4.0, 5.0), Vector2(14.0, 11.0)), Color("#0B2012"))
-				draw_line(shelf.position + Vector2(6.0, 9.0), shelf.position + Vector2(16.0, 9.0), Color("#6AE876", 0.9), 1.5)
+				draw_rect(Rect2(shelf.position + Vector2(4.0, 5.0), Vector2(14.0, 11.0)), Color("#141216"))
+				draw_line(shelf.position + Vector2(6.0, 9.0), shelf.position + Vector2(16.0, 9.0), Color("#FFC14A", 0.85), 1.5)
 				var kx := shelf.end.x - 9.0
 				var ky := shelf.end.y - 3.0
 				draw_rect(Rect2(kx - 4.0, ky - 11.0, 8.0, 11.0), Color("#261B1A"))
@@ -212,8 +212,8 @@ class ControlRoomHeaderCue:
 		# 左侧微型古董 CRT + 骑士立影
 		draw_rect(Rect2(8.0, 6.0, 15.0, 14.0), Color("#2B1F19"))
 		draw_rect(Rect2(8.0, 6.0, 15.0, 14.0), Color("#9E743E", 0.75), false, 1.0)
-		draw_rect(Rect2(10.0, 8.0, 11.0, 9.0), Color("#0C2012"))
-		draw_line(Vector2(11.0, 12.5), Vector2(19.0, 12.5), Color("#6EE878"), 1.5)
+		draw_rect(Rect2(10.0, 8.0, 11.0, 9.0), Color("#141216"))
+		draw_line(Vector2(11.0, 12.5), Vector2(19.0, 12.5), Color("#E8963A"), 1.5)
 		draw_rect(Rect2(26.0, 13.0, 6.0, 9.0), Color("#3E2924"))
 		draw_rect(Rect2(27.0, 8.0, 5.0, 5.0), Color("#584136"))
 		SettingsUi._draw_glow_orb(self, Vector2(29.0, 10.0), 5.0, 1.4, Color("#FFB048"), 0.75)
@@ -223,8 +223,7 @@ class ControlRoomHeaderCue:
 					HORIZONTAL_ALIGNMENT_LEFT, int(size.x - 44.0), 11, Color("#F6DFAD"))
 
 
-## A real brass pin sits through the baked hole, above each independently moving
-## sheet. Keep it outside the content container so it never consumes text space.
+## A small brass fastener sits in the top rail of each inset.
 class PaperPin extends Node2D:
 	var paper: PanelContainer
 	func bind_sheet(sheet: PanelContainer) -> void:
@@ -233,36 +232,14 @@ class PaperPin extends Node2D:
 	func pin_center() -> Vector2:
 		if not is_instance_valid(paper):
 			return Vector2.ZERO
-		var style := paper.get_theme_stylebox("panel") as StyleBoxTexture
-		if style == null or style.texture == null:
-			return Vector2(paper.size.x * 0.5, 20.0).snapped(Vector2(2, 2))
-		# Source hole is (204,20) on paper.png. Match its 9-slice transform;
-		# the pin stays in the hole when a sheet is laid out wider or narrower.
-		var left := style.texture_margin_left
-		var right := style.texture_margin_right
-		var source_span := style.texture.get_width() - left - right
-		var x := left + (204.0 - left) * (paper.size.x - left - right) / maxf(source_span, 1.0)
-		return Vector2(x, 20.0).snapped(Vector2(2, 2))
+		return Vector2(paper.size.x * 0.5, 16.0).snapped(Vector2(2, 2))
 	func _draw() -> void:
 		if not is_instance_valid(paper):
 			return
 		var p := pin_center()
-		# Short shaft shadow, stepped forged head, worn highlight and screwdriver
-		# slot distinguish an installed pin from the texture's dark empty hole.
-		# 锈铁钉：钉帽是锈的，不是干净黄铜；槽里积着锈水。
-		draw_rect(Rect2(p + Vector2(-6, -2), Vector2(16, 12)), Color("#3A2A1E"))
-		var head := PackedVector2Array([
-			p + Vector2(-6, -8), p + Vector2(4, -8), p + Vector2(8, -4),
-			p + Vector2(8, 4), p + Vector2(4, 8), p + Vector2(-6, 8),
-			p + Vector2(-10, 4), p + Vector2(-10, -4)])
-		draw_colored_polygon(head, Color("#241812"))
-		draw_rect(Rect2(p + Vector2(-6, -6), Vector2(10, 12)), Color("#6B4A2E"))
-		draw_rect(Rect2(p + Vector2(-8, -4), Vector2(14, 8)), Color("#5A3A24"))
-		draw_rect(Rect2(p + Vector2(-6, -6), Vector2(8, 2)), Color("#B06A38"))
-		draw_rect(Rect2(p + Vector2(-8, -4), Vector2(2, 6)), Color("#8A5A32"))
-		draw_line(p + Vector2(-4, 2), p + Vector2(4, -2), Color("#1A120C"), 2.0)
-		draw_rect(Rect2(p + Vector2(-2, 4), Vector2(6, 2)), Color("#4A2E1A"))
-		draw_rect(Rect2(p + Vector2(2, -2), Vector2(1, 2)), Color("#C08048"))
+		draw_circle(p, 4.0, Color("#211818"), true, -1.0, true)
+		draw_circle(p, 2.8, Color("#725033"), true, -1.0, true)
+		draw_line(p + Vector2(-1.5, 0.8), p + Vector2(1.3, -0.9), Color("#C39057"), 1.0, true)
 
 
 func _ready() -> void:
@@ -283,7 +260,7 @@ func _build() -> void:
 		"object": ObjectKit.Kind.NOTES,
 		"title": "操 作 说 明",
 		"size": Vector2(1176.0, 720.0),
-		"hint": "弹反：判定帧命中敌弹 · 改键：设置 → 键位",
+		"hint": "弹反：判定帧命中敌弹 · 3D 竞技场：A/D 移动 · W/S 微调 · Q/R 技能 · Esc 暂停 · 触控：技/图/装 · 改键：设置 → 键位",
 		"back": "Esc / 回车 返回",
 		"veil": VEIL,
 	})
@@ -572,12 +549,6 @@ func _group_card(group: Dictionary) -> Control:
 
 static func _paper_card() -> StyleBoxTexture:
 	var box := ObjectKit.journey_tag_style_box().duplicate() as StyleBoxTexture
-	# Preserve this paper's dog-ear and torn contour when the short landscape
-	# sheets are stretched. These overrides affect the controls sheets only.
-	box.texture_margin_left = 24.0
-	box.texture_margin_top = 60.0
-	box.texture_margin_right = 60.0
-	box.texture_margin_bottom = 36.0
 	box.content_margin_left = PAPER_CONTENT_INSET
 	box.content_margin_top = PAPER_CONTENT_INSET
 	box.content_margin_right = PAPER_CONTENT_INSET
@@ -600,11 +571,6 @@ func _group_header(title: String) -> Control:
 	rule.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	rule.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(rule)
-	# The folded upper-right corner protrudes into the first title line only.
-	# Stop its rule before the fold; later action rows use the full paper width.
-	var fold_clearance := Control.new()
-	fold_clearance.custom_minimum_size.x = 24.0
-	row.add_child(fold_clearance)
 	return row
 
 
@@ -638,22 +604,8 @@ func _chip(text: String) -> Control:
 	var plate := UiKit.panel(&"KeyCapPanel")
 	plate.name = "Chip"
 	plate.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var stamp := StyleBoxFlat.new()
-	stamp.bg_color = Color("#C2AE8A")
-	stamp.border_color = Color("#6E593D")
-	stamp.border_width_left = 1
-	stamp.border_width_top = 1
-	stamp.border_width_right = 1
-	stamp.border_width_bottom = 2
-	stamp.set_corner_radius_all(2)
-	stamp.shadow_color = Color(0.14, 0.10, 0.06, 0.42)
-	stamp.shadow_size = 2
-	stamp.shadow_offset = Vector2(0.0, 1.5)
-	stamp.content_margin_left = 5.0 if _control_room_mode else 6.0
-	stamp.content_margin_right = 5.0 if _control_room_mode else 6.0
-	stamp.content_margin_top = 1.0
-	stamp.content_margin_bottom = 1.0
-	plate.add_theme_stylebox_override("panel", stamp)
+	plate.add_theme_stylebox_override("panel", GlassKit.forged_box(
+			UiKit.TEX_FORGED_KEYCAP, Vector2(12.0, 10.0), Vector2(6.0, 2.0) if _control_room_mode else Vector2(9.0, 3.0)))
 	var key := UiKit.label(text, &"KeyCapLabel", HORIZONTAL_ALIGNMENT_CENTER)
 	key.add_theme_color_override("font_color", INK)
 	key.add_theme_font_size_override("font_size", 15 if _control_room_mode else 18)

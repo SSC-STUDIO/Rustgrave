@@ -56,50 +56,13 @@ func _accept() -> void:
 
 
 func test_beat_sheet_fits_the_budget_and_uses_only_known_step_kinds() -> void:
-	var steps := Opening.steps()
-	var seconds := Director.estimate_seconds(steps)
-	ok(seconds <= Opening.MAX_SECONDS, "opening runs %.1fs, budget %.1fs" % [seconds, Opening.MAX_SECONDS])
-	ok(seconds >= Opening.MIN_SECONDS,
-			"the readable opening is a real piece, not a blink (%.1fs, min %.1fs)"
-			% [seconds, Opening.MIN_SECONDS])
-	var captions: Array[String] = []
-	var boards: Array[String] = []
-	for raw in steps:
-		var step: Dictionary = raw
-		ok(ALLOWED_KINDS.has(String(step.get("kind", ""))), "step kind %s is an existing Director kind" % step.get("kind", ""))
-		if step.get("kind", "") == "caption":
-			captions.append(String(step["text"]))
-		elif step.get("kind", "") == "board":
-			boards.append(String(step.get("id", "")))
-	eq(captions, Opening.LINES, "situation, sword, echo, anomaly, goal, route, obstacle — in that order")
-	eq(boards, [Opening.PRIMER_ID, Opening.PROLOGUE_ID],
-			"the world primer runs first, then the prologue storyboard, once, before the knight wakes")
-	ok(Boards.has(Opening.PRIMER_ID), "the world primer storyboard exists")
-	ok(Boards.has(Opening.PROLOGUE_ID), "the prologue storyboard exists")
-	var in_level := seconds - Boards.seconds_of(Opening.PRIMER_ID) - Boards.seconds_of(Opening.PROLOGUE_ID)
-	ok(in_level <= Opening.MAX_IN_LEVEL_SECONDS,
-			"the in-level part is short now (%.1fs, budget %.1fs)" % [in_level, Opening.MAX_IN_LEVEL_SECONDS])
-	eq(Opening.LINES.size(), 7, "seven beats: wake, sword, echo, anomaly, goal, route, obstacle")
-	ok(Opening.LINES[0].begins_with("伊尔：") and Opening.LINES[0].contains("火种"),
-			"Yir wakes you and says the fire is about to go out")
-	ok(Opening.LINES[1].contains("剑"), "she says she is in the sword on your back")
-	ok(Opening.LINES[2].contains("箭头"),
-			"the echo is explicitly Yir's words from before she sealed herself")
-	ok(Opening.LINES[3].contains("钟") and Opening.LINES[3].contains("名字"),
-			"the anomaly is the bell counting names under the graves")
-	ok(Opening.LINES[4].contains("火种") and Opening.LINES[4].contains("炉心"),
-			"the goal names the fire seed and the furnace heart")
-	ok(Opening.LINES[5].contains("炉座") and Opening.LINES[5].contains("续"),
-			"the route is: relight the stand first")
-	ok(Opening.LINES[6].contains("刽子手") and Opening.LINES[6].contains("炉座"),
-			"the obstacle guards the furnace stand")
-	var card: Dictionary = {}
-	for raw in steps:
-		if (raw as Dictionary).get("id", "") == "chapter":
-			card = raw
-	eq(card.get("title", ""), "腐液墓园")
-	eq(card.get("subtitle", ""), "锈墓・壹")
-	almost(float(card.get("seconds", 0.0)), Opening.CARD_SECONDS, 0.001)
+	ok(Opening.LINES.is_empty(), "no opening dialogue is configured")
+	ok(Opening.steps().is_empty(), "empty content produces no Director steps")
+	ok(not Opening.should_play(), "opening is skipped until new text exists")
+	ok(not Opening.try_start(), "empty opening is not started")
+	ok(not Director.playing and not Director.is_input_locked(), "input remains available")
+	ok(not SaveData.has_flag(Opening.FLAG), "empty opening does not mark playback seen")
+	eq(SaveData.ending, "")
 
 
 func test_pan_times_follow_the_dolly_and_graves_behind_the_start_answer_first() -> void:
@@ -120,146 +83,60 @@ func test_pan_times_follow_the_dolly_and_graves_behind_the_start_answer_first() 
 
 
 func test_new_game_plays_the_beat_sheet_then_marks_seen_without_ending() -> void:
-	var texts: Array[String] = []
-	var fx_ids: Array[String] = []
-	var tableau_ids: Array[String] = []
-	var tags: Array[String] = []
-	var on_step := func(_i: int, step: Dictionary) -> void:
-		var kind := String(step.get("kind", ""))
-		if kind == "caption":
-			texts.append(String(step.get("text", "")))
-		elif kind == "fx":
-			fx_ids.append(String(step.get("id", "")))
-		elif kind == "tableau":
-			tableau_ids.append(String(step.get("id", "")))
-		if step.has("tag"):
-			tags.append(String(step["tag"]))
+	var started: Array = []
+	var on_step := func(_i: int, step: Dictionary) -> void: started.append(step)
 	Director.step_started.connect(on_step)
-	var fx_children := Fx.get_child_count()
-	ok(Opening.try_start(), "fresh new game starts the opening")
-	ok(Director.playing)
-	ok(Director.is_input_locked(), "opening locks input")
-	ok(Director.skips_whole_script(), "one accept skips the whole piece")
-	ok(not SaveData.has_flag("wake"), "wake waits until the whole piece ends")
+	ok(not Opening.try_start(), "empty opening does not start")
+	ok(started.is_empty(), "no Director step is emitted")
+	ok(not Director.playing and not Director.is_input_locked())
+	ok(not SaveData.has_flag(Opening.FLAG) and not SaveData.has_flag("wake"))
 	eq(SaveData.ending, "")
-	ok(not Opening.try_start(), "a second call while it plays does not replay")
-	# 45 秒的开场不能真等 45 秒：time_scale 只在这一条用例里加速 Director 的等待，
-	# 结束/超时都还原（真实播放时长由 estimate_seconds 断言，不靠这里）。
-	# Juice 每帧会把 time_scale 拉回 1.0（它以为在恢复慢放），这里把恢复时刻推迟。
-	var previous_scale := Engine.time_scale
-	Juice._restore_at_ms = Time.get_ticks_msec() + 120000
-	Engine.time_scale = 10.0
-	var done := await wait_until(func() -> bool: return not Director.playing, 900)
-	Engine.time_scale = previous_scale
-	Juice._restore_at_ms = 0
 	Director.step_started.disconnect(on_step)
-	ok(done, "opening finished")
-	ok(not Director.playing, "finish does not start a second wake script")
-	ok(not Director.is_input_locked(), "finish clears the lock")
-	eq(texts, Opening.LINES)
-	eq(fx_ids, ["rust_flake", "rust_flake", "plant", "bell_ring"])
-	eq(tableau_ids, ["chapter", "world"])
-	# 身份拍的两个 tag 把镜头和坟群的回应绑在同一条字幕上；目标拍带 line_forge，
-	# 截图夹具按 tag 认它，不按第几句认。
-	eq(tags, ["rouse", "stand", "pullback", "grave_row", "toll", "anomaly",
-			"line_forge", "obstacle", "card", "handoff"])
-	ok(SaveData.has_flag(Opening.FLAG))
-	ok(SaveData.has_flag("wake"), "wake is marked with the opening")
-	eq(SaveData.flags.count(Opening.FLAG), 1)
-	eq(SaveData.ending, "", "opening does not write an ending")
-	ok(not SaveData.has_flag("game_complete"))
-	ok(not Opening.try_start(), "finished opening does not replay")
-	ok(not Director.playing)
-	eq(Fx.burst_live_count(), 0, "headless fx steps spawn nothing")
-	eq(Fx.get_child_count(), fx_children, "headless fx step adds no nodes")
-	var presentation := Director.get_node("CinematicPresentation")
-	ok(presentation.hint_visible(), "control returns with a move prompt")
-	eq(presentation.hint_label.text, Opening.move_prompt())
-	ok(presentation.hint_label.text.contains("移动"))
 
 
 func test_skip_jumps_to_end_and_blocks_replay() -> void:
-	ok(Opening.try_start())
-	ok(Director.is_input_locked())
+	ok(not Opening.try_start())
 	_accept()
-	ok(not Director.playing, "one ui_accept ends the opening")
-	ok(not Director.is_input_locked(), "skip clears the lock")
-	ok(not get_tree().paused)
-	ok(SaveData.has_flag(Opening.FLAG), "skip counts as seen")
-	ok(SaveData.has_flag("wake"), "skip also marks wake so chapter 1 does not replay it")
-	eq(SaveData.ending, "")
-	ok(not SaveData.has_flag("game_complete"))
-	ok(not Opening.try_start(), "skipped opening does not replay")
-	ok(not Director.playing)
-	ok(Director.get_node("CinematicPresentation").hint_visible(), "a skipped opening still hands over with the prompt")
+	ok(not Director.playing and not Director.is_input_locked())
+	ok(not SaveData.has_flag(Opening.FLAG), "pressing skip does not mark an absent opening")
+	ok(not Opening.try_start(), "repeat start is still safely rejected")
 
 
-## The hand-off is a moment, not a leftover: the prompt only appears once the script is
-## over (natural end or skip), and it carries the move keys the player just got back.
 func test_handoff_prompt_arrives_only_after_the_script_is_over() -> void:
 	var presentation := Director.get_node("CinematicPresentation")
-	ok(Opening.try_start())
-	ok(Director.playing, "the script is running")
-	ok(not presentation.hint_visible(), "no prompt while the piece still owns the screen")
-	# A skip ends it and hands over in the same frame.
-	_accept()
-	ok(not Director.playing)
-	ok(presentation.hint_visible(), "the hand-off prompt is up the moment control returns")
-	ok(presentation.hint_label.text == Opening.move_prompt(),
-			"the prompt reads from the player's own key bindings")
+	ok(not Opening.try_start())
+	ok(not presentation.hint_visible(), "an absent opening leaves no stale handoff")
+	ok(not Director.is_input_locked())
 
 
-## If another Director script is already queued behind the opening (a forced beat that
-## fired during it), the move prompt must not flash under that script. It waits for the
-## queue to go dry, then hands over.
 func test_handoff_prompt_waits_for_a_queued_script() -> void:
 	var presentation := Director.get_node("CinematicPresentation")
-	ok(Opening.try_start())
-	Director.play([
-		{"kind": "lock"},
-		{"kind": "wait", "seconds": 8.0},
-		{"kind": "unlock"},
-	])
-	_accept()
-	ok(SaveData.has_flag(Opening.FLAG), "skipping the opening still counts it as seen")
-	ok(Director.playing, "the queued beat owns the screen next")
-	ok(not presentation.hint_visible(), "no hand-off prompt under a queued beat")
-	_accept()
-	ok(not Director.playing, "the queued beat is over")
-	ok(presentation.hint_visible(), "the prompt arrives once the queue is dry")
-	ok(presentation.hint_label.text == Opening.move_prompt(),
-			"the delayed prompt is still the move prompt")
-
-
-## A death mid-piece aborts instead of finishing: no prompt, no seen flag, no music
-## hand-back that would leave the graveyard playing over the death stinger.
-func test_death_mid_piece_aborts_without_a_handoff() -> void:
-	ok(Opening.try_start())
+	Director.play([{"kind": "wait", "seconds": 8.0}], true)
 	ok(Director.playing)
-	ok(Director.is_input_locked())
+	ok(not Opening.try_start(), "absent content does not join a live script")
+	eq(Director.pending_scripts(), 0)
+	ok(not presentation.hint_visible())
+	_accept()
+	ok(not Director.playing)
+	ok(not presentation.hint_visible(), "no opening handoff after an unrelated script")
+
+
+func test_death_mid_piece_aborts_without_a_handoff() -> void:
+	ok(not Opening.try_start())
 	Director.abort()
-	ok(not Director.playing, "abort ends the piece")
-	ok(not Director.is_input_locked(), "input is back")
-	ok(not SaveData.has_flag(Opening.FLAG), "an interrupted opening is not a seen opening")
-	ok(not SaveData.has_flag("wake"), "and does not mark the wake")
-	ok(not Director.get_node("CinematicPresentation").hint_visible(),
-			"no hand-off prompt for a piece that never finished")
-	ok(Opening.try_start(), "it can still play once the knight is alive again")
-	Director.abort()
+	ok(not Director.playing and not Director.is_input_locked())
+	ok(not SaveData.has_flag(Opening.FLAG) and not SaveData.has_flag("wake"))
+	ok(not Director.get_node("CinematicPresentation").hint_visible())
 
 
 func test_abort_marks_neither_flag() -> void:
-	ok(Opening.try_start())
-	ok(Director.playing)
+	ok(not Opening.try_start())
+	Opening.reset()
 	Director.abort()
-	ok(not Director.playing)
-	ok(not Director.is_input_locked())
-	ok(not SaveData.has_flag(Opening.FLAG), "abort does not count as seen")
-	ok(not SaveData.has_flag("wake"), "abort does not mark wake")
+	ok(not SaveData.has_flag(Opening.FLAG))
+	ok(not SaveData.has_flag("wake"))
 	eq(SaveData.ending, "")
-	ok(not Director.get_node("CinematicPresentation").hint_visible(), "an aborted opening shows no prompt")
-	ok(Opening.try_start(), "an aborted opening can play again")
-	Director.abort()
+	ok(not Director.playing and not Director.is_input_locked())
 
 
 func test_continue_checkpoint_and_wake_do_not_replay() -> void:
@@ -292,97 +169,32 @@ func test_continue_checkpoint_and_wake_do_not_replay() -> void:
 	ok(not Director.playing)
 
 
-## The knight lies down before the first frame and every way out puts him back:
-## natural stand-up, skip, abort. The camera and the dolly go with it.
 func test_rise_pose_and_dolly_are_restored_by_every_exit() -> void:
-	var arena := Node2D.new()
-	add_child(arena)
-	build_floor(arena)
-	var player := await spawn_player(arena, Vector2(320, -1))
-	var cam := GameCamera.new()
-	arena.add_child(cam)
-	var nest := Node2D.new()
-	nest.position = Vector2(150, 0)
-	arena.add_child(nest)
-	var real := player.visual.get_node_or_null("KnightSprite") as FrameAnimSprite
-	ok(real != null and real.visible)
-
-	# Exit 1: abort during the first beat.
-	ok(Opening.try_start(player, nest))
-	ok(not real.visible, "the standing sprite is hidden while the knight is down")
-	var rise := player.visual.get_node_or_null("OpeningRise") as FrameAnimSprite
-	ok(rise != null and rise.visible, "the prone knight is drawn from the first frame")
-	ok(player.cutscene_locked)
-	ok(cam._focused, "camera is pushed in on the knight")
-	Director.abort()
-	ok(real.visible, "abort puts the standing knight back")
-	ok(player.visual.get_node_or_null("OpeningRise") == null or player.visual.get_node("OpeningRise").is_queued_for_deletion())
-	ok(not player.cutscene_locked)
-	ok(not cam._focused)
-	almost(cam.zoom.x, GameCamera.ZOOM, 0.001, "zoom is back to 1x")
-	Opening.reset()
-
-	# Exit 2: 先跳过世界序章 + 序章两块 board，再跑过起身与后拉。
-	SaveData.flags.clear()
-	ok(Opening.try_start(player, nest))
-	for _i in 400:
-		if real.visible:
-			break
-		# 只在 board 播放时跳过；关内段落要自然跑，别把起身/后拉也按掉。
-		if Director.board_active():
-			_accept()
-		await flush(2)
-	await wait_until(func() -> bool: return real.visible, 200)
-	ok(real.visible, "the knight stands up on his own and the real sprite returns")
-	await wait_until(func() -> bool: return arena.get_node_or_null("OpeningDolly") != null, 400)
-	ok(arena.get_node_or_null("OpeningDolly") != null, "the pull-back runs on a dolly")
-	ok(Director.playing and cam._focused)
-	_accept()
-	ok(not Director.playing)
-	await flush(2)
-	ok(arena.get_node_or_null("OpeningDolly") == null, "skip removes the dolly")
-	ok(real.visible)
-	ok(not cam._focused, "skip hands the camera back")
-	ok(not player.cutscene_locked)
-	ok(SaveData.has_flag(Opening.FLAG))
-	cam.queue_free()
-	arena.queue_free()
+	var world := Node2D.new()
+	add_child(world)
+	build_floor(world)
+	var player := await spawn_player(world, Vector2(320, -1))
+	var visual := player.visual.get_node_or_null("KnightSprite") as FrameAnimSprite
+	ok(visual != null and visual.visible)
+	ok(not Opening.try_start(player, null))
+	ok(visual.visible, "empty opening never hides the player")
+	ok(not player.cutscene_locked, "empty opening never locks the player")
+	ok(player.visual.get_node_or_null("OpeningRise") == null)
+	ok(world.get_node_or_null("OpeningDolly") == null)
+	world.queue_free()
+	await flush(1)
 
 
-## A scene that is still fading in, a pause menu on top of it, an open ending choice:
-## the opening must not start (suspended and locked) inside any of them.
 func test_opening_waits_for_a_clear_moment() -> void:
-	var arena := Node2D.new()
-	add_child(arena)
-	build_floor(arena)
-	var player := await spawn_player(arena, Vector2(320, -1))
-	var real := player.visual.get_node_or_null("KnightSprite") as FrameAnimSprite
 	get_tree().paused = true
-	ok(Opening.try_start(player, null), "the opening is accepted while paused")
-	ok(not Director.playing, "but it does not start under the pause menu")
-	eq(Director.pending_scripts(), 1)
-	ok(not real.visible, "the knight is already lying down so nothing pops when it starts")
-	ok(player.cutscene_locked, "and held")
+	ok(not Opening.try_start(), "paused empty opening is not queued")
+	eq(Director.pending_scripts(), 0)
 	get_tree().paused = false
-	var started := await wait_until(func() -> bool: return Director.playing, 20)
-	ok(started, "it starts as soon as the pause lifts")
-	Director.abort()
-	ok(real.visible and not player.cutscene_locked, "abort restores the pre-pose")
-	Opening.reset()
-
-	# Dropped while still waiting: abort() must undo the pre-pose too.
-	SaveData.flags.clear()
 	Director.choice_hold = true
-	ok(Opening.try_start(player, null))
-	ok(not Director.playing, "an open choice menu holds it back as well")
-	ok(not real.visible)
-	Director.abort()
+	ok(not Opening.try_start(), "choice overlay does not queue empty content")
+	eq(Director.pending_scripts(), 0)
 	Director.choice_hold = false
-	eq(Director.pending_scripts(), 0, "abort drops a script that never started")
-	ok(real.visible, "and puts the knight back")
-	ok(not player.cutscene_locked)
-	ok(not SaveData.has_flag(Opening.FLAG), "a dropped opening is not a seen opening")
-	arena.queue_free()
+	ok(not Director.playing and not Director.is_input_locked())
 
 
 func test_move_prompt_hides_on_the_first_input_and_never_on_a_menu_press() -> void:
@@ -440,27 +252,12 @@ func test_handoff_prompt_states_the_keys_and_leaves_the_direction_to_the_camera(
 ## Every caption line must be short enough that the picture carries the beat and the
 ## text only pins it. M1R2 把身份/名字/世界观拆成短拍，但每句仍是 22 字以内的短句。
 func test_lines_are_short_enough_for_the_picture_to_lead() -> void:
-	for line in Opening.LINES:
-		ok(String(line).length() <= 22, "line is a pin, not a paragraph: %s" % line)
-	# The anomaly is one sentence; the graves' answers are the picture.
-	ok(Opening.LINES[3].contains("钟") and Opening.LINES[3].contains("数"),
-			"the anomaly beat says the bell is counting")
-	# 每一拍各出现且只出现一次；世界观（炉约 / 守炉人 / 火种 / 代价）在序章分镜里，不在这里重复。
-	var opening: Dictionary = ChapterText.OPENING
-	for key in opening:
-		var hits := 0
-		for line in Opening.LINES:
-			if String(line) == String(opening[key]):
-				hits += 1
-		eq(hits, 1, "%s is said exactly once" % key)
-	for line in Opening.LINES:
-		ok(not String(line).contains("炉约") and not String(line).contains("守炉人"),
-				"the prologue explained the covenant; the in-level opening does not repeat it")
+	ok(Opening.LINES.is_empty(), "dialogue awaits a new script")
+	ok(ChapterText.OPENING.is_empty(), "no opening beats remain")
+	ok(not Boards.has(Opening.PRIMER_ID) and not Boards.has(Opening.PROLOGUE_ID))
+	ok(Opening.steps().is_empty())
 
 
-## The objective shot ends on the forge remnant at the corridor's end: the camera must
-## arrive closer than the wide establishing pull-back, and the heart's second pulse is
-## spaced so it reads as an answer from below the door, not one lamp flickering.
 func test_objective_shot_pushes_in_and_pulses_twice() -> void:
 	ok(Opening.ZOOM_ARRIVE < Opening.ZOOM_WIDE,
 			"the arrival shot is tighter than the identity pull-back")

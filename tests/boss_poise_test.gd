@@ -10,6 +10,7 @@ const BOSSES := {
 	"bell_founder": "res://scenes/enemies/BellFounder.tscn",
 	"emberwind_herald": "res://scenes/enemies/EmberwindHerald.tscn",
 	"nightmare": "res://scenes/enemies/NightmareBoss.tscn",
+	"furnace_mother": "res://scenes/enemies/FurnaceMotherBoss.tscn",
 }
 
 
@@ -144,6 +145,8 @@ func test_every_boss_cancels_windup_and_recovers_without_changing_phase_or_geome
 			enemy.call("_set_blocking", false)  # rear strikes, independent of the guard
 		elif id == "nightmare":
 			enemy.call("_enter_windup")
+		elif id == "furnace_mother":
+			enemy.call("_choose_next_attack")
 		else:
 			director.start()
 			director.pick_and_start(100.0)
@@ -203,6 +206,9 @@ func test_all_seven_active_melee_volumes_disarm_at_the_break() -> void:
 				active = enemy.get_node("Hitbox") as Hitbox
 			"nightmare":
 				enemy.call("_begin_charge")
+				active = enemy.get_node("Hitbox") as Hitbox
+			"furnace_mother":
+				enemy.call("_activate_slam")
 				active = enemy.get_node("Hitbox") as Hitbox
 		ok(active != null and active.monitoring, "%s fixture reaches a real active volume" % id)
 		_strike(enemy, _blade())

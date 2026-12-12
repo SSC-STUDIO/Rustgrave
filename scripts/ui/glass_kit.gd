@@ -38,6 +38,38 @@ static func _tex(path: String) -> Texture2D:
 	return loaded
 
 
+static func forged_box(path: String, slice: Vector2, padding: Vector2,
+		tint: Color = Color.WHITE) -> StyleBox:
+	var texture := _tex(path)
+	var box: StyleBox
+	if texture != null:
+		var plate := StyleBoxTexture.new()
+		plate.texture = texture
+		plate.texture_margin_left = slice.x
+		plate.texture_margin_right = slice.x
+		plate.texture_margin_top = slice.y
+		plate.texture_margin_bottom = slice.y
+		plate.modulate_color = tint
+		box = plate
+	else:
+		var iron := StyleBoxFlat.new()
+		iron.bg_color = Color("#141216", tint.a)
+		iron.border_color = Color("#9B613A" if path == UiKit.TEX_FORGED_TAB_ACTIVE else "#5C3D24")
+		iron.set_border_width_all(1)
+		box = iron
+	box.content_margin_left = padding.x
+	box.content_margin_right = padding.x
+	box.content_margin_top = padding.y
+	box.content_margin_bottom = padding.y
+	return box
+
+
+static func toast_box(padding: Vector2, alpha: float = 1.0) -> StyleBox:
+	# Keep the vertical slices short enough for the compact single-line bars.
+	return forged_box(UiKit.TEX_FORGED_TOAST, Vector2(24.0, 8.0), padding,
+			Color(1.0, 1.0, 1.0, alpha))
+
+
 ## 给弹窗卡片套锻铁浮雕底框：直接取 4x HD 的 panel_ornate，保留透明度调控。
 ## 卡片已经有自定义 panel 样式时不动，免得透明度叠两次。
 static func glass(card: Control, alpha: float = CARD_ALPHA) -> void:
@@ -121,7 +153,7 @@ static func done_from_flags(flags: Variant) -> Array[bool]:
 	return out
 
 
-## 结局印记：一枚多层锻铜菱形章，颜色随结局（还火金 / 守炉橙 / 熄火灰），支持暗底或羊皮纸。
+## 结局印记：一枚多层锻铜菱形章，颜色随兼容状态变化，支持暗底或羊皮纸。
 class SealMark extends Control:
 	var tint: Color = GlassKit.EMBER:
 		set(value):

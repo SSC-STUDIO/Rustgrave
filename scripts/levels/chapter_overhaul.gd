@@ -27,15 +27,15 @@ static func dress(layout: Object, host: Node2D) -> void:
 static func _place(kit: ChapterLayout, host: Node2D, id: String) -> void:
 	match id:
 		"level02":
-			# 沉钟前厅地面（FloorD 1600–2480），落在壁龛与回廊巢之间。
-			kit.cyclic(host, "OverhaulBell", Vector2(2320, 320), "bell", {"phase": 0.15})
+			# 沉钟前厅下沉地面（FloorSunken 1960–2432, y=352），落在壁龛与回廊巢之间。
+			kit.cyclic(host, "OverhaulBell", Vector2(2320, 352), "bell", {"phase": 0.15})
 		"level02b":
 			# 水闸广场东段的地面，压板与桥前巢之间。涌流向下游，一阵一阵来。
 			kit.force_zone(host, "SluiceSurge", Rect2(880, 292, 100, 40), "water",
 					Vector2(52, 0), {"gust_period": 3.0, "gust_duty": 0.45, "phase": 0.0})
 		"level03":
-			# 死街地面。坠钟不是实体，平时不挡路；判定只在落下的那一下。
-			kit.cyclic(host, "StreetBell", Vector2(3320, 320), "bell", {"phase": 0.4})
+			# 死街地面（DeadCourt y=256）。坠钟不是实体，平时不挡路；判定只在落下的那一下。
+			kit.cyclic(host, "StreetBell", Vector2(3320, 256), "bell", {"phase": 0.4})
 		"level04":
 			# 中殿地面（FloorC）。冲击波带在唱诗巢与讲坛之间，不盖到两边。
 			kit.cyclic(host, "NaveShock", Vector2(1600, 320), "shock", {"phase": 0.2})
@@ -56,11 +56,11 @@ static func _place(kit: ChapterLayout, host: Node2D, id: String) -> void:
 			kit.pendulum(host, "Clapper", Vector2(200, 40), 100.0,
 					{"swing_deg": 28.0, "period": 3.2, "phase": 0.0})
 		"level07b":
-			# 浇包廊地面（FloorB），浇包巢与钟模碑之间。
-			kit.cyclic(host, "LadleFlame", Vector2(1000, 320), "flame", {"phase": 0.35})
+			# 浇包廊地面（FloorB y=224），浇包巢与钟模碑之间。
+			kit.cyclic(host, "LadleFlame", Vector2(1000, 224), "flame", {"phase": 0.35})
 		"level08":
-			# 渣堤地面（FloorB），碎铁犬与东侧浮石之间。
-			kit.cyclic(host, "SlagMouth", Vector2(1040, 320), "slag", {"phase": 0.2})
+			# 渣堤地面（FloorB y=320），熔河巢与火骷髅廊之间。
+			kit.cyclic(host, "SlagMouth", Vector2(1224, 320), "slag", {"phase": 0.2})
 		"level09":
 			# 第一段城墙地面（FloorB），箭楼东边、中巢西边。阵风往东推。
 			kit.force_zone(host, "WallWind", Rect2(1020, 292, 100, 40), "wind",
@@ -70,13 +70,13 @@ static func _place(kit: ChapterLayout, host: Node2D, id: String) -> void:
 			kit.force_zone(host, "CliffEmber", Rect2(860, 292, 140, 40), "ember",
 					Vector2(28, -80), {"gust_period": 2.4, "gust_duty": 0.5, "phase": 0.1})
 		"level10":
-			# 炉心竞技场西侧地面，离门、巢和梦魇落点都有一段。
+			# 中央区域竞技场西侧地面，离门、巢和战马首领落点都有一段。
 			kit.cyclic(host, "CorePulse", Vector2(2100, 320), "flame", {"phase": 0.5})
 
 
 ## 烛台喷口旁边一块平时不存在的台阶。走到烛火旁才现形。
 static func _candle(kit: ChapterLayout, host: Node2D) -> void:
-	kit.cyclic(host, "CandleMouth", Vector2(900, 320), "flame",
+	kit.cyclic(host, "CandleMouth", Vector2(880, 352), "flame",
 			{"phase": 0.0, "reach": 36.0, "hint_id": &"candle"})
 	var step := kit.platform(host, "CandleStep", Vector2(1040, 288), Vector2(48, 16), "nave_float")
 	var watch := Area2D.new()
@@ -132,6 +132,6 @@ const VARIANTS := {
 	"level07b": &"scatter_spitter",
 	"level08": &"armored_scrapper",
 	"level09": &"swift_scrapper",
-	"level09b": &"swift_scrapper",
+	"level09b": &"armored_scrapper",
 	"level10": &"scatter_spitter",
 }

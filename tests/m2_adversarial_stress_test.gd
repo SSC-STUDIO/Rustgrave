@@ -222,6 +222,7 @@ func test_stress_null_and_corrupted_items() -> void:
 ## Verifies that invalid equipment attempts never corrupt CharacterStats.
 func test_stress_player_stats_resilience_under_adversarial_inputs() -> void:
 	var player: Player = PLAYER_SCENE.instantiate()
+	player.auto_equip_starter = false
 	add_child(player)
 	await flush(2)
 

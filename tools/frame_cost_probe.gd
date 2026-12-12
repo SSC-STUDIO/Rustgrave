@@ -4,6 +4,8 @@ extends Node
 
 const OUT := "user://frame_cost"
 const TITLE_VARIANTS := ["cold", "journey", "give", "keep", "snuff", "true_break"]
+## 消融开关：noraster = 世界子视口停止重绘（逻辑照跑）；noui = 整个 UiHost 停处理并隐藏。
+const ABLATIONS := ["noraster", "noui"]
 
 var _output: String
 var _camera: GameCamera
@@ -62,6 +64,9 @@ func _ready() -> void:
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	if not await _settle_window(wanted):
 		return
+	if options["ablate"] != "":
+		_apply_ablation(options["ablate"])
+		await get_tree().process_frame
 
 	var mode: String
 	if title_mode:
@@ -71,6 +76,8 @@ func _ready() -> void:
 	var label := level + ("_" + variant if title_mode else "")
 	if options["room"] != "":
 		label += "_" + options["room"]
+	if options["ablate"] != "":
+		label += "_ablate_" + options["ablate"]
 	if options["performance"]:
 		label += "_performance"
 	var stem := _output.path_join("frame_cost_%s_%s_%dx%d" % [label, mode, wanted.x, wanted.y])
@@ -135,7 +142,7 @@ func _parse_options(arguments: PackedStringArray) -> Dictionary:
 	var options := {
 		"level": GameContext.LEVEL_ORDER[0], "room": "", "variant": "cold", "out": OUT,
 		"window": Vector2i(1920, 1080), "active": false, "keyart": false, "performance": false, "seconds": 4.0,
-		"positions": [],
+		"positions": [], "ablate": "",
 	}
 	for argument in arguments:
 		var parts := argument.split("=", true, 1)
@@ -166,6 +173,10 @@ func _parse_options(arguments: PackedStringArray) -> Dictionary:
 					options["seconds"] = float(value)
 				else:
 					options["positions"].append(float(value))
+			"--ablate":
+				if value not in ABLATIONS:
+					return {}
+				options["ablate"] = value
 			_:
 				return {}
 	if options["performance"] and options["level"] == "title":
@@ -277,6 +288,30 @@ func _settle_window(wanted: Vector2i) -> bool:
 			return true
 	_fail("render size did not settle at %s" % wanted)
 	return false
+
+
+func _apply_ablation(kind: String) -> void:
+	match kind:
+		"noraster":
+			if _raster == null:
+				_fail("noraster ablation needs the world viewport")
+				return
+			_raster.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		"noui":
+			var ui := _fixture_root.get_node_or_null("UiHost") as Node
+			if ui == null:
+				_fail("noui ablation needs UiHost")
+				return
+			_silence_tree(ui)
+
+
+func _silence_tree(node: Node) -> void:
+	# 递归压掉整棵 UI 子树的处理与可见性；连 PauseMenu 的 PROCESS_MODE_ALWAYS 覆盖也一并压掉。
+	node.process_mode = Node.PROCESS_MODE_DISABLED
+	if node is CanvasItem:
+		(node as CanvasItem).visible = false
+	for child in node.get_children():
+		_silence_tree(child)
 
 
 func _count_nodes(node: Node, histogram: Dictionary) -> void:

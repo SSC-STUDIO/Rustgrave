@@ -11,6 +11,14 @@ const PICKUP_SCENE := preload("res://scenes/interactables/CorePickup.tscn")
 ## 一口吐几发 / 扇形夹角（度）。默认单发；散射变体用 3 发。
 @export var burst: int = 1
 @export var spread_deg: float = 0.0
+## 近距离战术：骑士贴到炮口前时，定点炮台不再慢悠悠蓄力挨打 ——
+## 缩短蓄力、改吐一扇面（panic），吐完立刻向后跳开一段重新拉开距离。
+@export var close_range: float = 72.0
+@export var panic_charge_scale: float = 0.45
+@export var panic_burst: int = 2
+@export var panic_spread_deg: float = 18.0
+@export var retreat_distance: float = 64.0
+@export var retreat_time: float = 0.22
 
 ## Telegraph: the nozzle glows toxic-orange and the body puffs up before the
 ## bolt actually flies, then snaps back on release. Pure presentation — the
@@ -26,6 +34,11 @@ var _base_modulate := Color.WHITE
 var _charging := false
 var _charge_timer: Timer
 var _visual_tween: Tween
+## 近距离战术运行态：蓄力期是否是 panic 扇喷 / 是否正在后跳 / 触发次数。
+var _panic := false
+var _retreating := false
+var _close_range_count: int = 0
+var _retreat_tween: Tween
 
 
 const FLY_TEX_PATH := "res://assets/kenney_clean/enemies/flyFly1.png"
@@ -62,8 +75,10 @@ func _build_visual() -> void:
 		_base_modulate = existing.modulate
 		return
 	_anim = _build_frame_anim(BEAST_CHAR, [
-		["idle", "", 8.0, true, BEAST_IDLE_POS],
-		["attack", "", 10.0, false, BEAST_ATTACK_POS],
+		["idle", "", 16.0, true, BEAST_IDLE_POS],
+		["walk", "", 16.0, true, BEAST_IDLE_POS],
+		["attack", "", 16.0, false, BEAST_ATTACK_POS],
+		["hurt", "", 12.0, false, BEAST_IDLE_POS],
 	])
 	if _anim != null:
 		_anim.play("idle")
@@ -72,7 +87,7 @@ func _build_visual() -> void:
 		_body = _anim
 		_base_modulate = _anim.modulate
 		return
-	if ResourceLoader.exists(FLY_TEX_PATH):
+	if DensityTextures.image_exists(FLY_TEX_PATH):
 		var spr := Sprite2D.new()
 		spr.name = "Body"
 		spr.texture = DensityTextures.load_texture(FLY_TEX_PATH)
@@ -107,45 +122,55 @@ func _add_nozzle() -> void:
 func _on_shoot_tick() -> void:
 	if Director.is_input_locked() or is_hurt_locked():
 		return
-	if health.current <= 0 or _charging:
+	if health.current <= 0 or _charging or _retreating:
 		return
 	var player := knight()
 	if player == null:
 		return
-	if global_position.distance_to(player.global_position) > aggro_range * alert_scale():
+	var dist := global_position.distance_to(player.global_position)
+	if dist > aggro_range * alert_scale():
 		return
 	# Do not fire through a full platform-height gap. The player must first
 	# reach the ledge so the telegraph is readable and the fight is answerable.
 	if absf(global_position.y - player.global_position.y) > 96.0:
 		return
-	_begin_charge()
+	var panic := dist <= close_range
+	if panic:
+		_close_range_count += 1
+	_begin_charge(panic)
 
 
 ## 吐完一口的喘息：炮口冒烟的这一小会儿是破绽（头顶金箭头），之后才重新蓄力。
 const EXHALE_TIME := 0.35
 
 
-func _begin_charge() -> void:
+func _begin_charge(panic: bool = false) -> void:
 	_charging = true
+	_panic = panic
 	_face_player()
-	begin_telegraph(&"spitter", CHARGE_TIME)
-	Sfx.play_at(CombatRules.sfx_key(&"spit_charge"), global_position, 0.06, -8.0)
-	# 吐息动画横跨整个蓄力窗：4 帧在 CHARGE_TIME 内播完，释放帧正好落在发射瞬间。
+	var charge_time := CHARGE_TIME * (panic_charge_scale if panic else 1.0)
+	begin_telegraph(&"spitter", charge_time)
+	Sfx.play_at(CombatRules.sfx_key(&"spit_charge"), global_position, 0.06 if panic else 0.1, -8.0)
+	# 吐息动画横跨整个蓄力窗：全帧在 charge_time 内播完，释放帧正好落在发射瞬间。
 	if _anim != null:
-		_anim.set_fps("attack", 4.0 / maxf(CHARGE_TIME, 0.1))
+		var atk_n := maxi(1, CharFrames.anim(BEAST_CHAR, "attack").size())
+		_anim.set_fps("attack", float(atk_n) / maxf(charge_time, 0.1))
 		_anim.play("attack", true)
 	_kill_visual_tween()
 	_visual_tween = create_tween()
 	_visual_tween.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	_visual_tween.tween_property(_body, "modulate", _charge_modulate(), CHARGE_TIME)
+	_visual_tween.tween_property(_body, "modulate", _charge_modulate(), charge_time)
 	_visual_tween.parallel().tween_property(
-		_body, "scale", Vector2(signf(_body.scale.x) * CHARGE_SCALE.x, CHARGE_SCALE.y), CHARGE_TIME
+		_body, "scale", Vector2(signf(_body.scale.x) * CHARGE_SCALE.x, CHARGE_SCALE.y), charge_time
 	)
+	_charge_timer.wait_time = charge_time
 	_charge_timer.start()
 
 
 func _on_charged() -> void:
 	_charging = false
+	var panic := _panic
+	_panic = false
 	_kill_visual_tween()
 	_visual_tween = create_tween()
 	_visual_tween.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
@@ -158,7 +183,12 @@ func _on_charged() -> void:
 	var player := knight()
 	if player == null:
 		return
-	_fire(player)
+	if panic:
+		# 近身：一口扇面逼退，然后向后跳开重新拉开炮击距离。
+		_fire_fan(player, maxi(2, panic_burst), panic_spread_deg)
+		_begin_retreat(player)
+	else:
+		_fire(player)
 	show_opening(EXHALE_TIME)
 
 
@@ -169,6 +199,11 @@ func _on_anim_finished(anim: StringName) -> void:
 
 
 func _fire(player: Player) -> void:
+	_fire_fan(player, burst, spread_deg)
+
+
+## 吐一发 / 一扇面：count 发沿 dir 按总夹角 (count-1)*spread 展开，每发都能单独弹反。
+func _fire_fan(player: Player, count_raw: int, spread: float) -> void:
 	var effects := GameContext.world_effects(self)
 	if effects == null:
 		effects = get_parent()
@@ -180,14 +215,58 @@ func _fire(player: Player) -> void:
 	var dir := player.global_position + Vector2(0, -12) - origin
 	# 散射变体（EnemyVariants scatter_spitter）一口吐 burst 发，按 spread_deg 扇形展开；
 	# 每一发都能单独弹反。默认 burst=1，与原行为一致。
-	var count := maxi(1, burst)
+	var count := maxi(1, int(count_raw))
 	for i in count:
 		var proj := PROJECTILE_SCENE.instantiate() as Projectile
 		effects.add_child(proj)
 		var angle := 0.0
 		if count > 1:
-			angle = (float(i) - float(count - 1) * 0.5) * deg_to_rad(spread_deg)
+			angle = (float(i) - float(count - 1) * 0.5) * deg_to_rad(spread)
 		proj.setup(origin, dir.rotated(angle), projectile_speed, &"enemy", self)
+
+
+## 近距离后跳：向远离骑士的方向跳开 retreat_distance（背后有墙就缩短，不穿墙）。
+func _begin_retreat(player: Player) -> void:
+	if _retreating or _dead or health.current <= 0:
+		return
+	_retreating = true
+	var away := signf(global_position.x - player.global_position.x)
+	if away == 0.0:
+		away = -1.0
+	var distance := retreat_distance
+	if is_inside_tree() and get_world_2d() != null:
+		var space := get_world_2d().direct_space_state
+		if space != null:
+			var query := PhysicsRayQueryParameters2D.create(
+					global_position, global_position + Vector2(away * distance, 0.0), 1, [get_rid()])
+			query.collide_with_areas = false
+			query.collide_with_bodies = true
+			var hit := space.intersect_ray(query)
+			if not hit.is_empty():
+				var wall_at: Vector2 = hit.get("position", global_position)
+				distance = maxf(0.0, wall_at.distance_to(global_position) - 14.0)
+	if _retreat_tween != null and _retreat_tween.is_valid():
+		_retreat_tween.kill()
+	var target := global_position + Vector2(away * distance, 0.0)
+	_retreat_tween = create_tween()
+	_retreat_tween.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_retreat_tween.tween_property(self, "global_position", target, retreat_time)
+	_retreat_tween.tween_callback(func() -> void: _retreating = false)
+
+
+# ---------------------------------------------------------------------------
+# 近距离战术诊断 / 测试读
+# ---------------------------------------------------------------------------
+func close_range_count() -> int:
+	return _close_range_count
+
+
+func is_retreating() -> bool:
+	return _retreating
+
+
+func is_panicking() -> bool:
+	return _panic
 
 
 ## 受击白闪覆写：蓄力/回弹与白闪共用 _visual_tween 互相顶替（保持原手感），

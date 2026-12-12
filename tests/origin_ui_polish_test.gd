@@ -455,11 +455,15 @@ func test_savedata_origin_badge_fallback_when_player_absent() -> void:
 # ===========================================================================
 
 func test_inspector_box_details_and_action_button() -> void:
-	var player: Node = PLAYER_SCENE.instantiate()
+	var player := PLAYER_SCENE.instantiate() as Player
+	player.auto_equip_starter = false
 	add_child(player)
 	await flush(4)
 
-	player.equipment.equip_item(EquipmentCatalog.for_id(&"broken_sword"), &"weapon")
+	ok(player.equipment.equip_item(EquipmentCatalog.for_id(&"broken_sword"), &"weapon"),
+			"weapon fixture is equipped")
+	eq(player.equipment.get_equipped(&"armor"), null, "armor fixture is empty")
+	ok(player.equipment.bag.is_empty(), "bag fixture is empty")
 	await flush(1)
 
 	var panel: CharacterEquipmentPanel = (load(UI_PANEL_SCENE) as PackedScene).instantiate()

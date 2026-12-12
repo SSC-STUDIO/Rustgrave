@@ -1,5 +1,5 @@
 extends TestCase
-## StageLevel 节点推进、房间存档恢复与双终章（炉心门表面结局 / 归零母模真结局）集成测试。
+## StageLevel 的关卡切换、房间存档恢复与兼容结局接口集成测试。
 
 func setup() -> void:
 	SaveData.save_path = "user://rustgrave_progression_test.cfg"
@@ -47,8 +47,8 @@ func test_cross_stage_room_gate_saves_next_arrival_and_keeps_abilities() -> void
 	await flush(2)
 	Director.abort()
 	eq(SaveData.saved_scene(), String(GameContext.LEVELS["stage03"]), "cross-stage gate saves stage03")
-	ok(SaveData.has_flag("stage02_done"), "marks stage02_done")
-	ok(NarrativeCatalog.is_node_unlocked("stage03", SaveData.flags), "unlocks stage03")
+	ok(not SaveData.has_flag("stage02_done"), "empty story catalog does not invent a cleared-node flag")
+	ok(not NarrativeCatalog.is_node_unlocked("stage03", SaveData.flags), "empty story catalog has no configured node")
 	level.free()
 	await flush(1)
 
@@ -125,6 +125,7 @@ func test_surface_finale_and_true_core_finale_save_endings() -> void:
 	Director.abort()
 	ok(SaveData.load_game())
 	eq(SaveData.ending, "true_break", "direct true_break ending saved")
-	ok(SaveData.has_flag("true_ending_done"), "marks true_ending_done")
+	ok(not SaveData.has_flag("true_ending_done"), "empty story catalog does not invent a cleared-node flag")
+	ok(SaveData.has_flag("trial_unlocked"), "the ending compatibility path still unlocks trials")
 	s8.free()
 	await flush(1)

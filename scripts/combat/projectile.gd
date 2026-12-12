@@ -17,9 +17,14 @@ const BOLT_CHAR := "spitter_hell_beast"
 ## 火球与"地面/墙/可破坏物"的碰撞层：世界静态体 + 可破坏/可交互物。
 const TERRAIN_MASK := 1 | 64
 const ImpactCatalog := preload("res://scripts/data/impact_catalog.gd")
+## 新 class_name 并行期可能还没进全局类表：用 preload 路径引用。
+const ParryCueScript := preload("res://scripts/combat/parry_cue.gd")
 
 @onready var _fill: ColorRect = $Fill
 var _sprite: Sprite2D
+## 可弹反电报节点（敌方弹丸才挂）/ 弹反瞬间的定帧剩余时间。
+var _cue: Node2D
+var _parry_freeze: float = 0.0
 
 ## 同屏弹丸预算（CombatRules.BUDGET[projectiles]）：超出时收掉最老的敌方弹，
 ## 被弹回的弹丸（玩家归属）永不被收。静态登记表只放弱引用，场景重载自动失效。
@@ -91,7 +96,7 @@ func _setup_sprite() -> void:
 	_sprite = Sprite2D.new()
 	_sprite.name = "BoltSprite"
 	_sprite.texture = DensityTextures.load_texture(BOLT_PATH)
-	_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_sprite.texture_filter = DensityTextures.preferred_canvas_filter()
 	_sprite.centered = true
 	_sprite.scale = Vector2(0.28, 0.28)
 	add_child(_sprite)
@@ -126,11 +131,24 @@ func deflect(_by: Node2D) -> void:
 		var target_position := target.global_position if target != null else source.global_position
 		aim = (target_position - global_position).normalized()
 	velocity = aim * maxf(velocity.length() * 1.55, 210.0)
+	_parry_freeze = CombatRules.PARRY_FREEZE
+	# 先切电报样式再刷新视觉：_sync_parry_cue() 会移除「已不可弹反」的电报，
+	# 但反射态电报要保留成白热回敬样式。
+	if _cue != null and is_instance_valid(_cue):
+		_cue.call(&"mark_reflected")
 	_update_visual()
+	# 弹反 flare：白热闪光 + 电报环切到「回敬」样式（纯表现，不改判定）。
+	Fx.explosion_flash(global_position, CombatRules.PARRY_FLARE_RADIUS,
+			Color(0.75, 1.25, 1.35))
 
 
 func _physics_process(delta: float) -> void:
-	if is_queued_for_deletion():
+	if is_queued_for_deletion() or Director.is_input_locked():
+		return
+	# 弹反定帧：被弹回的那一瞬在出手点停住 ~60ms 再飞回去，让弹反的打击感
+	# 落在画面上（判定在 deflect() 里已经完成，这里只冻结位移与寿命）。
+	if _parry_freeze > 0.0:
+		_parry_freeze = maxf(0.0, _parry_freeze - delta)
 		return
 	# 先做一次"本帧位移"的射线：拿到精确的命中点/法线，才能把焦痕、火花和
 	# 辉光落在表面上，而不是落在弹丸消失时的空中坐标。
@@ -200,3 +218,36 @@ func _update_visual() -> void:
 		_sprite.modulate = Color(0.72, 0.42, 0.28) if deflected else Color(0.78, 0.38, 0.22)
 	elif _fill:
 		_fill.color = Palette.TEAL if deflected else Palette.TOXIC
+	_sync_parry_cue()
+
+
+# ---------------------------------------------------------------------------
+# 可弹反电报（纯表现层）
+# ---------------------------------------------------------------------------
+## 敌方弹丸挂脉冲环（可弹反读招）；玩家归属/已弹回则切白热回敬样式或移除。
+func _sync_parry_cue() -> void:
+	if can_deflect():
+		if _cue == null or not is_instance_valid(_cue):
+			_cue = ParryCueScript.new()
+			_cue.name = "ParryCue"
+			add_child(_cue)
+	elif _cue != null and is_instance_valid(_cue):
+		var reflected: bool = bool(_cue.call(&"is_reflected"))
+		if not reflected:
+			_cue.queue_free()
+			_cue = null
+
+
+## 这发弹丸是否带可弹反电报（测试 / 诊断读）。
+func has_parry_telegraph() -> bool:
+	_sync_parry_cue()
+	return _cue != null and is_instance_valid(_cue)
+
+
+func parry_cue_node() -> Node2D:
+	return _cue
+
+
+## 弹反定帧剩余秒数（测试读）。
+func freeze_left() -> float:
+	return _parry_freeze

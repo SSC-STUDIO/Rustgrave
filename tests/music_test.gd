@@ -110,13 +110,13 @@ func test_desired_track_matrix() -> void:
 	eq(Music.boss_track_for(&"not_a_theme"), default_boss, "unknown theme -> default boss track")
 
 
-## 关卡 id 优先于 theme：level02（空钟）和 level02b（绞盘守渠人）同为 undercroft，
+## 关卡 id 优先于 theme：level02（钟形首领）和 level02b（绞盘绞盘首领）同为 undercroft，
 ## 必须有各自的 Boss 曲；play_boss_for_level() 是播放入口。
 func test_boss_level_mapping_wins_over_theme() -> void:
 	Music.set_theme(&"undercroft")
 	Music.set_state(&"calm")
-	eq(Music.boss_track_for_level("level02"), &"boss_hollow_bell", "level02 -> 空钟曲")
-	eq(Music.boss_track_for_level("level02b"), &"boss_capstan", "level02b -> 绞盘守渠人曲")
+	eq(Music.boss_track_for_level("level02"), &"boss_hollow_bell", "level02 -> 钟形首领曲")
+	eq(Music.boss_track_for_level("level02b"), &"boss_capstan", "level02b -> 绞盘绞盘首领曲")
 	Music.set_state(&"boss")
 	eq(Music.play_boss_for_level("level02b"), &"boss_capstan",
 			"play_boss_for_level returns the level track")

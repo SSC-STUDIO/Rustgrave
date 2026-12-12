@@ -418,7 +418,7 @@ func _on_boss_defeated() -> void:
 
 
 ## Boss 连战：胜一场 → 记下携带生命（+1）→ 下一场；最后一场 → 结算。
-## 限时 / 禁核选第一章时，"出口"就是刽子手倒下（第一章的完成旗标 boss_dead）。
+## 限时 / 禁核选第一章时，"出口"就是守门首领倒下（第一章的完成旗标 boss_dead）。
 static func on_boss_defeated() -> void:
 	if not running() or _retry_left > 0.0 or (not _stage_started and not _requester.is_valid()):
 		return
@@ -650,6 +650,22 @@ static func _ensure_strip() -> void:
 	_update_strip()
 
 
+const STRIP_W := 220.0
+const STRIP_TOP := 36.0
+const STRIP_EDGE := 18.0
+const STRIP_TOUCH_CLEARANCE := 8.0
+
+
+## 试炼条左缘（负 offset）。桌面贴安全区右缘；触控板出现时整条退到暂停键左侧，
+## 否则 PauseButton（右上 52px）会压在墨带上。纯函数，测试可直接验证两档。
+static func strip_left_edge(insets: Vector4, touch_pad: bool) -> float:
+	var right := STRIP_EDGE + insets.z
+	if touch_pad:
+		var pause := TouchControls.pause_rect(insets)
+		right = maxf(right, PresentationMetrics.UI_SIZE.x - pause.position.x + STRIP_TOUCH_CLEARANCE)
+	return -(right + STRIP_W)
+
+
 ## 顶部右上角：天气行下面一条矮墨带（不遮骑士 / 预警）。安全区刘海一起让开。
 static func _update_strip() -> void:
 	if _strip == null or not is_instance_valid(_strip):
@@ -664,26 +680,29 @@ static func _update_strip() -> void:
 	var tree := _node.get_tree() if _node != null and _node.is_inside_tree() else null
 	if tree != null:
 		insets = PresentationMetrics.safe_layer_insets(tree.root)
-	plate.offset_left = -238.0 - insets.z
-	plate.offset_right = -18.0 - insets.z
+	var touch := TouchInput.wants_overlay()
+	var strip_left := strip_left_edge(insets, touch)
+	plate.offset_left = strip_left
+	plate.offset_right = strip_left + STRIP_W
 	plate.offset_top = 36.0 + insets.y
 	plate.offset_bottom = 36.0 + insets.y
 	if _strip_kicker != null:
-		_strip_kicker.text = "回 火 试 炼 · %s" % Catalog.track_name(_track)
+		_strip_kicker.text = LocaleCatalog.translate("回 火 试 炼 · %s") % Catalog.track_name(_track)
 	var retrying := _retry_left > 0.0
 	if _strip_time != null:
 		_strip_time.text = display_time()
 		_strip_time.modulate = Color(1.3, 0.7, 0.55) if retrying else Color.WHITE
 	if _strip_info != null:
 		if retrying:
-			_strip_info.text = "余烬熄灭 · 重试中…"
+			_strip_info.text = LocaleCatalog.translate("余烬熄灭 · 重试中…")
 			_strip_info.modulate = Color(1.25, 0.8, 0.6)
 		else:
 			var bits := PackedStringArray()
 			if _stages.size() > 1 and _track == Catalog.Track.BOSS_RUSH:
-				bits.append("第 %d/%d 场" % [_stage_index + 1, _stages.size()])
-			bits.append("死亡 %d" % _deaths)
-			bits.append("Esc 暂停")
+				bits.append(LocaleCatalog.translate("第 %d/%d 场") % [
+						_stage_index + 1, _stages.size()])
+			bits.append(LocaleCatalog.translate("死亡 %d") % _deaths)
+			bits.append(LocaleCatalog.translate("Esc 暂停"))
 			_strip_info.text = " · ".join(bits)
 			_strip_info.modulate = Color.WHITE
 

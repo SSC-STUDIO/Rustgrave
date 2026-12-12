@@ -1,5 +1,5 @@
 extends TestCase
-## 空钟（HollowBell）验收：Kit 数据 / 四招（摆锤、钟索拉拽、落钟、钟鸣波）/ 钟锤弱点 /
+## 钟形首领（HollowBell）验收：Kit 数据 / 四招（摆锤、钟索拉拽、落钟、钟鸣波）/ 钟锤弱点 /
 ## 二阶段相变 / 死亡旗标。
 ## 脚本没有 class_name（与现有 Boss 一致），全部走 preload 场景 + 动态调用。
 
@@ -53,7 +53,7 @@ func test_kit_and_announce() -> void:
 	ok(kit != null, "Boss 挂了 BossKit")
 	if kit != null:
 		eq(kit.validate().size(), 0, "Kit 自检通过")
-		eq(kit.max_phases(), 2, "空钟两阶段")
+		eq(kit.max_phases(), 2, "钟形首领两阶段")
 		eq(kit.boss_title(), boss.get_script().get_script_constant_map()["BOSS_TITLE"],
 				"Kit 名号与脚本同源")
 		var ids: Array = []
@@ -196,10 +196,10 @@ func test_bell_drop_and_toll_wave_are_parryable() -> void:
 	ok(waves.size() >= 2, "左右各一道钟鸣波")
 	for wave in waves:
 		ok(wave.can_deflect(), "钟鸣波可被弹反")
-	# 弹回：空钟破防（硬直 + 破绽）。
+	# 弹回：钟形首领破防（硬直 + 破绽）。
 	if waves.size() >= 1:
 		GameEvents.parried.emit(waves[0], player)
-		eq(boss.call("state"), 2, "被弹反的钟鸣让空钟破防")
+		eq(boss.call("state"), 2, "被弹反的钟鸣让钟形首领破防")
 		ok(boss.is_marked(), "破防后露出破绽（下一刀翻倍）")
 		eq(int(boss.call("parried_waves")), 1, "弹反计数")
 	boss.call("_tick_state", 1.7)
@@ -223,7 +223,7 @@ func test_weakpoint_phase_two_and_death_flag() -> void:
 	# 钟锤弱点：打断当前招 + 破绽。
 	boss.call("_begin_attack", &"pendulum")
 	boss.call("_on_weak_hurt", 1, player)
-	eq(boss.call("state"), 2, "打中钟锤让空钟破防")
+	eq(boss.call("state"), 2, "打中钟锤让钟形首领破防")
 	eq(int(boss.call("weak_marks")), 1, "弱点命中计数")
 	ok(boss.is_marked(), "弱点命中开破绽")
 	boss.call("_tick_state", 1.7)

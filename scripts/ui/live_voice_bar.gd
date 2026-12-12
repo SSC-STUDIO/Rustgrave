@@ -7,16 +7,17 @@ extends CanvasLayer
 ##   2. 摆放在顶部安全区偏下（y = 58..104 UI 设计像素），天然避开左上角血条/毒素槽与底部 Boss 血条；
 ##      当 Director 全屏分镜或暂停菜单打开时自动隐藏让位；
 ##   3. 四阶声线视觉反馈：
-##        · guide    暖金余烬边框（「伊尔」）
-##        · doubt    暗琥珀微颤边框（「伊尔？」）
-##        · glitch   猩红裂纹故障抖动边框（「司炉回声」）
-##        · true_yir 冷白魂光边框（「真伊尔」）
+##        · guide    暖金余烬边框（「引导者」）
+##        · doubt    暗琥珀微颤边框（「引导者？」）
+##        · glitch   猩红裂纹故障抖动边框（「引导语音」）
+##        · true_yir 冷白魂光边框（「引导者」）
 ##        · boss     铁锈铜红边框（首领/残响）
 ##   4. 支持实时打断（Interrupt）：高优先级或违抗语音触发瞬间切掉未念完的引导词，立刻切入新词。
 
 signal clip_started(clip_id: String, tone: StringName)
 signal clip_interrupted(old_clip_id: String, new_clip_id: String)
 signal clip_finished(clip_id: String)
+signal banner_visibility_changed
 
 const CHARS_PER_SEC := 28.0
 const DEFAULT_HOLD := 2.5
@@ -26,35 +27,35 @@ const BAR_TOP := 54.0
 
 const STYLE_BY_TONE := {
 	&"guide": {
-		"bg": Color(0.07, 0.06, 0.09, 0.84),
+		"opacity": 0.84,
 		"border": Color("#FFB84D"),
 		"speaker": Color("#FFD27D"),
 		"text": Color("#F4EFE6"),
 		"jitter": 0.0,
 	},
 	&"doubt": {
-		"bg": Color(0.09, 0.06, 0.06, 0.88),
+		"opacity": 0.88,
 		"border": Color("#D97A2B"),
 		"speaker": Color("#FF9E44"),
 		"text": Color("#F2E2D0"),
 		"jitter": 1.2,
 	},
 	&"glitch": {
-		"bg": Color(0.13, 0.04, 0.06, 0.92),
+		"opacity": 0.92,
 		"border": Color("#E03B3B"),
 		"speaker": Color("#FF5C5C"),
 		"text": Color("#FFE3E3"),
 		"jitter": 3.5,
 	},
 	&"true_yir": {
-		"bg": Color(0.06, 0.09, 0.13, 0.88),
+		"opacity": 0.88,
 		"border": Color("#9BE4FF"),
 		"speaker": Color("#C9F2FF"),
 		"text": Color("#F2FBFF"),
 		"jitter": 0.0,
 	},
 	&"boss": {
-		"bg": Color(0.09, 0.05, 0.07, 0.86),
+		"opacity": 0.86,
 		"border": Color("#C2593F"),
 		"speaker": Color("#E88A6E"),
 		"text": Color("#EFE4DC"),
@@ -66,11 +67,11 @@ var interrupt_count: int = 0
 
 var _root: Control
 var _card: Control
-var _bg_rect: ColorRect
+var _bg_rect: Panel
 var _border_top: ColorRect
 var _border_bot: ColorRect
 var _border_left: ColorRect
-var _tag_bg: ColorRect
+var _tag_bg: Panel
 var _speaker_label: Label
 var _text_label: Label
 
@@ -111,14 +112,18 @@ func _build_ui() -> void:
 
 	_card = Control.new()
 	_card.name = "VoiceCard"
+	_card.texture_filter = DensityTextures.preferred_canvas_filter()
 	_card.size = Vector2(BAR_WIDTH, BAR_HEIGHT)
-	_base_card_pos = Vector2(floorf((PresentationMetrics.UI_SIZE.x - BAR_WIDTH) * 0.5), BAR_TOP)
+	_base_card_pos = Vector2((PresentationMetrics.UI_SIZE.x - BAR_WIDTH) * 0.5, BAR_TOP)
 	_card.position = _base_card_pos
 	_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_card.visible = false
 	_root.add_child(_card)
+	_card.visibility_changed.connect(banner_visibility_changed.emit)
+	visibility_changed.connect(banner_visibility_changed.emit)
 
-	_bg_rect = ColorRect.new()
+	_bg_rect = Panel.new()
+	_bg_rect.add_theme_stylebox_override("panel", GlassKit.toast_box(Vector2(18.0, 6.0)))
 	_bg_rect.name = "Bg"
 	_bg_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_bg_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -145,7 +150,8 @@ func _build_ui() -> void:
 	_border_bot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_card.add_child(_border_bot)
 
-	_tag_bg = ColorRect.new()
+	_tag_bg = Panel.new()
+	_tag_bg.add_theme_stylebox_override("panel", GlassKit.toast_box(Vector2.ZERO, 0.95))
 	_tag_bg.name = "SpeakerPlate"
 	_tag_bg.position = Vector2(4.0, -20.0)
 	_tag_bg.size = Vector2(116.0, 20.0)
@@ -172,6 +178,10 @@ func _build_ui() -> void:
 
 func is_speaking() -> bool:
 	return _typing or _holding
+
+
+func is_banner_visible() -> bool:
+	return visible and _card != null and _card.is_visible_in_tree()
 
 
 func active_clip_id() -> String:
@@ -253,12 +263,11 @@ func _start_entry(entry: Dictionary) -> void:
 
 	var style: Dictionary = STYLE_BY_TONE.get(_active_tone, STYLE_BY_TONE[&"guide"])
 	var border_col: Color = style["border"]
-	_bg_rect.color = style["bg"]
+	_bg_rect.self_modulate.a = float(style["opacity"])
 	_border_left.color = border_col
 	_border_top.color = Color(border_col.r, border_col.g, border_col.b, 0.55)
 	_border_bot.color = Color(border_col.r, border_col.g, border_col.b, 0.35)
-	_tag_bg.color = Color(style["bg"].r, style["bg"].g, style["bg"].b, 0.95)
-	_speaker_label.text = String(entry.get("speaker", "伊尔"))
+	_speaker_label.text = String(entry.get("speaker", "引导者"))
 	_speaker_label.modulate = style["speaker"]
 	_text_label.text = ""
 	_text_label.modulate = style["text"]
@@ -278,7 +287,7 @@ func _process(delta: float) -> void:
 		var vp := get_viewport()
 		if vp != null:
 			_root.size = vp.get_visible_rect().size
-			_base_card_pos.x = floorf((_root.size.x - BAR_WIDTH) * 0.5)
+			_base_card_pos.x = (_root.size.x - BAR_WIDTH) * 0.5
 	# 全屏分镜或游戏暂停时暂时隐去，避免遮盖菜单/分镜。
 	if _card != null and (_typing or _holding):
 		var suppressed := get_tree().paused or Director.board_active()
@@ -289,8 +298,8 @@ func _process(delta: float) -> void:
 	_clock += delta
 	if _jitter_px > 0.0 and _card != null:
 		var decay := 1.0 if _typing else 0.35
-		var dx := roundf(sin(_clock * 47.0) * _jitter_px * decay)
-		var dy := roundf(cos(_clock * 31.0) * (_jitter_px * 0.35) * decay)
+		var dx := sin(_clock * 47.0) * _jitter_px * decay
+		var dy := cos(_clock * 31.0) * (_jitter_px * 0.35) * decay
 		_card.position = _base_card_pos + Vector2(dx, dy)
 	elif _card != null:
 		_card.position = _base_card_pos

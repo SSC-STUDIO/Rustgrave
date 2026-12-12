@@ -40,11 +40,11 @@ func test_the_plan_for_each_variant() -> void:
 	ok(not bool(give["knight_turns"]), "还火：骑士不在了")
 
 	var keep := TitleWorld.prop_plan(_state("keep"))
-	eq(keep["chain_mode"], SwordChain.MODE_RUN, "守炉：链照转")
-	eq(keep["ghosts"], 3, "守炉：亡魂还在排队")
-	ok(not bool(keep["souls_escape"]), "守炉：魂光还困着")
-	eq(keep["braziers"], [1.3, 1.3], "守炉：火盆最亮")
-	ok(not bool(keep["knight_turns"]), "守炉：骑士一直看着火")
+	eq(keep["chain_mode"], SwordChain.MODE_RUN, "留守：链照转")
+	eq(keep["ghosts"], 3, "留守：亡魂还在排队")
+	ok(not bool(keep["souls_escape"]), "留守：魂光还困着")
+	eq(keep["braziers"], [1.3, 1.3], "留守：火盆最亮")
+	ok(not bool(keep["knight_turns"]), "留守：骑士一直看着火")
 
 	var snuff := TitleWorld.prop_plan(_state("snuff"))
 	eq(snuff["chain_mode"], SwordChain.MODE_STILL, "熄火：链停住")
@@ -79,8 +79,8 @@ func test_the_braziers_light_with_progress_and_keep_is_the_brightest() -> void:
 	for other in ["cold", "act1", "act2", "act3", "act4", "give", "snuff"]:
 		var levels: Array = TitleWorld.prop_plan(_state(other))["braziers"]
 		ok(float(keep_levels[0]) >= float(levels[0]) and float(keep_levels[1]) >= float(levels[1]),
-				"守炉的火盆不暗于 %s 的" % other)
-	ok(float(keep_levels[0]) > 1.0, "守炉的火盆在「最亮」一档（> 1）")
+				"留守的火盆不暗于 %s 的" % other)
+	ok(float(keep_levels[0]) > 1.0, "留守的火盆在「最亮」一档（> 1）")
 
 
 # ----------------------------------------------------------------- budgets ----
@@ -140,7 +140,7 @@ func test_configure_switches_the_new_elements_too() -> void:
 	eq(world.souls().live_count(), 0, "切到熄火：魂光一个不剩")
 	world.configure(_state("keep"))
 	await flush(2)
-	eq(world.ghosts().count(), 3, "切到守炉：亡魂排起队")
+	eq(world.ghosts().count(), 3, "切到留守：亡魂排起队")
 	await _free_world(world)
 
 
@@ -201,12 +201,12 @@ func test_keep_has_the_brightest_braziers_and_the_knight_always_looks_at_the_fir
 	var act4 := _make_world(_state("act4"))
 	await flush(3)
 	var best: float = keep.braziers().brightest()
-	ok(best > float(give.braziers().brightest()), "守炉的火盆比还火的亮")
-	ok(best > float(act4.braziers().brightest()), "守炉的火盆比第四幕的亮")
-	eq(keep.knight_facing(), 1, "守炉：骑士一直朝着炉火")
+	ok(best > float(give.braziers().brightest()), "留守的火盆比还火的亮")
+	ok(best > float(act4.braziers().brightest()), "留守的火盆比第四幕的亮")
+	eq(keep.knight_facing(), 1, "留守：骑士一直朝着炉火")
 	keep._gaze_wait = 0.0
 	keep._process(0.1)
-	eq(keep.knight_facing(), 1, "守炉：不会转开")
+	eq(keep.knight_facing(), 1, "留守：不会转开")
 	eq(give.knight_facing(), 0, "还火：桥上没有骑士")
 	await _free_world(keep)
 	await _free_world(give)
@@ -334,10 +334,10 @@ func test_the_sword_chain_feeds_named_swords_into_the_furnace() -> void:
 	ok(float(flare_seen[0]) >= 0.4, "每把剑进炉，炉光闪一下")
 	var gap := fposmod(chain.sword_s(1) - chain.sword_s(0), length)
 	almost(gap, length / 3.0, 0.01, "剑与剑等距")
-	# 路线：先水平后垂直，拐角在炉口上方
-	var corner := SwordChain.point_at(SwordChain.X_END - SwordChain.X_START)
-	almost(corner.x, SwordChain.X_END, 0.001, "拐角在炉口上方")
-	almost(corner.y, SwordChain.RAIL_Y, 0.001)
+	for fraction in [0.0, 0.5, 0.9, 1.0]:
+		var point := SwordChain.point_at(length * fraction)
+		almost(point.x, lerpf(SwordChain.X_START, SwordChain.X_END, fraction), 0.001, "吊剑沿同一直线右移")
+		almost(point.y, SwordChain.RAIL_Y, 0.001, "接近炉墙时保持高度")
 	await _free_world(world)
 
 
@@ -647,7 +647,7 @@ func test_play_intro_runs_dolly_and_settles() -> void:
 	await _free_world(world)
 
 
-## R3: skip_intro() 跳过开屏后立即将 _dolly 清零
+## R3: skip_intro() 立即将 _dolly 清零并将所有视差层复位到基准位置
 func test_skip_intro_resets_dolly_and_restores_the_scene() -> void:
 	var world := _make_world(_state("act2"))
 	await flush(3)

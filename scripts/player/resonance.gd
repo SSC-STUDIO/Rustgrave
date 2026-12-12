@@ -23,6 +23,19 @@ func remaining() -> float:
 	return _time
 
 
+## 契约（PROJECT.md § Interface Contracts 1）：共鸣剩余比例 0..1，供 M5 的
+## SkillBar/Resonance 计时与玩家光效读。Cooldown 与剩余都从同一 _time 算，
+## 不另存一份倒计时，避免两边漂移。
+func remaining_ratio() -> float:
+	if DURATION <= 0.0:
+		return 0.0
+	return clampf(_time / DURATION, 0.0, 1.0)
+
+
+func duration() -> float:
+	return DURATION
+
+
 func pulse() -> void:
 	var was := _time > 0.0
 	_time = DURATION

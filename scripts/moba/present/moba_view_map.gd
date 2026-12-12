@@ -37,7 +37,7 @@ const CAMERA_PITCH_DEG := -55.0
 
 const TEAM_BLUE := 0
 const TEAM_RED := 1
-const TEAM_NAMES: Array[String] = ["灰卫", "锈誓"]
+const TEAM_NAMES: Array[String] = ["蓝方", "锈誓"]
 
 
 static func lane_to_world(lane: Vector2, y_metres: float = 0.0) -> Vector3:

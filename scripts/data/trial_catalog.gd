@@ -62,7 +62,7 @@ const PAR_BOSS_MS := 150000
 const RANK_BOUNDS := [["S", 1.0], ["A", 1.35], ["B", 1.9]]
 const RANKS: Array[StringName] = [&"S", &"A", &"B"]
 
-## Boss 连战全部 8 位首领（含真结局首领司炉母模），按战役推进顺序排列。
+## Boss 连战的 8 位首领沿用现有兼容顺序。
 ## room 指定 StageLevel 直接载入的首领房间，spawn 为竞技场封门线左侧的安全接地坐标。
 const BOSS_TABLE := [
 	{
@@ -70,7 +70,7 @@ const BOSS_TABLE := [
 		"level_id": "stage01",
 		"room": "S5",
 		"flag": "boss_dead",
-		"title": "炉约刽子手 · 铸渣残躯",
+		"title": "守门首领 · 铸铁巨像",
 		"scene": "res://scenes/enemies/ExecutionerBoss.tscn",
 		"spawn": Vector2(96.0, 324.0),
 	},
@@ -79,7 +79,7 @@ const BOSS_TABLE := [
 		"level_id": "stage02",
 		"room": "S3",
 		"flag": "hollow_bell_dead",
-		"title": "空钟 · 数魂残响",
+		"title": "钟形首领 · 钟鸣",
 		"scene": "res://scenes/enemies/HollowBell.tscn",
 		"spawn": Vector2(96.0, 324.0),
 	},
@@ -88,7 +88,7 @@ const BOSS_TABLE := [
 		"level_id": "stage02",
 		"room": "S6",
 		"flag": "capstan_dead",
-		"title": "绞盘守渠人",
+		"title": "绞盘首领",
 		"scene": "res://scenes/enemies/CapstanWarden.tscn",
 		"spawn": Vector2(96.0, 324.0),
 	},
@@ -97,7 +97,7 @@ const BOSS_TABLE := [
 		"level_id": "stage03",
 		"room": "S5",
 		"flag": "choir_dead",
-		"title": "无声唱诗班",
+		"title": "浮空首领",
 		"scene": "res://scenes/enemies/SilentChoir.tscn",
 		"spawn": Vector2(96.0, 324.0),
 	},
@@ -106,7 +106,7 @@ const BOSS_TABLE := [
 		"level_id": "stage05",
 		"room": "S4",
 		"flag": "founder_dead",
-		"title": "铸钟人",
+		"title": "重锤首领",
 		"scene": "res://scenes/enemies/BellFounder.tscn",
 		"spawn": Vector2(96.0, 324.0),
 	},
@@ -115,7 +115,7 @@ const BOSS_TABLE := [
 		"level_id": "stage06",
 		"room": "S5",
 		"flag": "herald_dead",
-		"title": "烬风先驱",
+		"title": "飞行首领",
 		"scene": "res://scenes/enemies/EmberwindHerald.tscn",
 		"spawn": Vector2(96.0, 324.0),
 	},
@@ -124,7 +124,7 @@ const BOSS_TABLE := [
 		"level_id": "stage07",
 		"room": "S2",
 		"flag": "nightmare_dead",
-		"title": "锈 墓 梦 魇 · 护 门 战 马",
+		"title": "战马首领",
 		"scene": "res://scenes/enemies/NightmareBoss.tscn",
 		"spawn": Vector2(96.0, 324.0),
 	},
@@ -133,7 +133,7 @@ const BOSS_TABLE := [
 		"level_id": "stage08_true",
 		"room": "T4",
 		"flag": "furnace_mother_dead",
-		"title": "司 炉 母 模 · 百 名 熔 核",
+		"title": "机械首领",
 		"scene": "res://scenes/enemies/FurnaceMotherBoss.tscn",
 		"spawn": Vector2(96.0, 324.0),
 	},
@@ -174,13 +174,14 @@ static func track_id(track: int) -> StringName:
 
 
 static func track_name(track: int) -> String:
-	return String(TRACK_NAMES.get(track, "试炼"))
+	return LocaleCatalog.translate(String(TRACK_NAMES.get(track, "试炼")))
 
 
 static func track_tagline(track: int) -> String:
-	return String(TRACK_TAGLINES.get(track, ""))
+	return LocaleCatalog.translate(String(TRACK_TAGLINES.get(track, "")))
 
 
+## 规则行是界面文案：切英文时逐行翻译（LocaleCatalog 未收录的短句原样返回）。
 static func track_rules(track: int, target: String = "") -> Array:
 	var en := LocaleCatalog.is_english()
 	if track == Track.BOSS_RUSH and target.begins_with("practice_"):
@@ -200,23 +201,24 @@ static func track_rules(track: int, target: String = "") -> Array:
 
 static func loadout_summary(track: int) -> String:
 	var loadout: Dictionary = LOADOUTS.get(track, LOADOUTS[Track.BOSS_RUSH])
-	var parts := ["生命 %d" % int(loadout.get("hp", BASE_MAX_HP))]
+	var parts := [LocaleCatalog.translate("生命 %d") % int(loadout.get("hp", BASE_MAX_HP))]
 	var sockets: Array = loadout.get("sockets", [])
 	var names := PackedStringArray()
 	for core_id in sockets:
 		var core := AbilityCatalog.for_id(StringName(core_id))
-		names.append(core.display_name if core != null else String(core_id))
+		names.append(LocaleCatalog.translate(core.display_name if core != null else String(core_id)))
 	for core_id in loadout.get("pouch", []):
 		var core := AbilityCatalog.for_id(StringName(core_id))
-		names.append("袋:%s" % (core.display_name if core != null else String(core_id)))
+		names.append(LocaleCatalog.translate("袋:%s") % LocaleCatalog.translate(
+				core.display_name if core != null else String(core_id)))
 	if names.is_empty():
-		parts.append("无锈核")
+		parts.append(LocaleCatalog.translate("无锈核"))
 	else:
-		parts.append("锈核 " + " · ".join(names))
+		parts.append(LocaleCatalog.translate("锈核 %s") % " · ".join(names))
 	if track == Track.BOSS_RUSH:
-		parts.append("每场回复 1 HP")
+		parts.append(LocaleCatalog.translate("每场回复 1 HP"))
 	else:
-		parts.append("计时到出口")
+		parts.append(LocaleCatalog.translate("计时到出口"))
 	return " · ".join(parts)
 
 
@@ -242,7 +244,7 @@ static func unlock_chapter_label() -> String:
 
 
 static func unlock_requirement() -> String:
-	return "通关%s，或走完任一结局后解锁" % unlock_chapter_label()
+	return LocaleCatalog.translate("通关%s，或走完任一结局后解锁") % unlock_chapter_label()
 
 
 static func chapter_flag(level_id: String) -> String:
@@ -344,12 +346,12 @@ static func target_title(track: int, target_id: String) -> String:
 	if track == Track.BOSS_RUSH:
 		for row in BOSS_TABLE:
 			if String(row["kind"]) == target_id:
-				return String(row["title"])
-		return "全 部 Boss"
+				return LocaleCatalog.translate(String(row["title"]))
+		return LocaleCatalog.translate("全 部 Boss")
 	for entry in all_chapters():
 		if String(entry.get("id", "")) == target_id:
 			return String(entry.get("title", target_id))
-	return target_id
+	return LocaleCatalog.translate(target_id)
 
 
 static func target_subtitle(track: int, target_id: String) -> String:
@@ -358,7 +360,7 @@ static func target_subtitle(track: int, target_id: String) -> String:
 			return "6 fights" if LocaleCatalog.is_english() else "6 场连战"
 		return "Practice" if LocaleCatalog.is_english() else "单独练习"
 	if track == Track.BOSS_RUSH:
-		return "%d 场连战" % available_bosses().size()
+		return LocaleCatalog.translate("%d 场连战") % available_bosses().size()
 	for entry in all_chapters():
 		if String(entry.get("id", "")) == target_id:
 			return String(entry.get("subtitle", ""))
@@ -386,7 +388,7 @@ static func stages_for(track: int, target_id: String) -> Array[Dictionary]:
 				"spawn": boss_spawn(row),
 				"death_flag": String(row.get("flag", "")),
 				"boss_kind": String(row.get("kind", "")),
-				"title": String(row.get("title", "")),
+				"title": LocaleCatalog.translate(String(row.get("title", ""))),
 			})
 		return out
 	var scene := String(GameContext.LEVELS.get(target_id, ""))

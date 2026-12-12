@@ -2,7 +2,7 @@ class_name WeatherFx
 extends CanvasLayer
 ## Screen-space weather: rain / rust rain streaks + horizontal ember motes.
 ## Dirt: bounce / splash / wet marks. Water: slap + ripple, no wet plates.
-## Alpha follows WorldClock; indoor / title / menu hide particles.
+## Alpha follows WorldClock; a frozen clock holds the current frame.
 
 const DROP_COUNT := 52
 const FALL_SPEED := 240.0
@@ -39,13 +39,34 @@ const FAR_EVERY := 3
 const FAR_SCALE := 0.72
 const FAR_ALPHA := 0.55
 const FAR_SPEED := 0.78
+## Variation stays inside the existing alpha caps and particle budgets.
+const DROP_LENGTH_MIN := 0.82
+const DROP_LENGTH_MAX := 1.22
+const DROP_BRIGHTNESS_MIN := 0.72
+const DROP_SPEED_MIN := 0.92
+const DROP_SPEED_MAX := 1.08
+const DROP_WIND_SCALE := 230.0
+const EMBER_SIZE_MIN := 0.80
+const EMBER_SIZE_MAX := 1.20
+const EMBER_BRIGHTNESS_MIN := 0.75
+const EMBER_FLICKER_MIN := 1.5
+const EMBER_FLICKER_MAX := 3.0
 ## 顶板遮挡：雨滴不允许出现在这一列最近的顶板底面之上（洞里/屋檐下不下雨）。
 const ROOF_PAD := 2.0
 
 var _drops: Array[Sprite2D] = []
 var _drop_vy: PackedFloat32Array = PackedFloat32Array()
 var _drop_phase: PackedByteArray = PackedByteArray()
+## Integrate at full precision, then round the displayed coordinates.
+var _drop_pos: PackedVector2Array = PackedVector2Array()
+var _drop_brightness: PackedFloat32Array = PackedFloat32Array()
+var _drop_speed: PackedFloat32Array = PackedFloat32Array()
 var _embers: Array[Sprite2D] = []
+var _ember_pos: PackedVector2Array = PackedVector2Array()
+var _ember_phase: PackedFloat32Array = PackedFloat32Array()
+var _ember_flicker_rate: PackedFloat32Array = PackedFloat32Array()
+var _ember_brightness: PackedFloat32Array = PackedFloat32Array()
+var _ember_time := 0.0
 var _alpha := 0.0
 var _ember_alpha := 0.0
 var _tex: Texture2D
@@ -88,13 +109,15 @@ var _pool_water: Array[WaterSpeck] = []
 var _pool_ripple: Array[WaterRipple] = []
 var _pool_wet: Array[Sprite2D] = []
 var _wet_dead: Array[int] = []
+var _using_fallback_ember := false
 
 
 func _ready() -> void:
 	layer = WEATHER_LAYER
 	follow_viewport_enabled = false
 	_headless = DisplayServer.get_name() == "headless"
-	_ensure_ground_fx()
+	if not _headless:
+		_ensure_ground_fx()
 	_rebuild_spans()
 	var host := get_parent()
 	if host != null:
@@ -110,40 +133,65 @@ func _ready() -> void:
 	_drop_phase.resize(DROP_COUNT)
 	_drop_far.resize(DROP_COUNT)
 	_drop_roof.resize(DROP_COUNT)
+	_drop_pos.resize(DROP_COUNT)
+	_drop_brightness.resize(DROP_COUNT)
+	_drop_speed.resize(DROP_COUNT)
+	_cache_view()
 	for i in DROP_COUNT:
 		var spr := Sprite2D.new()
 		spr.texture = _tex
-		spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		spr.texture_filter = DensityTextures.preferred_canvas_filter()
 		spr.centered = true
-		spr.position = Vector2(randf() * 1280.0, randf() * 720.0)
 		spr.modulate = Color(0.78, 0.84, 0.92, 0.0)
 		spr.visible = false
 		add_child(spr)
 		_drops.append(spr)
-		_drop_far[i] = 1 if i % FAR_EVERY == 0 else 0
-		if _drop_far[i] == 1:
-			spr.scale = Vector2(FAR_SCALE, FAR_SCALE)
-		_drop_vy[i] = FALL_SPEED * (FAR_SPEED if _drop_far[i] == 1 else 1.0)
-		_drop_phase[i] = PHASE_FALL
-		_drop_roof[i] = -INF
+		_configure_drop(i, spr)
 	_ember_tex = _load_ember_tex()
+	var ember_scale := 0.85 * (0.125 if _using_fallback_ember else 1.0)
+	_ember_pos.resize(EMBER_COUNT)
+	_ember_phase.resize(EMBER_COUNT)
+	_ember_flicker_rate.resize(EMBER_COUNT)
+	_ember_brightness.resize(EMBER_COUNT)
 	for i in EMBER_COUNT:
 		var spr := Sprite2D.new()
 		spr.texture = _ember_tex
 		if _ember_tex != null and _ember_tex.get_width() >= EMBER_FRAMES:
 			spr.hframes = EMBER_FRAMES
 			spr.frame = randi() % EMBER_FRAMES
-		spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		spr.texture_filter = DensityTextures.preferred_canvas_filter()
 		spr.centered = true
-		spr.position = Vector2(randf() * 1280.0, 400.0 + randf() * 280.0)
 		spr.modulate = Color(1.0, 0.62, 0.38, 0.0)
-		spr.scale = Vector2(0.85, 0.85)
 		spr.visible = false
 		add_child(spr)
 		_embers.append(spr)
+		_configure_ember(i, spr, ember_scale)
 	_drops_hidden = true
 	_embers_hidden = true
 	_prewarm_pools()
+
+
+func _configure_drop(i: int, spr: Sprite2D) -> void:
+	_drop_far[i] = 1 if i % FAR_EVERY == 0 else 0
+	var depth := FAR_SCALE if _drop_far[i] == 1 else 1.0
+	spr.scale = Vector2(0.125 * depth, 0.125 * depth * randf_range(DROP_LENGTH_MIN, DROP_LENGTH_MAX))
+	_drop_brightness[i] = randf_range(DROP_BRIGHTNESS_MIN, 1.0)
+	_drop_speed[i] = randf_range(DROP_SPEED_MIN, DROP_SPEED_MAX)
+	_drop_vy[i] = FALL_SPEED * _drop_speed[i] * (FAR_SPEED if _drop_far[i] == 1 else 1.0)
+	_drop_phase[i] = PHASE_FALL
+	_drop_roof[i] = -INF
+	_drop_pos[i] = Vector2(randf() * _view_size.x, randf() * _view_size.y)
+	spr.position = _drop_pos[i].round()
+
+
+func _configure_ember(i: int, spr: Sprite2D, base_scale: float) -> void:
+	var depth := FAR_SCALE if i % FAR_EVERY == 0 else 1.0
+	spr.scale = Vector2.ONE * base_scale * depth * randf_range(EMBER_SIZE_MIN, EMBER_SIZE_MAX)
+	_ember_pos[i] = Vector2(randf() * _view_size.x, randf_range(_view_size.y * 0.56, _view_size.y * 0.94))
+	spr.position = _ember_pos[i].round()
+	_ember_phase[i] = randf() * TAU
+	_ember_flicker_rate[i] = randf_range(EMBER_FLICKER_MIN, EMBER_FLICKER_MAX)
+	_ember_brightness[i] = randf_range(EMBER_BRIGHTNESS_MIN, 1.0)
 
 
 func _exit_tree() -> void:
@@ -190,21 +238,10 @@ func simulate_hit(world: Vector2) -> void:
 
 
 func _process(delta: float) -> void:
-	if delta <= 0.0:
+	if _headless or delta <= 0.0:
 		return
 	if WorldClock.is_frozen():
-		# Pause menu / cinematic / fade: every other ambient layer holds still
-		# (LeafShed, ThemeMotes, WorldClock itself). Weather must too, or rain
-		# keeps falling through a paused game and the frame keeps paying for it.
-		if not _drops_hidden or not _embers_hidden:
-			for spr in _drops:
-				spr.modulate.a = 0.0
-				spr.visible = false
-			for spr in _embers:
-				spr.modulate.a = 0.0
-				spr.visible = false
-			_drops_hidden = true
-			_embers_hidden = true
+		# Keep positions, alpha, animation and ground effects exactly as they are.
 		return
 	_cache_view()
 	var target := WorldClock.rain_opacity()
@@ -239,7 +276,7 @@ func _process(delta: float) -> void:
 				_drops[i].visible = false
 				continue
 			_drops[i].visible = true
-			_tick_drop(i, delta, rain_col, vis * (FAR_ALPHA if _drop_far[i] == 1 else 1.0))
+			_tick_drop(i, delta, rain_col, vis * _drop_brightness[i] * (FAR_ALPHA if _drop_far[i] == 1 else 1.0))
 	_tick_embers(delta)
 	_tick_wets(delta)
 	_tick_ground_fx(delta)
@@ -247,7 +284,7 @@ func _process(delta: float) -> void:
 
 func _tick_drop(i: int, delta: float, rain_col: Color, vis: float) -> void:
 	var spr := _drops[i]
-	var p := spr.position
+	var p := _drop_pos[i]
 	if _drop_phase[i] == PHASE_BOUNCE:
 		_drop_vy[i] += GRAVITY * delta
 	p.y += _drop_vy[i] * delta
@@ -280,13 +317,17 @@ func _tick_drop(i: int, delta: float, rain_col: Color, vis: float) -> void:
 		else:
 			_recycle_drop(i, spr)
 			return
-	elif p.y > 728.0:
+	elif p.y > _view_size.y + 8.0:
 		_recycle_drop(i, spr)
 		return
 	elif p.x < -8.0:
-		p.x = 1288.0
-	spr.position.x = roundf(p.x)
-	spr.position.y = roundf(p.y)
+		p.x = _view_size.x + 8.0
+	elif p.x > _view_size.x + 8.0:
+		p.x = -8.0
+	_drop_pos[i] = p
+	spr.position = p.round()
+	# A Sprite2D streak points down its local Y axis; rotate it along velocity.
+	spr.rotation = -atan2(_wind_x, maxf(absf(_drop_vy[i]), FALL_SPEED * 0.4))
 	var a := vis
 	if _drop_phase[i] == PHASE_BOUNCE:
 		a *= 0.72
@@ -298,8 +339,8 @@ func _tick_drop(i: int, delta: float, rain_col: Color, vis: float) -> void:
 
 func _recycle_drop(i: int, spr: Sprite2D) -> void:
 	_drop_phase[i] = PHASE_FALL
-	_drop_vy[i] = FALL_SPEED * (FAR_SPEED if _drop_far[i] == 1 else 1.0)
-	var sx := randf() * 1280.0
+	_drop_vy[i] = FALL_SPEED * _drop_speed[i] * (FAR_SPEED if _drop_far[i] == 1 else 1.0)
+	var sx := randf() * _view_size.x
 	var sy := -8.0
 	# 顶板遮挡：这一列盖着顶板/屋檐就从它下面开始下，别让雨穿过天花板落进屋。
 	var roof := roof_y_at(_screen_to_world(Vector2(sx, 0.0)).x)
@@ -307,7 +348,8 @@ func _recycle_drop(i: int, spr: Sprite2D) -> void:
 		var roof_screen := _world_to_screen(Vector2(0.0, roof)).y + ROOF_PAD
 		if roof_screen > sy:
 			sy = roof_screen
-	spr.position = Vector2(sx, sy)
+	_drop_pos[i] = Vector2(sx, ceilf(sy))
+	spr.position = _drop_pos[i].round()
 
 
 ## 这一列上方最近的顶板底面（世界 y）。上面什么都没有就返回 -INF。
@@ -342,8 +384,9 @@ func _settle_drops_under_roofs() -> void:
 		if roof <= -INF:
 			continue
 		var floor_screen := _world_to_screen(Vector2(0.0, roof)).y + ROOF_PAD
-		if spr.position.y < floor_screen:
-			spr.position.y = floor_screen
+		if _drop_pos[i].y < floor_screen:
+			_drop_pos[i].y = ceilf(floor_screen)
+			spr.position = _drop_pos[i].round()
 
 
 func _on_ground_hit(world: Vector2, strength: float = 1.0) -> void:
@@ -375,9 +418,9 @@ func _spawn_splash(world: Vector2, strength: float = 1.0) -> void:
 		if _splashes.get_child_count() >= SPLASH_MAX:
 			break
 		var speck := _take_splash()
-		speck.position = Vector2(roundf(world.x), roundf(world.y))
-		speck.arm(strength)
 		_splashes.add_child(speck)
+		speck.global_position = world.round()
+		speck.arm(strength)
 
 
 func _spawn_water_splash(world: Vector2, strength: float = 1.0) -> void:
@@ -393,9 +436,9 @@ func _spawn_water_splash(world: Vector2, strength: float = 1.0) -> void:
 		if _splashes.get_child_count() >= SPLASH_MAX:
 			break
 		var speck := _take_water()
-		speck.position = Vector2(roundf(world.x), roundf(world.y))
-		speck.arm(strength)
 		_splashes.add_child(speck)
+		speck.global_position = world.round()
+		speck.arm(strength)
 
 
 func _spawn_ripple(world: Vector2, strength: float = 1.0) -> void:
@@ -405,9 +448,9 @@ func _spawn_ripple(world: Vector2, strength: float = 1.0) -> void:
 	if _ripples.get_child_count() >= RIPPLE_MAX:
 		return
 	var ring := _take_ripple()
-	ring.position = Vector2(roundf(world.x), roundf(world.y))
-	ring.arm(strength)
 	_ripples.add_child(ring)
+	ring.global_position = world.round()
+	ring.arm(strength)
 
 
 func _soak_wet(world: Vector2) -> void:
@@ -427,11 +470,11 @@ func _soak_wet(world: Vector2) -> void:
 	var gy := _ground_y_at(world.x)
 	if gy < 0.0:
 		gy = DEFAULT_GROUND_Y
-	mark.position = Vector2(roundf((float(cell) + 0.5) * WET_CELL), roundf(gy + 1.0))
 	mark.modulate = Color(0.18, 0.16, 0.24, 0.22)
 	mark.set_meta("wet", 0.42)
 	mark.visible = true
 	_wets.add_child(mark)
+	mark.global_position = Vector2((float(cell) + 0.5) * WET_CELL, gy + 1.0).round()
 	_wet_by_cell[cell] = mark
 
 
@@ -478,8 +521,7 @@ func _tick_wets(delta: float) -> void:
 		_wet_by_cell.erase(cell)
 
 
-## Any drop currently drawn. Used by the frozen-clock early exit so the rain
-## is parked visibly-off exactly once instead of every frame.
+## Whether any rain sprite is currently visible.
 func _drops_active() -> bool:
 	for spr in _drops:
 		if spr.visible:
@@ -502,29 +544,33 @@ func _tick_embers(delta: float) -> void:
 			spr.visible = true
 		_embers_hidden = false
 	var vis := _ember_alpha * EMBER_ALPHA_CAP
-	for spr in _embers:
-		var p := spr.position
-		p.x += _wind_x * (EMBER_DRIFT / 36.0) * delta
+	_ember_time += delta
+	for i in _embers.size():
+		var spr := _embers[i]
+		var p := _ember_pos[i]
+		var far := i % FAR_EVERY == 0
+		p.x += _wind_x * (EMBER_DRIFT / 36.0) * (FAR_SPEED if far else 1.0) * delta
 		p.y += sin(p.x * 0.04 + p.y * 0.01) * 10.0 * delta
 		if p.x < -10.0:
-			p.x = 1290.0
-			p.y = 400.0 + randf() * 280.0
-		elif p.y < 380.0:
-			p.y = 680.0
-		elif p.y > 730.0:
-			p.y = 400.0 + randf() * 80.0
-		spr.position.x = roundf(p.x)
-		spr.position.y = roundf(p.y)
+			p.x = _view_size.x + 10.0
+			p.y = randf_range(_view_size.y * 0.56, _view_size.y * 0.94)
+		elif p.x > _view_size.x + 10.0:
+			p.x = -10.0
+			p.y = randf_range(_view_size.y * 0.56, _view_size.y * 0.94)
+		elif p.y < _view_size.y * 0.53:
+			p.y = _view_size.y * 0.94
+		elif p.y > _view_size.y + 10.0:
+			p.y = randf_range(_view_size.y * 0.56, _view_size.y * 0.67)
+		_ember_pos[i] = p
+		spr.position = p.round()
 		if spr.hframes > 1 and randf() < delta * 6.0:
 			spr.frame = (spr.frame + 1) % spr.hframes
-		spr.modulate.a = vis
+		var flicker := 0.84 + 0.16 * sin(_ember_time * _ember_flicker_rate[i] + _ember_phase[i])
+		spr.modulate.a = vis * (FAR_ALPHA if far else 1.0) * _ember_brightness[i] * flicker
 
 
 func rain_wind_x() -> float:
-	var v := WorldClock.wind_vector().x
-	if absf(v) < 0.02:
-		return -36.0
-	return v * 150.0
+	return WorldClock.wind_vector().x * DROP_WIND_SCALE
 
 
 func _ensure_ground_fx() -> Node2D:
@@ -749,7 +795,8 @@ func _make_wet_sprite() -> Sprite2D:
 	var mark := Sprite2D.new()
 	mark.texture = _wet_tex
 	mark.centered = true
-	mark.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	mark.scale = Vector2(0.125, 0.125)
+	mark.texture_filter = DensityTextures.preferred_canvas_filter()
 	mark.z_index = 1
 	mark.visible = false
 	mark.set_process(false)
@@ -825,49 +872,94 @@ func _load_ember_tex() -> Texture2D:
 	if DensityTextures.image_exists(EMBER_PATH):
 		var tex := DensityTextures.load_texture(EMBER_PATH)
 		if tex != null:
+			_using_fallback_ember = false
 			return tex
+	_using_fallback_ember = true
 	return _make_ember_tex()
 
 
 func _make_ember_tex() -> Texture2D:
-	var img := Image.create(3, 3, false, Image.FORMAT_RGBA8)
+	var cell := 24
+	var img := Image.create(cell * EMBER_FRAMES, cell, false, Image.FORMAT_RGBA8)
 	img.fill(Color(0, 0, 0, 0))
-	img.set_pixel(1, 1, Color(1.0, 0.62, 0.34, 0.85))
-	img.set_pixel(1, 0, Color(1.0, 0.78, 0.42, 0.45))
-	img.set_pixel(0, 1, Color(0.90, 0.40, 0.22, 0.35))
+	var half := float(cell) * 0.5 - 0.5
+	for f in EMBER_FRAMES:
+		var phase := TAU * float(f) / float(EMBER_FRAMES)
+		var pulse := 0.86 + 0.14 * sin(phase)
+		var ox := cos(phase) * 0.8
+		var oy := sin(phase) * 0.8
+		for y in cell:
+			for x in cell:
+				var dx := (float(x) - half - ox) / (half * pulse)
+				var dy := (float(y) - half - oy) / (half * pulse)
+				var r := sqrt(dx * dx + dy * dy)
+				if r >= 1.0:
+					continue
+				var g := (1.0 - r)
+				g = g * g * (0.78 + 0.22 * pulse)
+				var col := Color(1.0, lerpf(0.46, 0.82, g), lerpf(0.20, 0.44, g), clampf(g * 0.92, 0.0, 1.0))
+				img.set_pixel(f * cell + x, y, col)
+	img.generate_mipmaps()
 	return ImageTexture.create_from_image(img)
 
 
 func _make_drop_tex() -> Texture2D:
-	var img := Image.create(2, 6, false, Image.FORMAT_RGBA8)
+	var w := 16
+	var h := 48
+	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
 	img.fill(Color(0, 0, 0, 0))
-	img.set_pixel(0, 0, Color(0.70, 0.78, 0.88, 0.25))
-	img.set_pixel(1, 1, Color(0.82, 0.88, 0.94, 0.55))
-	img.set_pixel(0, 2, Color(0.88, 0.92, 0.97, 0.70))
-	img.set_pixel(1, 3, Color(0.85, 0.90, 0.96, 0.50))
-	img.set_pixel(0, 4, Color(0.78, 0.84, 0.92, 0.28))
-	img.set_pixel(1, 5, Color(0.72, 0.80, 0.90, 0.12))
+	for y in h:
+		var v := float(y) / float(h - 1)
+		var env := sin(v * PI)
+		env = pow(maxf(env, 0.0), 0.7) * lerpf(0.35, 1.0, 1.0 - absf(v - 0.38) * 1.1)
+		for x in w:
+			var u := absf(float(x) - (float(w) - 1.0) * 0.5) / (float(w) * 0.5)
+			var core := maxf(0.0, 1.0 - u)
+			core = core * core
+			var a := clampf(core * env * 0.78, 0.0, 1.0)
+			if a <= 0.004:
+				continue
+			img.set_pixel(x, y, Color(lerpf(0.72, 0.92, core), lerpf(0.80, 0.95, core), lerpf(0.90, 0.99, core), a))
+	img.generate_mipmaps()
 	return ImageTexture.create_from_image(img)
 
 
 func _make_splash_tex() -> Texture2D:
-	var img := Image.create(2, 2, false, Image.FORMAT_RGBA8)
+	var sz := 16
+	var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
 	img.fill(Color(0, 0, 0, 0))
-	img.set_pixel(0, 0, Color(0.82, 0.88, 0.96, 0.70))
-	img.set_pixel(1, 1, Color(0.70, 0.78, 0.90, 0.40))
+	var c := float(sz - 1) * 0.5
+	for y in sz:
+		for x in sz:
+			var r := sqrt(pow((float(x) - c) / c, 2.0) + pow((float(y) - c) / c, 2.0))
+			if r >= 1.0:
+				continue
+			var k := (1.0 - r)
+			k = k * k
+			img.set_pixel(x, y, Color(0.82, 0.90, 0.97, clampf(k * 0.85, 0.0, 1.0)))
+	img.generate_mipmaps()
 	return ImageTexture.create_from_image(img)
 
 
 func _make_wet_tex() -> Texture2D:
-	var img := Image.create(20, 4, false, Image.FORMAT_RGBA8)
+	var w := 160
+	var h := 32
+	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
 	img.fill(Color(0, 0, 0, 0))
-	for x in 20:
-		var edge := 1.0 - absf(float(x) - 9.5) / 10.0
-		var a := clampf(edge * 0.55, 0.0, 0.55)
-		img.set_pixel(x, 1, Color(0.12, 0.11, 0.18, a))
-		img.set_pixel(x, 2, Color(0.22, 0.24, 0.30, a * 0.45))
-	img.set_pixel(6, 0, Color(0.40, 0.44, 0.50, 0.22))
-	img.set_pixel(13, 0, Color(0.36, 0.40, 0.48, 0.16))
+	var cx := float(w - 1) * 0.5
+	var cy := float(h - 1) * 0.5
+	for y in h:
+		for x in w:
+			var nx := (float(x) - cx) / (float(w) * 0.5)
+			var ny := (float(y) - cy) / (float(h) * 0.5)
+			var d := sqrt(nx * nx + ny * ny)
+			if d >= 1.0:
+				continue
+			var falloff := pow(1.0 - d, 1.35)
+			var sheen := clampf((0.65 - absf(ny + 0.18)) * 0.45, 0.0, 0.35) * (1.0 - d * d)
+			var col := Color(lerpf(0.12, 0.38, sheen), lerpf(0.13, 0.42, sheen), lerpf(0.20, 0.48, sheen), clampf(falloff * 0.55, 0.0, 0.58))
+			img.set_pixel(x, y, col)
+	img.generate_mipmaps()
 	return ImageTexture.create_from_image(img)
 
 
@@ -875,17 +967,20 @@ class SplashSpeck extends Sprite2D:
 	var _age := 0.0
 	var _life := 0.22
 	var _vel := Vector2.ZERO
+	var _pos := Vector2.ZERO
 	var _alpha0 := 0.75
 
 	func _init(tex: Texture2D) -> void:
 		texture = tex
 		centered = true
-		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		scale = Vector2(0.125, 0.125)
+		texture_filter = DensityTextures.preferred_canvas_filter()
 		set_process(false)
 		visible = false
 
 	func arm(strength: float = 1.0) -> void:
 		_age = 0.0
+		_pos = global_position
 		_vel = Vector2(randf_range(-38.0, 38.0), randf_range(-52.0, -18.0))
 		_life = randf_range(0.16, 0.28)
 		_alpha0 = 0.75 * clampf(strength, 0.0, 1.0)
@@ -898,8 +993,8 @@ class SplashSpeck extends Sprite2D:
 			visible = false
 			return false
 		_vel.y += 260.0 * delta
-		position.x = roundf(position.x + _vel.x * delta)
-		position.y = roundf(position.y + _vel.y * delta)
+		_pos += _vel * delta
+		global_position = _pos.round()
 		modulate.a = _alpha0 * (1.0 - _age / _life)
 		return true
 
@@ -908,17 +1003,20 @@ class WaterSpeck extends Sprite2D:
 	var _age := 0.0
 	var _life := 0.20
 	var _vel := Vector2.ZERO
+	var _pos := Vector2.ZERO
 	var _alpha0 := 0.80
 
 	func _init(tex: Texture2D) -> void:
 		texture = tex
 		centered = true
-		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		scale = Vector2(0.125, 0.125)
+		texture_filter = DensityTextures.preferred_canvas_filter()
 		set_process(false)
 		visible = false
 
 	func arm(strength: float = 1.0) -> void:
 		_age = 0.0
+		_pos = global_position
 		# 落水只往上溅：入水方向是竖直的，水花朝上收束（用户反馈"单方向"），
 		# 不再用 8 点径向扩散环去表现水面。
 		_vel = Vector2(randf_range(-11.0, 11.0), randf_range(-36.0, -16.0))
@@ -933,14 +1031,13 @@ class WaterSpeck extends Sprite2D:
 			visible = false
 			return false
 		_vel.y += 220.0 * delta
-		position.x = roundf(position.x + _vel.x * delta)
-		position.y = roundf(position.y + _vel.y * delta)
+		_pos += _vel * delta
+		global_position = _pos.round()
 		modulate.a = _alpha0 * (1.0 - _age / _life)
 		return true
 
 
-## 雨滴落水的水面反馈：**只沿水面横向张开**的一道 1px 亮线（两侧各补 1px 高点），
-## 不做圆的径向扩散、也不画 8 点环——用户报告"怎么是扩散的，明明只有单方向"。
+## 雨滴落水的水面反馈：沿水面横向张开的平滑亮线。
 class WaterRipple extends Node2D:
 	var _age := 0.0
 	var _life := 0.22
@@ -972,8 +1069,9 @@ class WaterRipple extends Node2D:
 			return
 		var col := Color(0.72, 0.90, 0.88, a)
 		var half := 1.0 + 3.0 * k
-		draw_rect(Rect2(-roundf(half), 0, roundf(half * 2.0) + 1, 1), col)
+		draw_line(Vector2(-half, 0.0), Vector2(half, 0.0), Color(col.r, col.g, col.b, a * 0.35), 2.2, true)
+		draw_line(Vector2(-half, 0.0), Vector2(half, 0.0), col, 1.0, true)
 		if k > 0.30:
 			var b := Color(col.r, col.g, col.b, a * 0.55)
-			draw_rect(Rect2(roundf(-half) - 1, 1, 1, 1), b)
-			draw_rect(Rect2(roundf(half) + 1, 1, 1, 1), b)
+			draw_circle(Vector2(-half - 0.6, 0.8), 0.65, b)
+			draw_circle(Vector2(half + 0.6, 0.8), 0.65, b)

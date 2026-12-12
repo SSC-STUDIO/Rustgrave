@@ -1,10 +1,13 @@
-[gd_resource type="Theme" format=3 uid="uid://cdynlwbujaduc"]
+[gd_resource type="Theme" format=3]
 
+[ext_resource type="FontFile" path="res://assets/fonts/NotoSerifDisplay-Bold.ttf" id="1_d3vf0"]
 [ext_resource type="Texture2D" path="res://assets/hd/ui/banner.png" id="1_fxawi"]
 [ext_resource type="Texture2D" path="res://assets/hd/ui/band_edge.png" id="1_jh1ye"]
 [ext_resource type="Texture2D" path="res://assets/hd/ui/btn_disabled.png" id="2_jh1ye"]
+[ext_resource type="FontFile" path="res://assets/fonts/NotoSerifCJK-Bold.ttc" id="2_jlemo"]
 [ext_resource type="Texture2D" path="res://assets/hd/ui/btn_hover.png" id="3_51j20"]
 [ext_resource type="Texture2D" path="res://assets/hd/ui/btn_normal.png" id="4_xgwhs"]
+[ext_resource type="FontFile" path="res://assets/fonts/NotoSerifDisplay-Regular.ttf" id="5_1gp4e"]
 [ext_resource type="Texture2D" path="res://assets/hd/ui/btn_pressed.png" id="5_ojcqm"]
 [ext_resource type="Texture2D" path="res://assets/hd/ui/bar_fill_ember.png" id="6_jh1ye"]
 [ext_resource type="Texture2D" path="res://assets/hd/ui/panel_hud.png" id="6_lheu4"]
@@ -12,9 +15,27 @@
 [ext_resource type="Texture2D" path="res://assets/hd/ui/panel_stone.png" id="9_d3vf0"]
 [ext_resource type="Texture2D" path="res://assets/hd/ui/bar_track.png" id="10_jlemo"]
 [ext_resource type="Texture2D" path="res://assets/hd/ui/bar_fill_toxin.png" id="11_1gp4e"]
+[ext_resource type="FontFile" path="res://assets/fonts/NotoSerifDisplay-Italic.ttf" id="12_3hpk4"]
 [ext_resource type="FontFile" path="res://assets/fonts/NotoSerifCJKsc-Regular.otf" id="12_35dpl"]
+[ext_resource type="FontFile" path="res://assets/fonts/NotoSerifCJK-Light.ttc" id="13_u2bjs"]
+[ext_resource type="FontFile" path="res://assets/fonts/InterVariable.ttf" id="14_1f6si"]
+[ext_resource type="FontFile" path="res://assets/fonts/NotoSansCJK-Medium.ttc" id="15_27i16"]
+[ext_resource type="FontFile" path="res://assets/fonts/Cinzel-VF.ttf" id="16_cinzel"]
+[ext_resource type="FontFile" path="res://assets/fonts/LXGWWenKai-Medium.ttf" id="17_wenkai"]
 
-[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_jh1ye"]
+[sub_resource type="FontVariation" id="FontVariation_d3vf0"]
+base_font = ExtResource("2_jlemo")
+variation_face_index = 2
+
+[sub_resource type="FontVariation" id="FontVariation_cinzel"]
+base_font = ExtResource("16_cinzel")
+variation_opentype = { "wght": 700 }
+
+[sub_resource type="FontVariation" id="FontVariation_jlemo"]
+fallbacks = Array[Font]([ExtResource("17_wenkai")])
+base_font = SubResource("FontVariation_cinzel")
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_1gp4e"]
 content_margin_left = 24.0
 content_margin_top = 10.0
 content_margin_right = 24.0
@@ -25,7 +46,7 @@ texture_margin_top = 6.0
 texture_margin_right = 10.0
 texture_margin_bottom = 2.0
 
-[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_51j20"]
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_35dpl"]
 content_margin_left = 28.0
 content_margin_top = 4.0
 content_margin_right = 28.0
@@ -34,7 +55,11 @@ texture = ExtResource("1_fxawi")
 texture_margin_left = 22.0
 texture_margin_right = 22.0
 
-[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_xgwhs"]
+[sub_resource type="FontVariation" id="FontVariation_3hpk4"]
+fallbacks = Array[Font]([ExtResource("12_35dpl")])
+base_font = ExtResource("5_1gp4e")
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_u2bjs"]
 content_margin_left = 64.0
 content_margin_top = 12.0
 content_margin_right = 28.0
@@ -44,12 +69,10 @@ texture_margin_left = 8.0
 texture_margin_top = 8.0
 texture_margin_right = 8.0
 texture_margin_bottom = 8.0
-axis_stretch_horizontal = 1
-axis_stretch_vertical = 1
 
-[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_ojcqm"]
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_1f6si"]
 
-[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_lheu4"]
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_27i16"]
 content_margin_left = 64.0
 content_margin_top = 12.0
 content_margin_right = 28.0
@@ -59,10 +82,8 @@ texture_margin_left = 8.0
 texture_margin_top = 8.0
 texture_margin_right = 8.0
 texture_margin_bottom = 8.0
-axis_stretch_horizontal = 1
-axis_stretch_vertical = 1
 
-[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_k8rnt"]
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_grpfg"]
 content_margin_left = 64.0
 content_margin_top = 12.0
 content_margin_right = 28.0
@@ -72,10 +93,8 @@ texture_margin_left = 8.0
 texture_margin_top = 8.0
 texture_margin_right = 8.0
 texture_margin_bottom = 8.0
-axis_stretch_horizontal = 1
-axis_stretch_vertical = 1
 
-[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_lhe8w"]
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_44i7m"]
 content_margin_left = 64.0
 content_margin_top = 12.0
 content_margin_right = 28.0
@@ -85,10 +104,8 @@ texture_margin_left = 8.0
 texture_margin_top = 8.0
 texture_margin_right = 8.0
 texture_margin_bottom = 8.0
-axis_stretch_horizontal = 1
-axis_stretch_vertical = 1
 
-[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_d3vf0"]
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_l2sxc"]
 content_margin_left = 0.0
 content_margin_top = 0.0
 content_margin_right = 0.0
@@ -99,7 +116,26 @@ texture_margin_top = 4.0
 texture_margin_right = 4.0
 texture_margin_bottom = 4.0
 
-[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_jlemo"]
+[sub_resource type="FontVariation" id="FontVariation_qcqtw"]
+base_font = ExtResource("13_u2bjs")
+variation_face_index = 2
+
+[sub_resource type="FontVariation" id="FontVariation_xtu5l"]
+fallbacks = Array[Font]([SubResource("FontVariation_qcqtw")])
+base_font = ExtResource("12_3hpk4")
+
+[sub_resource type="FontVariation" id="FontVariation_t82sb"]
+base_font = ExtResource("15_27i16")
+variation_face_index = 2
+
+[sub_resource type="FontVariation" id="FontVariation_7ciyx"]
+fallbacks = Array[Font]([SubResource("FontVariation_t82sb")])
+base_font = ExtResource("14_1f6si")
+variation_opentype = {
+"wght": 550.0
+}
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_1h44i"]
 content_margin_left = 14.0
 content_margin_top = 10.0
 content_margin_right = 14.0
@@ -109,10 +145,8 @@ texture_margin_left = 8.0
 texture_margin_top = 8.0
 texture_margin_right = 8.0
 texture_margin_bottom = 8.0
-axis_stretch_horizontal = 1
-axis_stretch_vertical = 1
 
-[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_1gp4e"]
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_awbrk"]
 content_margin_left = 34.0
 content_margin_top = 30.0
 content_margin_right = 34.0
@@ -122,10 +156,8 @@ texture_margin_left = 18.0
 texture_margin_top = 18.0
 texture_margin_right = 18.0
 texture_margin_bottom = 18.0
-axis_stretch_horizontal = 1
-axis_stretch_vertical = 1
 
-[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_35dpl"]
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_aobj1"]
 content_margin_left = 18.0
 content_margin_top = 14.0
 content_margin_right = 18.0
@@ -135,10 +167,8 @@ texture_margin_left = 10.0
 texture_margin_top = 10.0
 texture_margin_right = 10.0
 texture_margin_bottom = 10.0
-axis_stretch_horizontal = 1
-axis_stretch_vertical = 1
 
-[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_3hpk4"]
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_qaba0"]
 content_margin_left = 0.0
 content_margin_top = 0.0
 content_margin_right = 0.0
@@ -150,7 +180,7 @@ texture_margin_right = 4.0
 texture_margin_bottom = 4.0
 axis_stretch_horizontal = 1
 
-[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_u2bjs"]
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_t5ngx"]
 content_margin_left = 0.0
 content_margin_top = 0.0
 content_margin_right = 0.0
@@ -162,150 +192,174 @@ texture_margin_right = 4.0
 texture_margin_bottom = 4.0
 
 [resource]
-default_font = ExtResource("12_35dpl")
+default_font = SubResource("FontVariation_3hpk4")
 default_font_size = 24
 AnnounceLabel/base_type = &"Label"
 AnnounceLabel/colors/font_color = Color(0.9098039, 0.6901961, 0.5647059, 1)
-AnnounceLabel/colors/font_outline_color = Color(0.04, 0.03, 0.06, 0.92)
+AnnounceLabel/colors/font_outline_color = Color(0.035, 0.028, 0.024, 0.94)
 AnnounceLabel/constants/outline_size = 2
 AnnounceLabel/font_sizes/font_size = 24
+AnnounceLabel/fonts/font = SubResource("FontVariation_jlemo")
 BandPanel/base_type = &"PanelContainer"
-BandPanel/styles/panel = SubResource("StyleBoxTexture_jh1ye")
+BandPanel/styles/panel = SubResource("StyleBoxTexture_1gp4e")
 BannerPanel/base_type = &"PanelContainer"
-BannerPanel/styles/panel = SubResource("StyleBoxTexture_51j20")
+BannerPanel/styles/panel = SubResource("StyleBoxTexture_35dpl")
 BodyLabel/base_type = &"Label"
 BodyLabel/colors/font_color = Color(0.89411765, 0.8627451, 0.8, 1)
 BodyLabel/constants/shadow_offset_x = 0
 BodyLabel/constants/shadow_offset_y = 0
 BodyLabel/font_sizes/font_size = 24
+BodyLabel/fonts/font = SubResource("FontVariation_3hpk4")
 BossTitleLabel/base_type = &"Label"
 BossTitleLabel/colors/font_color = Color(1, 0.75686276, 0.2901961, 1)
-BossTitleLabel/colors/font_outline_color = Color(0.04, 0.03, 0.06, 0.92)
+BossTitleLabel/colors/font_outline_color = Color(0.035, 0.028, 0.024, 0.94)
 BossTitleLabel/constants/line_spacing = 0
 BossTitleLabel/constants/outline_size = 2
 BossTitleLabel/font_sizes/font_size = 12
+BossTitleLabel/fonts/font = SubResource("FontVariation_jlemo")
 Button/colors/font_color = Color(0.89411765, 0.8627451, 0.8, 1)
-Button/colors/font_disabled_color = Color(0.36862746, 0.34117648, 0.30980393, 1)
+Button/colors/font_disabled_color = Color(0.43137255, 0.4, 0.3647059, 1)
 Button/colors/font_focus_color = Color(1, 0.75686276, 0.2901961, 1)
 Button/colors/font_hover_color = Color(1, 0.75686276, 0.2901961, 1)
 Button/colors/font_pressed_color = Color(0.9098039, 0.6901961, 0.5647059, 1)
-Button/styles/disabled = SubResource("StyleBoxTexture_xgwhs")
-Button/styles/focus = SubResource("StyleBoxEmpty_ojcqm")
-Button/styles/hover = SubResource("StyleBoxTexture_lheu4")
-Button/styles/normal = SubResource("StyleBoxTexture_k8rnt")
-Button/styles/pressed = SubResource("StyleBoxTexture_lhe8w")
+Button/fonts/font = SubResource("FontVariation_3hpk4")
+Button/styles/disabled = SubResource("StyleBoxTexture_u2bjs")
+Button/styles/focus = SubResource("StyleBoxEmpty_1f6si")
+Button/styles/hover = SubResource("StyleBoxTexture_27i16")
+Button/styles/normal = SubResource("StyleBoxTexture_grpfg")
+Button/styles/pressed = SubResource("StyleBoxTexture_44i7m")
 DimLabel/base_type = &"Label"
-DimLabel/colors/font_color = Color(0.6392157, 0.6039216, 0.5568628, 1)
+DimLabel/colors/font_color = Color(0.7058824, 0.6666667, 0.6156863, 1)
 DimLabel/constants/shadow_offset_x = 0
 DimLabel/constants/shadow_offset_y = 0
 DimLabel/font_sizes/font_size = 24
+DimLabel/fonts/font = SubResource("FontVariation_3hpk4")
 EmberBar/base_type = &"ProgressBar"
-EmberBar/styles/fill = SubResource("StyleBoxTexture_d3vf0")
+EmberBar/styles/fill = SubResource("StyleBoxTexture_l2sxc")
 EpitaphLabel/base_type = &"Label"
-EpitaphLabel/colors/font_color = Color(0.78431374, 0.73333335, 0.65882355, 1)
-EpitaphLabel/colors/font_outline_color = Color(0.04, 0.03, 0.06, 0.92)
+EpitaphLabel/colors/font_color = Color(0.8235294, 0.77254903, 0.7019608, 1)
+EpitaphLabel/colors/font_outline_color = Color(0.035, 0.028, 0.024, 0.94)
 EpitaphLabel/constants/outline_size = 2
 EpitaphLabel/font_sizes/font_size = 24
+EpitaphLabel/fonts/font = SubResource("FontVariation_xtu5l")
 FootnoteLabel/base_type = &"Label"
-FootnoteLabel/colors/font_color = Color(0.5568628, 0.52156866, 0.47058824, 1)
-FootnoteLabel/colors/font_outline_color = Color(0.04, 0.03, 0.06, 0.92)
+FootnoteLabel/colors/font_color = Color(0.6509804, 0.6117647, 0.5568628, 1)
+FootnoteLabel/colors/font_outline_color = Color(0.035, 0.028, 0.024, 0.94)
 FootnoteLabel/constants/line_spacing = 0
 FootnoteLabel/constants/outline_size = 1
 FootnoteLabel/font_sizes/font_size = 12
+FootnoteLabel/fonts/font = SubResource("FontVariation_7ciyx")
 GridContainer/constants/h_separation = 24
 GridContainer/constants/v_separation = 8
 HBoxContainer/constants/separation = 10
 HeadLabel/base_type = &"Label"
 HeadLabel/colors/font_color = Color(1, 0.75686276, 0.2901961, 1)
-HeadLabel/colors/font_outline_color = Color(0.04, 0.03, 0.06, 0.92)
+HeadLabel/colors/font_outline_color = Color(0.035, 0.028, 0.024, 0.94)
 HeadLabel/constants/outline_size = 2
 HeadLabel/font_sizes/font_size = 36
+HeadLabel/fonts/font = SubResource("FontVariation_jlemo")
 HudLabel/base_type = &"Label"
-HudLabel/colors/font_color = Color(0.6392157, 0.6039216, 0.5568628, 1)
-HudLabel/colors/font_outline_color = Color(0.04, 0.03, 0.06, 0.92)
+HudLabel/colors/font_color = Color(0.7058824, 0.6666667, 0.6156863, 1)
+HudLabel/colors/font_outline_color = Color(0.035, 0.028, 0.024, 0.94)
 HudLabel/constants/line_spacing = 0
 HudLabel/constants/outline_size = 1
 HudLabel/font_sizes/font_size = 12
+HudLabel/fonts/font = SubResource("FontVariation_7ciyx")
 HudPanel/base_type = &"PanelContainer"
-HudPanel/styles/panel = SubResource("StyleBoxTexture_jlemo")
+HudPanel/styles/panel = SubResource("StyleBoxTexture_1h44i")
 HudStrongLabel/base_type = &"Label"
 HudStrongLabel/colors/font_color = Color(0.9098039, 0.6901961, 0.5647059, 1)
-HudStrongLabel/colors/font_outline_color = Color(0.04, 0.03, 0.06, 0.92)
+HudStrongLabel/colors/font_outline_color = Color(0.035, 0.028, 0.024, 0.94)
 HudStrongLabel/constants/line_spacing = 0
 HudStrongLabel/constants/outline_size = 1
 HudStrongLabel/font_sizes/font_size = 12
+HudStrongLabel/fonts/font = SubResource("FontVariation_7ciyx")
 HudToxinLabel/base_type = &"Label"
 HudToxinLabel/colors/font_color = Color(0.61960787, 0.8156863, 0.57254905, 1)
-HudToxinLabel/colors/font_outline_color = Color(0.04, 0.03, 0.06, 0.92)
+HudToxinLabel/colors/font_outline_color = Color(0.035, 0.028, 0.024, 0.94)
 HudToxinLabel/constants/line_spacing = 0
 HudToxinLabel/constants/outline_size = 1
 HudToxinLabel/font_sizes/font_size = 12
+HudToxinLabel/fonts/font = SubResource("FontVariation_7ciyx")
 KeyCapLabel/base_type = &"Label"
 KeyCapLabel/colors/font_color = Color(1, 0.75686276, 0.2901961, 1)
 KeyCapLabel/constants/shadow_offset_x = 0
 KeyCapLabel/constants/shadow_offset_y = 0
 KeyCapLabel/font_sizes/font_size = 24
+KeyCapLabel/fonts/font = SubResource("FontVariation_7ciyx")
 Label/colors/font_color = Color(0.89411765, 0.8627451, 0.8, 1)
-Label/colors/font_shadow_color = Color(0.04, 0.03, 0.06, 0.85)
+Label/colors/font_shadow_color = Color(0.035, 0.028, 0.024, 0.86)
 Label/constants/line_spacing = 4
 Label/constants/outline_size = 0
 Label/constants/shadow_offset_x = 2
 Label/constants/shadow_offset_y = 2
 MenuItemLabel/base_type = &"Label"
 MenuItemLabel/colors/font_color = Color(0.89411765, 0.8627451, 0.8, 1)
-MenuItemLabel/colors/font_outline_color = Color(0.04, 0.03, 0.06, 0.92)
+MenuItemLabel/colors/font_outline_color = Color(0.035, 0.028, 0.024, 0.94)
 MenuItemLabel/constants/outline_size = 2
 MenuItemLabel/font_sizes/font_size = 24
+MenuItemLabel/fonts/font = SubResource("FontVariation_jlemo")
 MenuItemLabelDisabled/base_type = &"Label"
-MenuItemLabelDisabled/colors/font_color = Color(0.36862746, 0.34117648, 0.30980393, 1)
+MenuItemLabelDisabled/colors/font_color = Color(0.43137255, 0.4, 0.3647059, 1)
 MenuItemLabelDisabled/constants/shadow_offset_x = 0
 MenuItemLabelDisabled/constants/shadow_offset_y = 0
 MenuItemLabelDisabled/font_sizes/font_size = 24
+MenuItemLabelDisabled/fonts/font = SubResource("FontVariation_jlemo")
 MenuItemLabelSelected/base_type = &"Label"
 MenuItemLabelSelected/colors/font_color = Color(1, 0.75686276, 0.2901961, 1)
-MenuItemLabelSelected/colors/font_outline_color = Color(0.04, 0.03, 0.06, 0.92)
+MenuItemLabelSelected/colors/font_outline_color = Color(0.035, 0.028, 0.024, 0.94)
 MenuItemLabelSelected/constants/outline_size = 2
 MenuItemLabelSelected/font_sizes/font_size = 24
+MenuItemLabelSelected/fonts/font = SubResource("FontVariation_jlemo")
 MenuRowDisabled/base_type = &"Panel"
-MenuRowDisabled/styles/panel = SubResource("StyleBoxTexture_xgwhs")
+MenuRowDisabled/styles/panel = SubResource("StyleBoxTexture_u2bjs")
 MenuRowNormal/base_type = &"Panel"
-MenuRowNormal/styles/panel = SubResource("StyleBoxTexture_k8rnt")
+MenuRowNormal/styles/panel = SubResource("StyleBoxTexture_grpfg")
 MenuRowSelected/base_type = &"Panel"
-MenuRowSelected/styles/panel = SubResource("StyleBoxTexture_lheu4")
+MenuRowSelected/styles/panel = SubResource("StyleBoxTexture_27i16")
 OrnatePanel/base_type = &"PanelContainer"
-OrnatePanel/styles/panel = SubResource("StyleBoxTexture_1gp4e")
-Panel/styles/panel = SubResource("StyleBoxTexture_35dpl")
-PanelContainer/styles/panel = SubResource("StyleBoxTexture_35dpl")
-ProgressBar/colors/font_color = Color(0.6392157, 0.6039216, 0.5568628, 1)
+OrnatePanel/styles/panel = SubResource("StyleBoxTexture_awbrk")
+Panel/styles/panel = SubResource("StyleBoxTexture_aobj1")
+PanelContainer/styles/panel = SubResource("StyleBoxTexture_aobj1")
+ProgressBar/colors/font_color = Color(0.7058824, 0.6666667, 0.6156863, 1)
 ProgressBar/font_sizes/font_size = 12
-ProgressBar/styles/background = SubResource("StyleBoxTexture_3hpk4")
-ProgressBar/styles/fill = SubResource("StyleBoxTexture_u2bjs")
+ProgressBar/fonts/font = SubResource("FontVariation_7ciyx")
+ProgressBar/styles/background = SubResource("StyleBoxTexture_qaba0")
+ProgressBar/styles/fill = SubResource("StyleBoxTexture_t5ngx")
 PromptLabel/base_type = &"Label"
 PromptLabel/colors/font_color = Color(1, 0.75686276, 0.2901961, 1)
-PromptLabel/colors/font_outline_color = Color(0.04, 0.03, 0.06, 0.92)
+PromptLabel/colors/font_outline_color = Color(0.035, 0.028, 0.024, 0.94)
 PromptLabel/constants/outline_size = 2
 PromptLabel/font_sizes/font_size = 24
+PromptLabel/fonts/font = SubResource("FontVariation_jlemo")
+RichTextLabel/fonts/bold_font = SubResource("FontVariation_jlemo")
+RichTextLabel/fonts/italics_font = SubResource("FontVariation_xtu5l")
+RichTextLabel/fonts/normal_font = SubResource("FontVariation_3hpk4")
 SubHeadLabel/base_type = &"Label"
 SubHeadLabel/colors/font_color = Color(0.9098039, 0.6901961, 0.5647059, 1)
-SubHeadLabel/colors/font_outline_color = Color(0.04, 0.03, 0.06, 0.92)
+SubHeadLabel/colors/font_outline_color = Color(0.035, 0.028, 0.024, 0.94)
 SubHeadLabel/constants/outline_size = 2
 SubHeadLabel/font_sizes/font_size = 24
+SubHeadLabel/fonts/font = SubResource("FontVariation_jlemo")
 TinyLabel/base_type = &"Label"
-TinyLabel/colors/font_color = Color(0.6392157, 0.6039216, 0.5568628, 1)
-TinyLabel/colors/font_outline_color = Color(0.04, 0.03, 0.06, 0.92)
+TinyLabel/colors/font_color = Color(0.7058824, 0.6666667, 0.6156863, 1)
+TinyLabel/colors/font_outline_color = Color(0.035, 0.028, 0.024, 0.94)
 TinyLabel/constants/line_spacing = 0
 TinyLabel/constants/outline_size = 1
 TinyLabel/font_sizes/font_size = 12
+TinyLabel/fonts/font = SubResource("FontVariation_7ciyx")
 TinyStrongLabel/base_type = &"Label"
 TinyStrongLabel/colors/font_color = Color(0.9098039, 0.6901961, 0.5647059, 1)
-TinyStrongLabel/colors/font_outline_color = Color(0.04, 0.03, 0.06, 0.92)
+TinyStrongLabel/colors/font_outline_color = Color(0.035, 0.028, 0.024, 0.94)
 TinyStrongLabel/constants/line_spacing = 0
 TinyStrongLabel/constants/outline_size = 1
 TinyStrongLabel/font_sizes/font_size = 12
+TinyStrongLabel/fonts/font = SubResource("FontVariation_7ciyx")
 TinyToxinLabel/base_type = &"Label"
 TinyToxinLabel/colors/font_color = Color(0.61960787, 0.8156863, 0.57254905, 1)
-TinyToxinLabel/colors/font_outline_color = Color(0.04, 0.03, 0.06, 0.92)
+TinyToxinLabel/colors/font_outline_color = Color(0.035, 0.028, 0.024, 0.94)
 TinyToxinLabel/constants/line_spacing = 0
 TinyToxinLabel/constants/outline_size = 1
 TinyToxinLabel/font_sizes/font_size = 12
+TinyToxinLabel/fonts/font = SubResource("FontVariation_7ciyx")
 VBoxContainer/constants/separation = 10

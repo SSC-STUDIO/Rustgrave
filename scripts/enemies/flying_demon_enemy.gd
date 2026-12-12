@@ -59,6 +59,8 @@ func _enemy_ready() -> void:
 func _build_visual() -> void:
 	_anim = _build_frame_anim(DEMON_CHAR, [
 		["idle", "idle", 10.0, true, DEMON_POS],
+		["attack", "attack", 11.0, false, DEMON_POS],
+		["hurt", "hurt", 18.0, false, DEMON_POS],
 	])
 	if _anim != null:
 		_anim.scale = Vector2.ONE
@@ -77,6 +79,8 @@ func _physics_process(delta: float) -> void:
 		return
 	if _hurt_lock > 0.0:
 		_hurt_lock = maxf(0.0, _hurt_lock - delta)
+		if _hurt_lock <= 0.0:
+			_recover_from_hurt()
 		move_and_slide()
 		_after_move()
 		return
@@ -176,8 +180,7 @@ func _start_attack() -> void:
 	_state_timer = ATTACK_WINDUP
 	begin_telegraph(&"flying_demon", ATTACK_WINDUP)
 	if _anim != null:
-		_anim.play("idle")
-		_anim.set_fps("idle", 15.0)
+		_anim.play("attack", true)
 		_anim.modulate = ATTACK_TINT
 		_anim.scale = Vector2(ATTACK_SWELL, ATTACK_SWELL)
 	Sfx.play_at(&"swing", global_position, 0.12, -4.0)
@@ -188,6 +191,7 @@ func _clear_attack_look() -> void:
 		return
 	_anim.modulate = Color.WHITE
 	_anim.scale = Vector2.ONE
+	_anim.play("idle")
 	_anim.set_fps("idle", 10.0)
 
 
@@ -198,4 +202,5 @@ func _flash_restore_color() -> Color:
 
 func _on_died() -> void:
 	GameEvents.announcement.emit("恶魔在锈风中坠解")
-	_death_burst([] as Array[Texture2D], 12.0, false, 0.0, "")
+	var death_frames := CharFrames.anim(DEMON_CHAR, "death")
+	_death_burst(death_frames, 18.0, _dir > 0.0, DEMON_POS.y, "")

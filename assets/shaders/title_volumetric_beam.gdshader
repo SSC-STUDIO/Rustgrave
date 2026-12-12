@@ -1,8 +1,8 @@
 shader_type canvas_item;
 render_mode blend_add, unshaded;
 
-// Volumetric cathedral skylight shaft: crepuscular sub-rays, swirling FBM dust,
-// cloud-shadow breathing, and cool-to-warm furnace atmospheric scattering.
+// Volumetric cathedral skylight shaft: crisp diagonal cold steel-blue crepuscular rays,
+// swirling FBM dust haze, floating motes, and subtle lower furnace atmospheric scatter.
 
 uniform float time_sec = 0.0;
 uniform float heat_level : hint_range(0.0, 1.5) = 0.75;
@@ -39,27 +39,46 @@ float fbm(vec2 p) {
 
 void fragment() {
 	vec4 base = texture(TEXTURE, UV);
-	if (base.a <= 0.002) {
+	// Combine beam.png's authored diagonal shaft with a wide, soft cathedral skylight envelope
+	// so sweeping multi-shaft steel-blue moonbeams span the entire vaulted arch with zero hard box edges.
+	float x_env = smoothstep(0.01, 0.18, UV.x) * (1.0 - smoothstep(0.82, 0.99, UV.x));
+	float y_env = smoothstep(0.0, 0.08, UV.y) * (1.0 - smoothstep(0.70, 0.97, UV.y));
+	float cone_env = x_env * y_env * 0.76;
+	float tex_env = pow(clamp(base.a, 0.0, 1.0), 0.54);
+	float env = max(tex_env, cone_env);
+	if (env <= 0.002) {
 		COLOR = vec4(0.0);
 	} else {
-		float ray_coord = UV.x - UV.y * 0.27;
-		float ray_a = 0.5 + 0.5 * sin(ray_coord * 28.0 + time_sec * 0.24);
-		float ray_b = 0.5 + 0.5 * sin(ray_coord * 52.0 - time_sec * 0.37 + 1.9);
-		float ray_c = 0.5 + 0.5 * sin(ray_coord * 14.0 + time_sec * 0.14 + 0.7);
-		float rays = 0.50 + 0.30 * pow(ray_a, 2.2) + 0.22 * pow(ray_b, 2.8) + 0.26 * ray_c;
+		// Multiple sweeping diagonal crepuscular moonbeam shafts descending down-right through clerestory arches
+		float ray_coord = UV.x - UV.y * 0.42;
+		float ray_main = pow(0.5 + 0.5 * sin(ray_coord * 25.0 + 0.45 + time_sec * 0.14), 2.5);
+		float ray_mid = pow(0.5 + 0.5 * sin(ray_coord * 41.0 - time_sec * 0.22 + 2.1), 2.8);
+		float ray_broad = 0.5 + 0.5 * sin(ray_coord * 13.0 + 1.15 + time_sec * 0.08);
+		float rays = 0.24 + 0.78 * ray_main + 0.42 * ray_mid + 0.28 * ray_broad;
 
-		vec2 dust_uv = vec2(UV.x * 4.5 - time_sec * 0.045, UV.y * 5.2 - time_sec * 0.11);
-		float smoke = fbm(dust_uv + vec2(fbm(dust_uv * 1.4 + time_sec * 0.05) * 0.45, 0.0));
-		float dust_body = mix(0.65, 1.44, smoothstep(0.22, 0.82, smoke));
+		vec2 dust_uv = vec2(UV.x * 4.2 - time_sec * 0.035, UV.y * 4.8 - time_sec * 0.085);
+		float smoke = fbm(dust_uv + vec2(fbm(dust_uv * 1.45 + time_sec * 0.04) * 0.42, 0.0));
+		float dust_body = mix(0.66, 1.44, smoothstep(0.24, 0.80, smoke));
 
-		float top_boost = mix(1.38, 0.80, smoothstep(0.05, 0.92, UV.y));
-		float bottom_fade = 1.0 - smoothstep(0.76, 1.0, UV.y);
+		vec2 mote_grid = UV * vec2(28.0, 19.0) + vec2(time_sec * 0.10, -time_sec * 0.15);
+		vec2 mote_cell = floor(mote_grid);
+		vec2 mote_local = fract(mote_grid) - vec2(0.5);
+		float mote_seed = hash21(mote_cell);
+		float mote_shape = 1.0 - smoothstep(0.025, 0.095, length(mote_local * vec2(1.0, 1.35)));
+		float motes = mote_shape * smoothstep(0.91, 0.985, mote_seed);
 
-		vec3 cool_col = base.rgb * COLOR.rgb;
-		float warm_mix = smoothstep(0.46, 0.95, UV.y) * clamp(heat_level * 0.58, 0.0, 0.65);
-		vec3 col = mix(cool_col, ember_tint * 1.38 + cool_col * 0.45, warm_mix);
+		float top_boost = mix(1.52, 0.64, smoothstep(0.02, 0.90, UV.y));
+		float bottom_fade = 1.0 - smoothstep(0.70, 0.96, UV.y);
 
-		float intensity = rays * dust_body * top_boost * (0.78 + 0.22 * cloud_level);
-		COLOR = vec4(col * intensity, base.a * COLOR.a * bottom_fade * clamp(0.75 + 0.38 * rays, 0.0, 1.18));
+		// Crisp cold steel-blue cathedral moonlight with gentle warm foundry bounce near the lower bridge
+		vec3 moon_rgb = mix(vec3(0.36, 0.62, 0.92), vec3(0.66, 0.85, 1.0), ray_main * 0.65);
+		vec3 cool_col = mix(base.rgb * COLOR.rgb, moon_rgb * max(COLOR.b, 0.82), 0.72);
+		float warm_mix = smoothstep(0.64, 0.96, UV.y) * clamp(heat_level * 0.30, 0.0, 0.34);
+		vec3 col = mix(cool_col, ember_tint * 1.15 + cool_col * 0.60, warm_mix);
+
+		float intensity = rays * dust_body * top_boost * (0.80 + 0.20 * cloud_level);
+		float mote_gate = smoothstep(0.06, 0.30, env) * bottom_fade * (0.55 + 0.45 * cloud_level);
+		float out_alpha = env * COLOR.a * bottom_fade * clamp(0.42 + 0.56 * rays + motes * 0.14, 0.0, 1.15);
+		COLOR = vec4(col * (intensity + motes * mote_gate * 0.24), clamp(out_alpha, 0.0, 1.0));
 	}
 }

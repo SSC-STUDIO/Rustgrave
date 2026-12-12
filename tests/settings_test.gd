@@ -88,6 +88,62 @@ func test_out_of_range_values_are_clamped() -> void:
 	almost(Settings.shake_scale, 1.0)
 
 
+func test_non_finite_live_values_fall_back_to_safe_defaults() -> void:
+	for number in [NAN, INF, -INF]:
+		Settings.set_volume_percent(&"Music", number, false)
+		Settings.set_shake_scale(number, false)
+		Settings.set_flash_scale(number, false)
+		almost(Settings.volume_percent(&"Music"), 80.0)
+		almost(Settings.shake_scale, 1.0)
+		almost(Settings.flash_scale, 1.0)
+		var idx := AudioServer.get_bus_index(&"Music")
+		ok(is_finite(AudioServer.get_bus_volume_db(idx)), "audio server receives finite dB")
+
+
+func test_invalid_config_numbers_use_defaults() -> void:
+	var cfg := ConfigFile.new()
+	cfg.set_value("meta", "version", Settings.VERSION)
+	cfg.set_value("audio", "Music", "loud")
+	cfg.set_value("audio", "Sfx", Vector2.ONE)
+	cfg.set_value("comfort", "shake", "none")
+	cfg.set_value("comfort", "flash", false)
+	eq(cfg.save(TEST_PATH), OK)
+	ok(Settings.load_settings())
+	almost(Settings.volume_percent(&"Music"), 80.0)
+	almost(Settings.volume_percent(&"Sfx"), 100.0)
+	almost(Settings.shake_scale, 1.0)
+	almost(Settings.flash_scale, 1.0)
+
+
+func test_malformed_pad_tokens_do_not_change_bindings() -> void:
+	var before := Settings.pad_bindings_for(&"jump")
+	for token in ["btn:", "btn:garbage", "btn:0:extra", "btn:-1", "btn:999",
+			"btn:01", "axis:bad:1", "axis:0:1:extra", "axis:0:0", "axis:999:1",
+			"axis:-1:1", "axis:0:+1", "axis:0:1junk"]:
+		eq(Settings.rebind_pad_action(&"jump", token, false), &"reserved", token)
+		ok(Settings.decode_pad_token(token) == null, "invalid decode: " + token)
+		eq(Settings.pad_bindings_for(&"jump"), before, "bindings unchanged")
+
+
+func test_valid_pad_token_boundaries_decode() -> void:
+	for token in ["btn:0", "btn:%d" % (JOY_BUTTON_MAX - 1),
+			"axis:0:-1", "axis:%d:1" % (JOY_AXIS_MAX - 1)]:
+		var event := Settings.decode_pad_token(token)
+		ok(event != null, token)
+		if event != null:
+			eq(Settings.encode_pad_event(event), token)
+
+
+func test_repeated_save_replaces_existing_file() -> void:
+	Settings.set_volume_percent(&"Music", 20.0, false)
+	ok(Settings.save_settings())
+	Settings.set_volume_percent(&"Music", 65.0, false)
+	ok(Settings.save_settings(), "rename replaces existing settings")
+	ok(Settings.load_settings())
+	almost(Settings.volume_percent(&"Music"), 65.0)
+	ok(not FileAccess.file_exists(TEST_PATH + ".tmp"))
+
+
 func test_volume_reaches_the_audio_server() -> void:
 	var idx := AudioServer.get_bus_index(&"Sfx")
 	ok(idx >= 0, "Sfx bus exists")

@@ -71,9 +71,9 @@ func load_settings() -> bool:
 			and int(cfg.get_value("meta", "version", 0)) == VERSION:
 		ok = true
 		for bus in VOLUME_BUSES:
-			_volume[bus] = clampf(float(cfg.get_value("audio", String(bus), DEFAULT_VOLUME[bus])), 0.0, 100.0)
-		shake_scale = clampf(float(cfg.get_value("comfort", "shake", 1.0)), 0.0, 1.0)
-		flash_scale = clampf(float(cfg.get_value("comfort", "flash", 1.0)), 0.0, 1.0)
+			_volume[bus] = _finite_clamp(cfg.get_value("audio", String(bus), DEFAULT_VOLUME[bus]), 0.0, 100.0, DEFAULT_VOLUME[bus])
+		shake_scale = _finite_clamp(cfg.get_value("comfort", "shake", 1.0), 0.0, 1.0, 1.0)
+		flash_scale = _finite_clamp(cfg.get_value("comfort", "flash", 1.0), 0.0, 1.0, 1.0)
 		if cfg.has_section("keys"):
 			for action in REBINDABLE:
 				var code := int(cfg.get_value("keys", String(action), 0))
@@ -130,8 +130,8 @@ func save_settings() -> bool:
 	var dir := DirAccess.open(save_path.get_base_dir())
 	if dir == null:
 		return false
-	if FileAccess.file_exists(save_path):
-		dir.remove(save_path.get_file())
+	# Rename replaces the destination without first deleting the last good file.
+	# If promotion fails (permissions, locked file), keep the existing settings.
 	return dir.rename(tmp.get_file(), save_path.get_file()) == OK
 
 
@@ -157,7 +157,7 @@ func volume_percent(bus: StringName) -> float:
 
 
 func set_volume_percent(bus: StringName, percent: float, persist: bool = true) -> void:
-	_volume[bus] = clampf(percent, 0.0, 100.0)
+	_volume[bus] = _finite_clamp(percent, 0.0, 100.0, DEFAULT_VOLUME.get(bus, 100.0))
 	_apply_volume(bus)
 	if persist:
 		save_soon()
@@ -176,14 +176,14 @@ func _apply_volume(bus: StringName) -> void:
 # --- comfort ----------------------------------------------------------------
 
 func set_shake_scale(value: float, persist: bool = true) -> void:
-	shake_scale = clampf(value, 0.0, 1.0)
+	shake_scale = _finite_clamp(value, 0.0, 1.0, 1.0)
 	if persist:
 		save_soon()
 	changed.emit(&"shake")
 
 
 func set_flash_scale(value: float, persist: bool = true) -> void:
-	flash_scale = clampf(value, 0.0, 1.0)
+	flash_scale = _finite_clamp(value, 0.0, 1.0, 1.0)
 	if persist:
 		save_soon()
 	changed.emit(&"flash")
@@ -334,6 +334,8 @@ static func encode_pad_event(event: InputEvent) -> String:
 
 
 static func decode_pad_token(token: String) -> InputEvent:
+	if not _is_valid_pad_token(token):
+		return null
 	if token.begins_with("btn:"):
 		var ev := InputEventJoypadButton.new()
 		ev.button_index = int(token.substr(4)) as JoyButton
@@ -349,16 +351,19 @@ static func decode_pad_token(token: String) -> InputEvent:
 	return null
 
 
-func _is_valid_pad_token(token: String) -> bool:
-	if token.begins_with("btn:"):
-		var btn_idx := int(token.substr(4))
-		return btn_idx >= 0 and not RESERVED_PAD_BUTTONS.has(btn_idx)
-	if token.begins_with("axis:"):
-		var parts := token.split(":")
-		if parts.size() >= 3:
-			var axis := int(parts[1])
-			var dir := int(parts[2])
-			return axis >= 0 and (dir == -1 or dir == 1)
+static func _is_valid_pad_token(token: String) -> bool:
+	var parts := token.split(":")
+	if parts.size() == 2 and parts[0] == "btn":
+		if not parts[1].is_valid_int():
+			return false
+		var btn_idx := int(parts[1])
+		return parts[1] == str(btn_idx) and btn_idx >= 0 and btn_idx < JOY_BUTTON_MAX \
+				and not RESERVED_PAD_BUTTONS.has(btn_idx)
+	if parts.size() == 3 and parts[0] == "axis":
+		if not parts[1].is_valid_int() or parts[2] not in ["-1", "1"]:
+			return false
+		var axis := int(parts[1])
+		return parts[1] == str(axis) and axis >= 0 and axis < JOY_AXIS_MAX
 	return false
 
 
@@ -519,6 +524,14 @@ func set_value(key: StringName, v: Variant, persist: bool = true) -> void:
 	if persist:
 		save_settings()
 	changed.emit(key)
+
+
+## Reject non-numeric and non-finite config values before they reach engine APIs.
+static func _finite_clamp(value: Variant, minimum: float, maximum: float, fallback: float) -> float:
+	if not (value is float or value is int):
+		return fallback
+	var number := float(value)
+	return clampf(number, minimum, maximum) if is_finite(number) else fallback
 
 
 func _reset_values() -> void:

@@ -1,5 +1,5 @@
 extends TestCase
-## 梦魇：远处不亮血条 → 靠近只 announce 一次 → 冲锋位移并计数 → 半血嘶鸣召火骷髅 →
+## 战马首领：远处不亮血条 → 靠近只 announce 一次 → 冲锋位移并计数 → 半血嘶鸣召火骷髅 →
 ## 死亡发 slain 并落 nightmare_dead 旗标。
 ## 脚本没有 class_name（等导入后类缓存才会更新），所以这里全用动态调用。
 
@@ -59,7 +59,7 @@ func test_far_boss_stays_quiet_and_announces_once_when_the_knight_closes_in() ->
 	boss.announce()
 	eq(heard.size(), 1, "announce() is idempotent")
 	if heard.size() == 1:
-		eq(heard[0][0], "锈 墓 梦 魇 · 无 主 之 马")
+		eq(heard[0][0], "战马首领")
 		eq(heard[0][1], 16)
 		eq(heard[0][2], 16)
 	ok(boss.state() != boss.State.IDLE, "it starts its charge cycle")
@@ -213,7 +213,7 @@ func test_kit_has_three_phases_and_new_moves() -> void:
 	var boss := _spawn_for_phases(arena, Vector2(400, 0))
 	await flush(2)
 	var kit: BossKit = boss.call("boss_kit")
-	ok(kit != null, "梦魇 Kit 可读")
+	ok(kit != null, "战马首领 Kit 可读")
 	if kit != null:
 		eq(kit.validate().size(), 0, "Kit 自检通过")
 		eq(kit.max_phases(), 3, "三期重做：三阶段")

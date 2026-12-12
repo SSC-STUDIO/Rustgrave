@@ -2,20 +2,20 @@ class_name MapScreen
 extends CanvasLayer
 ## 暂停菜单里的《ICEY》式树状节点选关与本房剖面地图：
 ##   · 行程冲孔带（顶沿）：14 个节点按 醒 / 疑 / 铸 / 破 四幕刻成冲孔，保留物理钢板顶缘手感。
-##   · 树状节点图（左上 NodeTree）：8 主线节点横向延展 + 5 条叛逆裂隙支线上下分叉 + 归零母模皇冠节点；
-##     显示父子连线、「??」未知分叉提示与【真名残片 X / 5】收集状态；支持点击 / 方向键选关与一键跃迁。
+##   · 树状节点图（左上 NodeTree）：8 主线节点横向延展 + 5 条叛逆裂隙支线上下分叉 + 终章区域皇冠节点；
+##     显示父子连线、「??」未知分叉提示与【收集物 X / 总数】收集状态；支持点击 / 方向键选关与一键跃迁。
 ##   · 本房剖面（左下Holder）：当前房间的 SolidPlatform、余烬巢、切房门/出口与脉动骑士箭头。
-##   · 节点卷宗（右侧纸签）：节点状态、伊尔指引 / 真相批注、残片状态与「跃迁至此节点」按钮。
+##   · 节点卷宗（右侧纸签）：节点状态、节点说明、残片状态与「跃迁至此节点」按钮。
 
 signal closed
 signal node_teleported(node_id: String)
 
 const Modal := preload("res://scripts/ui/ui_modal.gd")
 const ObjectKit := preload("res://scripts/ui/ui_object.gd")
-const PAPER_INK := Color("#35291F")
-const PAPER_FAINT := Color("#70604B")
-const PAPER_RUST := Color("#874626")
-const PAPER_TRUTH := Color("#1F4E5F")
+const PAPER_INK := UiKit.FORGED_IVORY
+const PAPER_FAINT := UiKit.FORGED_ASH
+const PAPER_RUST := UiKit.EMBER
+const PAPER_TRUTH := UiKit.EMBER_ASH
 
 const PAD := 24.0
 const MIN_SCALE := 0.02
@@ -35,7 +35,7 @@ const ROUTE_LOCKED := 12
 const ROUTE_UNLOCKED := 13
 
 const COL_BACK := Color("#17191D")
-const COL_FRAME := Color("#736355")
+const COL_FRAME := Color("#8C6A42")
 const COL_PLATFORM := Color("#88796A")
 const COL_PLATFORM_TOP := Color("#B8AC8F")
 const COL_NEST_LIT := Color("#FFC14A")
@@ -69,6 +69,7 @@ var _dl: Label
 var _dtruth: Label
 var _do: Label
 var _teleport_btn: Button
+var _back_btn: Button
 var _dglyph: MapView.Glyph
 var _snapshot: Dictionary = {}
 var _title_tween: Tween
@@ -96,10 +97,10 @@ func _build() -> void:
 	_order = NarrativeCatalog.NODE_ORDER.duplicate()
 	_shell = Modal.build(self, {
 		"object": ObjectKit.Kind.PLATE,
-		"title": "地 图",
+		"title": LocaleCatalog.translate("地 图"),
 		"size": Vector2(1120.0, 640.0),
-		"hint": "←→↑↓ 选节点 · Enter 跃迁重玩 · ✦ = 真名残片",
-		"back": "Esc / M 返回",
+		"hint": LocaleCatalog.translate("←→↑↓ 选节点 · Enter 跃迁重玩 · ✦ = 收集物"),
+		"back": LocaleCatalog.translate("Esc / M 返回"),
 	})
 	_root = _shell["root"] as Control
 	(_shell["card"] as Control).get_node("Content/Header").visible = false
@@ -141,7 +142,7 @@ func _build_route_head() -> HBoxContainer:
 	var head := HBoxContainer.new()
 	head.name = "RouteHead"
 	head.add_theme_constant_override("separation", 16)
-	head.add_child(UiKit.label("地 图 · 节 点 树", &"SubHeadLabel"))
+	head.add_child(UiKit.label(LocaleCatalog.translate("地 图 · 节 点 树"), &"SubHeadLabel"))
 	var gap := Control.new()
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -164,7 +165,7 @@ func _build_route_labels() -> void:
 		num.name = "Num%02d" % (i + 1)
 		_rail.add_child(num)
 		_num_labels.append(num)
-	for a in TitleGauge.ACT_STARTS.size():
+	for a in mini(TitleGauge.ACT_STARTS.size(), ChapterText.ACTS.size()):
 		var act_name := String(ChapterText.ACTS[a].get("name", ""))
 		var glyph := UiKit.label(act_name, &"SubHeadLabel")
 		glyph.name = "Act%d" % a
@@ -203,9 +204,9 @@ func _refresh_route() -> void:
 			cleared += 1
 	var frag_cnt := NarrativeCatalog.fragment_count(_fragments)
 	var frag_total := NarrativeCatalog.FRAGMENT_IDS.size()
-	_truth_count.text = "✦ 真名残片 %d / %d" % [frag_cnt, frag_total]
+	_truth_count.text = LocaleCatalog.translate("✦ 收集物 %d / %d") % [frag_cnt, frag_total]
 	_truth_count.modulate = COL_TRUTH if frag_cnt > 0 else UiKit.ASH
-	_count.text = "已过 %d / %d 章" % [cleared, _order.size()]
+	_count.text = LocaleCatalog.translate("已过 %d / %d 章") % [cleared, _order.size()]
 	for a in _tally_labels.size():
 		var first := int(TitleGauge.ACT_STARTS[a])
 		var end := int(TitleGauge.ACT_STARTS[a + 1]) \
@@ -272,7 +273,7 @@ func _build_room(parent: HBoxContainer) -> void:
 	_view.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	holder.add_child(_view)
-	_empty = UiKit.label("当前区域剖面暂不可用", &"DimLabel", HORIZONTAL_ALIGNMENT_CENTER)
+	_empty = UiKit.label(LocaleCatalog.translate("当前区域剖面暂不可用"), &"DimLabel", HORIZONTAL_ALIGNMENT_CENTER)
 	_empty.name = "Empty"
 	_empty.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_empty.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -289,10 +290,10 @@ func _build_dossier(parent: HBoxContainer) -> void:
 	_dossier.custom_minimum_size = Vector2(DOSSIER_W, 0.0)
 	_dossier.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var paper := ObjectKit.journey_tag_style_box().duplicate() as StyleBoxTexture
-	paper.content_margin_left = 36.0
-	paper.content_margin_top = 34.0
-	paper.content_margin_right = 36.0
-	paper.content_margin_bottom = 28.0
+	paper.content_margin_left = 46.0
+	paper.content_margin_top = 44.0
+	paper.content_margin_right = 46.0
+	paper.content_margin_bottom = 40.0
 	_dossier.add_theme_stylebox_override("panel", paper)
 	parent.add_child(_dossier)
 	var pins := DossierPins.new()
@@ -342,14 +343,30 @@ func _build_dossier(parent: HBoxContainer) -> void:
 	_do.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	box.add_child(_do)
 
+	# 触控/键鼠对等：跃迁按钮吃 UiKit.TOUCH_MIN（52px）并且进焦点链；
+	# 下面补一颗同高的"返回"按钮当它的焦点邻居（纯键盘/手柄也能 Tab 到并退出）。
 	_teleport_btn = Button.new()
 	_teleport_btn.name = "TeleportButton"
-	_teleport_btn.custom_minimum_size = Vector2(0.0, 32.0)
+	_teleport_btn.custom_minimum_size = Vector2(0.0, UiKit.TOUCH_MIN)
 	_teleport_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_teleport_btn.focus_mode = Control.FOCUS_NONE
+	_teleport_btn.focus_mode = Control.FOCUS_ALL
 	_style_paper_button(_teleport_btn)
 	_teleport_btn.pressed.connect(func() -> void: teleport_to_selected())
 	box.add_child(_teleport_btn)
+
+	_back_btn = Button.new()
+	_back_btn.name = "MapBackButton"
+	_back_btn.text = LocaleCatalog.translate("返 回  [Esc / M]")
+	_back_btn.custom_minimum_size = Vector2(0.0, UiKit.TOUCH_MIN)
+	_back_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_back_btn.focus_mode = Control.FOCUS_ALL
+	_style_paper_button(_back_btn)
+	_back_btn.pressed.connect(close)
+	box.add_child(_back_btn)
+	_teleport_btn.focus_neighbor_bottom = _teleport_btn.get_path_to(_back_btn)
+	_teleport_btn.focus_neighbor_top = _teleport_btn.get_path_to(_back_btn)
+	_back_btn.focus_neighbor_top = _back_btn.get_path_to(_teleport_btn)
+	_back_btn.focus_neighbor_bottom = _back_btn.get_path_to(_teleport_btn)
 
 	for label in [_dk, _dn, _ds, _dl, _dtruth, _do]:
 		(label as Label).add_theme_color_override("font_color", PAPER_INK)
@@ -360,25 +377,11 @@ func _build_dossier(parent: HBoxContainer) -> void:
 
 func _style_paper_button(btn: Button) -> void:
 	for state_name in [&"normal", &"hover", &"pressed", &"disabled"]:
-		var sb := StyleBoxFlat.new()
-		sb.content_margin_left = 10.0
-		sb.content_margin_right = 10.0
-		sb.content_margin_top = 4.0
-		sb.content_margin_bottom = 4.0
-		sb.border_width_left = 1
-		sb.border_width_top = 1
-		sb.border_width_right = 1
-		sb.border_width_bottom = 1
-		if state_name == &"disabled":
-			sb.bg_color = Color(0.22, 0.18, 0.14, 0.12)
-			sb.border_color = Color(0.35, 0.28, 0.22, 0.35)
-		elif state_name == &"hover" or state_name == &"pressed":
-			sb.bg_color = Color(0.55, 0.26, 0.12, 0.24)
-			sb.border_color = PAPER_RUST
-		else:
-			sb.bg_color = Color(0.45, 0.22, 0.10, 0.14)
-			sb.border_color = Color(0.53, 0.27, 0.15, 0.72)
-		btn.add_theme_stylebox_override(state_name, sb)
+		var hot: bool = state_name in [&"hover", &"pressed"]
+		var texture := UiKit.TEX_FORGED_TAB_ACTIVE if hot else UiKit.TEX_FORGED_TAB
+		var tint := Color(0.70, 0.66, 0.61) if state_name == &"disabled" else Color.WHITE
+		btn.add_theme_stylebox_override(state_name, GlassKit.forged_box(
+				texture, Vector2(16.0, 10.0), Vector2(10.0, 4.0), tint))
 	btn.add_theme_color_override("font_color", PAPER_INK)
 	btn.add_theme_color_override("font_hover_color", PAPER_RUST)
 	btn.add_theme_color_override("font_pressed_color", PAPER_RUST)
@@ -396,10 +399,10 @@ func _build_legend() -> Control:
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 12)
 	strip.add_child(row)
-	_legend(row, ROUTE_DONE, "已通关")
-	_legend(row, ROUTE_HERE, "当前节点")
-	_legend(row, ROUTE_UNLOCKED, "可跃迁")
-	_legend(row, ROUTE_LOCKED, "未解锁")
+	_legend(row, ROUTE_DONE, LocaleCatalog.translate("已通关"))
+	_legend(row, ROUTE_HERE, LocaleCatalog.translate("当前节点"))
+	_legend(row, ROUTE_UNLOCKED, LocaleCatalog.translate("可跃迁"))
+	_legend(row, ROUTE_LOCKED, LocaleCatalog.translate("未解锁"))
 	var divider := ColorRect.new()
 	divider.name = "Divider"
 	divider.color = Color(COL_EDGE.r, COL_EDGE.g, COL_EDGE.b, 0.8)
@@ -407,9 +410,9 @@ func _build_legend() -> Control:
 	divider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	divider.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(divider)
-	_legend(row, MapView.GLYPH_NEST_LIT, "余烬巢")
-	_legend(row, MapView.GLYPH_EXIT, "房间门")
-	_legend(row, MapView.GLYPH_PLAYER, "你")
+	_legend(row, MapView.GLYPH_NEST_LIT, LocaleCatalog.translate("余烬巢"))
+	_legend(row, MapView.GLYPH_EXIT, LocaleCatalog.translate("房间门"))
+	_legend(row, MapView.GLYPH_PLAYER, LocaleCatalog.translate("你"))
 	return strip
 
 
@@ -459,14 +462,15 @@ static func room_facts(snap: Dictionary) -> String:
 		for nest in nests:
 			if bool((nest as Dictionary).get("lit", false)):
 				lit += 1
-		parts.append("余烬巢 %d / %d 已点燃" % [lit, nests.size()])
+		parts.append(LocaleCatalog.translate("余烬巢 %d / %d 已点燃") % [lit, nests.size()])
 	var exits: Array = snap.get("exits", [])
 	if not exits.is_empty():
 		var sealed := false
 		for ex in exits:
 			if bool((ex as Dictionary).get("locked", false)):
 				sealed = true
-		parts.append("出口 " + ("封锁" if sealed else "已开"))
+		parts.append(LocaleCatalog.translate("出口 ") \
+				+ LocaleCatalog.translate("封锁" if sealed else "已开"))
 	return " · ".join(parts)
 
 
@@ -730,8 +734,10 @@ func _refresh_dossier() -> void:
 	var here := _sel == _here
 	var state := ROUTE_HERE if here else (ROUTE_DONE if cleared else (ROUTE_UNLOCKED if unlocked else ROUTE_LOCKED))
 	var kind: StringName = spec.get("kind", &"main")
-	var kind_tag := "裂隙支线" if kind == &"branch" else ("真结局终章" if kind == &"true_end" else "主线节点")
-	_dk.text = "%s 幕 · %s · %s" % [String(ChapterText.act_of(id).get("name", "")),
+	var kind_tag := LocaleCatalog.translate("支线节点") if kind == &"branch" \
+			else (LocaleCatalog.translate("特殊节点") if kind == &"true_end" \
+			else LocaleCatalog.translate("主线节点"))
+	_dk.text = LocaleCatalog.translate("%s 幕 · %s · %s") % [String(ChapterText.act_of(id).get("name", "")),
 			ChapterText.number_of(id), kind_tag]
 	_dn.text = ChapterText.name_of(id)
 	_dglyph.kind = state
@@ -742,57 +748,58 @@ func _refresh_dossier() -> void:
 	if frag_id != "":
 		if has_frag:
 			var fspec := NarrativeCatalog.fragment_spec(frag_id)
-			_dtruth.text = "✦ %s（已拾取）" % String(fspec.get("title", "真名残片"))
+			_dtruth.text = LocaleCatalog.translate("✦ %s（已拾取）") % String(fspec.get("title", "收集物"))
 		elif unlocked:
-			_dtruth.text = "✧ 禁区深处藏有【真名残片】"
+			_dtruth.text = LocaleCatalog.translate("✧ 此处藏有【收集物】")
 		else:
-			_dtruth.text = "？？ 违抗司炉指引可偏离至此"
+			_dtruth.text = LocaleCatalog.translate("？？ 此处有一条隐藏路线")
 	elif id == "stage08_true":
 		var fcnt := NarrativeCatalog.fragment_count(_fragments)
-		_dtruth.text = "✦ 五枚真名已齐 · 母模禁门已开" if unlocked \
-				else "需集齐五枚真名残片（当前 %d / 5）" % fcnt
+		_dtruth.text = LocaleCatalog.translate("✦ 条件已满足 · 通路已开启") if unlocked \
+				else LocaleCatalog.translate("需收集指定物品（当前 %d）") % fcnt
 	else:
 		var fork_hint := String(spec.get("fork_hint", ""))
 		_dtruth.text = fork_hint if (unlocked or cleared or here) else ""
 
 	if here:
-		_ds.text = "当 前 所 在"
+		_ds.text = LocaleCatalog.translate("当 前 所 在")
 		_ds.add_theme_color_override("font_color", PAPER_RUST)
 		_dl.text = String(spec.get("truth_note", ChapterText.wake_of(id))) if has_frag \
 				else String(spec.get("guide_note", ChapterText.wake_of(id)))
-		_do.text = "目 标 · " + ChapterText.objective_of(id)
+		_do.text = LocaleCatalog.translate("目 标 · ") + ChapterText.objective_of(id)
 	elif cleared:
-		_ds.text = "已 通 关"
+		_ds.text = LocaleCatalog.translate("已 通 关")
 		_ds.add_theme_color_override("font_color", PAPER_RUST)
 		_dl.text = String(spec.get("truth_note", ChapterText.recap_of(id))) if has_frag \
 				else ChapterText.recap_of(id)
-		_do.text = "目 标 · " + ChapterText.objective_of(id)
+		_do.text = LocaleCatalog.translate("目 标 · ") + ChapterText.objective_of(id)
 	elif unlocked:
-		_ds.text = "可 跃 迁"
+		_ds.text = LocaleCatalog.translate("可 跃 迁")
 		_ds.add_theme_color_override("font_color", PAPER_RUST)
 		_dl.text = String(spec.get("guide_note", ChapterText.wake_of(id)))
-		_do.text = "目 标 · " + ChapterText.objective_of(id)
+		_do.text = LocaleCatalog.translate("目 标 · ") + ChapterText.objective_of(id)
 	else:
-		_ds.text = "未 解 锁"
+		_ds.text = LocaleCatalog.translate("未 解 锁")
 		_ds.add_theme_color_override("font_color", PAPER_FAINT)
 		if id == "stage08_true":
-			_dl.text = "集齐全部五枚【真名残片】后，真伊尔将为你撕开归零母模的入口。"
+			_dl.text = LocaleCatalog.translate("满足收集条件后可进入该节点。")
 		elif kind == &"branch":
-			_dl.text = "顺从发光路标的人永远不会踏足此处。试着在前驱节点违抗那道声音。"
+			_dl.text = LocaleCatalog.translate("尚未解锁此路线。")
 		else:
-			_dl.text = "尚未抵达此节点。"
+			_dl.text = LocaleCatalog.translate("尚未抵达此节点。")
 		_do.text = ""
 
 	if _teleport_btn != null:
 		if TrialRun.active() or MobaRun.active():
 			_teleport_btn.disabled = true
-			_teleport_btn.text = "试 炼 / 竞 技 中 不 可 跃 迁"
+			_teleport_btn.text = LocaleCatalog.translate("试 炼 / 竞 技 中 不 可 跃 迁")
 		elif can_teleport_selected():
 			_teleport_btn.disabled = false
-			_teleport_btn.text = "重 返 本 节 起 点  [Enter]" if here else "跃 迁 至 此 节 点  [Enter]"
+			_teleport_btn.text = LocaleCatalog.translate("重 返 本 节 起 点  [Enter]") if here \
+					else LocaleCatalog.translate("跃 迁 至 此 节 点  [Enter]")
 		else:
 			_teleport_btn.disabled = true
-			_teleport_btn.text = "节 点 未 解 锁"
+			_teleport_btn.text = LocaleCatalog.translate("节 点 未 解 锁")
 
 
 func _fade_title() -> void:
@@ -841,7 +848,7 @@ func open() -> void:
 	_empty.visible = _snapshot.is_empty()
 	var room_suffix := ""
 	if world is StageLevel and (world as StageLevel).current_room_id != "":
-		room_suffix = " · 房 %s" % (world as StageLevel).current_room_id
+		room_suffix = " · " + LocaleCatalog.translate("房 %s") % (world as StageLevel).current_room_id
 	_title.text = String(_snapshot.get("title", "")) + room_suffix
 	_facts.text = room_facts(_snapshot)
 	_fade_title()
@@ -1131,7 +1138,7 @@ class NodeTreeCanvas extends Control:
 		var pulse := 0.5 + 0.5 * sin(TAU * _t / 1.5)
 		var font := get_theme_default_font()
 
-		# 1. 父子拓扑连线（主线铁轨 / 裂隙折线 / 归零母模汇聚线）
+		# 1. 父子拓扑连线（主线铁轨 / 裂隙折线 / 终章区域汇聚线）
 		for i in _order.size():
 			var cid := _order[i]
 			var spec := NarrativeCatalog.node_spec(cid)
@@ -1145,7 +1152,7 @@ class NodeTreeCanvas extends Control:
 				if p_idx < 0:
 					continue
 				if cid == "stage08_true" and pid != "stage07":
-					# 支线残片汇聚向归零母模用细魂丝表达，不遮挡主干视野
+					# 支线残片汇聚向终章区域用细魂丝表达，不遮挡主干视野
 					var fid := String(NarrativeCatalog.node_spec(pid).get("fragment_id", ""))
 					if fid != "" and _fragments.has(fid):
 						draw_line(node_center(pid), c_to, Color(COL_TRUTH.r, COL_TRUTH.g, COL_TRUTH.b, 0.26), 1.0)
@@ -1250,11 +1257,8 @@ class DossierPins extends Node2D:
 
 	func _draw() -> void:
 		for p in pin_positions():
-			draw_rect(Rect2(p + Vector2(-6.0, -4.0), Vector2(14.0, 14.0)), Color("#5D4F3A"))
-			draw_rect(Rect2(p - Vector2(6.0, 6.0), Vector2(12.0, 12.0)), Color("#231E1B"))
-			draw_rect(Rect2(p - Vector2(4.0, 4.0), Vector2(8.0, 8.0)), Color("#8B7958"))
-			draw_line(p + Vector2(-4.0, -4.0), p + Vector2(2.0, -4.0), Color("#D1B980"), 2.0)
-			draw_line(p + Vector2(-2.0, 2.0), p + Vector2(2.0, -2.0), Color("#3B3027"), 2.0)
+			draw_circle(p, 3.0, Color("#211818"), true, -1.0, true)
+			draw_circle(p, 1.6, Color("#725033"), true, -1.0, true)
 
 
 class LegendStrip extends Control:

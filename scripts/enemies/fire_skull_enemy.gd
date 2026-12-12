@@ -37,6 +37,14 @@ const FLARE_SCALE := 1.18
 ## 扑完先在原地喘一小会儿（破绽，火星熄暗），之后才拉开。
 const RETREAT_PAUSE := 0.30
 const SPENT_TINT := Color(0.8, 0.82, 1.0)
+## 地形碰撞感知：飞行体仍不写 collision_mask（LevelSanity 与现有回归把它当飞行敌人），
+## 但会朝移动方向探世界静态层，撞墙就绕、贴地/顶就修正高度 —— 不再「毫无知觉地
+## 把头埋进墙里」。接触点记一次并给火星反馈。
+const TERRAIN_PROBE := 26.0
+const TERRAIN_FX_COOLDOWN := 0.3
+const FLOOR_PROBE := 10.0
+const CEILING_PROBE := 12.0
+const TERRAIN_NUDGE := 6.0
 
 var _state: State = State.PATROL
 var _timer: float = 0.0
@@ -48,6 +56,10 @@ var _glow: WorldLight
 var _retreat_vel := Vector2.ZERO
 var _retreat_started := true
 var _look_tween: Tween
+## 地形感知：绕行次数 / 最近法线 / 反馈节流。
+var _terrain_steers: int = 0
+var _last_terrain_normal := Vector2.ZERO
+var _terrain_fx_cd: float = 0.0
 
 @onready var visual: Node2D = $Visual
 @onready var hitbox: Hitbox = $Hitbox
@@ -79,6 +91,8 @@ func _build_visual() -> void:
 		_anim = FrameAnimSprite.new()
 		_anim.name = "BodySprite"
 		_anim.register("fly", CharFrames.anim(SKULL_CHAR, "fly"), FLY_FPS, true, SKULL_POS)
+		_anim.register("attack", CharFrames.anim(SKULL_CHAR, "attack"), 18.0, false, SKULL_POS)
+		_anim.register("hurt", CharFrames.anim(SKULL_CHAR, "hurt"), 18.0, false, SKULL_POS)
 		_anim.scale = SKULL_SCALE
 		_anim.play("fly")
 		visual.add_child(_anim)
@@ -117,7 +131,9 @@ func is_yankable() -> bool:
 
 func _tick_state(delta: float) -> void:
 	_bob_t += delta * BOB_RATE
+	_terrain_fx_cd = maxf(0.0, _terrain_fx_cd - delta)
 	_tick_sparks(delta)
+	_tick_terrain_clearance()
 	var player := _player()
 	match _state:
 		State.PATROL:
@@ -133,6 +149,10 @@ func _tick_state(delta: float) -> void:
 			_tick_flare(player, delta)
 		State.LUNGE:
 			_timer -= delta
+			# 扑到墙上就提前收势（读得出来的「撞墙」而不是穿进实体里）。
+			if _steer_around_terrain(velocity.normalized()):
+				_begin_retreat(player)
+				return
 			global_position += velocity * delta
 			if _timer <= 0.0:
 				_begin_retreat(player)
@@ -155,6 +175,11 @@ func _tick_patrol(delta: float) -> void:
 		_dir = 1.0
 	elif global_position.x > _origin.x + patrol_range:
 		_dir = -1.0
+	# 巡飞撞到墙：掉头并抬高一点，别让正弦路径把头塞进墙里。
+	if _steer_around_terrain(Vector2(_dir, 0.0)):
+		_dir = -_dir
+		velocity.x = _dir * patrol_speed
+		velocity.y = -absf(velocity.y) - TERRAIN_NUDGE
 	velocity.x = move_toward(velocity.x, _dir * patrol_speed, patrol_speed * 6.0 * delta)
 	var want_y := _origin.y + sin(_bob_t) * bob_amp
 	velocity.y = (want_y - global_position.y) * 4.0
@@ -166,8 +191,90 @@ func _tick_hunt(player: Player, delta: float) -> void:
 	if to.length() <= contact_range:
 		_begin_flare()
 		return
-	velocity = velocity.move_toward(to.normalized() * hunt_speed, hunt_speed * 4.0 * delta)
+	var want := to.normalized() * hunt_speed
+	# 追猎撞墙：沿墙面滑开（保留朝玩家的推进），别直线顶着墙飞。
+	if _steer_around_terrain(to.normalized()):
+		var tangent := want.slide(_last_terrain_normal)
+		if tangent.length_squared() < 1.0:
+			tangent = Vector2(-_last_terrain_normal.y, _last_terrain_normal.x) * hunt_speed
+		want = tangent.normalized() * hunt_speed + _last_terrain_normal * TERRAIN_NUDGE
+	velocity = velocity.move_toward(want, hunt_speed * 4.0 * delta)
 	global_position += velocity * delta
+
+
+# ---------------------------------------------------------------------------
+# 地形碰撞感知（飞行体不改 collision_mask，靠感知绕行 + 反馈）
+# ---------------------------------------------------------------------------
+## 朝 dir 前方探一次世界静态层；命中就记一次绕行并给火星反馈，返回是否命中。
+func _steer_around_terrain(dir: Vector2) -> bool:
+	if dir.length_squared() < 0.0001:
+		return false
+	var probe_dir := dir.normalized()
+	var hit := _probe_terrain(probe_dir, TERRAIN_PROBE)
+	if hit.is_empty():
+		return false
+	_terrain_steers += 1
+	_last_terrain_normal = hit.get("normal", Vector2.ZERO)
+	if _terrain_fx_cd <= 0.0 and is_inside_tree():
+		_terrain_fx_cd = TERRAIN_FX_COOLDOWN
+		var at: Vector2 = hit.get("position", global_position)
+		Fx.burst(&"ember", at)
+		Fx.dust_puff(global_position)
+	return true
+
+
+## 贴地 / 顶到天花板时修正高度：飞行体不碰撞，但不能视觉上嵌进台面。
+func _tick_terrain_clearance() -> void:
+	if not is_inside_tree() or get_world_2d() == null:
+		return
+	var space := get_world_2d().direct_space_state
+	if space == null:
+		return
+	var below := _probe_terrain(Vector2.DOWN, FLOOR_PROBE)
+	if not below.is_empty() and global_position.y > (below.get("position", global_position) as Vector2).y - 4.0:
+		global_position.y -= TERRAIN_NUDGE
+		velocity.y = -absf(velocity.y) - TERRAIN_NUDGE
+	var above := _probe_terrain(Vector2.UP, CEILING_PROBE)
+	if not above.is_empty():
+		global_position.y += TERRAIN_NUDGE
+		velocity.y = absf(velocity.y) + TERRAIN_NUDGE
+
+
+func _probe_terrain(dir: Vector2, distance: float) -> Dictionary:
+	if not is_inside_tree() or get_world_2d() == null:
+		return {}
+	var space := get_world_2d().direct_space_state
+	if space == null:
+		return {}
+	var query := PhysicsRayQueryParameters2D.create(
+			global_position, global_position + dir * distance, 1, [get_rid()])
+	query.collide_with_areas = false
+	query.collide_with_bodies = true
+	query.hit_from_inside = true
+	return space.intersect_ray(query)
+
+
+## 当前中心点是否嵌在实体地形里（诊断 / 测试读）。
+func is_inside_geometry() -> bool:
+	if not is_inside_tree() or get_world_2d() == null:
+		return false
+	var space := get_world_2d().direct_space_state
+	if space == null:
+		return false
+	var query := PhysicsPointQueryParameters2D.new()
+	query.position = global_position
+	query.collision_mask = 1
+	query.collide_with_areas = false
+	query.collide_with_bodies = true
+	return not space.intersect_point(query, 1).is_empty()
+
+
+func terrain_steers() -> int:
+	return _terrain_steers
+
+
+func last_terrain_normal() -> Vector2:
+	return _last_terrain_normal
 
 
 ## 贴近后先悬停涨亮（读招），骑士这时退开 / 冲刺穿过都来得及。
@@ -177,6 +284,8 @@ func _begin_flare() -> void:
 	velocity = Vector2.ZERO
 	begin_telegraph(&"fire_skull", FLARE_TIME)
 	_look(FLARE_TINT, FLARE_SCALE, FLARE_TIME)
+	if _anim != null:
+		_anim.play("attack", true)
 	Sfx.play_at(CombatRules.sfx_key(&"skull_flame"), global_position, 0.1, -8.0)
 
 
@@ -186,6 +295,8 @@ func _tick_flare(player: Player, delta: float) -> void:
 		# 骑士没了 / 死了：收回火焰，回去巡飞。
 		_state = State.PATROL
 		_look(Color.WHITE, 1.0, 0.1)
+		if _anim != null:
+			_anim.play("fly")
 		return
 	if _timer <= 0.0:
 		_begin_lunge(player.global_position + HEAD_OFFSET - global_position)
@@ -215,6 +326,8 @@ func _begin_retreat(player: Player) -> void:
 	velocity = Vector2.ZERO
 	_retreat_started = false
 	_look(SPENT_TINT, 1.0, 0.08)
+	if _anim != null:
+		_anim.play("fly")
 	show_opening(RETREAT_PAUSE)
 
 
@@ -278,7 +391,8 @@ func _player() -> Player:
 
 
 func _on_died() -> void:
-	_death_burst([] as Array[Texture2D], 12.0, false, 0.0, "火骷髅灭了")
+	var frames := CharFrames.anim(SKULL_CHAR, "death")
+	_death_burst(frames, 18.0, _facing > 0.0, SKULL_POS.y, "火骷髅灭了")
 
 
 ## 一粒从火骷髅身上落下的火星：加法混合的小方块，往下飘一点就熄。

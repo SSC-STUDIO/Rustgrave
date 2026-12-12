@@ -53,6 +53,12 @@ const PassiveCatalog := preload("res://scripts/data/passive_catalog.gd")
 const SkillCatalog := preload("res://scripts/data/skill_catalog.gd")
 const SkinCatalog := preload("res://scripts/data/skin_catalog.gd")
 const RuneCatalog := preload("res://scripts/data/rune_catalog.gd")
+
+## 上一次发出的交互提示：_poll_interact 每个物理帧都跑，但只有提示真的变了才发
+## 信号——HUD 每次收到都要重做键帽重排和单行适配，不该按物理帧率重复。
+## _prompt_sent 保证首次轮询必发一次（与旧行为一致，HUD 跨关卡也能收到清场提示）。
+var _last_prompt := ""
+var _prompt_sent := false
 const P_STAND_PATH := "res://assets/kenney_clean/player/p1_stand.png"
 const P_JUMP_PATH := "res://assets/kenney_clean/player/p1_jump.png"
 const P_HURT_PATH := "res://assets/kenney_clean/player/p1_hurt.png"
@@ -109,6 +115,13 @@ var _toxin_overflow_count: int = 0
 var _skills: Array[StringName] = []
 var _skill_cd: Array[float] = []
 var _skill_boxes: Array = []
+## 施法演出/无敌窗口（SkillCatalog 的 cast_time / iframes / cast_anim）：
+## 只影响表现与短无敌，不改变技能效果与冷却的既有数值。
+var _cast_left: float = 0.0
+var _cast_total: float = 0.0
+var _cast_slot: int = -1
+var _cast_color: Color = Color.WHITE
+var _cast_anim: String = ""
 ## 外观（皮肤/刻印）运行态。
 var _skin_id: StringName = &""
 var _skin_tint: Color = Color.WHITE
@@ -149,7 +162,12 @@ func _ready() -> void:
 		else:
 			equipment.bag_changed.connect(_on_passive_bag_changed)
 		if _should_auto_equip_starter() and equipment.is_completely_unequipped():
-			initialize_starter_equipment()
+			if initialize_starter_equipment():
+				# 新档初始装备会通过 stats 抬高 max_hp。Health 的 set_max_hp 只扩容量、
+				# 不补血，若不在这里同步满血，新角色会带着旧 5 点血的缺口出生（5/7）。
+				# 这是「新角色满状态开局」的契约，读档玩家不走这条分支（HP 来自存档）。
+				health.heal_full()
+				_hp_seen = health.current
 		else:
 			_on_equipment_changed()
 	# 流派被动：三个信号在 _ready 一次接好，命中时再按当前起源判断（换起源不用重接）。
@@ -377,7 +395,7 @@ func _on_swing_started(combo_index: int) -> void:
 
 
 func _setup_kenney_sprite() -> void:
-	if not ResourceLoader.exists(P_STAND_PATH):
+	if not DensityTextures.image_exists(P_STAND_PATH):
 		return
 	# Hide placeholder ColorRects but keep them for headless fallback.
 	for c in visual.get_children():
@@ -389,7 +407,7 @@ func _setup_kenney_sprite() -> void:
 	_sprite_root.name = "KenneySprite"
 	_sprite_root.centered = true
 	_sprite_root.position = KENNEY_SPRITE_OFFSET
-	_sprite_root.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_sprite_root.texture_filter = DensityTextures.preferred_canvas_filter()
 	visual.add_child(_sprite_root)
 	_sprites["stand"] = DensityTextures.load_texture(P_STAND_PATH)
 	if DensityTextures.image_exists(P_JUMP_PATH):
@@ -458,10 +476,17 @@ func _stride_surface() -> StringName:
 	return &"stone"
 
 
-## 状态优先级：死亡 > 挥砍 > dash > 受击帧 > 空中(升/降) > 跑动 > 待机。
+## 状态优先级：死亡 > 施法 > 挥砍 > dash > 受击帧 > 空中(升/降) > 跑动 > 待机。
 func _update_knight_anim() -> void:
 	if health.current <= 0:
 		_anim.play("death")
+		return
+	if _cast_left > 0.0 and _cast_anim != "" and _anim.has_anim(_cast_anim):
+		# 施法姿势：按施法进度钉帧（前 70% 停在起手帧，末段放开），不锁移动。
+		var progress := 1.0 - _cast_left / maxf(_cast_total, 0.001)
+		var frame_count := CharFrames.anim(KNIGHT_CHAR, _cast_anim).size()
+		_anim.pin_frame(_cast_anim, clampi(int(progress * maxf(float(frame_count - 1), 0.0)),
+				0, maxi(frame_count - 1, 0)))
 		return
 	if melee.is_busy():
 		_pin_attack_pose()
@@ -515,29 +540,30 @@ func _update_kenney_sprite(delta: float) -> void:
 
 
 ## 检测 MeleeCombat 进入 ACTIVE 的上升沿，生成一次性挥砍弧光（纯视觉）。
+## 弧光自己解析贴图来源（HD 帧 → 旧图集 → 程序化回退），所以这里无条件生成：
+## 即使美术资源缺失，挥砍也仍有可读的弧线，不再被 sheet_available 静默吞掉。
 func _poll_slash_arc(face: float) -> void:
 	var active_now := melee.phase_name() == "active"
 	if active_now and not _melee_active_prev:
 		velocity.x += face * SLASH_LUNGE
 		_spawn_afterimages(face)
-		if SlashArc.sheet_available():
-			var arc := SlashArc.new()
-			arc.flip_h = face < 0.0
-			arc.position = Vector2(24.0 * face, -22.0)
-			# 剑光读毒素档位：颜色越烫越亮、弧越大，满溢时闪烁——奖励与风险都看得见。
-			var tier := CombatRules.toxin_tier(toxin.band())
-			if _anim != null:
-				# 骑士帧自带剑痕：弧光降级为辅助拖影（缩小压暗），避免双重剑光；
-				# 弹反炸亮由 SlashArc._on_parried 覆盖 modulate/scale，反馈保留。
-				var arc_scale := float(tier["arc_scale"])
-				arc.scale = Vector2(arc_scale, arc_scale)
-				arc.modulate = tier["arc_color"]
-				arc.position = Vector2(20.0 * face, -18.0)
-			arc.flicker = bool(tier["flicker"])
-			var l_color: Color = Color(1.0, 0.88, 0.52).lerp(Color(tier["tint"]), 0.35)
-			var l_energy: float = 1.45 * (1.15 if bool(tier["weight_up"]) else 1.0)
-			arc.set_light_properties(l_color, l_energy, 112.0)
-			add_child(arc)
+		var arc := SlashArc.new()
+		arc.flip_h = face < 0.0
+		arc.position = Vector2(24.0 * face, -22.0)
+		# 剑光读毒素档位：颜色越烫越亮、弧越大，满溢时闪烁——奖励与风险都看得见。
+		var tier := CombatRules.toxin_tier(toxin.band())
+		if _anim != null:
+			# 骑士帧自带剑痕：弧光降级为辅助拖影（缩小压暗），避免双重剑光；
+			# 弹反炸亮由 SlashArc._on_parried 覆盖 modulate/scale，反馈保留。
+			var arc_scale := float(tier["arc_scale"])
+			arc.scale = Vector2(arc_scale, arc_scale)
+			arc.modulate = tier["arc_color"]
+			arc.position = Vector2(20.0 * face, -18.0)
+		arc.flicker = bool(tier["flicker"])
+		var l_color: Color = Color(1.0, 0.88, 0.52).lerp(Color(tier["tint"]), 0.35)
+		var l_energy: float = 1.45 * (1.15 if bool(tier["weight_up"]) else 1.0)
+		arc.set_light_properties(l_color, l_energy, 112.0)
+		add_child(arc)
 	_melee_active_prev = active_now
 
 
@@ -719,10 +745,13 @@ func _poll_interact() -> void:
 	if cutscene_locked:
 		return
 	var focus := sensor.get_focus()
+	var prompt := ""
 	if focus:
-		GameEvents.interact_prompt.emit(focus.get_prompt(self))
-	else:
-		GameEvents.interact_prompt.emit("")
+		prompt = focus.get_prompt(self)
+	if not _prompt_sent or prompt != _last_prompt:
+		_prompt_sent = true
+		_last_prompt = prompt
+		GameEvents.interact_prompt.emit(prompt)
 	if focus and Input.is_action_just_pressed("interact"):
 		focus.interact(self)
 
@@ -777,13 +806,27 @@ func initialize_starter_equipment(force: bool = false) -> bool:
 	return false
 
 
+## 是否自动装上新档初始装备（破誓骑士三件套）。
+## 旧实现用 `"Test" in scene_name` 判「专项测试场景」，把项目的测试运行器
+## RunTests 也误判成测试场景（子串包含），导致所有测试里玩家被剥掉初始装备。
+## 现在改成显式契约：
+##   1. 场景根节点显式声明 meta `skip_starter_equipment` 时跳过（专项测试场景用）；
+##   2. 只有场景名以 "Test"/"test" 开头（如 TestEquipmentScene）才按旧约定跳过；
+##      运行器 "RunTests" 不以 Test 开头，不再误伤；
+##   3. 其余场景（含 current_scene 为空的纯逻辑测试）照常授予初始装备。
 func _should_auto_equip_starter() -> bool:
 	if not auto_equip_starter:
 		return false
-	if get_tree() != null and get_tree().current_scene != null:
-		var scene_name := get_tree().current_scene.name
-		if "Test" in scene_name or "test" in scene_name:
-			return false
+	if get_tree() == null:
+		return true
+	var scene := get_tree().current_scene
+	if scene == null:
+		return true
+	if scene.has_meta(&"skip_starter_equipment"):
+		return false
+	var scene_name := String(scene.name)
+	if scene_name.begins_with("Test") or scene_name.begins_with("test"):
+		return false
 	return true
 
 
@@ -873,6 +916,61 @@ func skill_state() -> Array[Dictionary]:
 	return out
 
 
+## 契约（PROJECT.md § Interface Contracts 1）：技能条 HUD 快照。
+## 在 skill_state() 既有字段之上追加冷却比例 / 施法演出 / 无敌窗口 / 配色，
+## M5 的 SkillBar 用 has_method("get_skill_hud_state") 容错绑定；旧 skill_state()
+## 保持不变（向后兼容）。
+func get_skill_hud_state() -> Array[Dictionary]:
+	_ensure_skill_arrays()
+	var out: Array[Dictionary] = []
+	for slot in SkillCatalog.SLOT_COUNT:
+		var id := _skills[slot]
+		var cd_max := SkillCatalog.cooldown_of(id)
+		var casting := _cast_left > 0.0 and _cast_slot == slot
+		out.append({
+			"slot": slot,
+			"action": SkillCatalog.input_action(slot),
+			"id": id,
+			"name": SkillCatalog.name_of(id),
+			"cooldown": _skill_cd[slot],
+			"cooldown_max": cd_max,
+			"ratio": clampf(_skill_cd[slot] / cd_max, 0.0, 1.0) if cd_max > 0.0 else 0.0,
+			"ready": skill_ready(slot),
+			"effect": SkillCatalog.effect_of(id),
+			"cast_time": SkillCatalog.cast_time_of(id),
+			"cast_left": _cast_left if casting else 0.0,
+			"casting": casting,
+			"iframes": SkillCatalog.iframes_of(id),
+			"color": SkillCatalog.color_of(id),
+		})
+	return out
+
+
+## 契约：共鸣剩余比例 0..1（0 = 未激活）。M5 的共鸣计时/光环读它，
+## 数据源仍是 Resonance 的同一个 _time 倒计时。
+func get_resonance_ratio() -> float:
+	if resonance == null:
+		return 0.0
+	return resonance.remaining_ratio()
+
+
+## 契约补充：毒素四档 HUD 快照（band/band_index/ratio/label/warn/color）。
+## 与 CombatRules.TOXIN_TIERS、ToxinMeter.band() 同一套口径。
+func get_toxin_hud_state() -> Dictionary:
+	if toxin == null:
+		return {}
+	return toxin.snapshot()
+
+
+## 当前施法演出剩余秒数（测试 / HUD 读）。
+func cast_left() -> float:
+	return _cast_left
+
+
+func is_casting() -> bool:
+	return _cast_left > 0.0
+
+
 func _ensure_skill_arrays() -> void:
 	while _skills.size() < SkillCatalog.SLOT_COUNT:
 		_skills.append(&"")
@@ -885,6 +983,10 @@ func _tick_skills(delta: float) -> void:
 	for i in _skill_cd.size():
 		if _skill_cd[i] > 0.0:
 			_skill_cd[i] = maxf(0.0, _skill_cd[i] - delta)
+	if _cast_left > 0.0:
+		_cast_left = maxf(0.0, _cast_left - delta)
+		if _cast_left <= 0.0:
+			_cast_slot = -1
 
 
 func _process_skill_input() -> void:
@@ -899,6 +1001,8 @@ func _process_skill_input() -> void:
 
 
 ## 释放一个槽：冷却中/空槽/过场/死亡都返回 false。成功后进入冷却。
+## 施法演出（SkillCatalog cast_time / iframes / cast_anim / color / vfx）只加表现与
+## 短无敌窗口，技能效果与冷却数值照旧。
 func cast_skill(slot: int) -> bool:
 	_ensure_skill_arrays()
 	if slot < 0 or slot >= SkillCatalog.SLOT_COUNT:
@@ -909,9 +1013,28 @@ func cast_skill(slot: int) -> bool:
 	if id == &"" or _skill_cd[slot] > 0.0:
 		return false
 	_skill_cd[slot] = SkillCatalog.cooldown_of(id)
+	_begin_cast_pose(slot, id)
 	_apply_skill_effect(SkillCatalog.effect_of(id))
 	GameEvents.announcement.emit("%s" % SkillCatalog.name_of(id))
 	return true
+
+
+## 施法演出与无敌窗口：姿势由 _update_knight_anim 钉帧；无敌走 Health.grant_iframes
+## （Player.is_invincible 已经包含它），不会写 controller 的冲刺 i-frame。
+func _begin_cast_pose(slot: int, id: StringName) -> void:
+	_cast_total = maxf(0.0, SkillCatalog.cast_time_of(id))
+	_cast_left = _cast_total
+	_cast_slot = slot
+	_cast_color = SkillCatalog.color_of(id)
+	_cast_anim = SkillCatalog.cast_anim_of(id)
+	var iframes := SkillCatalog.iframes_of(id)
+	if iframes > 0.0 and health != null:
+		health.grant_iframes(iframes)
+	if _anim != null and _cast_anim != "" and _anim.has_anim(_cast_anim):
+		_anim.pin_frame(_cast_anim, 0)
+	var vfx := SkillCatalog.vfx_of(id)
+	Fx.burst(vfx, global_position + Vector2(0.0, -18.0), 0.0)
+	Juice.flash(Color(_cast_color.r, _cast_color.g, _cast_color.b, 0.10), 120)
 
 
 func _apply_skill_effect(effect: StringName) -> void:

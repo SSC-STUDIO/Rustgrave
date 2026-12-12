@@ -17,9 +17,9 @@ const SWORD_COUNT := 3
 const SPEED := 6.0
 const HANG := 52.0
 const SWORD_SCALE := 0.70
-const STEEL := Color("#8A8F9A")
-const STEEL_LIGHT := Color("#B9BEC8")
-const STEEL_DARK := Color("#555B68")
+const STEEL := Color("#96A0B0")
+const STEEL_LIGHT := Color("#CFD8E6")
+const STEEL_DARK := Color("#4B5362")
 const RAIL_RIM := Color("#62606A")
 const RAIL_BODY := Color("#302D31")
 
@@ -147,7 +147,7 @@ static func _fade(color: Color, alpha: float) -> Color:
 
 func _draw_overlay() -> void:
 	if _flash > 0.0:
-		_glow_at(Vector2(X_END, RAIL_Y), 42.0, Color(1.0, 0.55, 0.2, 0.38 * _flash))
+		_glow_at(Vector2(X_END, RAIL_Y), 24.0, Color(1.0, 0.55, 0.2, 0.16 * _flash))
 
 
 # --- 测试 / 工具用 ------------------------------------------------------------

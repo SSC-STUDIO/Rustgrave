@@ -54,17 +54,18 @@ func _build_visual() -> void:
 	var block_path: String = choice[0]
 	if DensityTextures.image_exists(block_path):
 		var tex := DensityTextures.load_texture(block_path)
-		var spr := Sprite2D.new()
-		spr.texture = tex
-		spr.centered = false
-		spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		# 八边形碰撞顶边在 y≈-0.92*radius；石台顶面与其对齐。
-		var s := (radius * 2.0) / float(tex.get_width())
-		spr.scale = Vector2(s, s)
-		spr.position = Vector2(-radius, -0.92 * radius)
-		spr.modulate = choice[1]
-		add_child(spr)
-		return
+		if tex != null:
+			var spr := Sprite2D.new()
+			spr.texture = tex
+			spr.centered = false
+			spr.texture_filter = DensityTextures.preferred_canvas_filter()
+			# 八边形碰撞顶边在 y≈-0.92*radius；石台顶面与其对齐。
+			var s := (radius * 2.0) / float(tex.get_width())
+			spr.scale = Vector2(s, s)
+			spr.position = Vector2(-radius, -0.92 * radius)
+			spr.modulate = choice[1]
+			add_child(spr)
+			return
 	var poly := Polygon2D.new()
 	var pts := PackedVector2Array()
 	for i in 8:

@@ -43,7 +43,6 @@ const FORGE_SHADER := preload("res://assets/shaders/title_forge.gdshader")
 const LEVEL_PATH := GameContext.WORLD_PATH
 const Transitions := preload("res://scripts/ui/ui_transition.gd")
 const ForgeWipeScript := preload("res://scripts/ui/title_forge_wipe.gd")
-const CorridorLoadingScript := preload("res://scripts/ui/corridor_loading.gd")
 const AnvilScript := preload("res://scripts/ui/title_anvil.gd")
 const MenuMountScript := preload("res://scripts/ui/title_menu_mount.gd")
 const FurnaceDroneScript := preload("res://scripts/ui/title_furnace_drone.gd")
@@ -51,6 +50,7 @@ const EmbersScript := preload("res://scripts/ui/title_embers.gd")
 const Modal := preload("res://scripts/ui/ui_modal.gd")
 const ObjectKit := preload("res://scripts/ui/ui_object.gd")
 const KnightLightScript := preload("res://scripts/ui/keyart_knight_light.gd")
+const WorldStylePost := preload("res://scripts/visuals/world_style_post.gd")
 ## 回火试炼（新游戏模式）：入口由战役解锁旗标控制（契约 §5）。
 const TrialCatalogScript := preload("res://scripts/data/trial_catalog.gd")
 const TrialRecordsScript := preload("res://scripts/data/trial_records.gd")
@@ -203,8 +203,8 @@ class SealHoldGauge:
 			draw_arc(c, minf(size.x, size.y) * 0.5 - 2.0, a0, a1, 3, col, 2.0, true)
 
 
-## 墓志取「没用上的人偶自己先锈透」（你就是那个人偶）。一句，不是台词。
-const EPITAPH := "没用上的人偶，自己先锈透了。"
+## 墓志首句使用中性占位，后续内容等待新剧本配置。
+const EPITAPH := "旅程仍在继续。"
 const FADE_OUT := 0.42
 # fallback (static keyart) atmosphere
 const EMBERS_RISING := 30
@@ -323,9 +323,9 @@ const CREDITS_LABEL := "制 作 成 员"
 const CREDITS_HINT := "制作成员 · 认识做这款游戏的人"
 
 ## 页脚左端的完整素材/字体署名（不再为了 35 字删名字）。
-## 确认信：羊皮纸上用深墨（≈9:1），标题保持深锈，页脚/提示同理。
-const LETTER_INK := Color(0.18, 0.11, 0.06)
-const LETTER_RUST := Color(0.44, 0.16, 0.05)
+## 确认信在暗色底面上使用暖象牙色与余烬金。
+const LETTER_INK := ObjectKit.SURFACE_IVORY
+const LETTER_RUST := UiKit.EMBER
 ## 覆盖存档：火漆必须按住这么久才生效；键盘路径不变。
 const SEAL_HOLD_TIME := 0.45
 const SEAL_HOLD_LABEL := "按住火漆 · 确认覆盖"
@@ -352,6 +352,7 @@ var _world_viewport: SubViewport
 var _world: TitleWorld
 var _smooth_material: ShaderMaterial
 var _keyart: TextureRect
+var _world_style_post: ColorRect
 var _sigil_ring: TitleSigilRing
 var _masthead: Control
 var _masthead_column: VBoxContainer
@@ -394,7 +395,6 @@ var _credits_button: Button
 var _credits: CreditsPanel
 var _fade: ColorRect
 var _forge_wipe: TitleForgeWipe
-var _corridor_loading: Control
 var _wipe_caption_tween: Tween
 var _wipe_caption: Label
 var _menu_mount: Node2D
@@ -530,7 +530,11 @@ func _build_backdrop() -> void:
 	_keyart.texture_filter = DensityTextures.preferred_canvas_filter()
 	_keyart.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_keyart)
-	if live_scene_enabled and _build_live_world():
+	var live_built := live_scene_enabled and _build_live_world()
+	_world_style_post = WorldStylePost.build_overlay()
+	add_child(_world_style_post)
+	move_child(_world_style_post, _keyart.get_index() + 1)
+	if live_built:
 		return
 	_keyart.texture = UiKit.tex(KEYART_PATH)
 	add_child(_soft_vignette())
@@ -675,7 +679,7 @@ func _on_sigil_hover(text: String) -> void:
 		_set_footer_hint(text)
 
 
-## 私人墓志：经典句后面跟着炉厅记得的事。有印记才会多出这些句子。
+## 私人墓志：占位句后可跟随印记记录。有印记才会多出这些句子。
 func _personal_epitaph_lines() -> PackedStringArray:
 	var out := PackedStringArray()
 	var visits := EmberSigils.visit_count()
@@ -1436,9 +1440,8 @@ func _refresh_dossier() -> void:
 			trial_text = ("%d records" if LocaleCatalog.is_english() else "%d 条记录") % trial_count
 	_dossier_values["Trials"].text = trial_text
 
-	# The adopted 3D scene has no match settlement yet; legacy 2.5D wins
-	# must not appear as results earned in the new mode.
-	_dossier_values["Arena"].text = LocaleCatalog.translate("炉前演武")
+	# 3D 竞技场自己的对战记录（MobaRun 独立文件；旧 2.5D 战绩不计入新模式的账）。
+	_dossier_values["Arena"].text = MobaRunScript.record_summary()
 
 	var chapter_text := LocaleCatalog.translate("尚无旅程")
 	var recap := ""
@@ -1505,7 +1508,7 @@ static func _route_location(room: int, id := "") -> String:
 	return "%s · A%d" % [TitleWorld.Route.section(room), room]
 
 
-## 结局的短名（取自结局概述冒号前的几个字：还火 / 守炉 / 熄火）。
+## 结局的短名取自结局概述冒号前的几个字。
 func _ending_name(kind: String) -> String:
 	return ending_name(kind)
 
@@ -1676,14 +1679,23 @@ func _build_credits_button(band: Control) -> void:
 	_credits_button = Button.new()
 	_credits_button.name = "CreditsButton"
 	_credits_button.text = LocaleCatalog.translate(CREDITS_LABEL)
-	_credits_button.theme = UiKit.extras_theme()
-	_credits_button.theme_type_variation = &"SettingsButton"
+	_credits_button.flat = true
+	_credits_button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	var sb := StyleBoxEmpty.new()
+	sb.content_margin_left = 2
+	sb.content_margin_right = 2
+	sb.content_margin_top = 1
+	sb.content_margin_bottom = 1
 	for st in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
-		var sb := _credits_button.get_theme_stylebox(st).duplicate() as StyleBox
-		if sb != null:
-			sb.content_margin_top = 1
-			sb.content_margin_bottom = 1
-			_credits_button.add_theme_stylebox_override(st, sb)
+		_credits_button.add_theme_stylebox_override(st, sb)
+	_credits_button.add_theme_color_override("font_color", Color("#C4B6A4"))
+	_credits_button.add_theme_color_override("font_hover_color", Color("#FFE4A8"))
+	_credits_button.add_theme_color_override("font_focus_color", Color("#FFE4A8"))
+	_credits_button.add_theme_color_override("font_pressed_color", Color("#FFC14A"))
+	_credits_button.add_theme_color_override("font_disabled_color", Color("#7A746C"))
+	_credits_button.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.88))
+	_credits_button.add_theme_constant_override("shadow_offset_x", 1)
+	_credits_button.add_theme_constant_override("shadow_offset_y", 1)
 	_credits_button.add_theme_font_size_override("font_size", 12)
 	_credits_button.focus_mode = Control.FOCUS_ALL
 	_credits_button.pressed.connect(open_credits)
@@ -1906,14 +1918,6 @@ func _build_overlays() -> void:
 		_sync_aux_focus()
 	)
 	add_child(_credits)
-	var corridor_layer := CanvasLayer.new()
-	corridor_layer.name = "CorridorLoadingLayer"
-	corridor_layer.layer = 8
-	add_child(corridor_layer)
-	PresentationMetrics.bind_layer(corridor_layer)
-	_corridor_loading = CorridorLoadingScript.new()
-	corridor_layer.add_child(_corridor_loading)
-
 	_fade = ColorRect.new()
 	_fade.name = "Fade"
 	# 直接挂在 CanvasLayer 下，锚点没有父 Control 可参照，会得到 0x0；
@@ -1977,7 +1981,8 @@ func _play_intro() -> void:
 	_curtain.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_curtain)
 
-	# 初始态：全透明 / 未锻入 / 菜单条偏在左边，等帷幕退去后依次出现。
+	# 初始态：背景保持不透明仅由黑幕揭开，前景元素待帷幕退去后依次显现。
+	_keyart.modulate.a = 1.0
 	_masthead.modulate.a = 0.0
 	_subtitle.modulate.a = 0.0
 	_logo_material.set_shader_parameter("progress", 0.0)
@@ -2726,8 +2731,6 @@ func _restore_after_launch_failure(hint: String) -> void:
 	_launch_target = ""
 	if _forge_wipe != null:
 		_forge_wipe.reset()
-	if _corridor_loading != null:
-		_corridor_loading.hide()
 	if _wipe_caption_tween != null and _wipe_caption_tween.is_valid():
 		_wipe_caption_tween.kill()
 	if _wipe_caption != null:
@@ -2991,7 +2994,7 @@ func _quit_sequence() -> void:
 	for child in get_children():
 		if not (child is CanvasItem) or child == _fade or child == _menu:
 			continue
-		if _world != null and child == _keyart:
+		if _world != null and (child == _keyart or child == _world_style_post):
 			continue
 		_quit_tween.tween_property(child, "modulate:a", 0.0, QUIT_SCENE_FADE) \
 				.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
@@ -3078,7 +3081,7 @@ func _build_confirm() -> void:
 	# 确认覆盖永远比「取消」低一档：压暗 0.85，被键盘选中也不额外提亮。
 	_confirm_overwrite_item.tint = Color(0.85, 0.85, 0.85, 1.0)
 	_confirm_menu.chosen.connect(_on_confirm_chosen)
-	# 羊皮纸上的字用深墨（≈9:1），标题保持深锈；提示带也一并用墨色，不再用会糊在纸上的灰。
+	# 暗色信笺以余烬金标出标题，正文与操作提示使用象牙白。
 	var root := _confirm_shell["root"] as Control
 	_ink_letter_label(root.find_child("Kicker", true, false) as Label)
 	_ink_letter_label(root.find_child("Title", true, false) as Label, LETTER_RUST)
@@ -3125,7 +3128,7 @@ func _build_confirm() -> void:
 	_place_confirm_seal_button.call_deferred()
 
 
-## 羊皮纸上的字一律深墨；标题用深锈（比正文重但仍比纸暗得多）。
+## 暗色信笺上的高对比文字。
 func _ink_letter_label(label: Label, color: Color = LETTER_INK) -> void:
 	if label == null:
 		return
@@ -3157,7 +3160,15 @@ func _place_confirm_seal_button() -> void:
 
 
 func open_confirm() -> void:
-	if _started or _quitting or _confirm_sealing or _modal_open():
+	var other_modal: bool = _control_room_pending or _switching_control_room \
+			or (_settings != null and _settings.visible) \
+			or (_controls != null and _controls.visible) \
+			or (_recap != null and _recap.is_open()) \
+			or (_char_select != null and _char_select.is_open()) \
+			or (confirm_open() and not _confirm_closing) \
+			or (_update_prompt != null and _update_prompt.is_open()) \
+			or (_credits != null and _credits.is_open())
+	if _started or _quitting or _confirm_sealing or other_modal:
 		return
 	_confirm_action_serial += 1
 	_confirm_closing = false
@@ -3343,8 +3354,6 @@ func _embark_new_game(origin_id: StringName, loadout: Dictionary) -> void:
 	if _char_select != null and _char_select.is_open():
 		_char_select.close()
 	_begin_launch(LEVEL_PATH)
-	# 新旅程也记一枚印记（与 _start 的继续/重开同一条账）。
-	EmberSigils.record_visit("new", "stage01")
 	SaveData.pending_spawn = Vector2.INF
 	SaveData.entering_from_checkpoint = false
 	Sfx.play(&"gate")
@@ -3408,8 +3417,9 @@ func _start(continue_game: bool) -> void:
 	if not continue_game:
 		SaveData.delete_save()
 	# 炉厅记下这一次「点燃」（自动化 headless 会话不记，见 EmberSigils）。
-	EmberSigils.record_visit("continue" if continue_game else "new",
-			String(_look.get("chapter_id", "")) if continue_game else "stage01")
+	if target != GameContext.WORLD_PATH:
+		EmberSigils.record_visit("continue" if continue_game else "new",
+				String(_look.get("chapter_id", "")) if continue_game else "stage01")
 	# 标题进关不沿用上一局死亡排队：继续走存档坐标，新开清档。
 	SaveData.pending_spawn = Vector2.INF
 	SaveData.entering_from_checkpoint = false
@@ -3428,10 +3438,6 @@ func _notification(what: int) -> void:
 ## 暴露给测试 / 工具的只读句柄。
 func world() -> TitleWorld:
 	return _world
-
-
-func corridor_loading() -> Control:
-	return _corridor_loading
 
 
 func look() -> Dictionary:

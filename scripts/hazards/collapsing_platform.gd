@@ -208,8 +208,8 @@ func _apply_shake() -> void:
 	if _skin_root == null:
 		return
 	var k := 1.0 - clampf(_timer / maxf(MIN_SHAKE, shake_time), 0.0, 1.0)
-	var x := roundf(sin(_vt * 70.0) * (1.0 if k < 0.5 else 2.0) * 0.5)
-	var y := roundf(sin(_vt * 53.0 + 1.3)) if k > 0.5 else 0.0
+	var x := sin(_vt * 70.0) * (1.0 if k < 0.5 else 2.0) * 0.5
+	var y := sin(_vt * 53.0 + 1.3) if k > 0.5 else 0.0
 	_skin_root.position = Vector2(x, y)
 
 

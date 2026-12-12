@@ -2,8 +2,8 @@ class_name LoreStele
 extends Interactable
 ## Ancient stone stele etched with lore of the Cinder Compact.
 
-@export var lore_title: String = "炉约碑铭"
-@export_multiline var lore_text: String = "记忆凝成硬块，仇与誓变成会走动的废铁。"
+@export var lore_title: String = "遗迹碑铭"
+@export_multiline var lore_text: String = ""
 
 const STELE_TEX := "res://assets/env/statue_keeper.png"
 

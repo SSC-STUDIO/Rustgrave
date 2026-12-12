@@ -62,8 +62,20 @@ func test_every_level_sprites_are_placed_sanely() -> void:
 		var level := await _load_level(String(GameContext.LEVELS[id]))
 		if level == null:
 			continue
-		_assert_clean(String(id), SpriteAudit.filter_whitelisted(String(id),
-				SpriteAudit.findings(level, _camera_limits())))
+		if level is StageLevel and (level as StageLevel).layout != null:
+			var stage := level as StageLevel
+			var rooms: Array[String] = stage.layout.room_ids()
+			for room_id in rooms:
+				if room_id != stage.current_room_id:
+					stage.load_room_immediate(room_id)
+					await flush(2)
+					Director.abort()
+				var label := "%s[%s]" % [id, room_id]
+				_assert_clean(label, SpriteAudit.filter_whitelisted(String(id),
+						SpriteAudit.findings(level, _camera_limits())))
+		else:
+			_assert_clean(String(id), SpriteAudit.filter_whitelisted(String(id),
+					SpriteAudit.findings(level, _camera_limits())))
 		level.free()
 		await flush(1)
 

@@ -38,17 +38,17 @@ func teardown() -> void:
 	get_tree().root.size = Vector2i(1280, 720)
 
 
-func _assert_controls_integer_pixels(node: Node, failures_out: Array[String], path_prefix: String = "") -> void:
+func _assert_controls_valid_layout(node: Node, failures_out: Array[String], path_prefix: String = "") -> void:
 	if node is Control:
 		var c := node as Control
 		var p: Vector2 = c.position
 		var s: Vector2 = c.size
-		if not is_equal_approx(p.x, roundf(p.x)) or not is_equal_approx(p.y, roundf(p.y)):
-			failures_out.append("Control %s position (%.3f, %.3f) is not integer pixel aligned" % [path_prefix + c.name, p.x, p.y])
-		if not is_equal_approx(s.x, roundf(s.x)) or not is_equal_approx(s.y, roundf(s.y)):
-			failures_out.append("Control %s size (%.3f, %.3f) is not integer pixel aligned" % [path_prefix + c.name, s.x, s.y])
+		if not (is_finite(p.x) and is_finite(p.y)):
+			failures_out.append("Control %s position (%.3f, %.3f) is not finite" % [path_prefix + c.name, p.x, p.y])
+		if not (is_finite(s.x) and is_finite(s.y)) or s.x < 0.0 or s.y < 0.0:
+			failures_out.append("Control %s size (%.3f, %.3f) is invalid" % [path_prefix + c.name, s.x, s.y])
 	for child in node.get_children():
-		_assert_controls_integer_pixels(child, failures_out, path_prefix + node.name + "/")
+		_assert_controls_valid_layout(child, failures_out, path_prefix + node.name + "/")
 
 
 ## 场景 1：实体卡片尺寸在 1280x720 及多视口配置下均容纳于基准并保持水平留白 >= 100px
@@ -261,7 +261,7 @@ func test_stress_50_rapid_open_close_cycles() -> void:
 	await get_tree().process_frame
 
 
-## 场景 5：所有控件在过渡结束时必须落在整像素位置（无半像素模糊）
+## 场景 5：所有控件在过渡结束时保持平滑合法的几何与有限坐标（不强制整数像素锁）
 func test_all_controls_land_on_whole_integer_pixels_on_transition_end() -> void:
 	# 检查 PauseMenu 及其全部控件节点
 	var pause: PauseMenu = PauseMenuScript.new()
@@ -275,16 +275,16 @@ func test_all_controls_land_on_whole_integer_pixels_on_transition_end() -> void:
 	var pause_card := pause.get_node_or_null("ModalRoot/Card") as Control
 	ok(pause_card != null, "Pause card exists")
 	if pause_card != null:
-		_assert_controls_integer_pixels(pause_card, pause_failures)
+		_assert_controls_valid_layout(pause_card, pause_failures)
 
 
 
 	var pause_dressing := pause.get_node_or_null("ModalRoot/Dressing") as CanvasItem
 	ok(pause_dressing != null, "Pause dressing exists")
 	if pause_dressing is Control:
-		_assert_controls_integer_pixels(pause_dressing, pause_failures)
+		_assert_controls_valid_layout(pause_dressing, pause_failures)
 
-	eq(pause_failures.size(), 0, "All PauseMenu controls land on integer pixels: %s" % (", ".join(pause_failures) if pause_failures.size() > 0 else "OK"))
+	eq(pause_failures.size(), 0, "All PauseMenu controls settle cleanly: %s" % (", ".join(pause_failures) if pause_failures.size() > 0 else "OK"))
 
 	pause.close()
 	await get_tree().process_frame
@@ -307,8 +307,8 @@ func test_all_controls_land_on_whole_integer_pixels_on_transition_end() -> void:
 		await get_tree().process_frame
 		var settings_failures: Array[String] = []
 		if settings_card != null:
-			_assert_controls_integer_pixels(settings_card, settings_failures)
-		eq(settings_failures.size(), 0, "Settings tab %d controls land on integer pixels: %s" % [tab_idx, ", ".join(settings_failures) if settings_failures.size() > 0 else "OK"])
+			_assert_controls_valid_layout(settings_card, settings_failures)
+		eq(settings_failures.size(), 0, "Settings tab %d controls settle cleanly: %s" % [tab_idx, ", ".join(settings_failures) if settings_failures.size() > 0 else "OK"])
 
 	settings.close()
 	await get_tree().process_frame
@@ -391,13 +391,13 @@ func test_board_dressing_sway_affects_chain_drawing() -> void:
 	eq(dressing.sway_angle, 0.0, "Initial sway angle is 0.0")
 	var static_anchor_left: Vector2 = dressing.get_anchor_point(0)
 	var static_anchor_right: Vector2 = dressing.get_anchor_point(1)
-	var expected_x1 := roundf(dummy_card.position.x + dummy_card.size.x * 0.22)
-	var expected_x2 := roundf(dummy_card.position.x + dummy_card.size.x * 0.78)
-	var expected_y := roundf(dummy_card.position.y + 6.0)
+	var expected_x1 := dummy_card.position.x + dummy_card.size.x * 0.22
+	var expected_x2 := dummy_card.position.x + dummy_card.size.x * 0.78
+	var expected_y := dummy_card.position.y + 6.0
 	eq(static_anchor_left, Vector2(expected_x1, expected_y), "Static left anchor aligns with card top shackle")
 	eq(static_anchor_right, Vector2(expected_x2, expected_y), "Static right anchor aligns with card top shackle")
 
-	# 2. 推进真实弹簧：板体与链底必须一起移动，避免只有链条在摆。
+	# 2. 推进真实弹簧：板体与链底必须一起平滑移动，避免只有链条在摆。
 	var static_card_position := dummy_card.position
 	dressing.play_spring_settle(true)
 	ok(dressing._swaying, "Spring settle activates swaying state")
@@ -406,12 +406,12 @@ func test_board_dressing_sway_affects_chain_drawing() -> void:
 	var swayed_anchor_right: Vector2 = dressing.get_anchor_point(1)
 	var board_offset := dummy_card.position - static_card_position
 	ok(absf(board_offset.x) > 1.0, "Iron board moves horizontally during spring settlement")
-	eq(board_offset, board_offset.round(), "Board sway stays on integer pixels")
+	almost(board_offset.y, 0.0, 0.001, "Board sway introduces no vertical drift")
 	ok(absf(swayed_anchor_left.x - static_anchor_left.x) > 1.0, "Left anchor displaced horizontally under sway")
 	ok(absf(swayed_anchor_right.x - static_anchor_right.x) > 1.0, "Right anchor displaced horizontally under sway")
-	eq(swayed_anchor_left - static_anchor_left, board_offset, "Left chain end remains attached to the moving board")
-	eq(swayed_anchor_right - static_anchor_right, board_offset, "Right chain end remains attached to the moving board")
-	eq(swayed_anchor_left.x, swayed_anchor_right.x - (expected_x2 - expected_x1), "Chains swing parallel in sync")
+	almost(swayed_anchor_left.distance_to(static_anchor_left + board_offset), 0.0, 0.001, "Left chain end remains attached to the moving board")
+	almost(swayed_anchor_right.distance_to(static_anchor_right + board_offset), 0.0, 0.001, "Right chain end remains attached to the moving board")
+	almost(swayed_anchor_left.x, swayed_anchor_right.x - (expected_x2 - expected_x1), 0.001, "Chains swing parallel in sync")
 
 	# 3. 延续同一次回弹，验证摆动阻尼收敛，板体与链底一起回到原位。
 	ok(absf(dressing.sway_angle) > 0.0, "Sway angle active during spring oscillation")
@@ -420,8 +420,8 @@ func test_board_dressing_sway_affects_chain_drawing() -> void:
 	ok(not dressing._swaying, "Swaying settles to false after decay interval")
 	eq(dressing.sway_angle, 0.0, "Sway angle settles back to 0.0")
 	eq(dummy_card.position, static_card_position, "Iron board returns to its exact resting position")
-	eq(dressing.get_anchor_point(0), static_anchor_left, "Anchor points return to static resting coordinates")
-	eq(dressing.get_anchor_point(1), static_anchor_right, "Right chain end returns to its exact resting coordinates")
+	almost(dressing.get_anchor_point(0).distance_to(static_anchor_left), 0.0, 0.001, "Anchor points return to static resting coordinates")
+	almost(dressing.get_anchor_point(1).distance_to(static_anchor_right), 0.0, 0.001, "Right chain end returns to its exact resting coordinates")
 
 	dressing.queue_free()
 	dummy_card.queue_free()

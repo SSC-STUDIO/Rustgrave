@@ -8,6 +8,8 @@ extends CanvasLayer
 signal dismissed
 
 const Modal := preload("res://scripts/ui/ui_modal.gd")
+const ObjectKit := preload("res://scripts/ui/ui_object.gd")
+const FxParticles := preload("res://scripts/fx/fx_particles.gd")
 const TrialRunScript := preload("res://scripts/autoload/trial_run.gd")
 const Catalog := preload("res://scripts/data/trial_catalog.gd")
 const Records := preload("res://scripts/data/trial_records.gd")
@@ -100,11 +102,12 @@ func _begin() -> void:
 
 func _build() -> void:
 	_shell = Modal.build(self, {
-		"title": "回 火 试 炼 · 结 算",
-		"kicker": "试 炼 判 决",
+		"title": LocaleCatalog.translate("回 火 试 炼 · 结 算"),
+		"kicker": LocaleCatalog.translate("试 炼 判 决"),
+		"object": ObjectKit.Kind.BOARD,
 		"size": Vector2(900.0, 600.0),
-		"hint": "↑↓ 选择 · Enter 确认",
-		"back": "Esc 回标题",
+		"hint": LocaleCatalog.translate("↑↓ 选择 · Enter 确认"),
+		"back": LocaleCatalog.translate("Esc 回标题"),
 		"veil": 0.66,
 	})
 	var root := _shell["root"] as Control
@@ -133,7 +136,7 @@ func _build() -> void:
 	_time_label = UiKit.label(Records.format_ms(int(_result.get("elapsed_ms", 0))),
 			&"HeadLabel", HORIZONTAL_ALIGNMENT_CENTER)
 	_time_label.name = "Time"
-	verdict.add_child(_readout("用 时", "TimeCell", _time_label))
+	verdict.add_child(_readout(LocaleCatalog.translate("用 时"), "TimeCell", _time_label))
 
 	var center := VBoxContainer.new()
 	center.name = "Seal"
@@ -158,7 +161,7 @@ func _build() -> void:
 	_stats_label = UiKit.label(_stats_line(), &"BodyLabel", HORIZONTAL_ALIGNMENT_CENTER)
 	_stats_label.name = "Stats"
 	_stats_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	verdict.add_child(_readout("统 计", "StatsCell", _stats_label))
+	verdict.add_child(_readout(LocaleCatalog.translate("统 计"), "StatsCell", _stats_label))
 
 	_record_label = UiKit.label(_record_line(), &"TinyStrongLabel", HORIZONTAL_ALIGNMENT_CENTER)
 	_record_label.name = "Record"
@@ -190,9 +193,12 @@ func _build() -> void:
 	_menu.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_menu.add_theme_constant_override("separation", 6)
 	column.add_child(_menu)
-	_menu.compact(_menu.add_item(ID_RETRY, "再 来 一 次", false, MenuItem.Kind.PRIMARY))
-	_menu.compact(_menu.add_item(ID_TRACKS, "换 条 赛 道", false, MenuItem.Kind.SECONDARY))
-	_menu.compact(_menu.add_item(ID_TITLE, "回 标 题", false, MenuItem.Kind.GHOST))
+	_menu.compact(_menu.add_item(ID_RETRY, LocaleCatalog.translate("再 来 一 次"),
+			false, MenuItem.Kind.PRIMARY))
+	_menu.compact(_menu.add_item(ID_TRACKS, LocaleCatalog.translate("换 条 赛 道"),
+			false, MenuItem.Kind.SECONDARY))
+	_menu.compact(_menu.add_item(ID_TITLE, LocaleCatalog.translate("回 标 题"),
+			false, MenuItem.Kind.GHOST))
 	_menu.chosen.connect(_on_chosen)
 
 	_refresh_badge()
@@ -220,19 +226,19 @@ func _readout(kicker_text: String, cell_name: String, value: Label) -> Control:
 
 
 func _track_line() -> String:
-	var track := String(_result.get("track_name", "试炼"))
+	var track := String(_result.get("track_name", LocaleCatalog.translate("试炼")))
 	var target := String(_result.get("target_title", ""))
 	return track if target == "" else track + " · " + target
 
 
 func _stats_line() -> String:
 	var parts := PackedStringArray()
-	parts.append("死亡 %d" % int(_result.get("deaths", 0)))
+	parts.append(LocaleCatalog.translate("死亡 %d") % int(_result.get("deaths", 0)))
 	if int(_result.get("stage_count", 1)) > 1:
-		parts.append("第 %d/%d 场" % [int(_result.get("stage_count", 1)),
-				int(_result.get("stage_count", 1))])
+		parts.append(LocaleCatalog.translate("第 %d/%d 场") % [
+				int(_result.get("stage_count", 1)), int(_result.get("stage_count", 1))])
 	if bool(_result.get("no_hit", false)):
-		parts.append("无 伤")
+		parts.append(LocaleCatalog.translate("无 伤"))
 	var penalty := int(_result.get("penalty_ms", 0))
 	if penalty > 0:
 		parts.append(("Penalty +%ds" if LocaleCatalog.is_english() else "罚时 +%d 秒") % (penalty / 1000))
@@ -249,7 +255,7 @@ func _record_line() -> String:
 	var track := int(_result.get("track", -1))
 	var target := String(_result.get("target_id", ""))
 	if bool(_result.get("is_first", false)):
-		return "首 次 通 过"
+		return LocaleCatalog.translate("首 次 通 过")
 	var submission: Dictionary = _result.get("record", {})
 	var prior: Dictionary = submission.get("previous", {})
 	if not prior.is_empty():
@@ -263,9 +269,9 @@ func _refresh_badge() -> void:
 	if _badge_label == null:
 		return
 	if bool(_result.get("is_first", false)):
-		_badge_label.text = "首 通"
+		_badge_label.text = LocaleCatalog.translate("首 通")
 	elif bool(_result.get("is_best", false)):
-		_badge_label.text = "新 纪 录"
+		_badge_label.text = LocaleCatalog.translate("新 纪 录")
 	else:
 		_badge_label.text = ""
 	if _badge_panel != null:
@@ -356,13 +362,14 @@ class RankSeal extends Control:
 
 	func _draw() -> void:
 		var c := Vector2(floorf(size.x * 0.5), floorf(size.y * 0.5))
-		var line := Color(tint.r, tint.g, tint.b, 0.4)
-		draw_rect(Rect2(c.x - 90.0, c.y, 50.0, 2.0), line)
-		draw_rect(Rect2(c.x + 40.0, c.y, 50.0, 2.0), line)
-		GlassKit.diamond(self, c, 56.0, Color(tint.r, tint.g, tint.b, 0.14))
+		var line := Color(tint.r, tint.g, tint.b, 0.48)
+		draw_rect(Rect2(c.x - 94.0, c.y - 1.0, 52.0, 1.5), line)
+		draw_rect(Rect2(c.x + 42.0, c.y - 1.0, 52.0, 1.5), line)
+		FxParticles.draw_glow(self, c, 64.0, Color(tint.r, tint.g, tint.b, 0.30))
+		GlassKit.diamond(self, c, 57.0, Color(tint.r, tint.g, tint.b, 0.18))
 		GlassKit.diamond(self, c, 52.0, tint)
 		GlassKit.diamond(self, c, 45.0, GlassKit.INK)
-		GlassKit.diamond(self, c, 41.0, Color(tint.r, tint.g, tint.b, 0.35))
+		GlassKit.diamond(self, c, 41.0, Color(tint.r, tint.g, tint.b, 0.42))
 		GlassKit.diamond(self, c, 37.0, GlassKit.INK)
 		var font := get_theme_default_font()
 		if font != null and letter != "":
@@ -371,10 +378,11 @@ class RankSeal extends Control:
 					letter, HORIZONTAL_ALIGNMENT_LEFT, -1, LETTER_SIZE, tint)
 
 
-## 判决行里的读数格：半透明的 2px 阶梯切角小格，不做落影（比标题档案卡轻一级）。
+## 判决行里的读数格：锻造铸铁铜框小铭牌（与全局锻铁板同源质感）。
 class ReadoutCell extends Control:
-	const FILL := Color(0.05, 0.035, 0.07, 0.62)
+	const FILL := Color(0.075, 0.06, 0.052, 0.90)
 	const BORDER := Color("#4A2A18")
+	var _tablet_sb: StyleBoxTexture
 
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -382,10 +390,11 @@ class ReadoutCell extends Control:
 	func _draw() -> void:
 		var w := size.x
 		var h := size.y
-		draw_rect(Rect2(4.0, 0.0, w - 8.0, h), FILL)
-		draw_rect(Rect2(2.0, 2.0, w - 4.0, h - 4.0), FILL)
-		draw_rect(Rect2(0.0, 4.0, w, h - 8.0), FILL)
-		draw_rect(Rect2(4.0, 0.0, w - 8.0, 1.0), BORDER)
-		draw_rect(Rect2(4.0, h - 1.0, w - 8.0, 1.0), BORDER)
-		draw_rect(Rect2(0.0, 4.0, 1.0, h - 8.0), BORDER)
-		draw_rect(Rect2(w - 1.0, 4.0, 1.0, h - 8.0), BORDER)
+		if w <= 2.0 or h <= 2.0:
+			return
+		draw_rect(Rect2(3.0, 4.0, w, h), Color(0.0, 0.0, 0.0, 0.22))
+		if _tablet_sb == null:
+			_tablet_sb = GlassKit.forge_tablet_box(0.92, 0.0, 0.0)
+		draw_style_box(_tablet_sb, Rect2(Vector2.ZERO, Vector2(w, h)))
+		if w > 32.0:
+			draw_rect(Rect2(16.0, 2.0, w - 32.0, 1.2), Color(0.92, 0.60, 0.24, 0.55))

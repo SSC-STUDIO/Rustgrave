@@ -128,9 +128,9 @@ func test_board_dressing_dynamic_chain_sway_and_damping() -> void:
 	eq(dressing.sway_angle, 0.0, "Snap resets sway angle to 0.0")
 	var rest_left: Vector2 = dressing.get_anchor_point(0)
 	var rest_right: Vector2 = dressing.get_anchor_point(1)
-	var expected_x1 := roundf(dummy_card.position.x + dummy_card.size.x * 0.22)
-	var expected_x2 := roundf(dummy_card.position.x + dummy_card.size.x * 0.78)
-	var expected_y := roundf(dummy_card.position.y + 6.0)
+	var expected_x1 := dummy_card.position.x + dummy_card.size.x * 0.22
+	var expected_x2 := dummy_card.position.x + dummy_card.size.x * 0.78
+	var expected_y := dummy_card.position.y + 6.0
 	eq(rest_left, Vector2(expected_x1, expected_y), "Static left anchor correctly aligned")
 	eq(rest_right, Vector2(expected_x2, expected_y), "Static right anchor correctly aligned")
 	var card_home := dummy_card.position
@@ -154,7 +154,8 @@ func test_board_dressing_dynamic_chain_sway_and_damping() -> void:
 
 	var max_dx_observed := 0.0
 	var attachment_error := 0.0
-	var non_integer_frames := 0
+	var vertical_drift := 0.0
+	var subpixel_frames := 0
 
 	for step in range(50): # 1.0 second in 20ms steps
 		dressing._process(dt)
@@ -167,8 +168,9 @@ func test_board_dressing_dynamic_chain_sway_and_damping() -> void:
 		var dx_left: float = anchor_left.x - rest_left.x
 		var dx_right: float = anchor_right.x - rest_right.x
 		attachment_error = maxf(attachment_error, absf(dx_left - (dummy_card.position.x - card_home.x)))
-		if dummy_card.position != dummy_card.position.round():
-			non_integer_frames += 1
+		vertical_drift = maxf(vertical_drift, absf(dummy_card.position.y - card_home.y))
+		if absf(dummy_card.position.x - roundf(dummy_card.position.x)) > 0.001:
+			subpixel_frames += 1
 
 		if absf(dx_left) > max_dx_observed:
 			max_dx_observed = absf(dx_left)
@@ -189,15 +191,16 @@ func test_board_dressing_dynamic_chain_sway_and_damping() -> void:
 	ok(total_displacement_observed > 2.0, "Dynamic sway produces measurable accumulated horizontal displacement (total: %.2f px)" % total_displacement_observed)
 	ok(oscillations >= 2, "Dynamic sway exhibits harmonic spring oscillation (zero crossings: %d)" % oscillations)
 	almost(attachment_error, 0.0, 0.001, "chain ends remain attached to the moving iron board")
-	eq(non_integer_frames, 0, "the board and engraved type move only by whole pixels")
+	almost(vertical_drift, 0.0, 0.001, "the suspended board sways strictly horizontally")
+	ok(subpixel_frames > 0, "the board and chains move with smooth subpixel motion")
 
 	# 3. 指数阻尼衰减验证：比较早期半周期振幅与中后期振幅
 	# 推进时间至 > 1.2s，验证完全收敛归零
 	dressing._process(0.5) # total time now ~1.5s
 	ok(not dressing._swaying, "Swaying flag turned off after decay period (>1.2s)")
 	eq(dressing.sway_angle, 0.0, "Sway angle damped strictly to 0.0")
-	eq(dressing.get_anchor_point(0), rest_left, "Left anchor point strictly restored to resting position")
-	eq(dressing.get_anchor_point(1), rest_right, "Right anchor point strictly restored to resting position")
+	almost(dressing.get_anchor_point(0).distance_to(rest_left), 0.0, 0.001, "Left anchor point restored to resting position")
+	almost(dressing.get_anchor_point(1).distance_to(rest_right), 0.0, 0.001, "Right anchor point restored to resting position")
 	eq(dummy_card.position, card_home, "damping restores the actual board as well as its chains")
 
 	dressing.queue_free()

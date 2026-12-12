@@ -41,6 +41,7 @@ func test_parry_assist_opens_only_late_windup() -> void:
 
 func test_player_damage_and_exposure_use_assists_but_enemies_do_not() -> void:
 	var player := preload("res://scenes/player/Player.tscn").instantiate() as Player
+	player.auto_equip_starter = false
 	add_child(player)
 	player.set_physics_process(false)
 	player.health.max_hp = 20

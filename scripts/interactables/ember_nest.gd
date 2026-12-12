@@ -69,7 +69,7 @@ func _ensure_flame() -> void:
 	spr.centered = false
 	spr.offset = Vector2(-FLAME_SIZE.x * 0.5, -FLAME_SIZE.y)
 	spr.position = FLAME_BASE
-	spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	spr.texture_filter = DensityTextures.preferred_canvas_filter()
 	spr.z_index = 2
 	add_child(spr)
 	_flame = spr
@@ -93,7 +93,7 @@ func _ensure_coals() -> void:
 	spr.texture = tex
 	spr.centered = false
 	spr.position = BASE_OFFSET
-	spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	spr.texture_filter = DensityTextures.preferred_canvas_filter()
 	spr.z_index = 1
 	var mat := CanvasItemMaterial.new()
 	mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
@@ -315,7 +315,7 @@ class NestSpark extends Sprite2D:
 		hframes = EmberNest.SPARK_FRAMES
 		vframes = 1
 		centered = true
-		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		texture_filter = DensityTextures.preferred_canvas_filter()
 		scale = Vector2(1.2, 0.7) if steam else Vector2.ONE
 		frame = randi_range(0, EmberNest.SPARK_FRAMES - 1)
 		_x0 = float(randi_range(-2, 2))
@@ -331,7 +331,7 @@ class NestSpark extends Sprite2D:
 			queue_free()
 			return
 		var sway := sin(_age * 7.0 + _phase) * 1.4
-		position = Vector2(roundf(_x0 + sway), roundf(position.y - _rise * delta))
+		position = Vector2(_x0 + sway, position.y - _rise * delta)
 		frame = int(_age / 0.10) % EmberNest.SPARK_FRAMES
 		var k := _age / _life
 		modulate.a = minf(k * 8.0, 1.0) * (1.0 - k)

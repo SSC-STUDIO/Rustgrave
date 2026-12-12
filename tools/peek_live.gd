@@ -61,6 +61,7 @@ func _ready() -> void:
 	var night := false
 	var active := false
 	var layers := false
+	var subviewport := OS.get_environment("RUSTGRAVE_PEEK_SUBVIEWPORT") == "1"
 	var weather_id := ""
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--spots="):
@@ -77,22 +78,38 @@ func _ready() -> void:
 			active = true
 		elif arg == "--layers":
 			layers = true
+		elif arg == "--subviewport":
+			subviewport = true
 	if GameContext.LEVELS.has(level_id):
 		GameContext.pending_world_path = GameContext.LEVELS[level_id]
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(out_dir))
 	var win := get_tree().root
+	var park := Vector2i(8, 8) if OS.get_environment("RUSTGRAVE_PEEK_ONSCREEN") == "1" else Vector2i(-12000, -12000)
 	win.mode = Window.MODE_WINDOWED
 	win.size = win_size
-	win.position = Vector2i(-12000, -12000)
+	if not subviewport:
+		win.position = park
 	SaveData.save_path = out_dir + "/peek_save.cfg"
 	SaveData.delete_save()
 	var presentation := PRESENTATION.instantiate()
-	add_child(presentation)
+	var capture_vp: Viewport = win
+	if subviewport:
+		var svp := SubViewport.new()
+		svp.name = "PeekLiveCaptureViewport"
+		svp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		svp.size = win_size
+		svp.size_2d_override = PresentationMetrics.UI_SIZE
+		svp.size_2d_override_stretch = true
+		add_child(svp)
+		svp.add_child(presentation)
+		capture_vp = svp
+	else:
+		add_child(presentation)
 	for i in 5:
 		await RenderingServer.frame_post_draw
 	# Project starts maximized. Windows can deliver that resize after the first
 	# windowed assignment; settle again once GamePresentation has initialized.
-	if not await _settle_window(win, win_size):
+	if not subviewport and not await _settle_window(win, win_size):
 		return
 	Director.abort()
 	Director.set_letterbox(false, true)
@@ -168,9 +185,9 @@ func _ready() -> void:
 			Engine.time_scale = 0.0
 			for i in 3:
 				await RenderingServer.frame_post_draw
-		if not await _settle_window(win, win_size):
+		if not subviewport and not await _settle_window(win, win_size):
 			return
-		var image := win.get_texture().get_image()
+		var image := capture_vp.get_texture().get_image()
 		var tag := "" if is_equal_approx(cam_y, 220.0) else "_y%d" % int(cam_y)
 		var err := image.save_png("%s/live_%s%s%s.png" % [out_dir, spot, tag, suffix])
 		print("PEEK ", spot, suffix, " saved=", err == OK)
@@ -178,7 +195,7 @@ func _ready() -> void:
 			var hidden := _hide_backdrops()
 			for i in 3:
 				await RenderingServer.frame_post_draw
-			var bare := win.get_texture().get_image()
+			var bare := capture_vp.get_texture().get_image()
 			bare.save_png("%s/live_%s%s%s_noback.png" % [out_dir, spot, tag, suffix])
 			for layer in hidden:
 				layer.visible = true

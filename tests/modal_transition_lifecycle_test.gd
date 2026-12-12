@@ -21,15 +21,19 @@ func _step(tw: Tween, delta: float) -> void:
 		tw.custom_step(delta)
 
 
-func test_all_materials_keep_integer_pixels_through_the_entire_entry() -> void:
+func test_all_materials_keep_smooth_motion_without_scale_through_entry() -> void:
 	for kind in 6:
 		var rig := _rig()
 		var card: Control = rig.card
 		var tw := Transitions.object_in(kind, rig.root, card, rig.veil, null, [], true)
+		var saw_subpixel := false
 		for frame in 26:
 			_step(tw, 0.013)
-			eq(card.position, card.position.round(), "kind %d frame %d is pixel aligned" % [kind, frame])
+			almost(card.position.x, HOME.x, 0.001, "kind %d frame %d keeps X aligned" % [kind, frame])
+			if absf(card.position.y - roundf(card.position.y)) > 0.001:
+				saw_subpixel = true
 			eq(card.scale, Vector2.ONE, "lettering never scales")
+		ok(saw_subpixel, "kind %d animates smoothly without pixel-grid stair-stepping" % kind)
 		eq(card.position, HOME, "each material lands at its stable home")
 		almost(card.modulate.a, 1.0)
 		ok(not rig.root.has_meta("_tween"), "completed transitions release their handle")
@@ -82,7 +86,8 @@ func test_close_during_entry_completes_once_without_drifting_the_origin() -> voi
 				func() -> void: callbacks[0] += 1, true)
 		for frame in 16:
 			_step(leaving, 0.013)
-			eq(card.position, card.position.round())
+			almost(card.position.x, HOME.x, 0.001, "kind %d leaving frame %d stays on axis" % [kind, frame])
+			eq(card.scale, Vector2.ONE)
 		eq(callbacks[0], 1, "only the current close completes")
 		eq(card.position, HOME, "closing mid-entry restores the unshifted origin")
 

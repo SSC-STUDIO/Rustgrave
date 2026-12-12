@@ -15,7 +15,7 @@ compatibility/default_parent_skeleton_in_mesh_instance_3d=true
 [application]
 
 config/name="Rustgrave"
-config/description="A 2D pixel-art Metroidvania of rust, weight, and ember."
+config/description="A 2D HD dark-fantasy Metroidvania of rust, weight, and ember."
 config/version="0.2.0"
 run/main_scene="res://scenes/ui/TitleScreen.tscn"
 config/use_custom_user_dir=true
@@ -161,8 +161,9 @@ map={
 
 [rendering]
 
-textures/canvas_textures/default_texture_filter=3
-renderer/rendering_method.mobile="forward_plus"
+textures/canvas_textures/default_texture_filter=2
+textures/vram_compression/import_etc2_astc=true
+renderer/rendering_method.mobile="mobile"
 lights_and_shadows/directional_shadow/size=2048
 environment/volumetric_fog/volume_size=96
 environment/volumetric_fog/volume_depth=96

@@ -6,11 +6,13 @@ extends Control
 
 const SMOOTH_SHADER := preload("res://assets/shaders/pixel_smooth.gdshader")
 const AMBIENCE_SCRIPT := preload("res://scripts/ui/world_ambience.gd")
+const WorldStylePost := preload("res://scripts/visuals/world_style_post.gd")
 
 static var pixel_smoothing := true
 
 var world_viewport: SubViewport
 var world_image: TextureRect
+var world_style_post: ColorRect
 var _smooth_material: ShaderMaterial
 
 
@@ -44,21 +46,21 @@ func _ready() -> void:
 	DensityTextures.set_world_density(mini(PresentationMetrics.MAX_WORLD_DENSITY, int(PresentationMetrics.for_window(get_tree().root)["scale"])))
 	world_viewport.world_2d = World2D.new()
 	world_viewport.disable_3d = true
-	world_viewport.snap_2d_transforms_to_pixel = true
+	world_viewport.snap_2d_transforms_to_pixel = not DensityTextures.hd_enabled
 	world_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	world_viewport.handle_input_locally = true
-	world_viewport.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST
+	world_viewport.canvas_item_default_texture_filter = DensityTextures.preferred_viewport_filter()
 	add_child(world_viewport)
 	world_image = TextureRect.new()
 	world_image.name = "WorldImage"
 	world_image.texture = world_viewport.get_texture()
-	world_image.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	world_image.texture_filter = DensityTextures.preferred_canvas_filter()
 	world_image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	world_image.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_smooth_material = ShaderMaterial.new()
 	_smooth_material.shader = SMOOTH_SHADER
 	_smooth_material.set_shader_parameter("smoothing", pixel_smoothing)
-	world_image.material = _smooth_material
+	world_image.material = null if DensityTextures.hd_enabled else _smooth_material
 	add_child(world_image)
 	# 炉厅底噪：合成的低频循环 + 稀疏锤声，垫在章节 bed 音乐下面。
 	if get_node_or_null("WorldAmbience") == null:
@@ -75,6 +77,9 @@ func _ready() -> void:
 		warm_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 		warm.material = warm_mat
 		add_child(warm)
+	world_style_post = WorldStylePost.build_overlay()
+	world_style_post.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	add_child(world_style_post)
 	var packed := load(GameContext.pending_world_path) as PackedScene
 	if packed == null:
 		packed = load(GameContext.WORLD_PATH) as PackedScene
@@ -97,6 +102,9 @@ func _layout() -> void:
 	var rect: Rect2 = metrics["canvas_rect"]
 	world_image.position = rect.position
 	world_image.size = rect.size
+	if world_style_post != null:
+		world_style_post.position = rect.position
+		world_style_post.size = rect.size
 	if _smooth_material != null:
 		_smooth_material.set_shader_parameter("scale_hint", 1)
 

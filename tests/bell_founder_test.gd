@@ -1,5 +1,5 @@
 extends TestCase
-## 铸钟人（BellFounder）验收：Kit / 锤击可弹反破防 / 铸模召唤 / 浇铸区（熔金池）/
+## 重锤首领（BellFounder）验收：Kit / 锤击可弹反破防 / 铸模召唤 / 浇铸区（熔金池）/
 ## 二阶段扩大 / 死亡旗标。
 
 const BOSS := preload("res://scenes/enemies/BellFounder.tscn")
@@ -60,7 +60,7 @@ func test_kit_announce_and_phase_two() -> void:
 	ok(kit != null, "Boss 挂了 BossKit")
 	if kit != null:
 		eq(kit.validate().size(), 0, "Kit 自检通过")
-		eq(kit.max_phases(), 2, "铸钟人两阶段")
+		eq(kit.max_phases(), 2, "重锤首领两阶段")
 		eq(kit.boss_title(), boss.get_script().get_script_constant_map()["BOSS_TITLE"], "名号同源")
 		var ids: Array = []
 		for entry in kit.attack_pool():

@@ -28,23 +28,23 @@ const TEX_BTN_NORMAL := "res://assets/ui/btn_normal.png"
 const TEX_BTN_HOVER := "res://assets/ui/btn_hover.png"
 const TEX_BTN_PRESSED := "res://assets/ui/btn_pressed.png"
 const TEX_BTN_DISABLED := "res://assets/ui/btn_disabled.png"
-
-## 触控最小命中尺寸（设计单位）。所有可点的行、按钮不得低于它。
-const FORGED_IVORY := Color("#EFE3CC")
-const FORGED_ASH := Color("#AEA08E")
-const TOUCH_MIN := 52.0
-
-## 余烬帧表：由 CC0 的 CodeManu 火焰帧生成，配合线性滤波绘制。
 const TEX_FORGED_INSET := "res://assets/ui/unified/ui_inset_dark_hd.png"
 const TEX_FORGED_TAB := "res://assets/ui/unified/ui_tab_idle_hd.png"
 const TEX_FORGED_TAB_ACTIVE := "res://assets/ui/unified/ui_tab_active_hd.png"
 const TEX_FORGED_KEYCAP := "res://assets/ui/unified/ui_keycap_hd.png"
 const TEX_FORGED_TOAST := "res://assets/ui/unified/ui_toast_bar_hd.png"
+
+## 触控最小命中尺寸（设计单位）。所有可点的行、按钮不得低于它。
+const TOUCH_MIN := 52.0
+
+## 余烬帧表：由 CC0 的 CodeManu 火焰帧生成，配合线性滤波绘制。
 const TEX_EMBER_MOTES := "res://assets/ui/ember_motes.png"
 const MOTE_FRAMES := 8
 
 ## 代码侧需要的颜色（tint / 呼吸），与主题里的文字色同源。
 const EMBER := Color("#FFC14A")
+const FORGED_IVORY := Color("#EFE3CC")
+const FORGED_ASH := Color("#AEA08E")
 const EMBER_ASH := Color("#E8B090")
 const RUST_MID := Color("#A0522D")
 const ASH := Color("#8A8680")
@@ -474,6 +474,10 @@ static func _extras_bars(t: Theme) -> void:
 		[&"ToxinBarHot", toxin_track, toxin_hot],
 		[&"ToxinBarOverflow", toxin_track, toxin_overflow],
 		[&"BossHpBar", boss_track, boss_fill],
+		# 破势条（M5 BossBar）：同一条铁槽底 + 更暗的余烬填充，和血条区分。
+		[&"BossPoiseBar", boss_track, _bar_texture(TEX_BAR_EMBER, Color(1.0, 0.62, 0.34))],
+		# 技能冷却槽（M5 SkillBar）：冷铁底 + 余烬填充，就绪时整条收起。
+		[&"SkillCooldownBar", boss_track, _bar_texture(TEX_BAR_EMBER, Color(1.0, 0.78, 0.5))],
 	]:
 		var variation: StringName = spec[0]
 		t.set_type_variation(variation, &"ProgressBar")
@@ -549,6 +553,19 @@ class EmberMote extends Sprite2D:
 
 ## 余烬粒子层。挂在界面根节点上；headless 或缺帧表时自动退化为空层。
 class EmberField extends Node2D:
+	## 可见性闸门：整层藏起来时（弹窗没弹出、标题页未启用）停掉所有余烬的逐帧
+	## 动画——隐藏节点默认照样跑 _process，暂停菜单的七层弹窗曾因此白跑上百个
+	## Sprite2D。这里只留一次布尔比较的常驻开销，重新可见时再恢复。
+	var _motes_running := true
+
+	func _process(_delta: float) -> void:
+		var want := is_visible_in_tree()
+		if want == _motes_running:
+			return
+		_motes_running = want
+		for child in get_children():
+			child.set_process(want)
+
 	static func build(bounds: Rect2, rising: int, falling: int) -> EmberField:
 		var field := EmberField.new()
 		field.name = "EmberField"

@@ -47,6 +47,9 @@ var _hp: Array[int] = []
 var _broken: Array[bool] = []
 var _shapes: Array[CollisionShape2D] = []
 var _sprites: Array[Sprite2D] = []
+var _base_positions: Array[Vector2] = []
+var _base_tints: Array[Color] = []
+var _jolts: Dictionary = {}
 var _hurtbox: Hurtbox
 var _last_attacker: Node = null
 ## 塌落重入防护：_break_chunk → _collapse_unsupported → _break_chunk 的嵌套
@@ -62,7 +65,35 @@ func _ready() -> void:
 	add_to_group(&"breakable_terrain")
 	if persist_break:
 		add_to_group(&"persistent")
+	set_process(false)
 	_build()
+
+
+func _process(delta: float) -> void:
+	if _jolts.is_empty():
+		set_process(false)
+		return
+	var done: Array[int] = []
+	for key in _jolts:
+		var idx := int(key)
+		var entry: Dictionary = _jolts[key]
+		var age := float(entry["age"]) + delta
+		var dur := float(entry["dur"])
+		entry["age"] = age
+		if age >= dur or idx < 0 or idx >= _sprites.size() \
+				or not is_instance_valid(_sprites[idx]) or _broken[idx]:
+			done.append(idx)
+			continue
+		var k := 1.0 - age / dur
+		var amp: Vector2 = entry["amp"]
+		var osc := sin(age * 52.0) * k
+		_sprites[idx].position = _base_positions[idx] + amp * osc
+	for idx in done:
+		_jolts.erase(idx)
+		if idx >= 0 and idx < _sprites.size() and is_instance_valid(_sprites[idx]):
+			_sprites[idx].position = _base_positions[idx]
+	if _jolts.is_empty():
+		set_process(false)
 
 
 func _build() -> void:
@@ -82,17 +113,21 @@ func _build() -> void:
 			var spr := Sprite2D.new()
 			spr.name = "Chunk_%d_%d" % [col, row]
 			spr.centered = false
-			spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			spr.texture_filter = DensityTextures.preferred_canvas_filter()
+			spr.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 			if tex != null:
 				spr.texture = tex
 				spr.region_enabled = true
-				spr.region_rect = Rect2(0, 0, cell_size.x, cell_size.y)
-			var tint := 1.0 + float((col + row) % 2) * 0.04
-			spr.modulate = Color(tint, tint, tint)
+				spr.region_rect = _chunk_region_rect(tex, col, row, cell_size)
+			var tint := 1.0 - float((col * 3 + row * 7) % 3) * 0.025 + float((col + row) % 2) * 0.03
+			var base_tint := Color(tint, tint, tint)
+			spr.modulate = base_tint
 			spr.position = corner
 			spr.z_index = 1
 			add_child(spr)
 			_sprites.append(spr)
+			_base_positions.append(corner)
+			_base_tints.append(base_tint)
 			var shape := CollisionShape2D.new()
 			var rect := RectangleShape2D.new()
 			rect.size = cell_size
@@ -137,11 +172,22 @@ func _on_hurt(amount: int, attacker: Node) -> void:
 	if source != null:
 		point = source.global_position
 		_last_attacker = attacker
+	var nearest := _nearest_chunk(point)
+	var hit_dir := Vector2.UP
+	if source != null and nearest >= 0:
+		var col := nearest % _cols
+		var row := int(nearest / _cols)
+		var ccenter := global_position + Vector2((col + 0.5) * _cell, (row + 0.5) * _cell)
+		var d := source.global_position - ccenter
+		if d.length_squared() > 1.0:
+			hit_dir = d.normalized()
 	if not _accepts(attacker):
-		# 轻击：只在表面崩一点火星，不记伤害。
-		Fx.impact(hit_material, point, Vector2.UP, &"light")
+		# 轻击：只在表面崩一点火星与微颤，不记伤害，不留浮空贴花。
+		Fx.impact(hit_material, point, hit_dir, &"light", false)
+		if nearest >= 0:
+			_trigger_jolt(nearest, Vector2(signf(-hit_dir.x) * 1.1, 0.4), 0.09)
 		return
-	var index := _nearest_chunk(point)
+	var index := nearest
 	if index < 0:
 		return
 	# 剑：每一下算 1 点（重击两下破一块）；爆炸/高伤弹丸按实际伤害算。
@@ -151,9 +197,10 @@ func _on_hurt(amount: int, attacker: Node) -> void:
 	var hp_before := _hp[index]
 	damage_chunk(index, damage)
 	if not _broken[index] and _hp[index] < hp_before:
-		# 打实了但没碎：崩一处轻量材质反馈 + 该块变暗（受损读得出来）。
-		Fx.impact(hit_material, point, Vector2.UP, &"light")
-		_dim_chunk(index)
+		# 打实了但没碎：材质反馈 + 碎屑尘雾 + 邻块受震颤动（裂纹由 damage_chunk 统一挂）。
+		Fx.impact(hit_material, point, hit_dir, &"light", false)
+		Fx.burst(&"dust", point, hit_dir.angle())
+		_jolt_neighbors(index, 2.2, -hit_dir)
 
 
 func _accepts(attacker: Object) -> bool:
@@ -203,21 +250,84 @@ func damage_area(center: Vector2, radius: float, amount: int) -> int:
 func damage_chunk(index: int, amount: int) -> bool:
 	if index < 0 or index >= _hp.size() or _broken[index]:
 		return false
-	_hp[index] = maxi(0, _hp[index] - amount)
+	var before := _hp[index]
+	_hp[index] = maxi(0, before - amount)
 	if _hp[index] > 0:
+		if _hp[index] < before:
+			_dim_chunk(index)
 		return false
 	_break_chunk(index)
 	return true
 
 
-## 受击未碎的块变暗一档：不用新贴图就能读出"这块裂了"。
+## 按块坐标连续采样原贴图：第 0 行保留顶盖压条，下层行采样墙体纹理，消除整墙重复横带。
+func _chunk_region_rect(tex: Texture2D, col: int, row: int, cell_size: Vector2) -> Rect2:
+	var ts := tex.get_size()
+	var src_x := float(col) * _cell
+	var src_y := 0.0
+	if row > 0 and ts.y > cell_size.y:
+		var cap := minf(16.0, maxf(0.0, ts.y - cell_size.y))
+		var extra := maxf(0.0, ts.y - cap - cell_size.y)
+		if extra >= 4.0:
+			src_y = cap + fposmod(float(row - 1) * _cell, extra + cell_size.y)
+		else:
+			src_y = cap
+		src_y = minf(src_y, maxf(0.0, ts.y - cell_size.y))
+	return Rect2(src_x, src_y, cell_size.x, cell_size.y)
+
+
+func _trigger_jolt(index: int, amp: Vector2, dur: float = 0.14) -> void:
+	if index < 0 or index >= _broken.size() or _broken[index]:
+		return
+	if index >= _sprites.size() or not is_instance_valid(_sprites[index]):
+		return
+	_jolts[index] = {"age": 0.0, "dur": dur, "amp": amp}
+	set_process(true)
+
+
+func _jolt_neighbors(origin_index: int, strength: float, dir: Vector2 = Vector2.UP) -> void:
+	var oc := origin_index % _cols
+	var orow := int(origin_index / _cols)
+	var base := Vector2(dir.x * strength, (dir.y if absf(dir.y) > 0.2 else 0.35) * strength * 0.6)
+	for dc in range(-1, 2):
+		for dr in range(-1, 2):
+			var c := oc + dc
+			var r := orow + dr
+			if c < 0 or c >= _cols or r < 0 or r >= _rows:
+				continue
+			var idx := r * _cols + c
+			var atten := 1.0 if idx == origin_index else 0.55
+			_trigger_jolt(idx, base * atten, 0.14 if idx == origin_index else 0.10)
+
+
+## 受击未碎的块压暗一档并挂程序化结构裂纹：损伤读得出来。
 func _dim_chunk(index: int) -> void:
-	if index < _sprites.size() and is_instance_valid(_sprites[index]):
-		_sprites[index].modulate *= Color(0.78, 0.78, 0.82)
+	if index < 0 or index >= _sprites.size() or not is_instance_valid(_sprites[index]):
+		return
+	var spr := _sprites[index]
+	var ratio := 1.0 - clampf(float(_hp[index]) / float(maxi(1, chunk_hp)), 0.0, 1.0)
+	var base_tint := _base_tints[index] if index < _base_tints.size() else Color.WHITE
+	spr.modulate = base_tint.lerp(Color(0.62, 0.60, 0.59), maxf(0.35, ratio * 0.65))
+	var col := index % _cols
+	var row := int(index / _cols)
+	var cell_size := Vector2(
+		minf(_cell, size.x - col * _cell),
+		minf(_cell, size.y - row * _cell))
+	var cracks := spr.get_node_or_null("ChunkCracks") as _ChunkCrackOverlay
+	if cracks == null:
+		cracks = _ChunkCrackOverlay.new()
+		cracks.name = "ChunkCracks"
+		cracks.chunk_rect = Rect2(Vector2.ZERO, cell_size)
+		cracks.material_kind = hit_material
+		cracks.seed_id = hash(Vector2i(col * 31 + roundi(global_position.x), row * 47 + roundi(global_position.y)))
+		spr.add_child(cracks)
+	cracks.severity = maxf(0.45, ratio)
+	cracks.queue_redraw()
 
 
-func _break_chunk(index: int, quiet: bool = false) -> void:
+func _break_chunk(index: int, quiet: bool = false, collapse_step: int = 0) -> void:
 	_broken[index] = true
+	_jolts.erase(index)
 	var col := index % _cols
 	var row := int(index / _cols)
 	var cell_size := Vector2(
@@ -228,41 +338,63 @@ func _break_chunk(index: int, quiet: bool = false) -> void:
 	if index < _shapes.size() and is_instance_valid(_shapes[index]):
 		_shapes[index].disabled = true
 		_shapes[index].queue_free()
+	var spr: Sprite2D = null
 	if index < _sprites.size() and is_instance_valid(_sprites[index]):
-		_sprites[index].visible = false
+		spr = _sprites[index]
+		spr.visible = false
 	if not quiet:
 		# 定向碎屑：远离最后攻击者；正上方出手的老路径不受影响（无攻击者时仍向上）。
 		var away := Vector2.UP
+		var impulse_origin := center + Vector2(0.0, 12.0)
 		if _last_attacker is Node2D and is_instance_valid(_last_attacker):
-			var delta: Vector2 = center - (_last_attacker as Node2D).global_position
+			impulse_origin = (_last_attacker as Node2D).global_position
+			var delta: Vector2 = center - impulse_origin
 			if delta.length_squared() > 1.0:
 				away = delta.normalized()
-		Fx.impact(hit_material, center, away, &"heavy")
+		if spr != null and spr.texture != null:
+			var src_rect := spr.region_rect if spr.region_enabled else Rect2(Vector2.ZERO, cell_size)
+			Fx.shatter_texture(spr.texture, src_rect, center, impulse_origin, hit_material,
+					spr.scale, spr.modulate, 2, 2, float(collapse_step) * 0.055,
+					0.55 if collapse_step > 0 else 1.05)
+		Fx.impact(hit_material, center, away, &"heavy", false)
+		Fx.burst(&"dust_heavy", center, away.angle())
 		Fx.burst(&"stone" if hit_material == &"stone" else &"rust", center, away.angle())
-	if support_collapse:
+		Fx.stamp_floor_decal(&"chip" if hit_material == &"stone" else &"pit", hit_material,
+				center, size.y - row * _cell + 36.0, 1.15)
+		_jolt_neighbors(index, 2.5, away)
+		# 每块碎裂都要有一下顿挫。之前只有整板坍塌（_on_fully_broken）有反馈，
+		# 单块掉落读起来像贴图消失。塌落链（collapse_step > 0）不加顿帧：
+		# 连锁塌落是连续过程，逐块顿帧会把节奏卡成幻灯片。
+		if collapse_step == 0:
+			Juice.hit_stop(42, 0.12)
+			Juice.shake(2.6, 110)
+	if support_collapse and not _collapsing:
 		_collapse_unsupported(quiet)
 	if broken_chunks() >= _broken.size():
 		_on_fully_broken(quiet)
 
 
 ## 列式重力（M3）：非底行、正下方块已碎的块失去支撑，连锁塌落。
-## 塌落走正常 _break_chunk（出碎屑），但 quiet 恢复路径全程安静；
-## 全碎旁白仍只由 _on_fully_broken 播一次。
+## 塌落保持逻辑与碰撞同步（测试契约），视觉碎裂按层延迟顺次下坠、出尘雾与真实落地碎块。
 func _collapse_unsupported(quiet: bool = false) -> void:
 	if _collapsing:
 		return
 	_collapsing = true
 	var changed := true
+	var loop_pass := 0
 	while changed:
 		changed = false
 		for col in _cols:
+			var step := 1 + loop_pass
 			var row := _rows - 2
 			while row >= 0:
 				var index := row * _cols + col
 				if not _broken[index] and _broken[index + _cols]:
-					_break_chunk(index, quiet)
+					_break_chunk(index, quiet, step)
+					step += 1
 					changed = true
 				row -= 1
+		loop_pass += 1
 	_collapsing = false
 
 
@@ -326,3 +458,14 @@ func apply_persistent_state(state: Dictionary) -> void:
 		var index := int(value)
 		if index >= 0 and index < _broken.size() and not _broken[index]:
 			_break_chunk(index, true)
+
+
+class _ChunkCrackOverlay extends Node2D:
+	var chunk_rect := Rect2(0, 0, 32, 32)
+	var material_kind: StringName = &"stone"
+	var severity := 0.55
+	var seed_id := 1
+
+
+	func _draw() -> void:
+		Fx.draw_fracture_cracks(self, chunk_rect, severity, material_kind, seed_id)

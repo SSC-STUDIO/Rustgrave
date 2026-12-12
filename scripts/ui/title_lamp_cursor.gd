@@ -9,12 +9,11 @@ extends Control
 ## 画在菜单后面（TitleScreen 调整了子节点顺序）：字盖在光上，灯笼落在
 ## 字列左侧的空处，所以灯是看得见的，字仍然清楚。
 
-const LANTERN := "res://assets/title/lantern.png"
 const CHAIN_TEX_PATH := "res://assets/title/title_chain.png"
 const GLOW := "res://assets/title/glow.png"
 const FxParticles := preload("res://scripts/fx/fx_particles.gd")
-const FRAME := Vector2(12.0, 17.0)
 const SCALE := 3.0
+const BODY_SIZE := TitleLantern.BODY_SIZE * SCALE
 ## 世界里一节链是 6px；标题 UI 把 640 的活景放大到 1280，链节也放大一倍。
 const LINK_H := 12.0
 const STIFFNESS := 72.0
@@ -51,7 +50,7 @@ var _lit_target := 1.0
 var _step := -1
 var _body: TextureRect
 var _halo: TextureRect
-var _atlas: AtlasTexture
+var _body_mat: ShaderMaterial
 var _chain_tex: Texture2D
 
 
@@ -63,10 +62,6 @@ func _ready() -> void:
 	_x = anchor.x
 	_target_x = anchor.x
 	_chain_tex = TitleSignboard.load_cached_tex(CHAIN_TEX_PATH)
-	var sheet := DensityTextures.load_texture(LANTERN)
-	_atlas = AtlasTexture.new()
-	_atlas.atlas = sheet
-	_atlas.region = Rect2(FRAME.x, 0.0, FRAME.x, FRAME.y)
 	_halo = TextureRect.new()
 	_halo.name = "Halo"
 	_halo.set_meta(&"allow_viewport_bleed", true)
@@ -80,12 +75,14 @@ func _ready() -> void:
 	add_child(_halo)
 	_body = TextureRect.new()
 	_body.name = "Lantern"
-	_body.texture = _atlas
+	_body.texture = DensityTextures.load_texture(TitleLantern.ART)
+	_body_mat = TitleLantern.flame_material()
+	_body.material = _body_mat
 	_body.texture_filter = DensityTextures.preferred_canvas_filter()
 	_body.stretch_mode = TextureRect.STRETCH_SCALE
 	_body.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_body.custom_minimum_size = FRAME * SCALE
-	_body.size = FRAME * SCALE
+	_body.custom_minimum_size = BODY_SIZE
+	_body.size = BODY_SIZE
 	add_child(_body)
 	_place()
 
@@ -209,13 +206,9 @@ func _place() -> void:
 	if _body == null:
 		return
 	var core := lantern_center()
-	var body_size := FRAME * SCALE
-	# 灯芯在帧内 (6, 10)，放大三倍后在灯笼贴图的 (18, 30)。
-	_body.position = core - Vector2(body_size.x * 0.5, CORE_DROP)
-	_body.size = body_size
+	_body.position = core - Vector2(BODY_SIZE.x * 0.5, CORE_DROP)
 	var energy := _lit * (_flick + _flare * 0.85)
-	var lit_frame := energy > 0.08
-	_atlas.region = Rect2(FRAME.x if lit_frame else 0.0, 0.0, FRAME.x, FRAME.y)
+	_body_mat.set_shader_parameter("lit_amount", clampf(energy, 0.0, 1.0))
 	var pool := 232.0 + 38.0 * _flare
 	_halo.visible = energy > 0.02
 	_halo.size = Vector2(pool, pool * 0.72)

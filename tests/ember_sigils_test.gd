@@ -57,9 +57,10 @@ func test_ago_text_is_human() -> void:
 
 
 func test_chapter_label_lookup() -> void:
-	eq(EmberSigils.chapter_label_of(""), "", "空 id 给空名")
-	eq(EmberSigils.chapter_label_of("stage01"), "腐液墓园", "主线章名")
-	eq(EmberSigils.chapter_label_of("nope"), "", "认不出的 id 不硬编")
+	eq(EmberSigils.chapter_label_of(""), "")
+	eq(EmberSigils.chapter_label_of("stage01"), "", "章节内容清空后不显示旧章名")
+	eq(EmberSigils.chapter_label_of("level01"), "")
+	eq(EmberSigils.chapter_label_of("nope"), "")
 
 
 func test_production_recording_is_gated_off_in_automation() -> void:
@@ -105,9 +106,7 @@ func test_title_wires_ring_epitaph_ghosts_and_dossier() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	var ring := title.find_child("SigilRing", true, false) as TitleSigilRing
-	ok(ring != null, "印记环挂在标题屏上")
-	if ring != null:
-		eq(ring.tick_count(), 2, "环上有两枚点燃刻度")
+	eq(ring, null, "印记环不再挂在标题牌匾上")
 	# 墓志轮换表：第一句永远是 EPITAPH，私人句子接在经典句后面。
 	var lines := title._ep_lines
 	eq(String(lines[0]), TitleScreen.EPITAPH, "第一句不变")
@@ -119,7 +118,7 @@ func test_title_wires_ring_epitaph_ghosts_and_dossier() -> void:
 		if String(line).contains("上次殁于腐液墓园"):
 			has_death = true
 	ok(has_count, "私人墓志写了点燃次数")
-	ok(has_death, "私人墓志写了上次殁于哪里")
+	ok(not has_death, "没有章节名时不显示旧地点")
 	# 行尾魂注：六行有（「继续旅程」让给行内小注）。
 	var ghosts := 0
 	for child in title.get_node("Menu").get_children():
@@ -132,7 +131,7 @@ func test_title_wires_ring_epitaph_ghosts_and_dossier() -> void:
 	ok(sigil != null, "档案卡有印记行")
 	if sigil != null:
 		ok(sigil.text.contains("第 2 次点燃"), "印记行写着第 2 次点燃：%s" % sigil.text)
-		ok(sigil.text.contains("殁于腐液墓园"), "印记行写着殁于哪里：%s" % sigil.text)
+		ok(not sigil.text.contains("殁于"), "没有章节名时省略地点")
 	title.queue_free()
 	await get_tree().process_frame
 
@@ -145,7 +144,7 @@ func test_title_stays_quiet_without_any_sigils() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	var ring := title.find_child("SigilRing", true, false) as TitleSigilRing
-	ok(ring != null and not ring.has_marks(), "冷启动环是空的")
+	eq(ring, null, "冷启动不挂印记环")
 	eq(int(title._ep_lines.size()), 1 + preload("res://scripts/data/campaign_story.gd").EPITAPHS.size(),
 			"没有记录就不加私人墓志")
 	var sigil := title.find_child("DossierSigil", true, false) as Label

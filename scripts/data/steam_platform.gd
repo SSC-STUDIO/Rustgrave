@@ -2,7 +2,7 @@ class_name SteamPlatform
 extends Node
 ## P4 Steamworks 平台门面层（SteamPlatform）：
 ##   1. 成就系统：统一监听 `GameEvents` 信号（章节踏入、Boss 击杀、首次弹反、首次违抗、
-##      真名残片收集、四结局达成），落盘 `user://steam_achievements.cfg` 并在 GodotSteam
+##      收集物收集、四结局达成），落盘 `user://steam_achievements.cfg` 并在 GodotSteam
 ##      单例在场（或注入测试后端）时自动调用 `setAchievement` + `storeStats`；
 ##   2. Steam Overlay 焦点保护：唤出 Steam 社区覆盖层（Shift+Tab）时若游戏未处于暂停态，
 ##      自动挂起 `SceneTree.paused`，关闭覆盖层后仅恢复由覆盖层触发的暂停（不破坏玩家原有的暂停菜单状态）；
@@ -32,40 +32,40 @@ const ACH_ENDING_TRUE_BREAK := &"ACH_ENDING_TRUE_BREAK"
 
 const CATALOG := {
 	ACH_CHAPTER_1: {
-		"title_zh": "第四十九号醒来",
-		"title_en": "Unit Forty-Nine Awakes",
-		"desc_zh": "踏入腐液墓园。",
-		"desc_en": "Step into the Putrid Graveyard.",
+		"title_zh": "旅程开始",
+		"title_en": "Journey Begins",
+		"desc_zh": "进入第一个区域。",
+		"desc_en": "Enter the first area.",
 	},
 	ACH_CHAPTER_2: {
-		"title_zh": "沉钟回响",
-		"title_en": "Echo of the Sunken Bell",
-		"desc_zh": "踏入沉钟水渠。",
-		"desc_en": "Descend into the Sunken Bell Sluice.",
+		"title_zh": "继续探索",
+		"title_en": "Explore Further",
+		"desc_zh": "进入第二个区域。",
+		"desc_en": "Enter the second area.",
 	},
 	ACH_CHAPTER_3: {
-		"title_zh": "长明灯下",
-		"title_en": "Beneath Sanctuary Lamps",
-		"desc_zh": "踏入死城圣殿。",
-		"desc_en": "Enter the Dead-City Sanctuary.",
+		"title_zh": "深入探索",
+		"title_en": "Journey Deeper",
+		"desc_zh": "进入第三个区域。",
+		"desc_en": "Enter the third area.",
 	},
 	ACH_BOSS_EXECUTIONER: {
-		"title_zh": "断头台易主",
-		"title_en": "Executioner Felled",
-		"desc_zh": "击败守座的刽子手。",
-		"desc_en": "Defeat the Hearth Executioner.",
+		"title_zh": "击败守门首领",
+		"title_en": "Gate Boss Defeated",
+		"desc_zh": "击败守门首领。",
+		"desc_en": "Defeat the gate boss.",
 	},
 	ACH_BOSS_WARDEN: {
-		"title_zh": "开闸放渣",
-		"title_en": "Slag Gate Unsealed",
-		"desc_zh": "击败绞盘守渠人。",
-		"desc_en": "Defeat the Capstan Warden.",
+		"title_zh": "击败绞盘首领",
+		"title_en": "Winch Boss Defeated",
+		"desc_zh": "击败绞盘首领。",
+		"desc_en": "Defeat the winch boss.",
 	},
 	ACH_BOSS_CHOIR: {
-		"title_zh": "安魂曲终",
-		"title_en": "Requiem Silenced",
-		"desc_zh": "击败无声唱诗班。",
-		"desc_en": "Lay the Silent Choir to rest.",
+		"title_zh": "击败浮空首领",
+		"title_en": "Floating Boss Defeated",
+		"desc_zh": "击败浮空首领。",
+		"desc_en": "Defeat the floating boss.",
 	},
 	ACH_FIRST_PARRY: {
 		"title_zh": "火星迸溅",
@@ -76,44 +76,44 @@ const CATALOG := {
 	ACH_FIRST_DISOBEDIENCE: {
 		"title_zh": "偏离动线",
 		"title_en": "Off the Prescribed Route",
-		"desc_zh": "首次违抗剑中声音的引导。",
-		"desc_en": "Disobey the blade's guidance for the first time.",
+		"desc_zh": "首次触发路线偏离。",
+		"desc_en": "Trigger a route deviation for the first time.",
 	},
 	ACH_FIRST_FRAGMENT: {
-		"title_zh": "同模残骸",
-		"title_en": "Identical Husks",
-		"desc_zh": "拾得第一枚真名残片。",
-		"desc_en": "Recover your first True-Name Shard.",
+		"title_zh": "首次收集",
+		"title_en": "First Collection",
+		"desc_zh": "拾得第一个收集物。",
+		"desc_en": "Collect your first item.",
 	},
 	ACH_ALL_FRAGMENTS: {
-		"title_zh": "真名归位",
-		"title_en": "True Name Reclaimed",
-		"desc_zh": "集齐全部三枚真名残片。",
-		"desc_en": "Recover all three True-Name Shards.",
+		"title_zh": "收集完成",
+		"title_en": "Collection Complete",
+		"desc_zh": "集齐所需收集物。",
+		"desc_en": "Collect the required items.",
 	},
 	ACH_ENDING_GIVE: {
-		"title_zh": "还火于炉",
-		"title_en": "Return the Flame",
-		"desc_zh": "达成「还火」结局。",
-		"desc_en": "Reach the Return the Flame ending.",
+		"title_zh": "结局一",
+		"title_en": "Ending One",
+		"desc_zh": "达成第一个结局。",
+		"desc_en": "Reach the first ending.",
 	},
 	ACH_ENDING_KEEP: {
-		"title_zh": "孤身守炉",
-		"title_en": "Keep the Hearth",
-		"desc_zh": "达成「守炉」结局。",
-		"desc_en": "Reach the Keep the Hearth ending.",
+		"title_zh": "结局二",
+		"title_en": "Ending Two",
+		"desc_zh": "达成第二个结局。",
+		"desc_en": "Reach the second ending.",
 	},
 	ACH_ENDING_SNUFF: {
-		"title_zh": "余烬俱灭",
-		"title_en": "Snuff the Ember",
-		"desc_zh": "达成「熄火」结局。",
-		"desc_en": "Reach the Snuff the Ember ending.",
+		"title_zh": "结局三",
+		"title_en": "Ending Three",
+		"desc_zh": "达成第三个结局。",
+		"desc_en": "Reach the third ending.",
 	},
 	ACH_ENDING_TRUE_BREAK: {
-		"title_zh": "斩断牧火",
-		"title_en": "Break the Shepherd's Pyre",
-		"desc_zh": "集齐真名残片并达成「破炉」真结局。",
-		"desc_en": "Shatter the synthetic lure and reach the True Ending.",
+		"title_zh": "特别结局",
+		"title_en": "Special Ending",
+		"desc_zh": "满足条件并达成特别结局。",
+		"desc_en": "Meet the requirements and reach the special ending.",
 	},
 }
 
@@ -325,16 +325,15 @@ func _on_boss_intro_started(boss_name: String) -> void:
 
 func _on_boss_defeated() -> void:
 	var clean := _active_boss_name.replace(" ", "").to_upper()
-	if clean.contains("刽子手") or clean.contains("EXECUTIONER"):
+	if clean.contains("守门首领") or clean.contains("GATEBOSS") or clean.contains("EXECUTIONER"):
 		unlock(ACH_BOSS_EXECUTIONER)
-	elif clean.contains("守渠人") or clean.contains("WARDEN"):
+	elif clean.contains("绞盘首领") or clean.contains("WINCHBOSS") or clean.contains("WARDEN"):
 		unlock(ACH_BOSS_WARDEN)
-	elif clean.contains("唱诗班") or clean.contains("CHOIR"):
+	elif clean.contains("浮空首领") or clean.contains("FLOATINGBOSS") or clean.contains("CHOIR"):
 		unlock(ACH_BOSS_CHOIR)
 	if not _active_level_id.is_empty():
 		var ch_title := ChapterText.title_of(_active_level_id)
-		if not ch_title.is_empty():
-			set_rich_presence(ch_title)
+		set_rich_presence(ch_title)
 
 
 func _on_parried(_projectile: Node, _by_actor: Node) -> void:

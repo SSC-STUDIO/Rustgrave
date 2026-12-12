@@ -7,6 +7,7 @@ extends Node2D
 ## touches physics, saves or Engine.time_scale. One CanvasItem, hard-capped.
 
 const MAX_MOTES := 40
+const FxParticles := preload("res://scripts/fx/fx_particles.gd")
 const MARGIN := Vector2(340.0, 200.0)
 ## 特效不遮挡（docs/art-spec.md）：浮尘是氛围层，画在玩法层（角色 z=0）之后、
 ## 地形贴片（z=-1）之前。之前 z=4 会让 2px 亮粒横穿脸和敌人前摇。
@@ -83,7 +84,7 @@ func _ready() -> void:
 	_rng.seed = hash(flavor) ^ 0x51ed
 	configure(flavor)
 	material = Fx.additive_mat()
-	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	texture_filter = DensityTextures.preferred_canvas_filter()
 	if _headless:
 		set_process(false)
 
@@ -245,9 +246,12 @@ func _draw() -> void:
 			var t := _age[i] / maxf(_life[i], 0.001)
 			c = Color(1.0, lerpf(0.95, 0.4, t), lerpf(0.75, 0.12, t))
 		c.a = a
-		var at := Vector2(roundf(_pos[i].x), roundf(_pos[i].y))
+		var at := _pos[i]
+		var r := maxf(0.6, float(px) * 0.55)
 		if glow:
-			var halo := c
-			halo.a = a * 0.22
-			draw_rect(Rect2(at - Vector2.ONE, Vector2(px + 2, px + 2)), halo)
-		draw_rect(Rect2(at, Vector2(px, px)), c)
+			FxParticles.draw_glow(self, at, r * 7.2, Color(c.r, c.g * 0.9, c.b, a * 0.28))
+			FxParticles.draw_spark(self, at, _vel[i] if i < _vel.size() else Vector2.UP,
+					r * 5.0, r * 2.2, Color(c.r, c.g, c.b, a))
+		else:
+			var ang := _phase[i] + _age[i] * 1.1
+			FxParticles.draw_ash(self, at, ang, Vector2.ONE * (r * 3.0), i, Color(c.r, c.g, c.b, a * 0.9))

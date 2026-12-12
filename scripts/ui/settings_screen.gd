@@ -69,6 +69,7 @@ const CR_PLATES := {
 
 static var _cr_boxes: Dictionary = {}
 
+
 static func _cr_tex(tex_name: String) -> Texture2D:
 	return GlassKit._tex(CR_PLATES[tex_name])
 
@@ -83,14 +84,19 @@ static func _cr_box(tex_name: String, margin: float, modulate: Color = Color.WHI
 	sb.texture_margin_top = margin
 	sb.texture_margin_right = margin
 	sb.texture_margin_bottom = margin
-	sb.modulate_color = modulate
+	var iron_tint := Color(0.96, 0.88, 0.82)
+	if tex_name == "cr_keycap_lit.png":
+		iron_tint = Color(1.14, 0.96, 0.79)
+	sb.modulate_color = modulate * iron_tint
 	_cr_boxes[key] = sb
 	return sb
 
 static func _draw_cr_plate(canvas: CanvasItem, tex_name: String, rect: Rect2, margin: float, modulate: Color = Color.WHITE) -> void:
 	if rect.size.x <= 1.0 or rect.size.y <= 1.0:
 		return
-	var sb := _cr_box(tex_name, margin, modulate)
+	# Beams and tiny fittings share these plates with full-size panels.
+	var slice := minf(margin, floorf(minf(rect.size.x, rect.size.y) * 0.5))
+	var sb := _cr_box(tex_name, slice, modulate)
 	if sb.texture != null:
 		canvas.draw_style_box(sb, rect)
 	else:
@@ -129,7 +135,7 @@ class ReadoutCell:
 	var stamped := false
 
 	func _init() -> void:
-		custom_minimum_size = Vector2(88.0, 32.0)
+		custom_minimum_size = Vector2(96.0, 32.0)
 		size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		texture_filter = DensityTextures.preferred_canvas_filter()
@@ -150,14 +156,14 @@ class ReadoutCell:
 					var cap_tex := "cr_keycap_lit.png" if i == 0 else "cr_keycap.png"
 					var cap_tint := Color.WHITE if i == 0 else Color(0.86, 0.85, 0.88)
 					SettingsScreen._draw_cr_plate(self, cap_tex, box, 6.0, cap_tint)
-					var pip_col := Color("#74EE74") if i == 0 else Color("#C25A3C")
-					SettingsScreen._draw_glow_orb(self, Vector2(box.position.x + 8.5, h * 0.5), 9.0, 2.2, pip_col, 0.42 if i == 0 else 0.22)
+					var pip_col := Color("#FFC14A") if i == 0 else Color("#C25A3C")
+					SettingsScreen._draw_glow_orb(self, Vector2(box.position.x + 8.0, h * 0.5), 6.5, 2.0, pip_col, 0.42 if i == 0 else 0.24)
 				else:
 					draw_rect(box.grow(-1.0), Color(0.06, 0.05, 0.05, 0.35))
-				var txt_col := (Color("#FFE296") if i == 0 else Color("#DDD0BE")) if active else Color(0.55, 0.48, 0.42, 0.52)
+				var txt_col := (Color("#FFE296") if i == 0 else Color("#DDD0BE")) if active else Color(0.62, 0.54, 0.47, 0.62)
 				if font != null:
-					draw_string(font, Vector2(box.position.x + 12.0, h * 0.5 + 5.0),
-							"开" if i == 0 else "关", HORIZONTAL_ALIGNMENT_CENTER, maxf(14.0, box.size.x - 14.0), 14, txt_col)
+					draw_string(font, Vector2(box.position.x + 15.0, h * 0.5 + 5.0),
+							"开" if i == 0 else "关", HORIZONTAL_ALIGNMENT_CENTER, maxf(14.0, box.size.x - 18.0), 14, txt_col)
 			return
 		# 4x HD 烟熏玻璃辉光管读数窗
 		SettingsScreen._draw_cr_plate(self, "cr_nixie_well.png", Rect2(0.0, 1.0, w, h - 2.0), 6.0)
@@ -198,7 +204,7 @@ class BreakerSwitchCap:
 		for gx in range(22, int(w) - 22, 6):
 			draw_line(Vector2(float(gx), handle_y + 3.0), Vector2(float(gx), handle_y + 11.0), Color(0.06, 0.05, 0.05, 0.72), 1.2)
 		# 左右圆形电源指示 jewel
-		var l_col := Color("#74F076") if active else Color("#4C201A")
+		var l_col := Color("#FFC14A") if active else Color("#5C3D24")
 		SettingsScreen._draw_glow_orb(self, Vector2(10.5, handle_y + 7.0), 8.0, 2.2, l_col, 0.55 if active else 0.0)
 		if active:
 			SettingsScreen._draw_glow_orb(self, Vector2(w - 10.5, handle_y + 7.0), 8.0, 2.2, Color("#FFB43E"), 0.55)
@@ -210,9 +216,9 @@ class BreakerSwitchCap:
 		if font != null:
 			var code := "CH-0%d" % (tab_index + 1)
 			draw_string(font, Vector2(0.0, 41.0), code, HORIZONTAL_ALIGNMENT_CENTER, w, 10,
-					Color("#EAA852") if active else Color("#8C7458"))
+					Color("#FFC266") if active else Color("#B59A78"))
 			draw_string(font, Vector2(0.0, 61.0), title_text, HORIZONTAL_ALIGNMENT_CENTER, w, 19,
-					Color("#FFEBC2") if active else Color("#BCA88E"))
+					Color("#FFEBC2") if active else Color("#C8B59B"))
 
 
 ## 古董 CRT 显像管内的分段荧光电平条。
@@ -233,8 +239,8 @@ class CRTMeterBar:
 	func _draw() -> void:
 		var w := size.x
 		var h := size.y
-		draw_rect(Rect2(0.0, 0.0, w, h), Color("#050B07"))
-		draw_rect(Rect2(0.0, 0.0, w, h), Color("#2B623B", 0.55), false, 1.0)
+		draw_rect(Rect2(0.0, 0.0, w, h), Color("#141216"))
+		draw_rect(Rect2(0.0, 0.0, w, h), Color("#5C3D24", 0.55), false, 1.0)
 		var glow := FxParticles.soft_glow()
 		var segs := 10
 		var gap := 2.0
@@ -245,12 +251,12 @@ class CRTMeterBar:
 			var sx := 3.0 + float(i) * (seg_w + gap)
 			var sr := Rect2(sx, 2.0, seg_w, h - 4.0)
 			if i < lit_count:
-				var col := Color("#5CE66A") if i < 7 else (Color("#F2B23C") if i < 9 else Color("#FF682C"))
+				var col := Color("#E8963A") if i < 7 else (Color("#FFC14A") if i < 9 else Color("#D86A28"))
 				if glow != null:
 					draw_texture_rect(glow, sr.grow(2.5), false, Color(col.r, col.g, col.b, 0.28))
 				draw_rect(sr, col)
 			else:
-				draw_rect(sr, Color(0.12, 0.28, 0.16, 0.34))
+				draw_rect(sr, Color("#5C3D24", 0.54))
 
 
 ## 左舱下层：4x HD 实体立体胶木机械键帽（旁侧操作说明 8 键与底部空格压杆）。
@@ -288,7 +294,7 @@ class TactileKeySwitch:
 		SettingsScreen._draw_glow_orb(self, Vector2(7.0, h * 0.5), 7.0, 1.8, bead_col, 0.45 if hot else 0.08)
 
 
-## 右舱机架行模块：4x HD 拉丝暗钢 19 英寸机架面板 + 左侧做旧黄铜冲压铭牌（衬托深墨字）。
+## 右舱机架行模块：4x HD 拉丝暗钢 19 英寸机架面板 + 左侧做旧黄铜冲压铭牌（衬托暖象牙字）。
 class RackRowPlate:
 	extends Control
 
@@ -412,7 +418,7 @@ class ControlRoomChassis:
 			font = ThemeDB.fallback_font
 		if font != null:
 			draw_string(font, Vector2(brass_plaque.end.x - 102.0, brass_plaque.position.y + 52.0),
-					"RG-1884-CRT", HORIZONTAL_ALIGNMENT_RIGHT, 90.0, 10, Color("#3E2610"))
+					"RG-1884-CRT", HORIZONTAL_ALIGNMENT_RIGHT, 90.0, 10, Color("#B4A490"))
 
 		# 2b. 古董胡桃木显像管监视器 (CRT Monitor)
 		var crt_top := head_frame.end.y + 6.0
@@ -426,30 +432,30 @@ class ControlRoomChassis:
 		# CRT 荧光幽光底层
 		var crt_glow := FxParticles.soft_glow()
 		if crt_glow != null:
-			draw_texture_rect(crt_glow, crt_glass.grow(-2.0), false, Color(0.16, 0.56, 0.28, 0.16))
+			draw_texture_rect(crt_glow, crt_glass.grow(-2.0), false, Color("#E8963A", 0.11))
 		# 坐标刻度网格
 		for gx in range(int(crt_glass.position.x) + 28, int(crt_glass.end.x) - 10, 32):
-			draw_line(Vector2(float(gx), crt_glass.position.y + 4.0), Vector2(float(gx), crt_glass.end.y - 4.0), Color(0.24, 0.72, 0.38, 0.09), 1.0)
+			draw_line(Vector2(float(gx), crt_glass.position.y + 4.0), Vector2(float(gx), crt_glass.end.y - 4.0), Color("#E8963A", 0.10), 1.0)
 		for gy in range(int(crt_glass.position.y) + 14, int(crt_glass.end.y) - 6, 18):
-			draw_line(Vector2(crt_glass.position.x + 4.0, float(gy)), Vector2(crt_glass.end.x - 4.0, float(gy)), Color(0.24, 0.72, 0.38, 0.09), 1.0)
+			draw_line(Vector2(crt_glass.position.x + 4.0, float(gy)), Vector2(crt_glass.end.x - 4.0, float(gy)), Color("#E8963A", 0.10), 1.0)
 		# 右上角实时示波器窗（精准避让 FolioHeader 左侧双行标题）
 		var osc_w := minf(90.0, maxf(68.0, crt_glass.size.x * 0.29))
 		var osc := Rect2(crt_glass.end.x - osc_w - 6.0, crt_glass.position.y + 5.0, osc_w, 28.0)
 		if fhdr_r.size.y > 4.0:
 			osc.position.y = fhdr_r.position.y + 2.0
-		draw_rect(osc, Color("#040C07", 0.92))
-		draw_rect(osc, Color("#3CA858", 0.50), false, 1.0)
+		draw_rect(osc, Color("#141216", 0.92))
+		draw_rect(osc, Color("#5C3D24", 0.50), false, 1.0)
 		var wave_pts := PackedVector2Array()
 		for ix in range(0, int(osc.size.x) - 4, 2):
 			var u := float(ix) / maxf(1.0, osc.size.x - 6.0)
 			var wave := sin(_t * 5.8 + u * TAU * 2.4) * 6.5 + cos(_t * 10.5 - u * TAU * 3.8) * 2.8
 			wave_pts.append(Vector2(osc.position.x + 3.0 + float(ix), osc.position.y + osc.size.y * 0.5 + wave))
 		if wave_pts.size() >= 2:
-			draw_polyline(wave_pts, Color(0.28, 0.90, 0.42, 0.28), 3.6, true)
-			draw_polyline(wave_pts, Color("#76F282", 0.94), 1.4, true)
+			draw_polyline(wave_pts, Color("#D86A28", 0.24), 3.6, true)
+			draw_polyline(wave_pts, Color("#FFC14A", 0.94), 1.4, true)
 		# 扫描刷新带与柔和斜向玻璃反光
 		var sweep_y := crt_glass.position.y + fmod(_t * 32.0, maxf(8.0, crt_glass.size.y))
-		draw_rect(Rect2(crt_glass.position.x + 3.0, sweep_y, crt_glass.size.x - 6.0, 3.0), Color(0.45, 0.95, 0.58, 0.07))
+		draw_rect(Rect2(crt_glass.position.x + 3.0, sweep_y, crt_glass.size.x - 6.0, 3.0), Color("#FFC14A", 0.07))
 		for sy in range(int(crt_glass.position.y) + 2, int(crt_glass.end.y) - 2, 2):
 			draw_line(Vector2(crt_glass.position.x + 2.0, float(sy)), Vector2(crt_glass.end.x - 2.0, float(sy)), Color(0.0, 0.0, 0.0, 0.16), 1.0)
 		var gleam := PackedVector2Array([
@@ -458,12 +464,12 @@ class ControlRoomChassis:
 			crt_glass.position + Vector2(18.0, 26.0),
 			crt_glass.position + Vector2(6.0, 26.0),
 		])
-		draw_colored_polygon(gleam, Color(0.75, 1.0, 0.85, 0.06))
-		draw_rect(crt_glass, Color("#3B6C4A", 0.72), false, 1.0)
+		draw_colored_polygon(gleam, Color("#F0E4CE", 0.06))
+		draw_rect(crt_glass, Color("#5C3D24", 0.72), false, 1.0)
 
 		# CRT 下沿物理调节旋钮与 5.25" 软盘驱动器（保证落在 crt_glass 下方，绝不顶出屏幕边框）
 		var ctrl_y := crt_glass.end.y + 4.0
-		SettingsScreen._draw_glow_orb(self, Vector2(crt_glass.position.x + 8.0, ctrl_y + 9.0), 8.0, 2.5, Color("#6DF070"), 0.45)
+		SettingsScreen._draw_glow_orb(self, Vector2(crt_glass.position.x + 8.0, ctrl_y + 9.0), 8.0, 2.5, Color("#E8963A"), 0.45)
 		for ki in 3:
 			var center := Vector2(crt_glass.position.x + 34.0 + float(ki) * 24.0, ctrl_y + 9.0)
 			draw_circle(center + Vector2(0.0, 1.5), 6.5, Color("#0A0808"))
@@ -693,7 +699,7 @@ class ControlRoomDiorama:
 			# 贴壁控制室场景态：4x HD 导管遥测观察窗
 			SettingsScreen._draw_cr_plate(self, "cr_crt_frame.png", Rect2(0.0, 0.0, w, h), 10.0)
 			if glow != null:
-				draw_texture_rect(glow, Rect2(8.0, 6.0, w - 16.0, h - 12.0), false, Color(0.18, 0.56, 0.30, 0.14))
+				draw_texture_rect(glow, Rect2(8.0, 6.0, w - 16.0, h - 12.0), false, Color("#E8963A", 0.12))
 			var bar_y := h - 22.0
 			SettingsScreen._draw_cr_plate(self, "cr_bay.png", Rect2(10.0, bar_y, w - 20.0, 11.0), 4.0)
 			var pips := int((w - 28.0) / 11.0)
@@ -701,9 +707,9 @@ class ControlRoomDiorama:
 			for i in pips:
 				var px := 16.0 + float(i) * 11.0
 				var lit := (i == active_pip) or ((i + 2) % pips == active_pip)
-				var col := Color("#70F07A") if lit else Color("#1B3C24")
+				var col := Color("#FFC14A") if lit else Color("#5C3D24")
 				if lit and glow != null:
-					draw_texture_rect(glow, Rect2(px - 6.0, bar_y - 1.0, 12.0, 12.0), false, Color(0.42, 0.96, 0.50, 0.36))
+					draw_texture_rect(glow, Rect2(px - 6.0, bar_y - 1.0, 12.0, 12.0), false, Color("#E8963A", 0.30))
 				draw_circle(Vector2(px, bar_y + 5.5), 2.4 if lit else 1.8, col)
 			var dfont := get_theme_font("font", "Label")
 			if dfont != null:
@@ -715,7 +721,7 @@ class ControlRoomDiorama:
 						status, HORIZONTAL_ALIGNMENT_LEFT, int(w - 28.0), 12, Color("#EAC272"))
 				draw_string(dfont, Vector2(14.0, 42.0),
 						"Select a station or the exit on the left." if english else "点击左侧的机台、挂图或出口",
-						HORIZONTAL_ALIGNMENT_LEFT, int(w - 28.0), 11, Color("#8CEB94"))
+						HORIZONTAL_ALIGNMENT_LEFT, int(w - 28.0), 11, Color("#EFE3CC"))
 			return
 		# 独立弹窗小景：左侧通道拱廊 + 右侧古董控制室 + 柔和灯光
 		draw_rect(Rect2(0.0, 0.0, w, h), Color("#0C090B"))
@@ -747,9 +753,9 @@ class ControlRoomDiorama:
 		var monitor := Rect2(desk.position.x + 8.0, desk.position.y - 16.0, 22.0, 16.0)
 		SettingsScreen._draw_cr_plate(self, "cr_crt_frame.png", monitor, 4.0)
 		if glow != null:
-			draw_texture_rect(glow, monitor.grow(8.0), false, Color(0.32, 0.92, 0.45, 0.20))
+			draw_texture_rect(glow, monitor.grow(8.0), false, Color("#E8963A", 0.16))
 		var crt_line_y := monitor.position.y + 5.5 + fmod(_t * 12.0, 5.0)
-		draw_line(Vector2(monitor.position.x + 5.0, crt_line_y), Vector2(monitor.position.x + 17.0, crt_line_y), Color("#6CE878"), 1.5)
+		draw_line(Vector2(monitor.position.x + 5.0, crt_line_y), Vector2(monitor.position.x + 17.0, crt_line_y), Color("#E8963A"), 1.5)
 		draw_rect(Rect2(desk.end.x - 9.0, desk.position.y - 12.0, 7.0, 12.0), Color("#1E181A"))
 		SettingsScreen._draw_glow_orb(self, Vector2(desk.end.x - 5.5, desk.position.y - 7.5), 8.0, 1.8,
 				Color("#FF7828") if _spark_timer > 0.0 or int(floor(_t * 2.5)) % 2 == 0 else Color("#8E4220"), 0.45)
@@ -759,10 +765,10 @@ class ControlRoomDiorama:
 		for bi in 4:
 			var sx := wall_board.position.x + 6.0 + float(bi % 2) * 20.0
 			var sy := wall_board.position.y + 4.0 + float(bi / 2) * (12.0 if compact else 15.0)
-			draw_rect(Rect2(sx, sy, 15.0, 10.0 if compact else 12.0), Color("#C6A876"))
+			draw_rect(Rect2(sx, sy, 15.0, 10.0 if compact else 12.0), Color("#5C3D24"))
 			draw_rect(Rect2(sx + 6.0, sy + 1.0, 2.0, 2.0), Color("#D88C38"))
-			draw_line(Vector2(sx + 2.0, sy + 4.5), Vector2(sx + 12.0, sy + 4.5), Color("#463222"), 1.2)
-			draw_line(Vector2(sx + 2.0, sy + 7.5), Vector2(sx + 10.0, sy + 7.5), Color("#463222"), 1.2)
+			draw_line(Vector2(sx + 2.0, sy + 4.5), Vector2(sx + 12.0, sy + 4.5), Color("#B4A490"), 1.2)
+			draw_line(Vector2(sx + 2.0, sy + 7.5), Vector2(sx + 10.0, sy + 7.5), Color("#B4A490"), 1.2)
 
 		var right_door := Rect2(w - 14.0, 18.0 if compact else 24.0, 12.0, floor_y - (18.0 if compact else 24.0))
 		draw_rect(right_door, Color("#0A0809"))
@@ -849,8 +855,8 @@ class ControlRoomRig:
 			draw_circle(g_c, 7.5, Color("#120E0C"))
 			draw_circle(g_c, 7.5, brass, false, 1.2)
 			draw_line(g_c, g_c + Vector2(5.0, -4.5), Color("#FF9038"), 1.5)
-			SettingsScreen._draw_glow_orb(self, jbox.position + Vector2(14.0, 46.0), 12.0, 3.2, Color("#6CE878"), 0.52)
-			for py_col in [[448.0, brass], [496.0, Color("#6CE878")]]:
+			SettingsScreen._draw_glow_orb(self, jbox.position + Vector2(14.0, 46.0), 12.0, 3.2, Color("#E8963A"), 0.52)
+			for py_col in [[448.0, brass], [496.0, Color("#E8963A")]]:
 				var py: float = py_col[0]
 				var pcol: Color = py_col[1]
 				draw_rect(Rect2(r.position.x - 48.0, py, 16.0, 7.0), Color("#181314"))
@@ -991,18 +997,18 @@ func _build() -> void:
 	_hint.custom_minimum_size.x = 394.0
 	_hint.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_hint.add_theme_font_size_override("font_size", 11)
-	_hint.add_theme_color_override("font_color", Color("#1C1006"))
+	_hint.add_theme_color_override("font_color", Color("#B4A490"))
 	var header_node := card.get_node_or_null("Content/Header") as Control
 	if header_node != null:
 		header_node.add_theme_constant_override("separation", 1)
 	var kicker_lbl := _shell.get("kicker") as Label
 	if kicker_lbl != null:
 		kicker_lbl.add_theme_font_size_override("font_size", 11)
-		kicker_lbl.add_theme_color_override("font_color", Color("#34200E"))
+		kicker_lbl.add_theme_color_override("font_color", Color("#FFC14A"))
 	var title_lbl := _shell.get("title") as Label
 	if title_lbl != null:
 		title_lbl.add_theme_font_size_override("font_size", 21)
-		title_lbl.add_theme_color_override("font_color", Color("#180E06"))
+		title_lbl.add_theme_color_override("font_color", Color("#F0E4CE"))
 	var back_lbl := _shell["back"] as Label
 	back_lbl.visible = false
 	# 设置页点空白处不关闭：误触会丢掉正在拖的滑条 / 改键，只走 Esc 与"返回"。
@@ -1050,7 +1056,7 @@ func _build() -> void:
 		# 当前页标签底下压着一根金线短棒：换页时亮过去
 		var ember_bar := ColorRect.new()
 		ember_bar.name = "EmberBar"
-		ember_bar.color = Color("#D4AF37")
+		ember_bar.color = Color("#E8963A")
 		ember_bar.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 		ember_bar.offset_left = 18.0
 		ember_bar.offset_right = -18.0
@@ -1155,7 +1161,7 @@ func _build_left_folio(parent: Control) -> void:
 	_page_caption = UiKit.label("", &"HeadLabel")
 	_page_caption.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_page_caption.add_theme_font_size_override("font_size", 16)
-	_page_caption.add_theme_color_override("font_color", Color("#76ED7C"))
+	_page_caption.add_theme_color_override("font_color", Color("#EFE3CC"))
 	title_stack.add_child(_page_caption)
 	# 右侧留白避开 CRT 右上角示波器波形窗
 	var osc_spacer := Control.new()
@@ -1174,7 +1180,7 @@ func _build_left_folio(parent: Control) -> void:
 	var meters_title := UiKit.label("当前设置", &"TinyStrongLabel")
 	meters_title.name = "MetersTitle"
 	meters_title.add_theme_font_size_override("font_size", 10)
-	meters_title.add_theme_color_override("font_color", Color("#64DF72"))
+	meters_title.add_theme_color_override("font_color", Color("#FFC14A"))
 	meters_box.add_child(meters_title)
 	var meters_grid := GridContainer.new()
 	meters_grid.name = "MetersGrid"
@@ -1191,7 +1197,7 @@ func _build_left_folio(parent: Control) -> void:
 		mlbl.name = "MeterLabel"
 		mlbl.custom_minimum_size.x = 28.0
 		mlbl.add_theme_font_size_override("font_size", 11)
-		mlbl.add_theme_color_override("font_color", Color("#8EE888"))
+		mlbl.add_theme_color_override("font_color", Color("#B4A490"))
 		mcell.add_child(mlbl)
 		var crt_bar := CRTMeterBar.new()
 		crt_bar.name = "Fill"
@@ -1618,7 +1624,7 @@ func _name_label(text: String, width: float) -> Label:
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.add_theme_font_size_override("font_size", 18)
-	label.add_theme_color_override("font_color", Color("#18100A"))
+	label.add_theme_color_override("font_color", Color("#F0E4CE"))
 	return label
 
 

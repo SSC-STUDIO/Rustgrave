@@ -48,7 +48,8 @@ func test_apply_skin_rebuilds_the_animation() -> void:
 	var before := player._anim
 	ok(player.apply_skin(&"skin_cemetery_hero"))
 	eq(player.skin_id(), &"skin_cemetery_hero")
-	eq(String(player.skin_state()["folder"]), "player_ember_knight", "legacy skin uses canonical frames")
+	eq(String(player.skin_state()["folder"]), SkinCatalog.folder_of(&"skin_cemetery_hero"),
+			"皮肤按 catalog 映射到 canonical 帧目录")
 	ok(player._anim != null and player._anim != before, "旧的帧动画被替换")
 	player.free()
 
@@ -89,11 +90,12 @@ func test_rune_modifier_is_applied_and_removed() -> void:
 
 func test_rune_rejects_unknown_and_persists() -> void:
 	var player := await _spawn()
+	var base_res := player.stats.get_toxin_resistance()
 	ok(not player.equip_rune(&"rune_wrong"))
 	SaveData.init_new_game(OriginCatalog.ORIGIN_EMBER_VANGUARD)
 	ok(player.equip_rune(&"rune_toxin_filter", true))
 	eq(SaveData.skin_rune, "rune_toxin_filter")
-	almost(player.stats.get_toxin_resistance(), 0.08, 0.0001, "滤毒刻印抗性 +8%")
+	almost(player.stats.get_toxin_resistance(), base_res + 0.08, 0.0001, "滤毒刻印抗性 +8%")
 	var cfg := ConfigFile.new()
 	eq(cfg.load(PATH), OK)
 	eq(String(cfg.get_value("profile", "skin_rune", "")), "rune_toxin_filter")

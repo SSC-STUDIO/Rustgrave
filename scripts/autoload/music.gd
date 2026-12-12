@@ -55,7 +55,7 @@ const BOSS_TRACKS := {
 	&"bell_tower": &"boss_bell_founder", &"ramparts": &"boss_emberwind_herald",
 	&"core": &"boss_nightmare",
 }
-## 关卡 id 优先的 Boss 曲：同一 theme 下可能有不同 Boss（level02 空钟 vs level02b 绞盘守渠人，
+## 关卡 id 优先的 Boss 曲：同一 theme 下可能有不同 Boss（level02 钟形首领 vs level02b 绞盘首领，
 ## 两者都在 undercroft）。播放时按 level -> theme -> DEFAULT 的顺序查。
 const BOSS_TRACKS_BY_LEVEL := {
 	"level01": &"boss_executioner",

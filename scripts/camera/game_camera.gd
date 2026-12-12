@@ -99,6 +99,8 @@ func release() -> void:
 
 
 func snap_to_pixel(v: Vector2) -> Vector2:
+	if DensityTextures.hd_enabled:
+		return v
 	var g := PIXEL_GRID
 	return Vector2(roundf(v.x / g) * g, roundf(v.y / g) * g)
 

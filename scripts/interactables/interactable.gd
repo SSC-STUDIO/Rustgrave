@@ -53,7 +53,7 @@ func ensure_sprite(path: String, size: Vector2, offset: Vector2 = Vector2.ZERO, 
 			spr.texture = tex
 			spr.centered = false
 			spr.position = offset
-			spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			spr.texture_filter = DensityTextures.preferred_canvas_filter()
 			var src := Vector2(float(tex.get_width()), float(tex.get_height()))
 			if region.has_area():
 				spr.region_enabled = true

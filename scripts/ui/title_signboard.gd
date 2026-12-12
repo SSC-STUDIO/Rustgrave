@@ -6,8 +6,8 @@ extends Node2D
 
 const SIZE := Vector2(394.0, 85.0)
 const CHAIN_X := [27.0, 367.0]
-const CHAIN_TOP := -56.0
-const EYELET_Y := 1.5
+const CHAIN_TOP := -54.0
+const EYELET_Y := 2.5
 
 const CHAIN_TEX_PATH := "res://assets/title/title_chain.png"
 const FRAME_TEX := preload("res://assets/hd/title/title_signboard_x_braced.png")

@@ -11,14 +11,16 @@ func setup() -> void:
 	_old_path = SaveData.save_path
 	_old_flash = Settings.flash_scale
 	SaveData.save_path = TEST_SAVE
+	SaveData.delete_save()
 	var cfg := ConfigFile.new()
 	cfg.set_value("sentinel", "until_embark", "letter-gesture")
 	cfg.save(TEST_SAVE)
 
 
 func teardown() -> void:
+	Director.abort()
 	Settings.set_flash_scale(_old_flash, false)
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_SAVE))
+	SaveData.delete_save()
 	SaveData.save_path = _old_path
 
 
@@ -60,6 +62,7 @@ func test_clicking_the_wax_itself_confirms_without_replacing_progress() -> void:
 	motion.global_position = point
 	get_viewport().push_input(motion, true)
 	await flush(1)
+	# Short click + release cancels the seal hold and preserves the old save.
 	for down in [true, false]:
 		var event := InputEventMouseButton.new()
 		event.button_index = MOUSE_BUTTON_LEFT
@@ -69,22 +72,35 @@ func test_clicking_the_wax_itself_confirms_without_replacing_progress() -> void:
 		event.button_mask = MOUSE_BUTTON_MASK_LEFT if down else 0
 		get_viewport().push_input(event, true)
 		await flush(1)
+	ok(title.confirm_open(), "quick tap + release cancels wax hold without confirming")
+	eq(FileAccess.get_file_as_bytes(TEST_SAVE), before, "the old journey survives a quick tap")
+
+	# Holding >= SEAL_HOLD_TIME on the wax confirms and starts the single-character run.
+	var press := InputEventMouseButton.new()
+	press.button_index = MOUSE_BUTTON_LEFT
+	press.pressed = true
+	press.position = point
+	press.global_position = point
+	press.button_mask = MOUSE_BUTTON_MASK_LEFT
+	get_viewport().push_input(press, true)
 	await flush(1)
-	ok(not title.confirm_open(), "a real mouse press and release on wax accepts the letter")
-	ok(title.character_select_screen().is_open(), "wax acceptance opens character selection")
-	eq(FileAccess.get_file_as_bytes(TEST_SAVE), before, "the old journey survives until embark")
+	title._update_seal_hold(TitleScreen.SEAL_HOLD_TIME + 0.02)
+	await flush(1)
+	ok(not title.confirm_open(), "holding the wax seal for SEAL_HOLD_TIME accepts the letter")
+	ok(not title.character_select_screen().is_open(), "single-character embark skips character selection")
+	ok(bool(title.get("_started")), "wax acceptance starts the new run")
+	Director.abort()
 	title.queue_free()
 	await flush(1)
 
 
 func test_confirmation_press_precedes_heat_and_respects_reduced_flash() -> void:
-	var before := FileAccess.get_file_as_bytes(TEST_SAVE)
 	for flash in [0.0, 1.0]:
+		var before := FileAccess.get_file_as_bytes(TEST_SAVE)
 		Settings.set_flash_scale(flash, false)
 		var title := await _title()
 		var seal: Node2D = title._confirm_shell.dressing
 		var original: Rect2 = seal.call("seal_rect")
-		var opens_before: int = title.character_select_screen()._close_serial
 		seal.modulate.a = 0.2
 		var tween := title._press_confirm_seal(true)
 		almost(seal.modulate.a, 1.0, 0.001, "a quick press finishes arrival with opaque wax")
@@ -102,11 +118,12 @@ func test_confirmation_press_precedes_heat_and_respects_reduced_flash() -> void:
 			almost(float(seal.get("heat")), 0.0, 0.001, "reduced flash keeps the wax unlit")
 		else:
 			ok(float(seal.get("heat")) > 0.0, "the pressed seal reaches white heat")
+		eq(FileAccess.get_file_as_bytes(TEST_SAVE), before, "save remains intact until seal finishes")
 		_step(tween, 0.3)
 		ok(not title.confirm_open())
-		ok(title.character_select_screen().is_open())
-		eq(title.character_select_screen()._close_serial, opens_before + 1, "one press opens selection once")
-		eq(FileAccess.get_file_as_bytes(TEST_SAVE), before)
+		ok(not title.character_select_screen().is_open(), "single-character embark stays closed")
+		ok(bool(title.get("_started")), "one press starts single-character embark once")
+		Director.abort()
 		title.queue_free()
 		await flush(1)
 
@@ -162,3 +179,11 @@ func test_reopening_during_a_fold_cancels_its_late_close() -> void:
 	ok(not title._confirm_seal_button.disabled)
 	title.queue_free()
 	await flush(1)
+
+
+func test_save_cleanup_removes_backup_and_tmp_files() -> void:
+	SaveData.init_new_game(null)
+	SaveData.delete_save()
+	ok(not FileAccess.file_exists(TEST_SAVE), "main test save removed")
+	ok(not FileAccess.file_exists(TEST_SAVE + ".bak"), "backup .bak test save removed")
+	ok(not FileAccess.file_exists(TEST_SAVE + ".tmp"), "temp .tmp test save removed")

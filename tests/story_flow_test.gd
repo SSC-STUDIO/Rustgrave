@@ -48,38 +48,15 @@ func test_chapter_arrival_releases_the_previous_cinematic() -> void:
 
 
 func test_four_endings_sequences_and_boards_align_with_registry() -> void:
-	for kind in ["give", "keep", "snuff", "true_break"]:
-		var post := StoryFlow.post_ending_steps(kind)
-		ok(not post.is_empty(), "%s ending has post_ending_steps" % kind)
-		eq(String((post[0] as Dictionary).get("kind", "")), "lock")
-		eq(String((post[post.size() - 1] as Dictionary).get("kind", "")), "unlock")
-		ok(StoryFlow.post_ending_line(kind) != "", "%s has closing framing line" % kind)
-
-		var steps := StoryFlow.ending_steps(kind)
-		eq(steps.size(), 2, "%s ending plays ending board + credits" % kind)
-		eq(String((steps[0] as Dictionary).get("id", "")), Boards.ending_id(kind))
-		eq(String((steps[1] as Dictionary).get("id", "")), Boards.CREDITS)
-		for raw in steps:
-			eq(String((raw as Dictionary).get("kind", "")), "board")
-			ok(Boards.has(String((raw as Dictionary).get("id", ""))), "%s board exists" % kind)
-			eq(bool((raw as Dictionary).get("skip_all", true)), false)
-
-		var expected: Array[String] = []
-		for line in ChapterText.ending_lines_of(kind):
-			expected.append(String(line))
-		expected.append(StoryFlow.post_ending_line(kind))
-		eq(Boards.lines_of(Boards.ending_id(kind)), expected,
-				"%s board reads ending lines + closing line" % kind)
-		eq(Boards.title_of(Boards.ending_id(kind)), "结局 · %s" % Boards.ending_name(kind))
+	eq(StoryFlow.SPECIALS, {})
+	for kind in ["give", "keep", "snuff", "true_break", "unknown"]:
+		eq(StoryFlow.post_ending_steps(kind), [])
+		eq(StoryFlow.post_ending_line(kind), "")
+		eq(StoryFlow.ending_steps(kind), [])
+		eq(Boards.lines_of(Boards.ending_id(kind)), [])
 
 
 func test_completion_flags_keep_their_saved_ids() -> void:
 	eq(StoryFlow.done_flag("level01"), "boss_dead")
 	eq(StoryFlow.done_flag("stage01"), "stage01_done")
 	eq(StoryFlow.done_flag("gauntlet"), "gauntlet_cleared")
-
-
-func test_recap_includes_saved_truth_fragment_progress() -> void:
-	eq(StoryFlow.recap_text(), StoryFlow.RECAP_FALLBACK)
-	SaveData.mark_flag("truth_1")
-	ok(StoryFlow.recap_text().contains("真名残片 1 / 5"))

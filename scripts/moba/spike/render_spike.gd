@@ -34,6 +34,15 @@ const FX := preload("res://scripts/moba/present/moba_unit_fx.gd")
 ## when the depth outline is switched on.
 const DEPTH_EDGE_SHADER := "res://assets/shaders/moba/depth_edge.gdshader"
 const SIM_PATH := "res://scripts/moba/sim/moba_sim.gd"
+const PAUSE_MENU_SCRIPT := preload("res://scripts/ui/pause_menu.gd")
+const AUDIO_PATH := "res://scripts/moba/present/moba_audio.gd"
+## Q = Ember Burst, R = Hollow Guard (during play; R still restarts after the result).
+const SKILL_EMBER_BURST := 0
+const SKILL_HOLLOW_GUARD := 1
+const TOUCH_BTN := 56.0
+const TOUCH_BTN_LG := 68.0
+const TOUCH_EDGE := 18.0
+const ARENA_GROUP := &"moba_arena"
 
 const HERO_SPEED := 4.5
 const SHOT_DIR := "user://moba_spike"
@@ -131,6 +140,22 @@ var _auto_shots: Array[Dictionary] = []
 var _pending_shot: Dictionary = {}
 var _pending_shot_delay := 0
 var _shot_peek_dir := ""
+## Pause board (reused campaign PauseMenu, arena mode) and its visibility state.
+var _pause_menu: PauseMenu
+var _pause_was_open := false
+## MobaAudio bridge: loaded lazily, every call is optional and has_method guarded.
+var _audio_script: GDScript
+var _audio_object: Object
+## Touch pad: dedicated attack / skill / pause buttons (no double-tap guesswork).
+var _touch_root: Control
+var _touch_attack: Control
+var _touch_skill_1: Control
+var _touch_skill_2: Control
+var _touch_pause: Control
+var _last_skill_cast := 0
+var _player_was_alive := true
+var _enemy_was_alive := false
+var _damage_audio_step := 0
 
 
 func _ready() -> void:
@@ -164,7 +189,11 @@ func _ready() -> void:
 	camera.target = hero
 	camera.focus = Vector3(hero.global_position.x, 0.0, hero.global_position.z)
 	stage.layout_changed.connect(_refresh_outline_width)
+	add_to_group(ARENA_GROUP)
 	_build_overlay()
+	_build_touch_pad()
+	_build_pause_menu()
+	_boot_audio()
 	var stress_on_start := _apply_args()
 	_apply_all()
 	_set_debug(_debug)
@@ -189,6 +218,7 @@ func _notification(what: int) -> void:
 func _return_to_title() -> void:
 	if _leaving or Director.is_fading():
 		return
+	_audio_event(&"on_exit")
 	_leaving = true
 	_touch_index = -1
 	_touch_goal = Vector3.ZERO
@@ -267,7 +297,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		bound_event.device = 0
 	if bound_event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
-		_return_to_title()
+		_open_pause()
 		return
 	if event is InputEventScreenTouch:
 		_on_touch(event as InputEventScreenTouch)
@@ -301,6 +331,8 @@ func _unhandled_input(event: InputEvent) -> void:
 func _process(delta: float) -> void:
 	if _leaving or Director.is_fading():
 		return
+	_sync_pause_visibility()
+	_sync_touch_visibility()
 	_clock += delta
 	if _demo and sim == null:
 		_demo_timer -= delta
@@ -332,14 +364,21 @@ func _handle_key(code: Key) -> bool:
 	if _leaving or Director.is_fading():
 		return false
 	match code:
+		KEY_Q:
+			_cast_skill(SKILL_EMBER_BURST)
+			return true
+		KEY_R:
+			# R restarts after the result; during play it is the second hero skill.
+			if _outcome != &"":
+				restart_match()
+			else:
+				_cast_skill(SKILL_HOLLOW_GUARD)
+			return true
 		KEY_ESCAPE:
-			_return_to_title()
+			_open_pause()
 			return true
 		KEY_F3:
 			_set_debug(not _debug)
-			return true
-		KEY_R:
-			restart_match()
 			return true
 		KEY_EQUAL, KEY_KP_ADD:
 			_zoom(-1.0)
@@ -568,6 +607,7 @@ func _sync_world(delta: float) -> void:
 	_impact_pool.advance(delta)
 	# Note the outcome before the HUD snapshot so the result banner appears on
 	# the frame the crystal falls, not one frame later.
+	_sync_skill_fx()
 	_note_outcome(_sim_outcome())
 	_sync_hud()
 
@@ -632,6 +672,7 @@ func _sync_structures(delta: float) -> void:
 			if view.destroyed and before > 0.0:
 				_impact_pool.spawn(view.global_position + Vector3(0.0, 1.6, 0.0), 1.3)
 				camera.add_shake(0.25)
+				_audio_event(&"on_tower_fall")
 			# Drives the hit-flash decay, the crystal bob and the topple / shatter
 			# animation; without this call a damage flash would never end.
 			view.advance(delta)
@@ -653,6 +694,10 @@ func _note_entity_damage(entity: Dictionary) -> void:
 		return
 	var pos := VIEW_MAP.lane_to_world(UNIT_POOL.lane_of(entity), 0.7)
 	_impact_pool.spawn(pos, 0.55)
+	_damage_audio_step = (_damage_audio_step + 1) % 3
+	if _damage_audio_step == 0:
+		_audio_event(&"on_hit", [&"structure" if kind == &"tower" or kind == &"crystal"
+				else (&"metal" if kind == &"hero" else &"flesh")])
 	if kind == &"hero":
 		_hero_pool.flash(id)
 		if id == _sim_hero_id():
@@ -665,6 +710,8 @@ func _note_outcome(outcome: StringName) -> void:
 	if outcome == &"" or _outcome != &"":
 		return
 	_outcome = outcome
+	var won := String(outcome) == "blue"
+	_audio_event(&"on_match_end", [won])
 	RUN.record_match(outcome, _sim_time_ms())
 	_toast_message("对局结束: %s" % HUD.result_text(outcome))
 	print("ArenaSpike: match over outcome=", outcome, " ticks=", _sim_tick_count(), " seed=", _match_seed)
@@ -747,6 +794,7 @@ func _attack_command() -> void:
 		sim.command_attack()
 	if hero != null and not hero.is_attacking():
 		hero.attack()
+	_audio_event(&"on_attack")
 
 
 # ------------------------------------------------------------------- input --
@@ -937,6 +985,8 @@ func restart_match() -> void:
 		sim.reset(_match_seed)
 	_sync_world(1.0)
 	_center_camera()
+	_audio_event(&"on_ui_click")
+	_audio_event(&"on_match_start")
 	_toast_message("重开 · 种子 %d（第 %d 局）" % [_match_seed, _restart_count + 1])
 	print("ArenaSpike: rematch seed=", _match_seed)
 
@@ -961,6 +1011,7 @@ func _hud_snapshot() -> Dictionary:
 		"enemy_hero": _enemy_display,
 		"seed": _match_seed,
 		"ticks": _sim_tick_count(),
+		"skills": _sim_skill_state(),
 	}
 	return snapshot
 
@@ -1008,6 +1059,199 @@ func _hud_hero() -> Dictionary:
 	}
 
 
+# ----------------------------------------------------------------- skills --
+
+## Requests an active skill from the view. The sim settles the effect on its
+## next fixed tick; the view only rings the audio and lets _sync_skill_fx play FX.
+func _cast_skill(slot: int) -> void:
+	if _leaving or _outcome != &"" or _hero_dead or not _hero_controllable:
+		return
+	if sim == null or not sim.has_method("command_skill"):
+		_toast_message("技能核心未就绪")
+		return
+	sim.command_skill(slot)
+	_audio_event(&"on_attack", [true])
+
+
+func _sim_skill_state() -> Array:
+	var value: Variant = _sim_call(&"skill_state")
+	return value if value is Array else []
+
+
+## Plays the cast FX once when a new skill actually lands (skill_cast counter).
+func _sync_skill_fx() -> void:
+	if _hero_entity.is_empty() or hero == null:
+		return
+	var cast := int(_hero_entity.get("skill_cast", 0))
+	if cast == _last_skill_cast:
+		return
+	_last_skill_cast = cast
+	var at: Vector3 = hero.global_position + Vector3(0.0, 1.0, 0.0)
+	_impact_pool.spawn(at, 1.4)
+	camera.add_shake(0.18)
+	if _hero_entity.get("skill_t", 0.0) != null:
+		_toast_message("余烬冲击" if cast == 1 else "铁壁格挡")
+
+
+# ------------------------------------------------------------------ pause --
+
+## Reuse the campaign PauseMenu as the arena pause board (Continue / Rematch /
+## Settings / Leave). RenderSpike opens it on Esc; the menu owns Esc-to-resume.
+func _build_pause_menu() -> void:
+	_pause_menu = PAUSE_MENU_SCRIPT.new()
+	_pause_menu.name = "ArenaPauseMenu"
+	add_child(_pause_menu)
+	_pause_menu.layer = 30
+
+
+func _open_pause() -> void:
+	if _pause_menu == null or _leaving:
+		return
+	if _pause_menu.is_open():
+		return
+	_audio_event(&"on_pause", [true])
+	_touch_index = -1
+	_touch_goal = Vector3.ZERO
+	_clear_pad_input()
+	_pause_menu.open()
+	if _pause_menu.is_open():
+		_overlay.visible = false
+		_pause_was_open = true
+
+
+## Detect the pause board closing while the tree was paused, then restore the
+## arena overlay. Also mirrors pause audio state.
+func _sync_pause_visibility() -> void:
+	if _pause_menu == null or not is_instance_valid(_pause_menu):
+		return
+	var open := _pause_menu.is_open()
+	if open == _pause_was_open:
+		return
+	_pause_was_open = open
+	_overlay.visible = not open
+	if _hud != null:
+		_hud.root.visible = not open
+	_audio_event(&"on_pause", [open])
+
+
+# ------------------------------------------------------------------- audio --
+
+func _boot_audio() -> void:
+	if _audio_script == null and ResourceLoader.exists(AUDIO_PATH):
+		_audio_script = load(AUDIO_PATH) as GDScript
+		if _audio_script != null:
+			_audio_object = _audio_script.new()
+	_audio_event(&"play_theme")
+	_audio_event(&"on_match_start")
+
+
+## Calls one optional MobaAudio hook. Returns false when the bridge is missing
+## (M4 owns that file; M5 must stay runnable without it).
+func _audio_event(method: StringName, args: Array = []) -> bool:
+	if _audio_object == null:
+		return false
+	if not _audio_object.has_method(method):
+		return false
+	_audio_object.callv(method, args)
+	return true
+
+
+func audio_available() -> bool:
+	return _audio_object != null
+
+
+# ------------------------------------------------------------------- touch --
+
+## Dedicated arena touch pad: drag still moves, but attack / skills / pause are
+## their own 56-68 px buttons instead of a double-tap guess.
+func _build_touch_pad() -> void:
+	_touch_root = Control.new()
+	_touch_root.name = "ArenaTouch"
+	_touch_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_overlay.add_child(_touch_root)
+	_touch_attack = _make_touch_button("斩", TOUCH_BTN_LG, _on_touch_attack)
+	_touch_attack.name = "TouchAttack"
+	_touch_root.add_child(_touch_attack)
+	_touch_skill_1 = _make_touch_button("技1", TOUCH_BTN, _on_touch_skill_1)
+	_touch_skill_1.name = "TouchSkill1"
+	_touch_root.add_child(_touch_skill_1)
+	_touch_skill_2 = _make_touch_button("技2", TOUCH_BTN, _on_touch_skill_2)
+	_touch_skill_2.name = "TouchSkill2"
+	_touch_root.add_child(_touch_skill_2)
+	_touch_pause = _make_touch_button("Ⅱ", TOUCH_BTN, _open_pause)
+	_touch_pause.name = "TouchPause"
+	_touch_root.add_child(_touch_pause)
+	_touch_root.visible = TouchInput.wants_overlay()
+
+
+func _make_touch_button(caption: String, size: float, on_tap: Callable) -> Control:
+	var wrap := Panel.new()
+	wrap.custom_minimum_size = Vector2(size, size)
+	wrap.size = Vector2(size, size)
+	wrap.mouse_filter = Control.MOUSE_FILTER_STOP
+	wrap.theme = TouchControls.key_theme()
+	wrap.theme_type_variation = &"TouchKey"
+	wrap.focus_mode = Control.FOCUS_NONE
+	var label := Label.new()
+	label.text = caption
+	label.set_anchors_preset(Control.PRESET_FULL_RECT)
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.add_theme_font_size_override("font_size", 22)
+	label.add_theme_color_override("font_color", TEXT_COLOR)
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	wrap.add_child(label)
+	wrap.gui_input.connect(func(event: InputEvent) -> void:
+		var pressed := false
+		if event is InputEventScreenTouch:
+			pressed = (event as InputEventScreenTouch).pressed
+		elif event is InputEventMouseButton:
+			if TouchInput.has_touchscreen():
+				return
+			var mouse := event as InputEventMouseButton
+			pressed = mouse.pressed and mouse.button_index == MOUSE_BUTTON_LEFT
+		else:
+			return
+		if pressed:
+			wrap.accept_event()
+			on_tap.call())
+	return wrap
+
+
+func _sync_touch_visibility() -> void:
+	if _touch_root == null:
+		return
+	var want := TouchInput.wants_overlay() and not _leaving
+	if _touch_root.visible != want:
+		_touch_root.visible = want
+
+
+func _on_touch_attack() -> void:
+	_attack_command()
+
+
+func _on_touch_skill_1() -> void:
+	_cast_skill(SKILL_EMBER_BURST)
+
+
+func _on_touch_skill_2() -> void:
+	_cast_skill(SKILL_HOLLOW_GUARD)
+
+
+func _on_rematch_requested() -> void:
+	if _leaving:
+		return
+	_audio_event(&"on_ui_click")
+	restart_match()
+
+
+func _on_title_requested() -> void:
+	if _leaving:
+		return
+	_audio_event(&"on_ui_click")
+	_return_to_title()
+
+
 # ---------------------------------------------------------------- overlay --
 
 func _build_overlay() -> void:
@@ -1045,6 +1289,8 @@ func _build_overlay() -> void:
 	_hud.name = "MobHud"
 	add_child(_hud)
 	_hud.build(_overlay)
+	_hud.rematch_requested.connect(_on_rematch_requested)
+	_hud.title_requested.connect(_on_title_requested)
 	stage.layout_changed.connect(_layout_overlay)
 	_layout_overlay()
 	_refresh_player_hint()
@@ -1058,12 +1304,29 @@ func _layout_overlay() -> void:
 	_player_hint.size = Vector2(maxf(width - 36.0, 1.0), 70.0)
 	if _hud != null:
 		_hud.layout(maxf(width, 320.0))
+	_layout_touch_pad(width)
+
+
+func _layout_touch_pad(width: float) -> void:
+	if _touch_root == null:
+		return
+	var right := TOUCH_EDGE
+	var bottom := 720.0 - TOUCH_EDGE
+	_touch_attack.position = Vector2(width - right - TOUCH_BTN_LG, bottom - TOUCH_BTN_LG)
+	_touch_attack.size = Vector2(TOUCH_BTN_LG, TOUCH_BTN_LG)
+	_touch_skill_2.position = Vector2(width - right - TOUCH_BTN_LG - 10.0 - TOUCH_BTN,
+			bottom - TOUCH_BTN)
+	_touch_skill_2.size = Vector2(TOUCH_BTN, TOUCH_BTN)
+	_touch_skill_1.position = Vector2(width - right - TOUCH_BTN_LG - 10.0 - TOUCH_BTN,
+			bottom - TOUCH_BTN_LG)
+	_touch_skill_1.size = Vector2(TOUCH_BTN, TOUCH_BTN)
+	_touch_pause.position = Vector2(width - right - TOUCH_BTN, 68.0)
+	_touch_pause.size = Vector2(TOUCH_BTN, TOUCH_BTN)
 
 
 func _refresh_player_hint() -> void:
-	var text := "移动：%s / %s（W/S 微调）   攻击：%s / %s    R 重开\n触屏按住移动、双击攻击   滚轮 / ± 缩放   Esc / 手柄返回" % [
-		KeyLabels.label(&"move_left"), KeyLabels.label(&"move_right"), KeyLabels.label(&"attack"),
-		KeyLabels.label(&"jump")]
+	var text := "移动：%s / %s（W/S 微调）   攻击：%s   Q 技能1   R 技能2   Esc 暂停\n触屏：拖拽移动 + 右下按键   滚轮 / ± 缩放" % [
+		KeyLabels.label(&"move_left"), KeyLabels.label(&"move_right"), KeyLabels.label(&"attack")]
 	if _player_hint.text != text:
 		_player_hint.text = text
 

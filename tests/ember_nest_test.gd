@@ -29,7 +29,7 @@ func test_flame_uses_looping_strip() -> void:
 		eq(DensityTextures.source_path(flame.texture), "res://assets/fx/shrine_flame.png")
 	eq(flame.hframes, 8, "8-frame strip")
 	eq(flame.vframes, 1)
-	eq(flame.texture_filter, CanvasItem.TEXTURE_FILTER_NEAREST)
+	eq(flame.texture_filter, DensityTextures.preferred_canvas_filter())
 	nest.apply_persistent_state({"lit": true})
 	var f0 := flame.frame
 	nest._process(0.20)

@@ -1,9 +1,9 @@
 extends "res://scripts/ui/title_prop.gd"
 ## 桥头两座火盆：独立铁盆图 + 连根逐帧火舌 + 稀疏飞火与加色光晕。
 ## 随进度点亮：
-##   没通关任何一章 / 熄火结局 = 两盆都是冷的（炉膛压暗，只有炭里一点将熄的红）；
+##   没有进度 / `snuff` 状态 = 两盆都是冷的（炉膛压暗，只有炭里一点将熄的红）；
 ##   通关第一章起点第一座，第七章起点第二座，亮度随幕次递增；
-##   还火结局两盆稳稳地亮着；守炉结局两盆最亮（火舌更高、光晕更大）。
+##   `give` 状态两盆稳稳地亮着；`keep` 状态两盆最亮（火舌更高、光晕更大）。
 ## boost 是菜单聚焦「余烬竞技场」时的一次加亮（0..1，由 TitleWorld 衰减）：
 ## 亮着的盆更旺，冷盆也会跳起一点火。
 ##
@@ -11,9 +11,9 @@ extends "res://scripts/ui/title_prop.gd"
 ## 受浮力加速、被侧风（bridge 大厅里朝炉口的穿堂风 + 周期阵风）推着走，一边上升
 ## 一边从白热核心冷成锈红，最后散成几粒随风飘的烟。阵风过境时两盆火会一起歪。
 ##
-## 摆在 TitleWorld 的 Stage 上、桥面之后、近侧栏杆（BridgeFront）之后。左侧机房
+## 摆在 TitleWorld 的 Stage 上、桥面之上、近侧栏杆（BridgeFront）里面。左侧机房
 ## mass_left 画到世界 x=240，视差深度 1 时指针还能再把它往右推 9px，所以火盆左缘
-## 要留在 x≥256。骑士站在 x=326，两盆分立骑士两侧：左盆 272 躲开机房视差线，右盆 426 在骑士右侧。
+## 要留在 x≥256。骑士站在 x=326，两盆分立骑士两侧：左盆 272 躲开机房视差线，右盆 401 在骑士右侧。
 ## 节点：本体（两个炉膛 + 烟）+ Glow（飞火与光晕）+ RootedFlames = 3个。
 
 const FURNACE := "res://assets/title/brazier_furnace.png"
@@ -38,10 +38,10 @@ const REGION_H := 36.0
 ## 炉膛里那团火的底边在这 36 行里的 y（落在炭盆中心，不盖住前金属盆沿）。
 const FLAME_AT := 10.0
 const FEET_Y := 266.0
-const XS: Array[float] = [272.0, 400.0]
-const DEAD := Color(0.30, 0.28, 0.32)
+const XS: Array[float] = [272.0, 401.0]
+const DEAD := Color(0.92, 0.94, 1.00)
 ## 铁盆本身不发光：亮着时只到 1.2 左右，允许过 bloom 的是上方的火舌芯，不是金属盆。
-const LIT := Color(1.10, 0.96, 0.82)
+const LIT := Color(1.18, 1.00, 0.84)
 
 ## 每盆火焰的粒子数上限。发射速率按点亮程度调，池子是定长的。
 const POOL := 26
@@ -66,10 +66,12 @@ var _emit: Array[float] = [0.0, 0.0]
 var _rng := 0x2545F491
 var _wind := 0.0
 var _fire: FireStrip
+var _shadow_tex: Texture2D
 
 
 func _setup() -> void:
 	_body = DensityTextures.load_texture(FURNACE)
+	_shadow_tex = _make_shadow_tex()
 	var n := POOL * XS.size()
 	_px.resize(n)
 	_py.resize(n)
@@ -138,7 +140,7 @@ func _step(dt: float) -> void:
 	for i in XS.size():
 		var level := clampf(level_of(i), 0.0, 1.4)
 		if level > 0.04:
-			# 点亮程度 → 每秒新粒子数；守炉（>1）更密更高。
+			# 点亮程度 → 每秒新粒子数；亮度大于 1 时更密更高。
 			_emit[i] += 34.0 * minf(level, 1.2) * dt
 			while _emit[i] >= 1.0:
 				_emit[i] -= 1.0
@@ -183,22 +185,27 @@ func _draw() -> void:
 	if _body == null:
 		return
 	for i in XS.size():
+		var cx := XS[i]
 		var level := level_of(i)
-		var tint := DEAD.lerp(LIT, clampf(level, 0.0, 1.0))
-		draw_texture_rect_region(_body, Rect2(XS[i] - 16.0, FEET_Y - REGION_H, 32.0, REGION_H),
+		# Soft Gaussian contact AO + claw-pad shadows grounding slender iron tripod onto deck plate
+		if _shadow_tex != null:
+			draw_texture_rect(_shadow_tex, Rect2(cx - 15.0, FEET_Y - 2.6, 30.0, 6.2), false)
+		var body_level := clampf(maxf(level, 0.28 if pilot_lit else 0.0), 0.0, 1.0)
+		var tint := DEAD.lerp(LIT, body_level)
+		draw_texture_rect_region(_body, Rect2(cx - 16.0, FEET_Y - REGION_H, 32.0, REGION_H),
 				Rect2(0.0, REGION_Y, 32.0, REGION_H), tint)
 		if level >= 0.05:
-			# Backlit swirling dark smoke wisps & hot ember coal bed glow inside bowl
-			FxParticles.draw_glow(self, Vector2(XS[i], flame_base_y() + 1.0), 12.0,
-					em(Color(1.0, 0.44, 0.10, 0.44 * minf(level, 1.2))))
-			for k in 4:
-				var ph := fposmod(_t * 0.22 + float(k) * 0.25 + float(i) * 0.31, 1.0)
-				var sx := XS[i] + sin(float(k) * 4.2 + _t * 1.2) * (2.5 + ph * 4.5) + _wind * ph * 1.15
-				var sy := flame_base_y() - 16.0 - ph * 28.0
+			# Backlit swirling smoke wisps & hot ember coal bed glow inside bowl
+			FxParticles.draw_glow(self, Vector2(XS[i], flame_base_y() + 1.0), 14.0,
+					em(Color(1.0, 0.46, 0.12, 0.52 * minf(level, 1.2))))
+			for k in 5:
+				var ph := fposmod(_t * 0.22 + float(k) * 0.20 + float(i) * 0.31, 1.0)
+				var sx := XS[i] + sin(float(k) * 4.2 + _t * 1.2) * (2.5 + ph * 5.0) + _wind * ph * 0.85
+				var sy := flame_base_y() - 14.0 - ph * 34.0
 				var fade := sin(PI * ph)
-				var smoke_col := Color(0.24, 0.16, 0.14).lerp(Color(0.14, 0.12, 0.16), ph)
-				FxParticles.draw_glow(self, Vector2(sx, sy), 9.0 + ph * 13.0,
-						Color(smoke_col.r, smoke_col.g, smoke_col.b, 0.34 * fade * minf(level, 1.1)))
+				var smoke_col := Color(0.52, 0.44, 0.40).lerp(Color(0.36, 0.44, 0.56), ph)
+				FxParticles.draw_glow(self, Vector2(sx, sy), 9.5 + ph * 14.5,
+						Color(smoke_col.r, smoke_col.g, smoke_col.b, 0.26 * fade * minf(level, 1.1)))
 
 
 ## 火的色阶：白热核心 → 余烬 → 橙 → 锈红 → 将熄。
@@ -240,9 +247,28 @@ func _draw_overlay() -> void:
 				Color(1.0, 0.50, 0.15, 0.20 * lvl * flick))
 		_glow_at(Vector2(x, flame_base_y() - 4.0), 20.0 + 10.0 * lvl,
 				Color(1.0, 0.88, 0.55, 0.26 * lvl * flick))
-		# 桥面暖池：火盆不是只在自己头顶发光，脚下的桥板要接住一圈暖光（老版本火盆底下是亮的）。
-		_glow_at(Vector2(x, FEET_Y + 10.0), 112.0 + 44.0 * lvl,
-				Color(1.0, 0.43, 0.13, 0.055 * lvl * flick))
+		# 桥面暖池：柔光从旁侧漫过铁栏前缘，不再正对着悬浮炉脚底下画硬斑。
+		_glow_at(Vector2(x, FEET_Y + 3.0), 104.0 + 40.0 * lvl,
+				Color(1.0, 0.43, 0.13, 0.042 * lvl * flick))
+
+
+static func _make_shadow_tex() -> Texture2D:
+	var w := 64
+	var h := 16
+	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	var hw := float(w) * 0.5
+	var hh := float(h) * 0.5
+	for y in h:
+		var ny := (float(y) + 0.5 - hh) / hh
+		for x in w:
+			var nx := (float(x) + 0.5 - hw) / hw
+			var bowl := exp(-pow(nx / 0.68, 2.0) - pow(ny / 0.68, 2.0)) * 0.54
+			var claw_l := exp(-pow((nx + 0.60) / 0.22, 2.0) - pow((ny - 0.05) / 0.38, 2.0)) * 0.86
+			var claw_m := exp(-pow((nx - 0.01) / 0.20, 2.0) - pow((ny + 0.05) / 0.34, 2.0)) * 0.72
+			var claw_r := exp(-pow((nx - 0.58) / 0.22, 2.0) - pow((ny - 0.05) / 0.38, 2.0)) * 0.86
+			var a := clampf(maxf(bowl, maxf(claw_l, maxf(claw_m, claw_r))), 0.0, 0.90)
+			img.set_pixel(x, y, Color(0.015, 0.010, 0.014, a))
+	return ImageTexture.create_from_image(img)
 
 
 # --- 测试 / 工具用 ------------------------------------------------------------

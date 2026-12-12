@@ -22,7 +22,7 @@ extends RefCounted
 ##   cooldown_by_phase: Array       按阶段覆盖 cooldown（下标 = phase - 1），可选。
 ##   min_range / max_range: float   与骑士的距离窗口；max_range <= 0 = 不限。
 ##   windup: float = 0.35           前摇秒数。可读性硬下限 0.35（见 BOSS_TELEGRAPH_MIN）。
-##   windup_by_phase: Array         按阶段覆盖 windup（例：梦魇二阶段 0.58），可选。
+##   windup_by_phase: Array         按阶段覆盖 windup（例：战马首领二阶段 0.58），可选。
 ##   active / recovery: float       判定 / 后摇秒数（导演层用来算占用时长）。
 ##   telegraph: StringName          读招暗号键（默认 = id）；暗号画面由招式自己画。
 ##   hitbox: Dictionary             {"offset": Vector2, "size": Vector2}，供「判定不出场地」校验；

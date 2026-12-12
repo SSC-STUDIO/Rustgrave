@@ -43,6 +43,7 @@ const LEG := 6.0
 
 const SYSTEMS := {
 	"stone": {"name": "masonry_arcade", "arch": "round", "max_span": 96.0, "min_pier": 12.0, "slender": 8.0},
+	"ground": {"name": "masonry_arcade", "arch": "round", "max_span": 80.0, "min_pier": 14.0, "slender": 7.0},
 	"moss": {"name": "masonry_arcade", "arch": "round", "max_span": 80.0, "min_pier": 12.0, "slender": 8.0},
 	"brick": {"name": "masonry_arcade", "arch": "round", "max_span": 80.0, "min_pier": 12.0, "slender": 8.0},
 	"nave": {"name": "gothic_arcade", "arch": "pointed", "max_span": 80.0, "min_pier": 10.0, "slender": 10.0},
@@ -90,6 +91,9 @@ static func build(host: Node2D) -> void:
 		if body is MovingPlatform:
 			_hoist(body as MovingPlatform, host, bodies, bearings, hoist, family)
 		elif body is SolidPlatform:
+			if body is CandleBridge:
+				# Spectral candle bridges vanish when extinguished — never mount a solid stone pier under them.
+				continue
 			var p := body as SolidPlatform
 			if p.size.x <= 20.0 or String(p.name).begins_with("Ceiling"):
 				continue
@@ -101,6 +105,8 @@ static func build(host: Node2D) -> void:
 		elif body is GearPlatform:
 			var g := body as GearPlatform
 			var block := DensityTextures.load_texture(String(g._block_choice()[0]))
+			if block == null:
+				continue
 			var visible_height := block.get_height() * (g.radius * 2.0 / block.get_width())
 			var bounds := Rect2(g.global_position - Vector2(g.radius, 0.92 * g.radius), Vector2(g.radius * 2.0, visible_height))
 			_support(g, bounds, _family(g.family), Color.WHITE, bearings, false)
@@ -168,12 +174,9 @@ static func _embedded(rect: Rect2, bearings: Array[Rect2]) -> bool:
 
 
 static func _family(skin: String) -> String:
-	# 悬空垫脚石在锈墓里是钢架托着的，不是教堂石廊：支撑改走 steel_frame，
-	# 不再继承 nave_fill 的紫灰石色（用户反馈那块紫色方块）。
+	# Graveyard & ossuary earthen/stone platforms stand on weathered masonry piers, not steel I-beams.
 	if skin in ["floating", "ground"]:
-		# 锈墓里的悬空踏台和垫高台阶都是钢架托着的，不是教堂石廊；
-		# 落到 "stone" 会继承 nave_fill 的紫灰石色（就是那块"紫色方块"）。
-		return "iron"
+		return "ground"
 	if skin in ["auto", "stone", ""]:
 		return "stone"
 	return skin.trim_suffix("_float")
@@ -239,6 +242,9 @@ static func _support(body: Node2D, bounds: Rect2, family: String, tone: Color,
 		plinth.cap_surface = false
 		plinth.tone = tone
 		body.add_child(plinth)
+		if DensityTextures.hd_enabled and body is SolidPlatform and (body as SolidPlatform).has_painterly_beam():
+			plinth.tone = tone * Color(0.84, 0.86, 0.90)
+			plinth.use_painterly_plinth(family)
 		body.set_meta(&"structure_kind", "solid_plinth")
 		return
 	var sketch: SKETCH = SKETCH.new()

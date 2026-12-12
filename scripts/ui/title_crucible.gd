@@ -23,14 +23,15 @@ const LOAD_X := 572.0
 ## 倒铁水的位置：主桁梁下方的中央天窗槽（左火盆 272 与骑士 326 之间的明河缺口）。
 const POUR_X := 278.0
 const RIVER_Y := 336.0
-const PIVOT_Y := 183.0
+const PIVOT_Y := 184.5
 const STREAM_SECTIONS := 32
 const STREAM_SPEED := 420.0
 const SPLASH_EVERY := 0.55
-## 烘焙的坩埚姿态帧（5 帧、每帧 40px，吊点在帧内的 (20, 16)）。
+## 烘焙的坩埚姿态帧（5 帧、每帧 40px，中央耳轴吊点在帧内的 (20, 19.5)，倾角 0°..56°）。
 const CUP_FRAMES := 5
 const CUP_FRAME := 40
-const CUP_PIVOT := Vector2(20.0, 16.0)
+const CUP_PIVOT := Vector2(20.0, 19.5)
+const MAX_TILT_RAD := deg_to_rad(56.0)
 const T_LOAD := 2.0
 const T_TO_POUR := 7.0
 const T_TILT := 1.2
@@ -197,13 +198,13 @@ func impact_point() -> Vector2:
 	return Vector2(lip_point().x + 8.0, RIVER_Y)
 
 
-## 倾嘴朝右；离开口沿的铁水保留少量水平速度。
-const LIP_LOCAL := Vector2(11.0, -8.4)
+## 倾嘴朝右；56° 自然倾倒时口沿内侧相对中央耳轴的局部坐标。
+const LIP_LOCAL := Vector2(11.15, -7.25)
 
 
 func lip_point() -> Vector2:
 	var pivot := Vector2(POUR_X, PIVOT_Y)
-	return LIP_LOCAL.rotated(PI * 0.5) + pivot
+	return LIP_LOCAL.rotated(MAX_TILT_RAD) + pivot
 
 
 ## u = 0 在口沿，u = 1 在河面。先往外送出去，再加速落下，中段鼓出一道弧。
@@ -251,21 +252,38 @@ func _draw() -> void:
 		draw_line(Vector2(hanger_x, -32.0), Vector2(hanger_x, RAIL_Y - 1.0), IRON_DARK, 2.0)
 		draw_rect(Rect2(hanger_x - 3.0, RAIL_Y - 3.0, 6.0, 2.0), IRON)
 	var x := _x
-	# 小车
-	draw_rect(Rect2(x - 6.0, RAIL_Y - 3.0, 12.0, 7.0), OUTLINE)
-	draw_rect(Rect2(x - 5.0, RAIL_Y - 2.0, 10.0, 5.0), IRON)
-	draw_rect(Rect2(x - 5.0, RAIL_Y - 2.0, 10.0, 1.0), IRON_LIGHT)
-	# The atlas includes the yoke. Its top crossbar is two pixels below the frame edge.
-	var pin := Vector2(x, RAIL_Y + 3.0)
+	# 铸铁吊运小车（带左右滚轮、顶梁高光与承重吊耳）
+	draw_rect(Rect2(x - 7.0, RAIL_Y - 4.0, 14.0, 8.0), OUTLINE)
+	draw_rect(Rect2(x - 6.0, RAIL_Y - 3.0, 12.0, 6.0), IRON_DARK)
+	draw_rect(Rect2(x - 5.5, RAIL_Y - 2.5, 11.0, 4.0), IRON)
+	draw_rect(Rect2(x - 5.5, RAIL_Y - 2.5, 11.0, 1.0), IRON_LIGHT)
+	for wx: float in [x - 3.8, x + 3.8]:
+		draw_circle(Vector2(wx, RAIL_Y - 0.5), 1.9, OUTLINE, true, -1.0, true)
+		draw_circle(Vector2(wx, RAIL_Y - 0.5), 1.2, IRON_LIGHT, true, -1.0, true)
+		draw_circle(Vector2(wx, RAIL_Y - 0.5), 0.55, Color("#8C643C"), true, -1.0, true)
+	# The atlas includes the center-trunnion bail; its top shackle eye sits at y = 4.1 in frame space.
+	var pin := Vector2(x, RAIL_Y + 3.5)
 	var origin := Vector2(x + _swing(), PIVOT_Y) - CUP_PIVOT
-	var yoke := origin + Vector2(CUP_PIVOT.x, 2.0)
-	draw_line(pin, yoke, IRON_DARK, 2.2, true)
-	draw_line(pin, yoke, IRON_LIGHT, 0.8, true)
+	var yoke := origin + Vector2(CUP_PIVOT.x, 4.1)
+	# Forged twin-link suspension hanger connecting trolley clevis to shackle eye
+	draw_line(pin, yoke, OUTLINE, 3.2, true)
+	draw_line(pin, yoke, IRON_DARK, 2.0, true)
+	draw_line(pin + Vector2(-0.4, 0.0), yoke + Vector2(-0.4, 0.0), IRON_LIGHT, 0.75, true)
+	var mid_link := pin.lerp(yoke, 0.5)
+	draw_circle(mid_link, 1.35, OUTLINE, true, -1.0, true)
+	draw_circle(mid_link, 0.75, IRON_LIGHT, true, -1.0, true)
 	_draw_stream()
 	if _cup_tex != null:
 		var frame := clampi(roundi(_tilt * float(CUP_FRAMES - 1)), 0, CUP_FRAMES - 1)
 		draw_texture_rect_region(_cup_tex, Rect2(origin, Vector2(CUP_FRAME, CUP_FRAME)),
 				Rect2(float(frame * CUP_FRAME), 0.0, CUP_FRAME, CUP_FRAME))
+	# Seamless molten meniscus spilling over the tilted spout lip into the pour stream
+	if _stream_bot > _stream_top and _stream_top < 3.0 and _tilt > 0.75:
+		var lip := lip_point()
+		var lip_neck := stream_point(0.03)
+		FxParticles.draw_glow(self, lip, 6.5, _em_hot(Color(HOT.r, HOT.g * 0.78, HOT.b * 0.45, 0.42)))
+		draw_line(lip + Vector2(-1.4, -1.0), lip_neck, _em_hot(HOT), 2.5, true)
+		draw_line(lip + Vector2(-1.1, -0.8), lip_neck, _em_hot(HOT_CORE), 1.3, true)
 
 
 ## The metal is lit from within. Counter the canvas dimming only on its narrow

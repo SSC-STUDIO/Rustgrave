@@ -461,17 +461,17 @@ func _draw() -> void:
 
 
 func _px(rect: Rect2, color: Color) -> void:
-	HazardFx.px_rect(self, rect, color)
+	draw_rect(rect, color)
 
 
 func _puff(center: Vector2, size: float, alpha: float) -> void:
 	if alpha <= 0.01 or size < 1.0:
 		return
 	var body := Color(0.86, 0.91, 0.93, alpha)
-	_px(Rect2(center.x - size * 0.5, center.y - size * 0.3, size, size * 0.6), body)
-	_px(Rect2(center.x - size * 0.3, center.y - size * 0.5, size * 0.6, size), body)
-	_px(Rect2(center.x - size * 0.15, center.y - size * 0.15, size * 0.3, size * 0.3),
-			Color(1.0, 1.0, 1.0, alpha * 0.85))
+	draw_circle(center, size * 0.48, body)
+	draw_circle(center + Vector2(-size * 0.22, size * 0.06), size * 0.34, body)
+	draw_circle(center + Vector2(size * 0.22, size * 0.04), size * 0.32, body)
+	draw_circle(center, size * 0.18, Color(1.0, 1.0, 1.0, alpha * 0.85))
 
 
 func _steam_wisps(count: int, height: float, alpha: float, size: float) -> void:
@@ -504,18 +504,36 @@ func _draw_steam() -> void:
 
 
 func _flame_tongue(height: float, width_k: float, alpha: float) -> void:
-	var rows := maxi(1, int(height / 3.0))
-	for r in rows:
-		var f := float(r) / float(rows)
-		var w := thick * width_k * (1.0 - f * 0.75) * (0.88 + 0.12 * sin(_vt * 30.0 + float(r) * 2.3))
-		var sway := sin(_vt * 11.0 + float(r) * 0.9) * 2.0 * f
-		var col := Color(1.0, 0.92, 0.6).lerp(Color(1.0, 0.55, 0.1), clampf(f * 1.6, 0.0, 1.0))
-		col = col.lerp(Color(0.85, 0.2, 0.1), clampf((f - 0.55) * 2.2, 0.0, 1.0))
-		col.a = alpha * (1.0 - f * 0.4)
-		_px(Rect2(sway - w * 0.5, -float(r + 1) * 3.0, w, 3.0), col)
-		if f < 0.6:
-			_px(Rect2(sway - w * 0.22, -float(r + 1) * 3.0, w * 0.44, 3.0),
-					Color(1.0, 0.95, 0.75, alpha * 0.8))
+	var segs := maxi(4, int(ceilf(height / 4.0)))
+	var left_pts := PackedVector2Array()
+	var right_pts := PackedVector2Array()
+	var inner_left := PackedVector2Array()
+	var inner_right := PackedVector2Array()
+	for r in segs + 1:
+		var f := float(r) / float(segs)
+		var y := -f * height
+		var env := pow(maxf(0.0, 1.0 - f), 0.72)
+		var w := thick * width_k * env * (0.88 + 0.12 * sin(_vt * 30.0 + f * 6.0))
+		var sway := sin(_vt * 11.0 + f * 3.0) * 2.4 * f
+		left_pts.append(Vector2(sway - w * 0.5, y))
+		right_pts.append(Vector2(sway + w * 0.5, y))
+		if f <= 0.72:
+			var iw := w * 0.45 * (1.0 - f * 0.4)
+			inner_left.append(Vector2(sway - iw * 0.5, y))
+			inner_right.append(Vector2(sway + iw * 0.5, y))
+	var poly := PackedVector2Array()
+	for p in left_pts:
+		poly.append(p)
+	for i in range(right_pts.size() - 1, -1, -1):
+		poly.append(right_pts[i])
+	draw_colored_polygon(poly, Color(1.0, 0.52, 0.14, alpha * 0.90))
+	if inner_left.size() >= 2:
+		var inner_poly := PackedVector2Array()
+		for p in inner_left:
+			inner_poly.append(p)
+		for i in range(inner_right.size() - 1, -1, -1):
+			inner_poly.append(inner_right[i])
+		draw_colored_polygon(inner_poly, Color(1.0, 0.94, 0.72, alpha * 0.85))
 
 
 func _draw_flame() -> void:
@@ -526,11 +544,11 @@ func _draw_flame() -> void:
 		State.WARN:
 			var k := _warn_k()
 			_flame_tongue(8.0 + 10.0 * k, 0.35 + 0.25 * k, 0.65 + 0.3 * k)
-			_px(Rect2(-half, -3.0, thick, 3.0), Color(1.0, 0.3, 0.1, 0.25 + 0.45 * k))
+			draw_line(Vector2(-half, -1.5), Vector2(half, -1.5), Color(1.0, 0.3, 0.1, 0.25 + 0.45 * k), 3.0, true)
 		State.ACTIVE:
 			var e := extent()
 			_flame_tongue(reach * e, 1.0, 0.95)
-			_px(Rect2(-half - 3.0, -4.0, thick + 6.0, 4.0), Color(1.0, 0.6, 0.2, 0.4))
+			draw_line(Vector2(-half - 3.0, -2.0), Vector2(half + 3.0, -2.0), Color(1.0, 0.6, 0.2, 0.4), 4.0, true)
 
 
 func _draw_slag() -> void:
@@ -538,25 +556,24 @@ func _draw_slag() -> void:
 	match _state:
 		State.REST:
 			var pulse := 0.45 + 0.35 * sin(_vt * 2.0)
-			_px(Rect2(-half * 0.6, -2.0, thick * 0.6, 2.0), Color(1.0, 0.45, 0.1, pulse))
+			draw_line(Vector2(-half * 0.6, -1.0), Vector2(half * 0.6, -1.0), Color(1.0, 0.45, 0.1, pulse), 2.0, true)
 		State.WARN:
 			var k := _warn_k()
-			_px(Rect2(-half * 0.8, -3.0, thick * 0.8, 3.0), Color(1.0, 0.5, 0.1, 0.4 + 0.5 * k))
+			draw_line(Vector2(-half * 0.8, -1.5), Vector2(half * 0.8, -1.5), Color(1.0, 0.5, 0.1, 0.4 + 0.5 * k), 3.0, true)
 			var n := 2 + int(k * 6.0)
 			for i in n:
 				var life := fposmod(_vt * (2.0 + 3.0 * k) + float(i) * 0.37, 1.0)
 				var bx := sin(float(i) * 2.7) * half * 0.6
 				var by := -3.0 - life * (6.0 + 8.0 * k)
-				_px(Rect2(bx - 1.0, by, 2.0 + float(i % 2), 2.0 + float(i % 2)),
-						Color(1.0, 0.75, 0.3, 0.9 * (1.0 - life)))
+				draw_circle(Vector2(bx, by), 1.3 + float(i % 2) * 0.5, Color(1.0, 0.75, 0.3, 0.9 * (1.0 - life)))
 		State.ACTIVE:
 			var e := extent()
 			var h := reach * e
 			var w := thick * 0.62
-			_px(Rect2(-w * 0.5, -h, w, h), Color(1.0, 0.45, 0.1, 0.85))
-			_px(Rect2(-w * 0.3, -h, w * 0.6, h), Color(1.0, 0.72, 0.28, 0.95))
-			_px(Rect2(-w * 0.12, -h, w * 0.24, h), Color(1.0, 0.95, 0.7, 1.0))
-			_px(Rect2(-half, -4.0, thick, 4.0), Color(1.0, 0.55, 0.15, 0.7))
+			draw_rect(Rect2(-w * 0.5, -h, w, h), Color(1.0, 0.45, 0.1, 0.85))
+			draw_rect(Rect2(-w * 0.3, -h, w * 0.6, h), Color(1.0, 0.72, 0.28, 0.95))
+			draw_rect(Rect2(-w * 0.12, -h, w * 0.24, h), Color(1.0, 0.95, 0.7, 1.0))
+			draw_circle(Vector2(0.0, -2.0), half * 0.9, Color(1.0, 0.55, 0.15, 0.45))
 			var tau := _active_k()
 			for i in 9:
 				var dir := float(i) - 4.0
@@ -564,7 +581,7 @@ func _draw_slag() -> void:
 				var tt := fposmod(tau * 2.0 + float(i) * 0.11, 1.0)
 				var px := vx * tt * 1.4
 				var py := -(h * 0.9) * (1.0 - pow(tt * 2.0 - 1.0, 2.0))
-				_px(Rect2(px - 1.0, py, 2.0, 2.0), Color(1.0, 0.8, 0.35, 1.0 - tt * 0.7))
+				draw_circle(Vector2(px, py), 1.4, Color(1.0, 0.8, 0.35, 1.0 - tt * 0.7))
 
 
 func _bell_shape(bottom: Vector2, alpha: float) -> void:
@@ -573,15 +590,22 @@ func _bell_shape(bottom: Vector2, alpha: float) -> void:
 	var light := Color(0.92, 0.74, 0.36, alpha)
 	var dark := Color(0.28, 0.18, 0.09, alpha)
 	var w := thick
-	_px(Rect2(bottom.x - w * 0.18, bottom.y - 38.0, w * 0.36, 7.0), bronze)
-	_px(Rect2(bottom.x - w * 0.32, bottom.y - 31.0, w * 0.64, 9.0), bronze)
-	_px(Rect2(bottom.x - w * 0.44, bottom.y - 22.0, w * 0.88, 10.0), bronze)
-	_px(Rect2(bottom.x - half, bottom.y - 12.0, w, 12.0), bronze)
-	_px(Rect2(bottom.x - half, bottom.y - 12.0, 3.0, 12.0), light)
-	_px(Rect2(bottom.x - w * 0.44, bottom.y - 22.0, 3.0, 10.0), light)
-	_px(Rect2(bottom.x + half - 3.0, bottom.y - 12.0, 3.0, 12.0), dark)
-	_px(Rect2(bottom.x - half, bottom.y - 3.0, w, 3.0), dark)
-	_px(Rect2(bottom.x - 3.0, bottom.y - 5.0, 6.0, 5.0), Color(0.15, 0.1, 0.06, alpha))
+	var body_poly := PackedVector2Array([
+		Vector2(bottom.x - w * 0.18, bottom.y - 38.0),
+		Vector2(bottom.x + w * 0.18, bottom.y - 38.0),
+		Vector2(bottom.x + w * 0.34, bottom.y - 30.0),
+		Vector2(bottom.x + w * 0.45, bottom.y - 16.0),
+		Vector2(bottom.x + half, bottom.y),
+		Vector2(bottom.x - half, bottom.y),
+		Vector2(bottom.x - w * 0.45, bottom.y - 16.0),
+		Vector2(bottom.x - w * 0.34, bottom.y - 30.0),
+	])
+	draw_colored_polygon(body_poly, bronze)
+	draw_circle(Vector2(bottom.x, bottom.y - 38.0), w * 0.18, bronze)
+	draw_line(Vector2(bottom.x - w * 0.28, bottom.y - 30.0), Vector2(bottom.x - half + 2.0, bottom.y - 3.0), light, 2.4, true)
+	draw_line(Vector2(bottom.x + w * 0.28, bottom.y - 30.0), Vector2(bottom.x + half - 1.5, bottom.y - 2.0), dark, 2.6, true)
+	draw_line(Vector2(bottom.x - half, bottom.y - 1.5), Vector2(bottom.x + half, bottom.y - 1.5), dark, 3.0, true)
+	draw_circle(Vector2(bottom.x, bottom.y - 2.0), 3.2, Color(0.15, 0.1, 0.06, alpha))
 
 
 func _draw_bell() -> void:
@@ -590,16 +614,19 @@ func _draw_bell() -> void:
 		State.WARN:
 			var k := _warn_k()
 			var sw := lerpf(8.0, thick * 1.25, k)
-			_px(Rect2(-sw * 0.5, -3.0, sw, 3.0), Color(0.0, 0.0, 0.0, 0.7 * k))
-			_px(Rect2(-sw * 0.38, -5.0, sw * 0.76, 2.0), Color(0.0, 0.0, 0.0, 0.5 * k))
+			var shadow := PackedVector2Array()
+			for i in 18:
+				var a := TAU * float(i) / 18.0
+				shadow.append(Vector2(cos(a) * sw * 0.5, -2.5 + sin(a) * 2.5))
+			draw_colored_polygon(shadow, Color(0.0, 0.0, 0.0, 0.65 * k))
 			# 暖色边线：阴影压在暗地面上也读得出来。
-			_px(Rect2(-sw * 0.5, -1.0, sw, 1.0), Color(1.0, 0.8, 0.4, 0.55 * k))
+			draw_line(Vector2(-sw * 0.5, -1.0), Vector2(sw * 0.5, -1.0), Color(1.0, 0.8, 0.4, 0.55 * k), 1.4, true)
 			for i in 4:
 				var life := fposmod(_vt * 1.6 + float(i) * 0.31, 1.0)
 				var dx := sin(float(i) * 3.1) * half
-				_px(Rect2(dx - 1.0, -BELL_DROP * 0.6 + life * BELL_DROP * 0.6, 2.0, 2.0),
+				draw_circle(Vector2(dx, -BELL_DROP * 0.6 + life * BELL_DROP * 0.6), 1.3,
 						Color(0.8, 0.72, 0.6, 0.6 * k))
-			var shake := roundf(sin(_vt * 40.0)) * 1.0
+			var shake := sin(_vt * 40.0) * 1.0
 			_bell_shape(Vector2(shake, -BELL_DROP), 0.2 + 0.45 * k)
 		State.ACTIVE:
 			var tau := _active_k() * maxf(MIN_ACTIVE, active_time)
@@ -621,18 +648,20 @@ func _draw_shock() -> void:
 			var blink := 0.5 + 0.5 * sin(_vt * lerpf(12.0, 36.0, k))
 			var x := -half
 			while x < half:
-				_px(Rect2(x, -1.0, 6.0, 1.0), Color(1.0, 0.75, 0.45, (0.2 + 0.5 * k) * blink))
+				draw_line(Vector2(x, -0.5), Vector2(minf(half, x + 6.0), -0.5),
+						Color(1.0, 0.75, 0.45, (0.2 + 0.5 * k) * blink), 1.3, true)
 				x += 12.0
-			_px(Rect2(-4.0, -3.0 - 4.0 * k, 8.0, 3.0 + 4.0 * k), Color(1.0, 0.8, 0.5, 0.4 + 0.5 * k))
+			draw_circle(Vector2(0.0, -1.5 - 2.0 * k), 3.0 + 2.5 * k, Color(1.0, 0.8, 0.5, 0.35 + 0.45 * k))
 		State.ACTIVE:
 			var e := extent()
 			var front := half * e
 			var fade := 1.0 - e * 0.6
 			for side in [-1.0, 1.0]:
-				_px(Rect2(side * front - SHOCK_FRONT * 0.5, -reach, SHOCK_FRONT, reach),
+				draw_rect(Rect2(side * front - SHOCK_FRONT * 0.5, -reach, SHOCK_FRONT, reach),
 						Color(1.0, 0.7, 0.35, 0.28 * fade))
-				_px(Rect2(side * front - 2.0, -reach, 4.0, reach), Color(1.0, 0.92, 0.7, 0.85 * fade))
-			_px(Rect2(-front, -2.0, front * 2.0, 2.0), Color(1.0, 0.7, 0.35, 0.3 * fade))
+				draw_line(Vector2(side * front, -reach), Vector2(side * front, 0.0),
+						Color(1.0, 0.92, 0.7, 0.85 * fade), 3.6, true)
+			draw_line(Vector2(-front, -1.0), Vector2(front, -1.0), Color(1.0, 0.7, 0.35, 0.3 * fade), 2.0, true)
 
 
 ## 喷口底座：预警 / 判定期漏光，休止期暗着。不参与判定。
@@ -649,10 +678,10 @@ class HazardBase extends Node2D:
 		var w := thick + 8.0
 		var iron := Color(0.2, 0.17, 0.15)
 		var edge := Color(0.38, 0.32, 0.27)
-		HazardFx.px_rect(self, Rect2(-w * 0.5, 0.0, w, 4.0), iron)
-		HazardFx.px_rect(self, Rect2(-w * 0.5, 0.0, w, 1.0), edge)
-		HazardFx.px_rect(self, Rect2(-w * 0.5 + 1.0, 1.0, 2.0, 2.0), edge)
-		HazardFx.px_rect(self, Rect2(w * 0.5 - 3.0, 1.0, 2.0, 2.0), edge)
+		draw_rect(Rect2(-w * 0.5, 0.0, w, 4.0), iron)
+		draw_line(Vector2(-w * 0.5, 0.5), Vector2(w * 0.5, 0.5), edge, 1.2, true)
+		draw_circle(Vector2(-w * 0.5 + 2.0, 2.0), 1.1, edge)
+		draw_circle(Vector2(w * 0.5 - 2.0, 2.0), 1.1, edge)
 		var glow := Color(0.35, 0.1, 0.05)
 		if state_id == 1:
 			glow = Color(1.0, 0.55, 0.15)

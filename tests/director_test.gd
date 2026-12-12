@@ -244,7 +244,7 @@ func test_reset_view_restores_everything_in_one_frame() -> void:
 	Director.set_letterbox(false, true)
 	Director.play([
 		{"kind": "lock"},
-		{"kind": "tableau", "id": "boss", "title": "炉约刽子手", "subtitle": "守 芯 者"},
+		{"kind": "tableau", "id": "boss", "title": "守门首领", "subtitle": "守 芯 者"},
 		{"kind": "cam_focus", "target": Vector2(180, 200), "zoom": 1.6, "duration": 0.05},
 		{"kind": "caption", "text": "这一行不该留在屏幕上。", "hold": 8.0},
 		{"kind": "unlock"},

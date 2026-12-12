@@ -190,7 +190,7 @@ func test_extreme_pointer_and_parallax_stress() -> void:
 		var dt: float = 0.016 if i % 2 == 0 else 0.033
 		world._process(dt)
 
-		# Verify finite positions across ALL parallax layers
+		# Verify finite subpixel positions across ALL parallax layers
 		for layer in world.parallax_layers():
 			var pos: Vector2 = layer.position
 			ok(not is_nan(pos.x) and not is_inf(pos.x), "Frame %d: layer %s pos.x is finite" % [i, layer.name])
@@ -221,14 +221,14 @@ func test_intro_dolly_with_stress_interruption_and_skip() -> void:
 			world.nudge(2.0)
 		world._process(0.02)
 		for layer in world.parallax_layers():
-			ok(layer.position.is_finite(), "Mid-dolly frame %d: layer %s has a finite position" % [i, layer.name])
+			ok(is_finite(layer.position.x) and is_finite(layer.position.y), "Mid-dolly frame %d: layer %s pos finite" % [i, layer.name])
 
 	# Mid-flight skip
 	world.skip_intro()
 	eq(world._dolly, Vector2.ZERO, "Immediate skip: _dolly zeroed")
 	ok(world._intro_level >= 1.0, "Immediate skip: intro level restored")
 	for layer in world.parallax_layers():
-		ok(layer.position.is_finite(), "Post-skip: layer %s has a finite position" % layer.name)
+		ok(is_finite(layer.position.x) and is_finite(layer.position.y), "Post-skip: layer %s pos finite" % layer.name)
 
 	# 2. Stress rapid skip_intro invocations (10 back-to-back skips in one frame)
 	for i in 10:
@@ -242,7 +242,7 @@ func test_intro_dolly_with_stress_interruption_and_skip() -> void:
 		world.skip_intro()
 		eq(world._dolly, Vector2.ZERO, "Cycle %d: skip_intro zeroes _dolly" % cycle)
 		for layer in world.parallax_layers():
-			ok(layer.position.is_finite(), "Cycle %d: layer %s has a finite position" % [cycle, layer.name])
+			ok(is_finite(layer.position.x) and is_finite(layer.position.y), "Cycle %d: layer %s pos finite" % [cycle, layer.name])
 
 	await _free_world(world)
 

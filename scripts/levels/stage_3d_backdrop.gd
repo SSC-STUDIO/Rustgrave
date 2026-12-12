@@ -820,9 +820,9 @@ func _build_environment_and_lights(cfg: Dictionary, pal: Dictionary) -> void:
 func _water_material(palette: Dictionary, toxin: bool = false) -> ShaderMaterial:
 	var material := ShaderMaterial.new()
 	material.shader = WATER_LAVA_SHADER
-	material.set_shader_parameter("deep_col", Color(0.06, 0.16, 0.08) if toxin else palette["deep_water"])
-	material.set_shader_parameter("sky_refl_col", Color(0.35, 0.47, 0.23) if toxin else palette["sky_refl"])
-	material.set_shader_parameter("foam_col", Color(0.66, 0.76, 0.41) if toxin else palette["foam"])
+	material.set_shader_parameter("deep_col", Color(0.035, 0.085, 0.055) if toxin else palette["deep_water"])
+	material.set_shader_parameter("sky_refl_col", Color(0.14, 0.22, 0.13) if toxin else palette["sky_refl"])
+	material.set_shader_parameter("foam_col", Color(0.28, 0.38, 0.20) if toxin else palette["foam"])
 	material.set_shader_parameter("is_forge", 0.0 if toxin else float(palette["forge"]))
 	_shader_mats.append(material)
 	return material

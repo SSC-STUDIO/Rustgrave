@@ -203,3 +203,36 @@ func test_hints_off_and_death_never_leave_a_teaching_lock_or_waiting_line() -> v
 	eq(hints.queued_id(), &"", "death clears pending teaching before a new HUD takes over")
 	ok(not hints.is_showing())
 
+
+func test_live_narration_yields_the_hint_slot_until_the_banner_clears() -> void:
+	var rig := await _rig()
+	var hints: HintService = rig.hints
+	var voice := Director.live_voice()
+	voice.clear()
+	var root := Control.new()
+	rig.arena.add_child(root)
+	hints.attach(root)
+	var plate := root.get_node("HintPlate") as Control
+
+	hints.offer(&"peek", "", false)
+	hints._process(0.0)
+	hints._process(HintService.FADE + 0.01)
+	ok(plate.is_visible_in_tree(), "the hint occupies the slot before narration starts")
+	ok(voice.play_entry({"id": "hint_slot", "speaker": "引导者", "text": "往前走。"}))
+	ok(voice.is_banner_visible())
+	ok(not plate.is_visible_in_tree(), "speech hides the visible hint in the same frame")
+	hints._process(HintService.HOLD + 0.01)
+	eq(hints.current_id(), &"peek", "the interrupted hint keeps its remaining time")
+
+	voice.clear()
+	ok(plate.is_visible_in_tree(), "clearing the banner restores the hint")
+	hints.dismiss()
+	ok(voice.play_entry({"id": "hint_slot", "speaker": "引导者", "text": "继续走。"}))
+	hints.offer(&"dash")
+	hints._process(HintService.GAP + 0.01)
+	eq(hints.queued_id(), &"dash", "a new hint waits behind narration")
+	ok(not plate.is_visible_in_tree())
+	voice.clear()
+	hints._process(0.0)
+	eq(hints.current_id(), &"dash")
+

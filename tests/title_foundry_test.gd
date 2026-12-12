@@ -89,9 +89,52 @@ func test_idle_forge_lights_stay_steady_between_events() -> void:
 	eq(world._forge_light.shadow_filter, PointLight2D.SHADOW_FILTER_PCF13)
 
 
+func test_bridge_side_elevation_and_piers_are_aligned() -> void:
+	var world := _open_world()
+	var stage := world.get_node("Stage") as Node2D
+	var bridge := stage.get_node("Bridge") as Sprite2D
+	var bridge_ext := bridge.get_node("BridgeExt") as Sprite2D
+	var rail := stage.get_node("BridgeFront") as Sprite2D
+	var rail_ext := rail.get_node("BridgeFrontExt") as Sprite2D
+	eq(bridge.position, TitleWorld.BRIDGE_POS, "主桥使用带透视桥面与后侧围栏的贴图")
+	eq(bridge.region_rect, Rect2(0.0, 0.0, 288.0, 76.0), "主桥左段保留完整中央X桁架并停在铆接立柱 x=288")
+	eq(bridge_ext.position, Vector2(288.0, 0.0), "主桥右段紧接 x=288 无缝衔接")
+	eq(bridge_ext.region_rect, Rect2(64.0, 0.0, 148.0, 76.0), "主桥右段从对称铆接立柱 x=64 起切")
+	eq(rail.texture, world._tex("bridge_front.png"), "近侧护栏使用手绘哥特铁栏贴图")
+	eq(rail.region_rect, Rect2(0.0, 0.0, 288.0, 76.0), "近侧护栏左段与主桥同停在 x=288 栏柱")
+	eq(rail_ext.position, Vector2(288.0, 0.0), "近侧护栏右段紧接 x=288 无缝衔接")
+	eq(rail_ext.region_rect, Rect2(64.0, 0.0, 148.0, 76.0), "近侧护栏右段与主桥同切 x=64 栏柱避免重柱")
+	ok(rail.z_index > world.braziers().z_index, "火盆位于近侧护栏里面（后方）")
+	ok(rail.z_index > world.knight().z_index, "骑士位于近侧护栏里面（后方）")
+	ok(bridge.material is ShaderMaterial, "主桥下桁架具备熔河反光着色器")
+
+	ok(stage.get_node_or_null("BridgeSupports") == null, "已去掉桥下拱形桥墩贴图")
+
+	# Remade hall_mid.png must keep its central lower chasm completely transparent (no overlapping phantom catwalk).
+	var hall_mid_img := Image.load_from_file(ProjectSettings.globalize_path("res://assets/hd/title/hall_mid.png"))
+	ok(hall_mid_img != null, "重做的 hall_mid.png 存在")
+	if hall_mid_img != null:
+		var max_center_alpha := 0.0
+		for py in range(860, 1440, 20):
+			for px in range(720, 1680, 40):
+				max_center_alpha = maxf(max_center_alpha, hall_mid_img.get_pixel(px, py).a)
+		almost(max_center_alpha, 0.0, 0.005, "重做的 hall_mid.png 中央下部深渊全透明，不再叠加像素栈桥或悬空断柱")
+	var mass_left := world.find_child("MassLeft", true, false) as Sprite2D
+	var flue_coupling := mass_left.get_node_or_null("BridgeAbutmentLeft") as Node2D if mass_left != null else null
+	ok(flue_coupling != null, "左侧牛腿同时绘出斜烟道的铸铁连接法兰")
+	if flue_coupling != null:
+		eq(flue_coupling.get_parent(), mass_left, "法兰随前景烟道保持同一视差层")
+		eq(flue_coupling.z_index, 1, "法兰盖过烟道后方的吊链")
+	ok(world.light_count() <= TitleWorld.MAX_LIGHTS, "烟道法兰不增加点光源预算")
+	var title := (preload("res://scenes/ui/TitleScreen.tscn") as PackedScene).instantiate() as TitleScreen
+	add_child(title)
+	ok(title._ep_shade is TitleScreen.FeatheredScrim, "墓志衬底使用四边羽化 FeatheredScrim，不在岩浆上切出矩形黑框")
+	title.queue_free()
+	await get_tree().process_frame
+
+
 func test_bridge_stays_seated_between_both_abutments_as_the_camera_moves() -> void:
 	var world := _open_world()
-	eq(world.get_node_or_null("Stage/BridgeSupports"), null, "retired piers are absent")
 	var bridge := world.get_node("Stage/Bridge") as Sprite2D
 	var left := world.get_node("MassLeft") as Sprite2D
 	var right := world.get_node("MassRight") as Sprite2D

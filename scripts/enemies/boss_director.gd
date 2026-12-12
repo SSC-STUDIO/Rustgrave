@@ -32,6 +32,9 @@ signal arena_event(id: StringName, data: Dictionary)
 signal died
 signal frozen_changed(frozen: bool)
 signal poise_changed(hits: int, threshold: int)
+## 契约（PROJECT.md § Interface Contracts 1）：M5 的 BossHud 用轮询兜底，
+## 这里同时给出可绑定的状态信号。字段与 get_poise_state() 完全一致。
+signal poise_state_changed(current: float, max_poise: float, broken: bool)
 signal poise_broken
 
 const ATTACH_NAME := "BossDirector"
@@ -148,6 +151,16 @@ func reset_fight() -> void:
 	_busy_until = 0.0
 
 
+## Share health routing across both scripted and automatically driven bosses.
+static func sync_health(director: BossDirector, current: int, maximum: int) -> void:
+	if director == null:
+		return
+	if current <= 0:
+		director.notify_death()
+	else:
+		director.set_hp(current, maximum)
+
+
 ## Boss 报告当前生命：阶段只升不降；current <= 0 时什么都不做（死亡走 notify_death）。
 func set_hp(current: int, maximum: int) -> void:
 	_hp = maxi(0, current)
@@ -157,16 +170,6 @@ func set_hp(current: int, maximum: int) -> void:
 	var next := kit.phase_for_hp(_hp, _max_hp)
 	if next > phase:
 		_enter_phase(next)
-
-
-## Share health routing across both scripted and automatically driven bosses.
-static func sync_health(director: BossDirector, current: int, maximum: int) -> void:
-	if director == null:
-		return
-	if current <= 0:
-		director.notify_death()
-	else:
-		director.set_hp(current, maximum)
 
 
 ## 死亡 / 清场：停表、抛事件的死亡场地事件。幂等。
@@ -304,6 +307,28 @@ func is_poise_broken() -> bool:
 	return _poise_recovery > 0.0
 
 
+## 破势条快照（PROJECT.md 契约字段）：
+##   current: 当前累计的终结击计数（0..max）；破势期间恒为 0（条被打空）。
+##   max:     触发破势所需的终结击数（CombatRules.BOSS_POISE_HITS）。
+##   broken:  是否处于破势硬直窗口。
+## M5 的 BossHud / 调试工具只读这个字典或 poise_state_changed 信号，
+## 不碰 _poise_* 内部字段。
+func get_poise_state() -> Dictionary:
+	return {
+		"current": 0.0 if is_poise_broken() else float(_poise_hits),
+		"max": float(CombatRules.BOSS_POISE_HITS),
+		"broken": is_poise_broken(),
+	}
+
+
+## 状态变化时统一广播：_poise_* 的每一次可观测变化都经过这里，
+## 保证信号与 get_poise_state() 不会漂移。
+func _emit_poise_state() -> void:
+	var state := get_poise_state()
+	poise_state_changed.emit(float(state["current"]), float(state["max"]),
+			bool(state["broken"]))
+
+
 func _on_poise_hit(attacker: Node, target: Node, amount: int) -> void:
 	if target != boss or not (boss is EnemyBase) or amount <= 0 or _death_notified:
 		return
@@ -322,6 +347,7 @@ func _on_poise_hit(attacker: Node, target: Node, amount: int) -> void:
 	_poise_hits += 1
 	_poise_left = CombatRules.BOSS_POISE_WINDOW
 	poise_changed.emit(_poise_hits, CombatRules.BOSS_POISE_HITS)
+	_emit_poise_state()
 	if _poise_hits < CombatRules.BOSS_POISE_HITS:
 		return
 	_poise_hits = 0
@@ -331,11 +357,13 @@ func _on_poise_hit(attacker: Node, target: Node, amount: int) -> void:
 	notify_attack_finished()
 	enemy.break_poise(_poise_recovery)
 	poise_changed.emit(0, CombatRules.BOSS_POISE_HITS)
+	_emit_poise_state()
 	poise_broken.emit()
 	GameEvents.announcement.emit("连续终结击破势 —— 首领露出了空当")
 
 
 func _tick_poise(delta: float) -> void:
+	var was_broken := _poise_recovery > 0.0
 	_poise_recovery = maxf(0.0, _poise_recovery - delta)
 	_poise_cooldown = maxf(0.0, _poise_cooldown - delta)
 	if _poise_left > 0.0:
@@ -343,6 +371,10 @@ func _tick_poise(delta: float) -> void:
 		if _poise_left <= 0.0:
 			_poise_hits = 0
 			poise_changed.emit(0, CombatRules.BOSS_POISE_HITS)
+			_emit_poise_state()
+	# 破势窗口结束也要广播一次，否则 HUD 会在 broken=true 上卡住。
+	if was_broken and not is_poise_broken():
+		_emit_poise_state()
 
 
 func _reset_poise() -> void:
@@ -351,6 +383,7 @@ func _reset_poise() -> void:
 	_poise_recovery = 0.0
 	_poise_cooldown = 0.0
 	poise_changed.emit(0, CombatRules.BOSS_POISE_HITS)
+	_emit_poise_state()
 
 
 # ---------------------------------------------------------------------------

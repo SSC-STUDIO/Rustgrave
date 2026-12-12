@@ -4,7 +4,7 @@ extends RefCounted
 ##   const ObjectKit := preload("res://scripts/ui/ui_object.gd")
 ##
 ## 遵循约束：
-##   1. 实物底面优先使用 assets/ui/objects 下的原创烘焙材质；缺失时回退到运行时现画。
+##   1. 实物底面优先使用统一的锻铁材质；缺失时回退到旧材质或运行时现画。
 ##   2. 平滑描边、柔和明暗过渡与带 mipmap 的质感纹理，完全融入游戏工坊场景。
 ##   3. 非像素字体与平滑亚像素运动，0 硬边像素阶梯。
 
@@ -18,6 +18,9 @@ enum Kind {
 }
 
 const CELL := 1
+const SURFACE_IVORY := Color("#F0E4CE")
+const SURFACE_ASH := Color("#B4A490")
+const LEGACY_PAPER_TINT := Color("#666261")
 
 
 static func _mip_tex(img: Image) -> ImageTexture:
@@ -48,11 +51,11 @@ const PAL := {
 	"stitch_dim": Color("#6E5422"),
 
 	## 纸页与中缝
-	"parchment_dark": Color("#6B5740"),
-	"parchment_shadow": Color("#96835F"),
-	"parchment_base": Color("#C6B48C"),
-	"parchment_light": Color("#D8C8A4"),
-	"parchment_pure": Color("#E6D8B8"),
+	"parchment_dark": Color("#20191A"),
+	"parchment_shadow": Color("#312521"),
+	"parchment_base": Color("#242022"),
+	"parchment_light": Color("#382D29"),
+	"parchment_pure": Color("#423831"),
 	"gutter_deep": Color("#140E0A"),
 	"gutter_shadow": Color("#402E1E"),
 
@@ -81,19 +84,32 @@ static var _brass_bead_cache := {}
 static var _surface_themes := {}
 static var _baked_texture_cache := {}
 
+const BAKED_PAPER_PATH := UiKit.TEX_FORGED_INSET
 const BAKED_OBJECT_PATHS := {
+	Kind.BOARD: "res://assets/ui/unified/ui_board_hd.png",
+	Kind.LEDGER: "res://assets/ui/unified/ui_ledger_hd.png",
+	Kind.PLATE: "res://assets/ui/unified/ui_plate_hd.png",
+	Kind.NOTES: BAKED_PAPER_PATH,
+	Kind.JOURNAL: "res://assets/ui/unified/ui_journal_hd.png",
+	Kind.LETTER: "res://assets/ui/unified/ui_letter_hd.png",
+}
+const LEGACY_OBJECT_PATHS := {
 	Kind.BOARD: "res://assets/ui/objects/board.png",
 	Kind.LEDGER: "res://assets/ui/objects/ledger.png",
 	Kind.PLATE: "res://assets/ui/objects/plate.png",
+	Kind.NOTES: "res://assets/ui/objects/paper.png",
 	Kind.JOURNAL: "res://assets/ui/objects/journal.png",
 	Kind.LETTER: "res://assets/ui/objects/letter.png",
 }
-const BAKED_PAPER_PATH := "res://assets/ui/objects/paper.png"
+const BAKED_SLICE_MARGINS := {
+	Kind.BOARD: 28.0, Kind.LEDGER: 28.0, Kind.PLATE: 28.0,
+	Kind.NOTES: 24.0, Kind.JOURNAL: 28.0, Kind.LETTER: 24.0,
+}
 
 
-## Paper uses ink throughout; keep the existing font sizes and control classes.
+## Keep the existing font sizes and control classes on the smoked-iron surfaces.
 static func surface_theme(kind: Kind) -> Theme:
-	if kind not in [Kind.LEDGER, Kind.JOURNAL, Kind.LETTER]:
+	if kind in [Kind.BOARD, Kind.PLATE]:
 		return UiKit.extras_theme()
 	if _surface_themes.has(kind):
 		return _surface_themes[kind]
@@ -101,9 +117,9 @@ static func surface_theme(kind: Kind) -> Theme:
 	theme.merge_with(UiKit.extras_theme())
 	for type in theme.get_type_list():
 		if "Label" in String(type):
-			var color := Color("#302319")
+			var color := UiKit.EMBER if "Kicker" in String(type) else SURFACE_IVORY
 			if "Dim" in String(type) or "Tiny" in String(type) or "Foot" in String(type):
-				color = Color("#52402C")
+				color = SURFACE_ASH
 			theme.set_color("font_color", type, color)
 			theme.set_color("default_color", type, color)
 			theme.set_color("font_outline_color", type, Color.TRANSPARENT)
@@ -114,8 +130,10 @@ static func surface_theme(kind: Kind) -> Theme:
 	for type in [&"Button", &"PlateButton", &"SettingsButton"]:
 		for state in ["normal", "hover", "pressed", "focus", "disabled"]:
 			theme.set_stylebox(state, type, ink_row_style(state in ["hover", "focus", "pressed"]))
-		for state in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color"]:
-			theme.set_color(state, type, Color("#302319"))
+		theme.set_color("font_color", type, SURFACE_IVORY)
+		for state in ["font_hover_color", "font_focus_color", "font_pressed_color"]:
+			theme.set_color(state, type, UiKit.EMBER)
+		theme.set_color("font_disabled_color", type, SURFACE_ASH)
 		theme.set_color("font_outline_color", type, Color.TRANSPARENT)
 		theme.set_constant("outline_size", type, 0)
 	for type in [&"SettingsRowNormal", &"SettingsRowFocused"]:
@@ -127,7 +145,7 @@ static func surface_theme(kind: Kind) -> Theme:
 static func ink_row_style(focused: bool = false) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(0.46, 0.27, 0.10, 0.10 if focused else 0.0)
-	style.border_color = Color(0.38, 0.20, 0.10, 0.6 if focused else 0.24)
+	style.border_color = Color("#9B613A", 0.85 if focused else 0.40)
 	style.border_width_bottom = 2 if focused else 1
 	style.content_margin_left = 12.0
 	style.content_margin_right = 12.0
@@ -176,19 +194,18 @@ static func style_box(kind: Kind, size: Vector2) -> StyleBoxTexture:
 	return sb
 
 
-## Return a 9-slice style using the authored material image. The source canvases
-## are deliberately larger than some cards; preserving their native pixels keeps
-## the irregular corners, leather thickness and paper grain intact while the
-## margins protect those edges during stretch.
+## Use the authored frame while keeping the existing content insets.
 static func _baked_style_box(kind: Kind) -> StyleBoxTexture:
-	var path: String = BAKED_OBJECT_PATHS.get(kind, "")
-	if path == "" or not ResourceLoader.exists(path):
-		return null
-	var tex := _baked_texture(kind, path)
+	var tex := _baked_texture(BAKED_OBJECT_PATHS[kind])
+	var legacy := tex == null
+	if legacy:
+		tex = _baked_texture(LEGACY_OBJECT_PATHS[kind])
 	if tex == null:
 		return null
 	var sb := StyleBoxTexture.new()
 	sb.texture = tex
+	if legacy and not tex.get_meta(&"hd_active", false) and kind not in [Kind.BOARD, Kind.PLATE]:
+		sb.modulate_color = LEGACY_PAPER_TINT
 	match kind:
 		Kind.BOARD:
 			sb.texture_margin_left = 28.0
@@ -217,6 +234,15 @@ static func _baked_style_box(kind: Kind) -> StyleBoxTexture:
 			sb.content_margin_top = 38.0
 			sb.content_margin_right = 34.0
 			sb.content_margin_bottom = 32.0
+		Kind.NOTES:
+			sb.texture_margin_left = 18.0
+			sb.texture_margin_top = 18.0
+			sb.texture_margin_right = 18.0
+			sb.texture_margin_bottom = 18.0
+			sb.content_margin_left = 32.0
+			sb.content_margin_top = 32.0
+			sb.content_margin_right = 32.0
+			sb.content_margin_bottom = 30.0
 		Kind.JOURNAL:
 			sb.texture_margin_left = 20.0
 			sb.texture_margin_top = 20.0
@@ -231,39 +257,27 @@ static func _baked_style_box(kind: Kind) -> StyleBoxTexture:
 			sb.texture_margin_top = 16.0
 			sb.texture_margin_right = 16.0
 			sb.texture_margin_bottom = 16.0
-			sb.content_margin_left = 28.0
-			sb.content_margin_top = 28.0
-			sb.content_margin_right = 28.0
-			sb.content_margin_bottom = 28.0
-		_:
-			return null
+			sb.content_margin_left = 42.0
+			sb.content_margin_top = 34.0
+			sb.content_margin_right = 42.0
+			sb.content_margin_bottom = 44.0
+	if not legacy or tex.get_meta(&"hd_active", false):
+		var slice: float = BAKED_SLICE_MARGINS[kind]
+		sb.texture_margin_left = slice
+		sb.texture_margin_right = slice
+		sb.texture_margin_top = slice
+		sb.texture_margin_bottom = slice
 	sb.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_STRETCH
 	sb.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_STRETCH
 	return sb
 
 
-const RawTexture := preload("res://scripts/visuals/raw_texture.gd")
-
-
-static func _baked_texture(key: Variant, path: String) -> Texture2D:
-	if _baked_texture_cache.has(key):
-		return _baked_texture_cache[key]
-	# The headless runner may be launched before the editor import pass. Read the
-	# source PNG directly in that case, while retaining the source path as metadata
-	# for diagnostics and keeping the same ImageTexture in an imported build.
-	var tex: Texture2D = null
-	# 优先直接读 PNG：编辑器导入在这台机器上不落盘，load() 会拿回旧 .ctex。
-	if RawTexture.should_use_raw(path):
-		tex = RawTexture.load_png(path)
-	if tex == null and DensityTextures.image_exists(path):
-		tex = load(path) as Texture2D
-	if tex == null:
-		var image := Image.load_from_file(ProjectSettings.globalize_path(path))
-		if image == null or image.is_empty():
-			return null
-		tex = _mip_tex(image)
-	tex.set_meta(&"source_path", path)
-	_baked_texture_cache[key] = tex
+static func _baked_texture(path: String) -> Texture2D:
+	if _baked_texture_cache.has(path):
+		return _baked_texture_cache[path]
+	var tex := DensityTextures.load_texture(path)
+	if tex != null:
+		_baked_texture_cache[path] = tex
 	return tex
 
 
@@ -1153,48 +1167,16 @@ static func light_wash(kind: Kind, size: Vector2) -> TextureRect:
 # 4. 辅助样式生成：行程签 / 书签 / 滑条轨 / 铜珠 / 印章
 # ==============================================================================
 
-## 行程签样式盒：用于暂停菜单右列 Dossier（羊皮纸条 + 4 角铁铆钉）
+## Recessed smoked iron for the pause dossier and inset cards.
 static func journey_tag_style_box() -> StyleBoxTexture:
 	if _tag_cache != null:
 		return _tag_cache
 
-	var w := 460
-	var h := 480
-	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
-
-	# 羊皮纸底色
-	img.fill(PAL["parchment_base"])
-	# 边缘与磨损
-	for y in range(0, h, CELL):
-		for x in range(0, w, CELL):
-			var dist := mini(mini(x, w - x - CELL), mini(y, h - y - CELL))
-			if dist < 2:
-				img.fill_rect(Rect2i(x, y, CELL, CELL), PAL["outline"])
-			elif dist < 4:
-				img.fill_rect(Rect2i(x, y, CELL, CELL), PAL["parchment_shadow"])
-			elif dist < 6:
-				img.fill_rect(Rect2i(x, y, CELL, CELL), PAL["parchment_light"] if (y < h / 2) else PAL["parchment_dark"])
-
-	# 4 角固定铁铆钉
-	var corners := [Vector2i(14, 14), Vector2i(w - 14, 14), Vector2i(14, h - 14), Vector2i(w - 14, h - 14)]
-	for c in corners:
-		_draw_rivet(img, c.x, c.y)
-
-	var tex := _baked_texture(&"journey_tag", BAKED_PAPER_PATH)
-	if tex == null:
-		tex = _mip_tex(img)
-	var sb := StyleBoxTexture.new()
-	sb.texture = tex
-	sb.texture_margin_left = 18.0
-	sb.texture_margin_top = 18.0
-	sb.texture_margin_right = 18.0
-	sb.texture_margin_bottom = 18.0
-	sb.content_margin_left = 24.0
-	sb.content_margin_top = 20.0
-	sb.content_margin_right = 24.0
-	sb.content_margin_bottom = 20.0
-	sb.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_STRETCH
-	sb.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_STRETCH
+	var sb := style_box(Kind.NOTES, Vector2(460, 480)).duplicate() as StyleBoxTexture
+	sb.content_margin_left = 42.0
+	sb.content_margin_top = 34.0
+	sb.content_margin_right = 42.0
+	sb.content_margin_bottom = 32.0
 	_tag_cache = sb
 	return sb
 
@@ -1257,20 +1239,21 @@ static func ink_track_style_box() -> StyleBoxTexture:
 	if _slider_track_cache != null:
 		return _slider_track_cache
 
-	var w := 64
-	var h := 16
-	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
-	img.fill(Color(0, 0, 0, 0))
-	# 2px 墨线槽
-	img.fill_rect(Rect2i(0, 7, w, 2), Color("#2C1D11"))
-	img.fill_rect(Rect2i(0, 6, w, 1), Color("#120E14", 0.5))
-	img.fill_rect(Rect2i(0, 9, w, 1), Color("#5E4A3E", 0.5))
-
-	var tex := _mip_tex(img)
+	var tex := _baked_texture("res://assets/ui/unified/ui_slider_bar_hd.png")
+	var cap := 16.0
+	if tex == null:
+		var img := Image.create(64, 16, false, Image.FORMAT_RGBA8)
+		img.fill_rect(Rect2i(0, 7, 64, 2), Color("#2C1D11"))
+		img.fill_rect(Rect2i(0, 6, 64, 1), Color("#120E14", 0.5))
+		img.fill_rect(Rect2i(0, 9, 64, 1), Color("#5E4A3E", 0.5))
+		tex = _mip_tex(img)
+		cap = 8.0
 	var sb := StyleBoxTexture.new()
 	sb.texture = tex
-	sb.texture_margin_left = 8.0
-	sb.texture_margin_right = 8.0
+	sb.texture_margin_left = cap
+	sb.texture_margin_right = cap
+	sb.content_margin_left = 8.0
+	sb.content_margin_right = 8.0
 	sb.content_margin_top = 6.0
 	sb.content_margin_bottom = 6.0
 	sb.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_STRETCH

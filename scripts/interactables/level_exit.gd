@@ -7,10 +7,10 @@ const DOOR_TEX := "res://assets/env/moss_door.png"
 const DOOR_SIZE := Vector2(48, 64)
 const TITLE_PATH := "res://scenes/ui/TitleScreen.tscn"
 const Storyboards := preload("res://scripts/data/storyboards.gd")
-## 炉心门前的选择：标题 + 两句各自的代价（选之前就说清，不靠猜）。
-const CHOICE_TITLE := "炉 心 门 前"
-const CHOICE_GIVE_HINT := "还火：名字走，你也散成铁。"
-const CHOICE_KEEP_HINT := "守炉：你留下，名字也留下。"
+## 中央区域门前的选择：标题 + 两句各自的代价（选之前就说清，不靠猜）。
+const CHOICE_TITLE := "选 择"
+const CHOICE_GIVE_HINT := "选择继续前进。"
+const CHOICE_KEEP_HINT := "选择留在此处。"
 
 @export var target_scene: String = ""
 @export var spawn: Vector2 = Vector2.ZERO
@@ -21,7 +21,7 @@ const CHOICE_KEEP_HINT := "守炉：你留下，名字也留下。"
 ## 需要先点亮的旗标（例如 Boss 死亡）；没点亮时门锁着，只给提示。
 @export var requires_flag: String = ""
 @export var locked_prompt: String = "门还锁着"
-## 炉心之门：打开还火 / 守炉两个选择，而不是直接播 captions。
+## 结局门：打开两个选择，而不是直接播 captions。
 ## 选完播结局分镜 + 滚动字幕；give_captions / keep_captions 是没有分镜时的字幕兜底。
 @export var ending_choice: bool = false
 @export var fixed_ending: String = ""
@@ -74,7 +74,7 @@ func interact(actor: Node) -> void:
 	_play_and_leave(captions, actor as Player, "")
 
 
-## 菜单和测试都走这里。默认项是还火（give）。
+## 菜单和测试都走这里。默认项使用兼容 ID give。
 func confirm_ending(id: StringName) -> void:
 	if _used or not ending_choice:
 		return
@@ -147,9 +147,9 @@ func _open_ending_choice(actor: Player) -> void:
 	var menu := MenuList.new()
 	menu.add_theme_constant_override("separation", 12)
 	column.add_child(menu)
-	# 还火是默认项（燕尾板），守炉是留在原地的第三层（四只角标）。
-	menu.compact(menu.add_item(&"give", "还 火", false, MenuItem.Kind.SECONDARY))
-	menu.compact(menu.add_item(&"keep", "守 炉", false, MenuItem.Kind.GHOST))
+	# 默认项与另一选择保留原有样式与兼容 ID。
+	menu.compact(menu.add_item(&"give", "继 续", false, MenuItem.Kind.SECONDARY))
+	menu.compact(menu.add_item(&"keep", "留 下", false, MenuItem.Kind.GHOST))
 	menu.chosen.connect(confirm_ending)
 	get_tree().paused = true
 

@@ -27,8 +27,8 @@ const STAT_MARGIN := Vector2(12.0, 8.0)
 const TOXIN_BAR_SIZE := Vector2(96, 14)
 ## 槽行高度：12px 字的行高是 16，槽 14 高居中放，字框上下各留 1。
 const TOXIN_ROW_HEIGHT := 16.0
-## 毒素档位字（"溢 100%"）占的槽宽。12px 字最宽是 3 位数，"溢 100%" 约 39 设计像素。
-const TOXIN_LABEL_WIDTH := 46.0
+## 毒素档位字（"溢 100%"）占的槽宽。12px 无衬线混排最宽是 3 位数，"溢 100%" 约 48 设计像素，留足 52px。
+const TOXIN_LABEL_WIDTH := 52.0
 ## 剑核插座：拿到第一枚锈核之前整条隐藏。
 const SOCKET_BREATH_PERIOD := 2.4
 const SOCKET_ICON := 26.0
@@ -39,13 +39,17 @@ const BANNER_TOP := 14.0
 const PROMPT_BOTTOM := 10.0
 ## 交互提示里键帽与文案的间距。
 const PROMPT_KEY_GAP := 10.0
-## 交互提示出场：向上浮 6px 的同时淡入（像素栅格上取整，不出灰边）。
+## 交互提示出场：向上浮 6px 的同时淡入。
 const PROMPT_SLIDE := 6.0
 const PROMPT_FADE := 0.18
 ## Boss 条在底边中央占的高度（12px 名字行 + 2 + 12 血条 + 上下 10 内容边距）；
 ## 交互提示在 Boss 战中抬到它上面，两者不重叠。
 const BOSS_BAR_HEIGHT := 50.0
 const BOSS_BAR_LIFT := 68.0
+## 破势条（M2 契约）只占 Boss 条下方一行；没有 poise 的 Boss/旧存档时整行隐藏。
+const BOSS_POISE_HEIGHT := 14.0
+const BOSS_POISE_BAR_H := 6.0
+const BOSS_BAR_GAP := 18.0
 ## Boss 血条里的相数刻度：与过场名号卡同一套 8px 菱形。
 const BOSS_PIP := 8.0
 const BOSS_PIP_GAP := 4.0
@@ -126,6 +130,10 @@ var _heart_empty: Texture2D
 var _hp_shown := -1
 var _announce_time := 0.0
 var _toxin_ratio := 0.0
+## 毒素条的脏检查缓存：信号每帧都在发，但样式变体/百分比文字只在跨档或整百分比
+## 变化时才值得重做（theme_type_variation 重解析不便宜）。
+var _toxin_band: StringName = &""
+var _toxin_percent := -1
 var _low_hp := false
 var _vignette_tween: Tween
 var _time := 0.0
@@ -155,6 +163,14 @@ var _boss_title_label: Label
 var _boss_hp_bar: ProgressBar
 var _boss_phase_pips: PhasePips
 var _boss_max_hp: int = 1
+## 破势条：M2 的 Boss 节点通过 has_poise_state()/get_poise_state()/
+## poise_state_changed 暴露；拿不到时整行隐藏（M2 未落地也能跑）。
+var _poise_row: HBoxContainer
+var _poise_bar: ProgressBar
+var _poise_label: Label
+var _boss_poise_node: Node
+var _poise_poll := 0.0
+var _poise_bound := false
 ## 交互提示出场补间（换可交互物时先掐掉上一段）。
 var _prompt_tween: Tween
 
@@ -163,7 +179,26 @@ var _skill_row: HBoxContainer
 var _skill_labels: Array[Label] = []
 var _skill_chips: Array[PanelContainer] = []
 var _skill_keys: Array[Label] = []
+var _skill_cd_bars: Array[ProgressBar] = []
+## 技能条缓存的玩家引用：每帧的组扫描/has_method 探测没必要重复做；引用失效
+## （换关卡、死亡重建）时再重新解析。
+var _skill_player: Node = null
+## 共鸣计时（M2 get_resonance_ratio）：窗口开着才出现。
+var _resonance_chip: PanelContainer
+var _resonance_label: Label
 ## 竞技场会话里藏掉战役目标/天气/剑核/横幅，避免和记分条、小地图叠在一起。
+## HUD 建出来的触控板；技能条/天气行按它的占位让开（桌面隐藏时保持原坐标）。
+var _touch: TouchControls
+var _touch_avoid := false
+
+## 右下技能条的基础几何（设计单位）。触控板出现时整体抬到动作区上方。
+const SKILL_BAR_W := 304.0
+const SKILL_BAR_H := 36.0
+const SKILL_BAR_RIGHT := 16.0
+const SKILL_BAR_BOTTOM := 14.0
+const TOUCH_CLEARANCE := 8.0
+const ATMOS_W := 282.0
+const ATMOS_RIGHT := 18.0
 
 
 func _ready() -> void:
@@ -242,6 +277,7 @@ func _build() -> void:
 	touch.name = "TouchControls"
 	touch.bind_pause(_pause)
 	add_child(touch)
+	_touch = touch
 
 
 ## 左上角：状态带（心 + 毒素槽）与它右侧的剑核插座，下方是目标行与"查看"行。
@@ -492,7 +528,7 @@ func _build_boss_bar(root: Control) -> void:
 	title_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	title_row.add_theme_constant_override("separation", 10)
 	col.add_child(title_row)
-	_boss_title_label = UiKit.label("炉 约 刽 子 手 · 铸 渣 残 躯", &"BossTitleLabel",
+	_boss_title_label = UiKit.label("守门首领 · 铸铁巨像", &"BossTitleLabel",
 			HORIZONTAL_ALIGNMENT_CENTER)
 	_boss_title_label.name = "BossTitle"
 	_boss_title_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -510,6 +546,28 @@ func _build_boss_bar(root: Control) -> void:
 	_boss_hp_bar.max_value = 13.0
 	_boss_hp_bar.value = 13.0
 	col.add_child(_boss_hp_bar)
+
+	# 破势行：只有真的 Boss（有破势条）才出现；普通敌人/旧接口降级为空。
+	_poise_row = HBoxContainer.new()
+	_poise_row.name = "BossPoiseRow"
+	_poise_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	_poise_row.add_theme_constant_override("separation", 8)
+	_poise_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_poise_row.visible = false
+	col.add_child(_poise_row)
+	_poise_label = UiKit.label("破 势", &"TinyStrongLabel")
+	_poise_label.name = "BossPoiseLabel"
+	_poise_row.add_child(_poise_label)
+	_poise_bar = ProgressBar.new()
+	_poise_bar.name = "BossPoiseBar"
+	_poise_bar.custom_minimum_size = Vector2(370.0, BOSS_POISE_BAR_H)
+	_poise_bar.theme_type_variation = &"BossPoiseBar"
+	_poise_bar.show_percentage = false
+	_poise_bar.min_value = 0.0
+	_poise_bar.max_value = 2.0
+	_poise_bar.value = 0.0
+	_poise_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_poise_row.add_child(_poise_bar)
 
 
 func _build_prompt(root: Control) -> void:
@@ -553,8 +611,8 @@ func _build_atmosphere(root: Control) -> void:
 	_atmos_label.name = "AtmosphereHint"
 	_atmos_label.anchor_left = 1.0
 	_atmos_label.anchor_right = 1.0
-	_atmos_label.offset_left = -300.0
-	_atmos_label.offset_right = -18.0
+	_atmos_label.offset_left = -(ATMOS_RIGHT + ATMOS_W)
+	_atmos_label.offset_right = -ATMOS_RIGHT
 	_atmos_label.offset_top = 14.0
 	_atmos_label.offset_bottom = 32.0
 	_atmos_label.max_lines_visible = 1
@@ -638,6 +696,8 @@ func _process(delta: float) -> void:
 		_vignette.modulate.a = lerpf(VIGNETTE_BREATH_MIN, VIGNETTE_BREATH_MAX,
 				0.5 + 0.5 * sin(TAU * _breath_time / VIGNETTE_BREATH_PERIOD))
 	_update_skill_bar()
+	_sync_touch_avoidance()
+	_poll_poise_binding(delta)
 
 
 # --- 电影黑边 -----------------------------------------------------------------
@@ -730,7 +790,10 @@ func _show_objective() -> void:
 
 
 func _refresh_objective() -> void:
-	var player := get_tree().get_first_node_in_group("player") as Player
+	if not is_inside_tree():
+		return
+	var tree := get_tree()
+	var player := tree.get_first_node_in_group("player") as Player
 	if player == null:
 		return
 	if not _tracker.has_scanned():
@@ -745,7 +808,7 @@ func objective_text() -> String:
 	return _objective_label.text
 
 
-## 量一行字在设计像素里的自然宽度。字体与字号都从主题取，12/24/36 的像素栅格不变。
+## 量一行字在 UI 设计空间里的自然宽度。字体与字号都从主题取。
 func _text_width(label: Label, text: String) -> float:
 	if label == null or text == "":
 		return 0.0
@@ -822,7 +885,7 @@ func _make_heart() -> Control:
 	var icon := TextureRect.new()
 	icon.name = "Icon"
 	icon.texture = _heart_full
-	icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	icon.texture_filter = DensityTextures.preferred_canvas_filter()
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon.stretch_mode = TextureRect.STRETCH_SCALE
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -894,8 +957,12 @@ func _on_toxin(current: float, maximum: float) -> void:
 	_toxin_ratio = t
 	_toxin_bar.value = t * 100.0
 	var band := ToxinMeter.band_for(current, maximum)
-	_toxin_bar.theme_type_variation = toxin_bar_variation(band)
-	_toxin_label.text = "%s %d%%" % [ToxinMeter.band_label_for(band), int(t * 100.0)]
+	var percent := int(t * 100.0)
+	if band != _toxin_band or percent != _toxin_percent:
+		_toxin_band = band
+		_toxin_percent = percent
+		_toxin_bar.theme_type_variation = toxin_bar_variation(band)
+		_toxin_label.text = "%s %d%%" % [ToxinMeter.band_label_for(band), percent]
 	if band == &"hot":
 		_toxin_label.modulate = TOXIN_TINT_HOT
 	elif band == &"warm":
@@ -935,6 +1002,8 @@ func _on_boss_appeared(boss_name: String, current_hp: int, max_hp: int) -> void:
 	_boss_phase_pips.set_count(1)
 	_boss_bar_panel.modulate.a = 0.0
 	_boss_bar_panel.visible = true
+	_bind_poise_boss()
+	_sync_boss_bar_geometry()
 	_sync_prompt_offsets()
 	_lift_caption(true)
 	var tw := create_tween()
@@ -961,6 +1030,7 @@ func _on_boss_hp_changed(current_hp: int, max_hp: int) -> void:
 func _on_boss_defeated() -> void:
 	_show_objective()
 	_boss_name = ""
+	_unbind_poise_boss()
 	if _boss_phase_pips != null:
 		_boss_phase_pips.set_count(0)
 	if _boss_bar_panel == null or not _boss_bar_panel.visible:
@@ -971,6 +1041,110 @@ func _on_boss_defeated() -> void:
 		_boss_bar_panel.visible = false
 		_lift_caption(false)
 		_sync_prompt_offsets())
+
+
+# --- Boss 破势条（M2 契约，容错绑定） ---------------------------------------
+
+## Boss 条总高：基础 50 + 破势行 14（仅有破势的 Boss）+ 小窗口字形加高 12。
+func _boss_bar_height() -> float:
+	var extra := BOSS_POISE_HEIGHT if _poise_row != null and _poise_row.visible else 0.0
+	return BOSS_BAR_HEIGHT + extra + (12.0 if _small_window else 0.0)
+
+
+## 把 Boss 条钉在底边安全区：高度随破势行出现/消失，底边不动。
+func _sync_boss_bar_geometry() -> void:
+	if _boss_bar_panel == null:
+		return
+	var bottom := 22.0 + _insets.w
+	_boss_bar_panel.custom_minimum_size.y = _boss_bar_height()
+	_boss_bar_panel.offset_bottom = -bottom
+	_boss_bar_panel.offset_top = -(bottom + _boss_bar_height())
+
+
+## 在敌人组里找带破势条的真 Boss；普通敌人 has_poise_state() = false。
+func _find_poise_boss() -> Node:
+	if not is_inside_tree():
+		return null
+	var tree := get_tree()
+	for node in tree.get_nodes_in_group("enemies"):
+		if node != null and node.has_method(&"has_poise_state") \
+				and bool(node.call(&"has_poise_state")):
+			return node
+	return null
+
+
+## 绑定 Boss 的破势状态（M2 未落地 / 普通敌人 / 找不到 Boss 时优雅降级）：
+## 隐藏破势行、不发任何错误。信号名也走 has_signal 容错。
+func _bind_poise_boss() -> void:
+	_unbind_poise_boss()
+	var boss := _find_poise_boss()
+	if boss == null:
+		return
+	_boss_poise_node = boss
+	_poise_bound = true
+	if boss.has_signal(&"poise_state_changed"):
+		boss.connect(&"poise_state_changed", _on_boss_poise_state)
+	var state: Dictionary = {}
+	if boss.has_method(&"get_poise_state"):
+		var raw: Variant = boss.call(&"get_poise_state")
+		if raw is Dictionary:
+			state = raw
+	_refresh_poise_state(state)
+
+
+func _unbind_poise_boss() -> void:
+	if _boss_poise_node != null and is_instance_valid(_boss_poise_node) \
+			and _boss_poise_node.has_signal(&"poise_state_changed") \
+			and _boss_poise_node.is_connected(&"poise_state_changed", _on_boss_poise_state):
+		_boss_poise_node.disconnect(&"poise_state_changed", _on_boss_poise_state)
+	_boss_poise_node = null
+	_poise_bound = false
+	if _poise_row != null:
+		_poise_row.visible = false
+	if _boss_bar_panel != null:
+		_sync_boss_bar_geometry()
+		_sync_prompt_offsets()
+
+
+func _on_boss_poise_state(current: float, max_poise: float, broken: bool) -> void:
+	_refresh_poise_state({"current": current, "max": max_poise, "broken": broken})
+
+
+## 破势读数：max<=0 或接口缺失 → 整行隐藏（普通敌人 / M2 未落地）。
+func _refresh_poise_state(state: Dictionary) -> void:
+	if _poise_row == null or _poise_bar == null or _poise_label == null:
+		return
+	var max_poise := float(state.get("max", 0.0))
+	if max_poise <= 0.0:
+		_poise_row.visible = false
+		_sync_boss_bar_geometry()
+		_sync_prompt_offsets()
+		return
+	var was_visible := _poise_row.visible
+	var current := clampf(float(state.get("current", 0.0)), 0.0, max_poise)
+	var broken := bool(state.get("broken", false))
+	_poise_row.visible = true
+	_poise_bar.max_value = max_poise
+	_poise_bar.value = current
+	_poise_bar.modulate = Color(1.35, 0.62, 0.38) if broken else Color.WHITE
+	_poise_label.text = "破 势 · 空 当" if broken else "破 势 %d/%d" % [int(current), int(max_poise)]
+	_poise_label.modulate = Color(1.3, 0.78, 0.5) if broken else Color.WHITE
+	if was_visible != _poise_row.visible:
+		_sync_boss_bar_geometry()
+		_sync_prompt_offsets()
+
+
+## 每 0.5s 兜底一次：Boss 可能比 boss_appeared 晚一帧进树，或旧信号没有节点引用。
+func _poll_poise_binding(delta: float) -> void:
+	if _boss_bar_panel == null or not _boss_bar_panel.visible:
+		return
+	_poise_poll -= delta
+	if _poise_poll > 0.0:
+		return
+	_poise_poll = 0.5
+	if _boss_poise_node != null and is_instance_valid(_boss_poise_node):
+		return
+	_bind_poise_boss()
 
 
 # --- 交互提示 / 播报 ----------------------------------------------------------
@@ -1000,8 +1174,7 @@ func _sync_prompt() -> void:
 	_sync_prompt_offsets()
 
 
-## 交互提示的出场：从下方 6px 处浮上来并淡入。位置取整到像素栅格，
-## 1-bit 的墨带边缘不会出现半像素灰边。重复触发（换一个可交互物）时
+## 交互提示的出场：从下方 6px 处平滑浮上来并淡入。重复触发（换一个可交互物）时
 ## 先掐掉上一段，避免两段 tween 抢同一个属性。
 func _play_prompt_intro() -> void:
 	if _prompt_tween != null and _prompt_tween.is_valid():
@@ -1019,7 +1192,8 @@ func _play_prompt_intro() -> void:
 
 ## 交互提示贴底边；Boss 条在场时抬到它之上。底边再让开触屏安全区。
 func _sync_prompt_offsets() -> void:
-	var lift := (BOSS_BAR_LIFT + (12.0 if _small_window else 0.0)) if _boss_bar_panel != null and _boss_bar_panel.visible else 0.0
+	var lift := (_boss_bar_height() + BOSS_BAR_GAP) \
+			if _boss_bar_panel != null and _boss_bar_panel.visible else 0.0
 	var bottom := PROMPT_BOTTOM + _insets.w + lift
 	_prompt_panel.offset_top = -bottom
 	_prompt_panel.offset_bottom = -bottom
@@ -1131,6 +1305,20 @@ func _lift_caption(on: bool) -> void:
 func _exit_tree() -> void:
 	# Director 常驻：本 HUD 抬起的字幕在离场（死亡重载 / 换章 / 回标题）时放回原位。
 	_lift_caption(false)
+	_disconnect_if(GameEvents.player_health_changed, _on_hp)
+	_disconnect_if(GameEvents.toxin_changed, _on_toxin)
+	_disconnect_if(GameEvents.interact_prompt, _on_prompt)
+	_disconnect_if(GameEvents.announcement, _on_announce)
+	_disconnect_if(GameEvents.player_died, _on_player_died)
+	_disconnect_if(GameEvents.core_inserted, _on_core_inserted)
+	_disconnect_if(GameEvents.core_acquired, _on_core_acquired)
+	_disconnect_if(GameEvents.sockets_changed, _refresh_cores)
+	_disconnect_if(GameEvents.resonance_changed, _on_resonance)
+	_disconnect_if(GameEvents.boss_appeared, _on_boss_appeared)
+	_disconnect_if(GameEvents.boss_hp_changed, _on_boss_hp_changed)
+	_disconnect_if(GameEvents.boss_phase_changed, _on_boss_phase_changed)
+	_disconnect_if(GameEvents.boss_defeated, _on_boss_defeated)
+	_disconnect_if(GameEvents.chapter_started, _on_chapter_started)
 	_disconnect_if(GameEvents.hit, _on_damage_source)
 	_disconnect_if(GameEvents.room_entered, _on_route_room)
 	_disconnect_if(GameEvents.battle_wave_started, _on_route_wave)
@@ -1139,7 +1327,7 @@ func _exit_tree() -> void:
 	_disconnect_if(WorldClock.weather_changed, _on_weather_changed)
 	_disconnect_if(WorldClock.zone_changed, _on_zone_changed)
 	_disconnect_if(Settings.changed, _on_setting_changed)
-	var window := get_tree().root if get_tree() != null else null
+	var window := get_tree().root if is_inside_tree() else null
 	if window != null:
 		_disconnect_if(window.size_changed, _apply_safe_area)
 
@@ -1192,7 +1380,10 @@ func _refresh_socket_keys() -> void:
 
 
 func _refresh_cores() -> void:
-	var player := get_tree().get_first_node_in_group("player") as Player
+	if not is_inside_tree():
+		return
+	var tree := get_tree()
+	var player := tree.get_first_node_in_group("player") as Player
 	if player == null:
 		return
 	var inv := player.inventory
@@ -1226,8 +1417,11 @@ func _refresh_cores() -> void:
 ## 触屏刘海 / 圆角的安全区（设计单位，已换算到 HUD 层坐标）。桌面与 headless 为零。
 ## 只在窗口尺寸变化时重算，不逐帧问 DisplayServer。
 func _apply_safe_area() -> void:
-	_apply_readable_text(get_tree().root.size)
-	apply_safe_insets(PresentationMetrics.safe_layer_insets(get_tree().root))
+	if not is_inside_tree():
+		return
+	var root := get_tree().root
+	_apply_readable_text(root.size)
+	apply_safe_insets(PresentationMetrics.safe_layer_insets(root))
 
 
 ## The 640px world picture uses half-size UI at a small window. Promote critical
@@ -1253,8 +1447,7 @@ func _apply_readable_text(window_size: Vector2i) -> void:
 	if _toxin_label != null:
 		(_toxin_label.get_parent() as Control).custom_minimum_size = Vector2(
 			TOXIN_LABEL_WIDTH, TOXIN_ROW_HEIGHT) * (2.0 if _small_window else 1.0)
-	if _boss_bar_panel != null:
-		_boss_bar_panel.custom_minimum_size.y = BOSS_BAR_HEIGHT + (12.0 if _small_window else 0.0)
+	_sync_boss_bar_geometry()
 
 
 ## 把一组安全区边距摆进 HUD 各条：状态带 / 横幅 / 天气行 / Boss 条 / 交互提示。
@@ -1266,16 +1459,52 @@ func apply_safe_insets(insets: Vector4) -> void:
 	_stat.offset_left = STAT_MARGIN.x + insets.x
 	_stat.offset_top = _stat_top()
 	_banner.offset_top = BANNER_TOP + insets.y
-	_atmos_label.offset_right = -(18.0 + insets.z)
-	_atmos_label.offset_left = _atmos_label.offset_right - 282.0
-	_atmos_label.offset_top = 14.0 + insets.y
-	_atmos_label.offset_bottom = 32.0 + insets.y
+	_layout_atmosphere()
 	if _hints != null:
 		_hints.set_top(HintService.TOP + insets.y)
-	var bottom := 22.0 + insets.w
-	_boss_bar_panel.offset_top = -(bottom + BOSS_BAR_HEIGHT + (12.0 if _small_window else 0.0))
-	_boss_bar_panel.offset_bottom = -bottom
+	_sync_boss_bar_geometry()
+	_layout_skill_row()
 	_sync_prompt_offsets()
+
+
+## 技能条位置：贴安全区右下；触控板出现时整体抬到动作区上方，绝不压住
+## ActionCluster（旧版固定 -320..-16 / -50..-14，触屏下和动作簇重叠 34px）。
+func _layout_skill_row() -> void:
+	if _skill_row == null or not is_instance_valid(_skill_row):
+		return
+	var right := SKILL_BAR_RIGHT + _insets.z
+	var bottom := SKILL_BAR_BOTTOM + _insets.w
+	if _touch != null and is_instance_valid(_touch) and _touch.pad_active():
+		var reserved := TouchControls.bottom_right_rect(_insets)
+		bottom = maxf(bottom, PresentationMetrics.UI_SIZE.y - reserved.position.y + TOUCH_CLEARANCE)
+	_skill_row.offset_right = -right
+	_skill_row.offset_left = -(right + SKILL_BAR_W)
+	_skill_row.offset_bottom = -bottom
+	_skill_row.offset_top = -(bottom + SKILL_BAR_H)
+
+
+## 天气行位置：贴安全区右上；触控板出现时退到暂停键左侧，避免和 PauseButton 叠字。
+func _layout_atmosphere() -> void:
+	if _atmos_label == null or not is_instance_valid(_atmos_label):
+		return
+	var right := ATMOS_RIGHT + _insets.z
+	if _touch != null and is_instance_valid(_touch) and _touch.pad_active():
+		var pause := TouchControls.pause_rect(_insets)
+		right = maxf(right, PresentationMetrics.UI_SIZE.x - pause.position.x + TOUCH_CLEARANCE)
+	_atmos_label.offset_right = -right
+	_atmos_label.offset_left = -(right + ATMOS_W)
+	_atmos_label.offset_top = 14.0 + _insets.y
+	_atmos_label.offset_bottom = 32.0 + _insets.y
+
+
+## 触控板显示状态变化时重排（每帧只在状态翻转时做一次，桌面保持原坐标）。
+func _sync_touch_avoidance() -> void:
+	var avoid := _touch != null and is_instance_valid(_touch) and _touch.pad_active()
+	if avoid == _touch_avoid:
+		return
+	_touch_avoid = avoid
+	_layout_skill_row()
+	_layout_atmosphere()
 
 
 # --- 测试 / 工具用的读数 ------------------------------------------------------
@@ -1336,6 +1565,36 @@ func boss_bar_rect() -> Rect2:
 	return _boss_bar_panel.get_global_rect()
 
 
+## Boss 破势条（M2 契约；没有破势的 Boss 时隐藏）。测试/诊断用。
+func boss_poise_bar() -> ProgressBar:
+	return _poise_bar
+
+
+func boss_poise_visible() -> bool:
+	return _poise_row != null and _poise_row.visible
+
+
+func boss_poise_text() -> String:
+	return _poise_label.text if _poise_label != null else ""
+
+
+## 技能条矩形 / 技能格数量 / 共鸣计时（测试用）。
+func skill_bar_rect() -> Rect2:
+	return _skill_row.get_global_rect() if _skill_row != null else Rect2()
+
+
+func skill_chip_count() -> int:
+	return _skill_chips.size()
+
+
+func resonance_visible() -> bool:
+	return _resonance_chip != null and _resonance_chip.visible
+
+
+func resonance_text() -> String:
+	return _resonance_label.text if _resonance_label != null else ""
+
+
 ## 低血量血雾当前透明度（测试用：读数在 0.18..0.38 之间才算"看得见但不盖住画面"）。
 func vignette_alpha() -> float:
 	return _vignette.modulate.a
@@ -1376,24 +1635,27 @@ func _build_skill_bar(root: Control) -> void:
 	_skill_row = HBoxContainer.new()
 	_skill_row.name = "SkillBar"
 	_skill_row.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	_skill_row.offset_left = -320.0
-	_skill_row.offset_top = -50.0
-	_skill_row.offset_right = -16.0
-	_skill_row.offset_bottom = -14.0
+	_layout_skill_row()
 	_skill_row.alignment = BoxContainer.ALIGNMENT_END
 	_skill_row.add_theme_constant_override("separation", 10)
 	_skill_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(_skill_row)
 	for slot in 2:
-		# 技能格：玻璃铁框里一只键帽（键位，与提示条同一块铁牌）+ 技能名 / 冷却读数。
+		# 技能格：玻璃铁框里一只键帽（键位，与提示条同一块铁牌）+ 技能名 / 冷却读数，
+		# 底下一根 4px 冷却槽（ratio 来自 M2 get_skill_hud_state().ratio）。
 		var chip := _glass_panel(&"HudGlassChip")
 		chip.name = "Skill%dChip" % slot
 		_skill_row.add_child(chip)
+		var stack := VBoxContainer.new()
+		stack.name = "Stack"
+		stack.add_theme_constant_override("separation", 2)
+		stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		chip.add_child(stack)
 		var chip_row := HBoxContainer.new()
 		chip_row.add_theme_constant_override("separation", 8)
 		chip_row.alignment = BoxContainer.ALIGNMENT_CENTER
 		chip_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		chip.add_child(chip_row)
+		stack.add_child(chip_row)
 		var cap := UiKit.panel(&"KeyCapPanel")
 		cap.name = "Key%d" % slot
 		cap.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1407,27 +1669,59 @@ func _build_skill_bar(root: Control) -> void:
 		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		chip_row.add_child(label)
+		var cd_bar := ProgressBar.new()
+		cd_bar.name = "Cooldown"
+		cd_bar.custom_minimum_size = Vector2(0.0, 4.0)
+		cd_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		cd_bar.theme_type_variation = &"SkillCooldownBar"
+		cd_bar.show_percentage = false
+		cd_bar.min_value = 0.0
+		cd_bar.max_value = 100.0
+		cd_bar.value = 0.0
+		cd_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cd_bar.visible = false
+		stack.add_child(cd_bar)
 		_skill_chips.append(chip)
 		_skill_keys.append(cap_label)
 		_skill_labels.append(label)
+		_skill_cd_bars.append(cd_bar)
+	# 共鸣窗口：弹反炼出的 2 秒窗口，给一个真实倒计时读数。
+	_resonance_chip = _glass_panel(&"HudGlassChip")
+	_resonance_chip.name = "ResonanceChip"
+	_resonance_chip.visible = false
+	_skill_row.add_child(_resonance_chip)
+	_resonance_label = UiKit.label("", &"TinyStrongLabel", HORIZONTAL_ALIGNMENT_CENTER)
+	_resonance_label.name = "ResonanceLabel"
+	_resonance_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_resonance_chip.add_child(_resonance_label)
 	_update_skill_bar()
 
 
 func _update_skill_bar() -> void:
-	if _skill_row == null or not is_instance_valid(_skill_row):
+	if _skill_row == null or not is_instance_valid(_skill_row) or not is_inside_tree():
 		return
-	var player := get_tree().get_first_node_in_group("player")
-	if player == null or not player.has_method(&"skill_state"):
+	var player := _skill_player
+	if not is_instance_valid(player):
+		player = get_tree().get_first_node_in_group("player")
+		_skill_player = player
+	var has_state := player != null and (player.has_method(&"get_skill_hud_state")
+			or player.has_method(&"skill_state"))
+	if not has_state:
 		_skill_row.visible = false
 		return
 	_skill_row.visible = true
-	var states: Array = player.call(&"skill_state")
+	# 新接口优先（含 casting/cast_left/ratio/iframes）；M2 未落地时退回旧 skill_state。
+	var states: Array = player.call(&"get_skill_hud_state") \
+			if player.has_method(&"get_skill_hud_state") else player.call(&"skill_state")
 	for slot in _skill_labels.size():
 		var label := _skill_labels[slot]
 		var chip := _skill_chips[slot]
+		var cd_bar: ProgressBar = _skill_cd_bars[slot] if slot < _skill_cd_bars.size() else null
 		if slot >= states.size():
 			label.text = ""
 			chip.visible = false
+			if cd_bar != null:
+				cd_bar.visible = false
 			continue
 		chip.visible = true
 		var state: Dictionary = states[slot]
@@ -1435,14 +1729,51 @@ func _update_skill_bar() -> void:
 		_skill_keys[slot].text = KeyLabels.label(StringName(key))
 		var skill_name := String(state.get("name", ""))
 		var cd := float(state.get("cooldown", 0.0))
-		# 三档：没有技能 = 暗（键帽 + 破折号）；冷却中 = 半亮带读数；就绪 = 全亮。
+		var cd_max := float(state.get("cooldown_max", 0.0))
+		var ratio := float(state.get("ratio", 0.0))
+		if ratio <= 0.0 and cd_max > 0.0:
+			ratio = clampf(cd / cd_max, 0.0, 1.0)
+		var casting := bool(state.get("casting", false))
+		var cast_left := float(state.get("cast_left", 0.0))
+		if cd_bar != null:
+			cd_bar.value = clampf(ratio, 0.0, 1.0) * 100.0
+			cd_bar.visible = ratio > 0.01
+		# 四档：没有技能 = 暗（破折号）；冷却中 = 半亮带读数；施法中 = 暖亮带秒数；就绪 = 全亮。
+		chip.modulate = Color.WHITE
 		if skill_name == "":
 			label.text = "—"
 			chip.modulate.a = 0.35
 			continue
-		if cd > 0.05:
+		if casting:
+			label.text = "%s · 施法 %.1fs" % [skill_name, cast_left]
+			chip.modulate = Color(1.22, 0.9, 0.62)
+		elif cd > 0.05:
 			label.text = "%s %.1f" % [skill_name, cd]
 			chip.modulate.a = 0.5
 		else:
 			label.text = skill_name
 			chip.modulate.a = 0.95
+	_refresh_resonance_chip(player)
+
+
+## 共鸣窗口倒计时：比例来自 M2 get_resonance_ratio()，时长取共振节点的 duration()。
+func _refresh_resonance_chip(player: Node) -> void:
+	if _resonance_chip == null or _resonance_label == null:
+		return
+	var ratio := 0.0
+	if player != null and player.has_method(&"get_resonance_ratio"):
+		ratio = clampf(float(player.call(&"get_resonance_ratio")), 0.0, 1.0)
+	if ratio <= 0.0:
+		_resonance_chip.visible = false
+		return
+	var duration := 0.0
+	var resonance: Variant = player.get("resonance")
+	if resonance != null and (resonance as Node).has_method(&"duration"):
+		duration = float((resonance as Node).call(&"duration"))
+	_resonance_chip.visible = true
+	if duration > 0.0:
+		_resonance_label.text = "共 鸣 %.1fs" % (ratio * duration)
+	else:
+		_resonance_label.text = "共 鸣 %d%%" % int(ratio * 100.0)
+	var pulse := 0.75 + 0.25 * sin(TAU * _time / 0.35)
+	_resonance_chip.modulate = Color(1.0 + 0.25 * pulse, 0.82 + 0.1 * pulse, 0.5)

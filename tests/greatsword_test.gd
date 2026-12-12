@@ -7,16 +7,16 @@ const BACK_PATH := "res://assets/player/greatsword_back.png"
 const PLANTED_PATH := "res://assets/player/greatsword_planted.png"
 
 
-func test_sword_assets_exist_and_are_one_x_pixels() -> void:
+func test_sword_assets_exist_and_are_hd_routed() -> void:
+	# P4: the 1x pixel PNGs are retired; the HD painterly art is the shipped asset.
 	for path in [BACK_PATH, PLANTED_PATH]:
-		ok(ResourceLoader.exists(path), "%s is imported" % path)
-		var tex := load(path) as Texture2D
+		ok(DensityTextures.has_hd(path), "%s has an HD replacement" % path)
+		var tex := DensityTextures.load_texture(path)
 		ok(tex != null, "%s loads as a Texture2D" % path)
 		if tex != null:
-			# 1x 像素图：整数尺寸，宽度/高度都在角色可用的量级里（不是被放大过的贴图）。
-			ok(float(tex.get_width()) == floorf(float(tex.get_width())), "integer width")
-			ok(tex.get_width() <= 64, "blade width stays in one character canvas")
-			ok(tex.get_height() <= 72, "blade length is about 1.4x body height, not a tower")
+			var img := tex.get_image()
+			ok(img != null and img.get_width() >= int(tex.get_width()), "HD physical texels >= logical canvas")
+			ok(tex.get_width() > 0.0 and tex.get_height() > 0.0, "logical canvas is positive")
 
 
 func test_back_sword_sits_behind_the_body_and_follows_the_visual() -> void:
@@ -31,8 +31,8 @@ func test_back_sword_sits_behind_the_body_and_follows_the_visual() -> void:
 	ok(carrier != null and carrier.z_index < 0, "it draws behind the knight sprite")
 	var blade := carrier.get_node_or_null("Blade") as Sprite2D if carrier != null else null
 	ok(blade != null and blade.texture != null, "the blade sprite has its texture")
-	ok(blade != null and blade.texture_filter == CanvasItem.TEXTURE_FILTER_NEAREST,
-			"pixel art must not be filtered")
+	ok(blade != null and blade.texture_filter == DensityTextures.preferred_canvas_filter(),
+			"blade uses pipeline texture filter")
 	await flush(4)
 	ok(carrier.is_showing(), "idle knight shows the greatsword on his back")
 	arena.queue_free()
@@ -71,8 +71,8 @@ func test_planted_sword_stands_on_the_given_ground_point() -> void:
 	var planted := Greatsword.spawn_planted(arena, tip)
 	ok(planted != null, "the planted variant spawns")
 	ok(planted != null and planted.get_parent() == arena, "it is parented to the world host")
-	ok(planted != null and planted.texture_filter == CanvasItem.TEXTURE_FILTER_NEAREST,
-			"planted variant is nearest-filtered")
+	ok(planted != null and planted.texture_filter == DensityTextures.preferred_canvas_filter(),
+			"planted variant uses pipeline texture filter")
 	ok(planted != null and planted.z_index == 1, "default draw order is above the level art")
 	ok(planted != null and planted.position + Greatsword.PLANTED_TIP_PX == tip,
 			"the blade tip lands on the requested ground point (integer feet)")
@@ -97,6 +97,13 @@ func test_opening_plants_the_sword_and_every_exit_takes_it_back() -> void:
 	Director.hide_hint()
 	Director.choice_hold = false
 	get_tree().paused = false
+	var previous_lines: Array[String] = Opening.LINES.duplicate()
+	if previous_lines.size() < 7:
+		ok(not Opening.try_start(player, null), "empty opening never plants a sword or locks the player")
+		ok(arena.get_node_or_null("PlantedGreatsword") == null)
+		ok(carrier != null and carrier.is_showing())
+		ok(not Director.is_input_locked() and not player.cutscene_locked, "empty opening leaves input available")
+		Opening.LINES = ["", "", "", "", "", "", ""]
 	ok(Opening.try_start(player, null), "the opening starts")
 	var planted := arena.get_node_or_null("PlantedGreatsword")
 	ok(planted != null, "the opening plants the greatsword beside the prone knight")
@@ -108,4 +115,5 @@ func test_opening_plants_the_sword_and_every_exit_takes_it_back() -> void:
 	ok(not SaveData.has_flag(Opening.FLAG), "an interrupted opening is still not seen")
 	SaveData.delete_save()
 	Opening.reset()
+	Opening.LINES = previous_lines
 	arena.queue_free()

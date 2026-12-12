@@ -1,10 +1,10 @@
 class_name CapstanWardenBoss
 extends EnemyBase
-## 绞盘守渠人（level02b · 运渣水渠的 Boss）。驾驶模式接入 BossKit/BossDirector/BossArena：
+## 绞盘首领（level02b · 运渣水渠的 Boss）。驾驶模式接入 BossKit/BossDirector/BossArena：
 ## 导演层按攻击表选招发 attack_requested(id)，本脚本执行前摇 -> 判定 -> 后摇，
 ## 收招 notify_attack_finished()，死亡 notify_death()。
 ##
-## 人物（docs/story.md §2/§5）：他把八百下闸绞到底，锁着往上城的水。渠里漂着成排刻名字的剑。
+## 剧情身份待定，保留绞盘战斗与场景表现。
 ## 可读性：链扫（横向 lane）/ 蒸汽柱（落点 zone）/ 开闸放水（场地一侧水位上升 + 推力）/
 ## 召唤碎铁犬；每次**泄压**时身侧的泄压阀是破防窗口（砸开 = 2 倍破绽 + 硬直）。
 ## 每招前摇 >= 0.35s，导演层串行出招 -> 同一时刻只有一条预警。
@@ -20,7 +20,7 @@ const EXEC_DEATH_BASELINE := -51.0
 const BODY_SIZE := Vector2(30, 52)
 const HURT_SIZE := Vector2(40, 68)
 
-const BOSS_TITLE := "绞盘守渠人 · 八百下闸"
+const BOSS_TITLE := "绞盘首领 · 八百下闸"
 const BOSS_SUBTITLE := "水渠的最后一班"
 const BOSS_ID := &"capstan_warden"
 const MAX_HP := 16
@@ -66,7 +66,7 @@ const VALVE_OFFSET := Vector2(-30.0, -22.0)
 const TRANSITION_TIME := 1.2
 const IDLE_SPEED := 28.0
 const MIN_INTERVAL := 0.7
-## 关卡里没有独立闸门触发器：骑士走进竞技场（接近 Boss）就开战，逻辑和梦魇一致。
+## 关卡里没有独立闸门触发器：骑士走进竞技场（接近 Boss）就开战，逻辑和战马首领一致。
 const WAKE_RANGE := 320.0
 
 ## 竞技场边界（ChapterLayout.boss 通过 overrides 写入；未接线时用 ±300 兜底）。
@@ -222,7 +222,7 @@ func _build_presence() -> void:
 	lamp.modulate = Color(0.55, 1.0, 1.05, 0.62)
 	add_child(lamp)
 	_lamp = lamp
-	# 肩上的冷蒸汽：第二层剪影（人形 + 蒸汽须），远处也能认出是「守渠人」。
+	# 肩上的冷蒸汽：第二层剪影（人形 + 蒸汽须），远处也能认出是「绞盘首领」。
 	for side: float in [-1.0, 1.0]:
 		var wisp := CapstanSteamWisp.new()
 		wisp.name = "ShoulderSteam"
@@ -338,7 +338,7 @@ func _on_phase_entered(next_phase: int) -> void:
 			_glow.modulate = Color(0.80, 0.95, 1.15, 0.26)
 		if _yoke != null and _yoke.has_method("set_cold"):
 			_yoke.call("set_cold", false)
-		GameEvents.announcement.emit("水位漫过闸板 —— 守渠人开始泄压")
+		GameEvents.announcement.emit("水位漫过闸板 —— 绞盘首领开始泄压")
 	else:
 		GameEvents.announcement.emit("绞盘锁死。他不让你碰闸。")
 	# 契约 §4.1：相变有 1.2s 无敌演出，期间不开新招。
@@ -365,7 +365,7 @@ func _on_died() -> void:
 	SaveData.mark_flag(DEATH_FLAG)
 	SaveData.persist_story()
 	_death_burst(CharFrames.anim(EXEC_CHAR, "death"), 14.0,
-			_facing >= 0.0, EXEC_DEATH_BASELINE, "守渠人跪进渣水，闸还锁着")
+			_facing >= 0.0, EXEC_DEATH_BASELINE, "绞盘首领跪进渣水，闸还锁着")
 
 
 # ---------------------------------------------------------------------------
@@ -570,7 +570,7 @@ func _tick_state(delta: float) -> void:
 	if _dead:
 		return
 	if not _announced:
-		# 走进竞技场就开战（没有独立闸门触发器；和梦魇同一条靠近唤醒逻辑）。
+		# 走进竞技场就开战（没有独立闸门触发器；和战马首领同一条靠近唤醒逻辑）。
 		var near := knight()
 		var bounds := boss_arena_bounds()
 		if near != null and near.global_position.x >= bounds.x and near.global_position.x <= bounds.y \
@@ -674,7 +674,7 @@ func _on_valve_struck() -> void:
 	show_opening(BREAK_TIME)
 	Juice.shake(3.0, 180)
 	Sfx.play_at(&"shield_break", global_position, 0.04, -1.0)
-	GameEvents.announcement.emit("泄压阀被砸开 —— 守渠人僵在绞盘上")
+	GameEvents.announcement.emit("泄压阀被砸开 —— 绞盘首领僵在绞盘上")
 	_spawn_steam_burst(global_position + Vector2(0.0, -20.0), 0, false)
 	if _director != null:
 		_director.freeze()
@@ -803,24 +803,23 @@ class CapstanYoke extends Node2D:
 		var iron := Color(0.38, 0.50, 0.56) if cold else Color(0.66, 0.44, 0.28)
 		var chain := Color(0.72, 0.82, 0.88) if cold else Color(1.00, 0.78, 0.48)
 		var r := 46.0
-		var seg := 16
+		var seg := 32
 		for i in seg:
 			var a0 := TAU * float(i) / float(seg)
 			var a1 := TAU * float(i + 1) / float(seg)
-			draw_line(Vector2(roundf(cos(a0) * r), roundf(sin(a0) * r)),
-					Vector2(roundf(cos(a1) * r), roundf(sin(a1) * r)), rim, 2.0)
+			draw_line(Vector2(cos(a0) * r, sin(a0) * r),
+					Vector2(cos(a1) * r, sin(a1) * r), rim, 2.0, true)
 		for i in 4:
 			var a := TAU * float(i) / 4.0 + 0.4
-			var p := Vector2(roundf(cos(a) * (r - 4.0)), roundf(sin(a) * (r - 4.0)))
-			draw_line(Vector2.ZERO, p, iron, 2.0)
-		# 两条垂到肩上的链：每节 3px，轻微摆动。
-		var sway := roundf(sin(_t * 1.6) * 2.0)
+			var p := Vector2(cos(a) * (r - 4.0), sin(a) * (r - 4.0))
+			draw_line(Vector2.ZERO, p, iron, 2.0, true)
+		# 两条垂到肩上的链：连续圆滑环扣，轻微摆动。
+		var sway := sin(_t * 1.6) * 2.0
 		for side: float in [-1.0, 1.0]:
 			for link in 6:
 				var y := -6.0 - float(link) * 7.0
 				var x: float = side * (22.0 + float(link) * 0.8) + sway * (0.4 + 0.1 * float(link))
-				draw_rect(Rect2(Vector2(roundf(x) - 2.0, roundf(y) - 3.0), Vector2(4, 6)),
-						chain if link % 2 == 0 else iron)
+				draw_circle(Vector2(x, y), 2.5, chain if link % 2 == 0 else iron)
 
 
 ## 肩上的冷蒸汽：三团循环上升的加法雾，给暗剪影补一条「蒸汽须」轮廓。
@@ -843,7 +842,7 @@ class CapstanSteamWisp extends Node2D:
 			var y := -4.0 - k * 24.0
 			var x := sin(_t * 1.7 + float(i) * 2.1) * (2.0 + k * 3.5)
 			var alpha := (1.0 - k) * 0.22
-			draw_circle(Vector2(roundf(x), roundf(y)), 2.5 + k * 3.0,
+			draw_circle(Vector2(x, y), 2.5 + k * 3.0,
 					Color(0.70, 0.92, 1.0, alpha))
 
 
@@ -874,13 +873,13 @@ class ChainSweepFx extends Node2D:
 		var hand := Vector2(facing * 14.0, -30.0)
 		var tip := Vector2(facing * reach * sweep, -16.0 + sin(sweep * PI) * 10.0)
 		var links := int(hand.distance_to(tip) / 6.0)
+		draw_line(hand, tip, Color(0.95, 0.62, 0.30, 0.55), 1.6, true)
 		for i in links + 1:
 			var p := hand.lerp(tip, float(i) / float(maxi(links, 1)))
 			var wobble := 3.0 * sin(float(i) * 1.1 + _age * 30.0)
-			draw_rect(Rect2(Vector2(roundf(p.x) - 2.0, roundf(p.y + wobble) - 1.0),
-					Vector2(4, 2)), Color(0.95, 0.62, 0.30, 0.95))
-		draw_rect(Rect2(Vector2(roundf(tip.x) - 4.0, roundf(tip.y) - 4.0), Vector2(8, 8)),
-				Color(1.0, 0.82, 0.45, 0.95))
+			draw_circle(Vector2(p.x, p.y + wobble), 2.1, Color(0.95, 0.62, 0.30, 0.95))
+		draw_circle(tip, 6.5, Color(1.0, 0.72, 0.35, 0.35))
+		draw_circle(tip, 4.2, Color(1.0, 0.82, 0.45, 0.95))
 
 
 ## 蒸汽柱：预警圈 -> 柱体（判定 + 加法白蓝视觉）。自管理生命周期。
@@ -932,12 +931,15 @@ class SteamBurst extends Node2D:
 			return
 		var a := clampf(1.0 - k, 0.0, 1.0) * 0.55
 		var w := size.x * (1.0 - 0.3 * k)
-		for i in 6:
-			var t := float(i) / 5.0
-			var row_y := -height * t
-			var row_w := w * (0.55 + 0.45 * t)
-			draw_rect(Rect2(Vector2(roundf(-row_w * 0.5), roundf(row_y)), Vector2(roundf(row_w), 6)),
-					Color(color.r, color.g, color.b, a * (1.0 - t * 0.6)))
+		var bot_hw := w * 0.28
+		var top_hw := w * 0.50
+		draw_colored_polygon(PackedVector2Array([
+			Vector2(-bot_hw, 0.0),
+			Vector2(-top_hw, -height),
+			Vector2(top_hw, -height),
+			Vector2(bot_hw, 0.0),
+		]), Color(color.r, color.g, color.b, a * 0.65))
+		draw_circle(Vector2(0.0, -height), top_hw * 0.95, Color(color.r, color.g, color.b, a * 0.45))
 
 
 ## 开闸放水：半场水位上升 + 向场中推。判定用 Area2D 推玩家（和 BossArena.WaterZone 同口径）。
@@ -989,10 +991,10 @@ class SluiceFlood extends Node2D:
 		var rise := clampf(_age / 0.45, 0.0, 1.0) * 46.0
 		var fade := clampf((lifetime - _age) / 0.5, 0.0, 1.0)
 		var w := window.size.x
-		draw_rect(Rect2(Vector2(roundf(-w * 0.5), -rise), Vector2(roundf(w), roundf(rise))),
+		draw_rect(Rect2(-w * 0.5, -rise, w, rise),
 				Color(0.24, 0.52, 0.48, 0.42 * fade))
-		draw_rect(Rect2(Vector2(roundf(-w * 0.5), roundf(-rise)), Vector2(roundf(w), 2)),
-				Color(0.68, 1.0, 0.86, 0.75 * fade))
+		draw_line(Vector2(-w * 0.5, -rise), Vector2(w * 0.5, -rise),
+				Color(0.68, 1.0, 0.86, 0.75 * fade), 2.2, true)
 
 
 ## 泄压阀：破防窗口。玩家剑的 Hitbox 扫到它 -> 回调 Boss。
@@ -1034,16 +1036,16 @@ class ReliefValve extends Area2D:
 		var pulse := 0.65 + 0.35 * sin(_t * 9.0)
 		var iron := Color(0.72, 0.82, 0.88, pulse)
 		var r := radius - 2.0
-		for i in 10:
-			var a0 := TAU * float(i) / 10.0
-			var a1 := TAU * float(i + 1) / 10.0
-			draw_line(Vector2(roundf(cos(a0) * r), roundf(sin(a0) * r)),
-					Vector2(roundf(cos(a1) * r), roundf(sin(a1) * r)), iron, 2.0)
+		for i in 24:
+			var a0 := TAU * float(i) / 24.0
+			var a1 := TAU * float(i + 1) / 24.0
+			draw_line(Vector2(cos(a0) * r, sin(a0) * r),
+					Vector2(cos(a1) * r, sin(a1) * r), iron, 2.0, true)
 		for i in 4:
 			var a := TAU * float(i) / 4.0
-			draw_line(Vector2.ZERO, Vector2(roundf(cos(a) * (r - 3.0)), roundf(sin(a) * (r - 3.0))),
-					Color(0.92, 0.55, 0.30, pulse), 2.0)
-		draw_rect(Rect2(Vector2(-2, -2), Vector2(4, 4)), Color(1.0, 0.86, 0.52, pulse))
+			draw_line(Vector2.ZERO, Vector2(cos(a) * (r - 3.0), sin(a) * (r - 3.0)),
+					Color(0.92, 0.55, 0.30, pulse), 2.0, true)
+		draw_circle(Vector2.ZERO, 2.6, Color(1.0, 0.86, 0.52, pulse))
 
 
 # ---------------------------------------------------------------------------
@@ -1054,7 +1056,7 @@ class CapstanKit extends BossKit:
 		return &"capstan_warden"
 
 	func boss_title() -> String:
-		return "绞盘守渠人 · 八百下闸"
+		return "绞盘首领 · 八百下闸"
 
 	func boss_subtitle() -> String:
 		return "水渠的最后一班"

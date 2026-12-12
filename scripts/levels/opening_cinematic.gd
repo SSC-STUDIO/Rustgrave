@@ -4,37 +4,15 @@ extends RefCounted
 ## 同一条剧本。继续、读档、死亡重进、已经醒过都不重播。不写结局。
 ## opening_seen 与 wake 在整段结束或跳过时一起点上；abort 两点都不点。
 ##
-## v3 的分工：**世界观交给序章分镜**（storyboards.gd 的 prologue，8 个镜头约 40 秒：炉约、
-## 名字、炉心、火种、守炉人、伊尔、你、代价，每个专名第一次出现就地解释），**关内只留
-## 「醒来、认出声音、知道去哪、看见要打谁」**七拍（文本在 ChapterText.OPENING）。
-## 序章是步骤 0（board 步骤）：逐句推进、按住 Enter 跳过整段；序章之后关内部分一次 Enter 跳过。
-##
-## 关内部分的分镜（秒，按步骤估算 ~23）：
-##   0.0  你趴在冷余烬巢旁，锈片剥落，死亡动画倒放撑起身体，剑杵进地里
-##   2.8  处境  「伊尔：醒醒，余烬骑士。火种快灭了。」
-##   5.0  镜头退后到巢与坟  「伊尔：我就封在你背上这把剑里。」
-##        「伊尔：你听见的，是我封进火种之前说的话。」（坟群依次冒灰）
-##  10.5  异象  地下一声钟，镜头沿走廊往东推  「钟声又响了。底下有人在数名字。」
-##  13.0  目标  走廊尽头空炉座的光跳两下  「伊尔：把火种送回炉心，城底的大炉。」
-##        「伊尔：炉座是石台。先去续一口火。」
-##  16.5  阻碍  刽子手立在门后  「刽子手守着炉座，谁碰谁死。」
-##  18.5  章节卡（2.6 秒）；镜头在卡下切回你
-##  21.0  交还操作；脚边火星与巢边余火先响，队列清空后底部一行移动提示，第一次输入后消失
-##
-## 演出原则：同一信息尽量用画面讲，字幕只补画面说不了的。「剑里有人」靠火星从剑背
-## 应声而起（bell_ring fx），「坟在数人」靠每座坟依次冒灰（grave_answer），「炉座空着」
-## 靠镜头推近时空炉座的光（heart_pulse + glow），「目标」则让刽子手真的立在门后 ——
-## 玩家先看见他要打谁，字幕才落到「谁碰谁死」。钟声在走廊尽头先应一次
-## （_heart_echo），把坟群和炉座说成同一个地方；交接不是又一段字幕，是巢边余火、
-## 脚边火星和一次真正的输入解锁。
-## 用到的 Director 步骤：lock unlock wait tableau caption board cam_focus cam_release
-## letterbox sfx fx。新 fx id：rust_flake plant bell_ring。
+## 剧本为空时不启动开场；镜头、动画与 Director 接口保留供后续内容接入。
+## 可用步骤包括 lock、unlock、wait、tableau、caption、board、cam_focus、
+## cam_release、letterbox、sfx 与 fx。
 
 const FLAG := "opening_seen"
 const WAKE_FLAG := "wake"
 ## 序章分镜的 id（storyboards.gd）。
 const PROLOGUE_ID := "prologue"
-## 世界序章（五张过场原画）：先用大景讲火之心文明，再进炉约/火种的 prologue。
+## 前导分镜标识。
 const PRIMER_ID := "primer"
 static var CHAPTER: String = ChapterText.title_of("stage01")
 const CARD_SECONDS := 2.6
@@ -45,18 +23,18 @@ const MIN_SECONDS := 32.0
 ## 关内部分（不含序章）的预算。
 const MAX_IN_LEVEL_SECONDS := 30.0
 
-## 顺序 = 处境、剑里的声音、回声、异象、目标、路线、阻碍。文本单一源在 ChapterText.OPENING。
+## 开场字幕统一由 ChapterText.OPENING 提供。
 static var LINES: Array[String] = ChapterText.opening_lines()
 
 const KNIGHT_FALLBACK := Vector2(96, 320)
 const NEST_FALLBACK := Vector2(150, 306)
-## 火种（Level01EastWing 放它的位置）。刽子手站在它前面的石台上 (3420, 336)。
+## 光源（Level01EastWing 放它的位置）。守门首领站在它前面的石台上 (3420, 336)。
 const HEART := Vector2(3664, 324)
 const GROUND_Y := 320.0
 ## 坟与碑的脚点 x。真实关卡从 GraveDecor / 碑取，取不到才用这一份。
 const GRAVE_XS: Array[float] = [210.0, 360.0, 548.0, 596.0, 690.0, 1020.0, 1496.0, 1580.0, 1636.0]
 const PULLBACK_X := 262.0
-## 走廊现在有 3760px 长：镜头扫到炉厅（相机右界 3760 会把中心夹在 3440），刽子手在中心、火种在右缘。
+## 走廊现在有 3760px 长：镜头扫到炉厅（相机右界 3760 会把中心夹在 3440），守门首领在中心、光源在右缘。
 const PAN_END_X := 3440.0
 const PAN_SECONDS := 3.4
 const PULLBACK_SECONDS := 2.1
@@ -72,9 +50,9 @@ const PLANTED_SWORD_OFFSET := Vector2(-24.0, 0.0)
 const HOLD_FRAMES := 6
 const RISE_FPS := 8.0
 ## 异象拍的坟声顺序：近的坟先应，越远越迟，最后一笔留给牌坊下的新坟。
-## 眼前目标拍：火种跳第二下的间隔，和镜头推近的时长对齐。
+## 眼前目标拍：光源跳第二下的间隔，和镜头推近的时长对齐。
 const HEART_SECOND_BEAT := 0.55
-## 走廊尽头的回应时刻（相对 pan 起点）。镜头走到一半多一点时，火种的暖光
+## 走廊尽头的回应时刻（相对 pan 起点）。镜头走到一半多一点时，光源的暖光
 ## 先在远处亮一下、钟再低低地响一次：底下数人的东西就是镜头要去的地方。
 ## 等到 `_arrive` 再正式跳两下，远处那一下只是先应声。
 const ECHO_AT := 0.58
@@ -102,6 +80,8 @@ static func is_active() -> bool:
 
 
 static func should_play() -> bool:
+	if LINES.size() < 7:
+		return false
 	if _active or SaveData.has_flag(FLAG):
 		return false
 	if SaveData.entering_from_checkpoint or SaveData.has_pending_spawn():
@@ -126,15 +106,17 @@ static func move_prompt() -> String:
 	]
 
 
-## 序章分镜（board）→ 处境 → 剑里的声音与回声 → 异象 → 目标与路线 → 阻碍 → 章节卡。
+## 按配置构建分镜、字幕、镜头及章节卡步骤。
 ## 没有第二段醒来，序章之后一次跳过结束整条。带 tag 的步骤由 _on_step 挂上镜头 / 动画 / 坟的回应。
 static func steps() -> Array:
+	if LINES.size() < 7:
+		return []
 	var knight: Variant = _knight if _knight != null else KNIGHT_FALLBACK
 	var card := Director.chapter_card(CHAPTER, CARD_SECONDS)
 	card["tag"] = "card"
 	return [
 		{"kind": "lock"},
-		# 世界观先交给世界序章（图集过场），再进 prologue 的炉约/火种；全屏、逐句，可按住 Enter 跳过。
+		# 依次播放前导和序章分镜。
 		{"kind": "board", "id": PRIMER_ID, "skip_all": false},
 		# 序章分镜：全屏、逐句，骑士这时已经趴在黑幕后面（try_start 先摆好姿势）。
 		{"kind": "board", "id": PROLOGUE_ID, "skip_all": false},
@@ -147,9 +129,9 @@ static func steps() -> Array:
 		{"kind": "wait", "seconds": 1.0},
 		{"kind": "fx", "id": "plant", "target": knight, "seconds": 0.1, "tag": "stand"},
 		{"kind": "sfx", "id": "land", "db": -8.0},
-		# 处境：她叫醒你，字幕带说话人名牌。
+		# 第一段字幕。
 		{"kind": "caption", "text": LINES[0], "hold": 1.6},
-		# 剑里的声音：镜头退到巢与坟，火星从剑背应声而起；回声一句说清「你听到的是什么」。
+		# 字幕与拉远镜头。
 		{"kind": "caption", "text": LINES[1], "hold": 1.4, "tag": "pullback"},
 		{"kind": "caption", "text": LINES[2], "hold": 1.4, "tag": "grave_row"},
 		{"kind": "wait", "seconds": 0.5},
@@ -158,12 +140,12 @@ static func steps() -> Array:
 		{"kind": "fx", "id": "bell_ring", "target": knight, "seconds": 0.0},
 		{"kind": "caption", "text": LINES[3], "hold": 1.3, "tag": "anomaly"},
 		{"kind": "wait", "seconds": 0.8},
-		# 目标两拍：把火种送回炉心（城底的大炉）；炉座是石台，先去续一口火。
+		# 目标字幕与镜头。
 		# 第一拍带 line_forge，截图夹具按 tag 认它，不按第几句认。
 		{"kind": "caption", "text": LINES[4], "hold": 1.5, "tag": "line_forge"},
 		{"kind": "caption", "text": LINES[5], "hold": 1.4},
 		{"kind": "wait", "seconds": 0.3},
-		# 阻碍：玩家先看见刽子手立在门后，字幕才说他守着什么。
+		# 阻碍：玩家先看见守门首领立在门后，字幕才说他守着什么。
 		{"kind": "caption", "text": LINES[6], "hold": 1.4, "tag": "obstacle"},
 		{"kind": "wait", "seconds": 0.3},
 		card,
@@ -403,7 +385,7 @@ static func _grave_row_answer(world: Node) -> void:
 		beat.tween_callback(Director.play_fx.bind("grave_answer", Vector2(x, GROUND_Y)))
 
 
-## 异象 + 目标：钟声落下，镜头沿走廊匀速往东，坟一座座冒灰回应；到头时火种跳两下。
+## 异象 + 目标：钟声落下，镜头沿走廊匀速往东，坟一座座冒灰回应；到头时光源跳两下。
 static func _begin_pan() -> void:
 	var cam := _camera()
 	if cam == null or not is_instance_valid(_dolly):
@@ -424,7 +406,7 @@ static func _begin_pan() -> void:
 	_pan.tween_property(_dolly, "global_position", to, PAN_SECONDS) \
 			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	# 世界悬念：队伍走到一半，走廊尽头先应一声。不是目标灯在闪，是「数人」的
-	# 那口钟在底下应了 —— 同一条钟声把坟群和火种连成一个地方。
+	# 那口钟在底下应了 —— 同一条钟声把坟群和光源连成一个地方。
 	_echo = _dolly.create_tween()
 	_echo.tween_interval(PAN_SECONDS * ECHO_AT)
 	_echo.tween_callback(_heart_echo)
@@ -461,8 +443,8 @@ static func _heart_echo() -> void:
 static func _grave_answers(x: float) -> void:
 	Director.play_fx("grave_answer", Vector2(x, GROUND_Y))
 
-## 镜头到头：火种的光跳两下（还没点燃，只是有东西在下面醒着），镜头缓缓推近。
-## 门后立着刽子手的剪影：目标先被看见，字幕「你得把他们带下去」才有落点。
+## 镜头到头：光源的光跳两下（还没点燃，只是有东西在下面醒着），镜头缓缓推近。
+## 门后立着守门首领的剪影：目标先被看见，字幕「你得把他们带下去」才有落点。
 static func _arrive() -> void:
 	var cam := _camera()
 	if not is_instance_valid(_dolly):
@@ -485,7 +467,7 @@ static func _arrive() -> void:
 		Director.play_fx("shock_ring", gate + Vector2(0.0, -30.0))
 
 
-## 刽子手门前的位置（Level01EastWing 把 BossGate 放在 x=3112，刽子手立在石台 x=3420）。
+## 守门首领门前的位置（Level01EastWing 把 BossGate 放在 x=3112，守门首领立在石台 x=3420）。
 ## 真实场景里问不到就退回常量；这一下只是冷光，不牵动战斗。
 static func _gate_pos() -> Vector2:
 	if is_instance_valid(_dolly):

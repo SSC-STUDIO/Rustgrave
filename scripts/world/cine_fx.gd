@@ -27,6 +27,7 @@ var _shaft: Sprite2D
 var _mote_tex: Texture2D
 var _headless := false
 var _mid_suppressed := false
+var _mote_fallback := false
 
 
 func _ready() -> void:
@@ -37,6 +38,8 @@ func _ready() -> void:
 	_shaft.name = "MoonShaft"
 	_shaft.centered = true
 	_shaft.texture = _make_shaft_tex()
+	_shaft.texture_filter = DensityTextures.preferred_canvas_filter()
+	_shaft.scale = Vector2(0.5, 0.5)
 	_shaft.position = Vector2(420, 80)
 	_shaft.rotation = deg_to_rad(11.0)
 	_shaft.modulate = Color(0.78, 0.82, 1.0, 0.0)
@@ -73,7 +76,7 @@ static func glow_pulse(host: Node, world_pos: Vector2, tint: Color, seconds: flo
 	spr.name = "StoryGlow"
 	spr.texture = DensityTextures.load_texture(GLOW_PATH)
 	spr.centered = true
-	spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	spr.texture_filter = DensityTextures.preferred_canvas_filter()
 	spr.material = _glow_mat
 	spr.z_index = GLOW_Z
 	spr.scale = Vector2.ONE * glow_scale * 0.7
@@ -162,6 +165,7 @@ func _process(delta: float) -> void:
 
 
 func _spawn_layer(bucket: Array[Sprite2D], count: int, scale: float, col: Color, y_min: float, y_max: float) -> void:
+	var eff := scale * (0.125 if _mote_fallback else 1.0)
 	for i in count:
 		var spr := Sprite2D.new()
 		spr.texture = _mote_tex
@@ -169,8 +173,8 @@ func _spawn_layer(bucket: Array[Sprite2D], count: int, scale: float, col: Color,
 			spr.hframes = 8
 			spr.frame = randi() % 8
 		spr.centered = true
-		spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		spr.scale = Vector2(scale, scale)
+		spr.texture_filter = DensityTextures.preferred_canvas_filter()
+		spr.scale = Vector2(eff, eff)
 		spr.modulate = col
 		spr.position = Vector2(randf() * 1280.0, randf_range(y_min, y_max))
 		add_child(spr)
@@ -192,8 +196,7 @@ func _drift(bucket: Array[Sprite2D], delta: float, wind: Vector2, speed: float, 
 			p.y = origin.y + y_hi
 		elif p.y > origin.y + y_hi:
 			p.y = origin.y + y_lo
-		spr.position.x = roundf(p.x)
-		spr.position.y = roundf(p.y)
+		spr.position = p
 		spr.modulate.a = fade
 		if spr.hframes > 1 and randf() < delta * 4.0:
 			spr.frame = (spr.frame + 1) % spr.hframes
@@ -212,19 +215,41 @@ func _show_layer(bucket: Array[Sprite2D]) -> void:
 
 func _load_motes() -> Texture2D:
 	if DensityTextures.image_exists(MOTE_PATH):
-		return DensityTextures.load_texture(MOTE_PATH)
-	var img := Image.create(3, 3, false, Image.FORMAT_RGBA8)
+		var tex := DensityTextures.load_texture(MOTE_PATH)
+		if tex != null:
+			_mote_fallback = false
+			return tex
+	_mote_fallback = true
+	var cell := 24
+	var img := Image.create(cell * 8, cell, false, Image.FORMAT_RGBA8)
 	img.fill(Color(0, 0, 0, 0))
-	img.set_pixel(1, 1, Color(1, 1, 1, 0.8))
+	var half := float(cell - 1) * 0.5
+	for f in 8:
+		var phase := TAU * float(f) / 8.0
+		var pulse := 0.85 + 0.15 * sin(phase)
+		for y in cell:
+			for x in cell:
+				var dx := (float(x) - half) / (half * pulse)
+				var dy := (float(y) - half) / (half * pulse)
+				var d := sqrt(dx * dx + dy * dy)
+				if d >= 1.0:
+					continue
+				var g := (1.0 - d)
+				g = g * g * (0.82 + 0.18 * pulse)
+				img.set_pixel(f * cell + x, y, Color(1.0, 1.0, 1.0, clampf(g * 0.88, 0.0, 1.0)))
+	img.generate_mipmaps()
 	return ImageTexture.create_from_image(img)
 
 
 func _make_shaft_tex() -> Texture2D:
-	var img := Image.create(16, 96, false, Image.FORMAT_RGBA8)
-	for y in 96:
-		for x in 16:
-			var cx := absf(float(x) - 7.5) / 8.0
-			var along := 1.0 - float(y) / 96.0
+	var w := 32
+	var h := 192
+	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	for y in h:
+		var along := 1.0 - float(y) / float(h)
+		for x in w:
+			var cx := absf(float(x) - float(w - 1) * 0.5) / (float(w) * 0.5)
 			var a := clampf((1.0 - cx) * (1.0 - cx) * along * 0.55, 0.0, 0.55)
 			img.set_pixel(x, y, Color(0.85, 0.88, 1.0, a))
+	img.generate_mipmaps()
 	return ImageTexture.create_from_image(img)

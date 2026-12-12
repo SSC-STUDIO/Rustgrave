@@ -170,4 +170,8 @@ func _draw() -> void:
 				draw_line(Vector2(x, -half_h), Vector2(x, half_h), Color(0.92, 0.26, 0.22, 0.85), 2.0)
 		return
 	if mode == Mode.TOUCH_EDGE:
-		draw_rect(Rect2(-3.0, -touch_size.y * 0.5, 6.0, touch_size.y), Color(1.0, 0.76, 0.35, 0.14))
+		if DensityTextures.hd_enabled:
+			var half_h := touch_size.y * 0.5
+			draw_line(Vector2(-3.0, half_h - 1.5), Vector2(3.0, half_h - 1.5), Color(1.0, 0.78, 0.42, 0.24), 2.0, true)
+		else:
+			draw_rect(Rect2(-3.0, -touch_size.y * 0.5, 6.0, touch_size.y), Color(1.0, 0.76, 0.35, 0.14))

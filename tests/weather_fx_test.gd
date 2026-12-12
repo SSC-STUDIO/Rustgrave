@@ -45,7 +45,7 @@ func test_hit_spawns_splash_and_wet() -> void:
 		ok(spr != null)
 		if spr != null:
 			almost(spr.position.y, 321.0, 1.5, "wet mark hugs the ground top")
-			eq(spr.texture_filter, CanvasItem.TEXTURE_FILTER_NEAREST)
+			eq(spr.texture_filter, DensityTextures.preferred_canvas_filter())
 
 
 func test_water_hit_splashes_without_wet() -> void:
@@ -181,3 +181,175 @@ func test_weather_fx_stay_below_the_play_layer() -> void:
 	if wets != null and wets.get_child_count() > 0:
 		var mark := wets.get_child(0) as Node2D
 		ok(mark.z_index == 1, "wet marks hug the ground, never over characters (%d)" % mark.z_index)
+
+
+func _prepare_drops(fx: WeatherFx, count: int) -> void:
+	fx._drop_vy.resize(count)
+	fx._drop_phase.resize(count)
+	fx._drop_far.resize(count)
+	fx._drop_roof.resize(count)
+	fx._drop_pos.resize(count)
+	fx._drop_brightness.resize(count)
+	fx._drop_speed.resize(count)
+	fx._view_size = Vector2(1280, 720)
+	for i in count:
+		var sprite := Sprite2D.new()
+		fx.add_child(sprite)
+		fx._drops.append(sprite)
+		fx._configure_drop(i, sprite)
+
+
+func test_headless_weather_does_not_automatically_create_nodes() -> void:
+	if DisplayServer.get_name() != "headless":
+		return
+	var host := Node2D.new()
+	add_child(host)
+	var fx := WeatherFx.new()
+	host.add_child(fx)
+	eq(host.get_child_count(), 1, "headless startup creates no ground-effect host")
+	eq(fx.get_child_count(), 0, "headless startup creates no rain or ember sprites")
+	fx._process(1.0)
+	eq(host.get_child_count(), 1, "headless ticks do not create effects")
+
+
+func test_rain_depth_variation_and_gust_slant() -> void:
+	var fx := WeatherFx.new()
+	add_child(fx)
+	_prepare_drops(fx, 12)
+	ok(fx._drop_far[0] == 1 and fx._drop_far[1] == 0, "both depth tiers exist")
+	ok(fx._drops[0].scale.x < fx._drops[1].scale.x, "far rain is narrower")
+	ok(fx._drop_vy[0] < fx._drop_vy[1], "far rain falls more slowly")
+	var min_length := INF
+	var max_length := 0.0
+	var min_brightness := INF
+	var max_brightness := 0.0
+	for i in fx._drops.size():
+		var length := fx._drops[i].scale.y / fx._drops[i].scale.x
+		min_length = minf(min_length, length)
+		max_length = maxf(max_length, length)
+		min_brightness = minf(min_brightness, fx._drop_brightness[i])
+		max_brightness = maxf(max_brightness, fx._drop_brightness[i])
+	ok(max_length - min_length > 0.001, "individual streak lengths vary")
+	ok(max_brightness - min_brightness > 0.001, "individual streak brightness varies")
+	WorldClock.wind_heading = 1.0
+	WorldClock.wind_speed = 0.6
+	WorldClock.gust = 0.7
+	fx._wind_x = fx.rain_wind_x()
+	fx._drop_pos[1] = Vector2(300, -200)
+	fx._tick_drop(1, 0.05, Color.WHITE, 0.3)
+	var weak_slant := -fx._drops[1].rotation
+	ok(weak_slant > 0.0, "the streak leans in the wind direction")
+	WorldClock.gust = 1.25
+	fx._wind_x = fx.rain_wind_x()
+	fx._tick_drop(1, 0.05, Color.WHITE, 0.3)
+	ok(-fx._drops[1].rotation > weak_slant, "a gust increases the streak slant")
+	eq(fx._drops[1].position, fx._drops[1].position.round(), "screen-space rain stays pixel aligned")
+	WorldClock.wind_heading = -1.0
+	fx._wind_x = fx.rain_wind_x()
+	fx._tick_drop(1, 0.05, Color.WHITE, 0.3)
+	ok(fx._drops[1].rotation > 0.0, "reversing wind reverses the slant")
+
+
+func test_rain_uses_depth_opacity_and_preserves_roof_on_recycle() -> void:
+	var fx := WeatherFx.new()
+	add_child(fx)
+	_prepare_drops(fx, 2)
+	fx._headless = false
+	fx._alpha = 1.0
+	for i in 2:
+		fx._drop_pos[i] = Vector2(300, -200)
+		fx._drop_brightness[i] = 1.0
+	fx._process(0.01)
+	almost(fx._drops[0].modulate.a, fx._drops[1].modulate.a * WeatherFx.FAR_ALPHA, 0.001,
+			"far rain uses the depth opacity during the real update")
+	# Use an identity camera transform and a fractional roof to exercise the
+	# precise pool position as well as the rounded screen position.
+	fx._view_ok = true
+	fx._cam_origin = Vector2.ZERO
+	fx._cam_zoom = Vector2.ONE
+	fx._vp_half = Vector2.ZERO
+	fx._span_x0 = PackedFloat32Array([0.0])
+	fx._span_x1 = PackedFloat32Array([1280.0])
+	fx._span_bottom = PackedFloat32Array([20.4])
+	fx._drop_pos[0] = Vector2(300, -10)
+	fx._settle_drops_under_roofs()
+	eq(fx._drop_pos[0].y, 23.0, "roof settling updates the precise position below the roof")
+	eq(fx._drops[0].position.y, 23.0, "roof settling keeps the visible position aligned")
+	fx._recycle_drop(0, fx._drops[0])
+	eq(fx._drop_pos[0].y, 23.0, "recycled rain also starts below the roof")
+	almost(fx._drop_vy[0], WeatherFx.FALL_SPEED * fx._drop_speed[0] * WeatherFx.FAR_SPEED, 0.001,
+			"recycling retains the far tier's speed")
+
+
+func test_embers_have_depth_flicker_and_gust_drift() -> void:
+	WorldClock.set_weather(WorldClock.Weather.EMBER_WIND, true)
+	WorldClock.wind_heading = 1.0
+	WorldClock.wind_speed = 0.6
+	WorldClock.gust = 0.7
+	var fx := WeatherFx.new()
+	add_child(fx)
+	fx._view_size = Vector2(1280, 720)
+	fx._ember_pos.resize(2)
+	fx._ember_phase.resize(2)
+	fx._ember_flicker_rate.resize(2)
+	fx._ember_brightness.resize(2)
+	for i in 2:
+		var sprite := Sprite2D.new()
+		fx.add_child(sprite)
+		fx._embers.append(sprite)
+		fx._configure_ember(i, sprite, 1.0)
+		fx._ember_pos[i] = Vector2(600, 500)
+		fx._ember_phase[i] = 0.0
+		fx._ember_flicker_rate[i] = 2.0
+		fx._ember_brightness[i] = 1.0
+	fx._ember_alpha = 1.0
+	fx._wind_x = fx.rain_wind_x()
+	fx._tick_embers(0.1)
+	var far_a := fx._embers[0].modulate.a
+	var near_a := fx._embers[1].modulate.a
+	almost(far_a, near_a * WeatherFx.FAR_ALPHA, 0.001, "far embers are dimmer")
+	ok(fx._ember_pos[0].x < fx._ember_pos[1].x, "far embers drift more slowly")
+	var weak_drift := fx._ember_pos[1].x - 600.0
+	WorldClock.gust = 1.25
+	fx._wind_x = fx.rain_wind_x()
+	var previous_x := fx._ember_pos[1].x
+	fx._tick_embers(0.1)
+	ok(fx._ember_pos[1].x - previous_x > weak_drift, "a gust carries embers farther")
+	ok(absf(fx._embers[1].modulate.a - near_a) > 0.001, "ember brightness flickers over time")
+	eq(fx._embers[1].position, fx._embers[1].position.round(), "screen-space embers stay pixel aligned")
+
+
+func test_weather_freeze_preserves_particle_state() -> void:
+	var fx := WeatherFx.new()
+	add_child(fx)
+	_prepare_drops(fx, 1)
+	fx._headless = false
+	fx._drops[0].visible = true
+	fx._drops[0].modulate.a = 0.3
+	var before_pos := fx._drop_pos[0]
+	WorldClock.menu_hold = true
+	fx._process(1.0)
+	eq(fx._drop_pos[0], before_pos, "frozen rain does not move")
+	ok(fx._drops[0].visible, "freezing does not hide the current frame")
+	almost(fx._drops[0].modulate.a, 0.3, 0.001, "freezing does not change opacity")
+
+
+func test_ground_particles_use_rounded_world_positions_without_losing_motion() -> void:
+	var host := Node2D.new()
+	host.position = Vector2(0.3, 0.2)
+	add_child(host)
+	var fx := WeatherFx.new()
+	host.add_child(fx)
+	fx.simulate_hit(Vector2(120.4, 320.4))
+	var ground := fx.ground_fx()
+	var speck := ground.get_node("Splashes").get_child(0) as WeatherFx.SplashSpeck
+	var mark := ground.get_node("WetMarks").get_child(0) as Sprite2D
+	eq(speck.global_position, speck.global_position.round(), "splash begins on the world pixel grid")
+	eq(mark.global_position, mark.global_position.round(), "wet mark uses rounded world coordinates")
+	var start_x := speck.global_position.x
+	speck._vel = Vector2(4.0, 0.0)
+	speck._life = 1.0
+	for i in 3:
+		speck.tick(0.05)
+	eq(speck.global_position.x, start_x + 1.0, "fractional movement accumulates instead of sticking")
+	eq(speck.global_position, speck.global_position.round(), "moving splash remains pixel aligned")

@@ -59,7 +59,7 @@ func test_structures_sit_at_the_simulated_lane_coordinates() -> void:
 
 
 func test_team_helpers_are_original_rustgrave_names() -> void:
-	eq(VIEW_MAP.team_name(VIEW_MAP.TEAM_BLUE), "灰卫")
+	eq(VIEW_MAP.team_name(VIEW_MAP.TEAM_BLUE), "蓝方")
 	eq(VIEW_MAP.team_name(VIEW_MAP.TEAM_RED), "锈誓")
 	eq(VIEW_MAP.enemy_team(VIEW_MAP.TEAM_BLUE), VIEW_MAP.TEAM_RED)
 	eq(VIEW_MAP.enemy_team(VIEW_MAP.TEAM_RED), VIEW_MAP.TEAM_BLUE)

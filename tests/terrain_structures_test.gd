@@ -189,6 +189,8 @@ func test_all_campaign_structures_follow_real_world_rules() -> void:
 		var hoist := "steel" if STRUCTURES._dominant_family(bodies) in ["iron", "basalt"] else "timber"
 		for body in bodies:
 			if body is SolidPlatform:
+				if body is CandleBridge:
+					continue
 				var p := body as SolidPlatform
 				if p.size.x <= 20 or String(p.name).begins_with("Ceiling"):
 					continue

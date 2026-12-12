@@ -18,6 +18,7 @@ signal item_unequipped(slot: StringName, item: Variant)
 
 const Ornaments := preload("res://scripts/ui/ui_ornament.gd")
 const Modal := preload("res://scripts/ui/ui_modal.gd")
+const ObjectKit := preload("res://scripts/ui/ui_object.gd")
 const Plate := preload("res://scripts/ui/menu_plate.gd")
 const OriginCatalogScript := preload("res://scripts/data/origin_catalog.gd")
 const CharacterOriginScript := preload("res://scripts/data/character_origin.gd")
@@ -60,7 +61,7 @@ const DELTA_KEYS: Array[StringName] = [&"attack", &"defense", &"max_hp", &"toxin
 const MAX_BAG_CAPACITY: int = 16
 const TAB_HOLD_THRESHOLD: float = 0.22
 const ATTR_W := 360.0
-const SLOT_H := 52.0
+const SLOT_H := 60.0
 const BAG_CELL_H := 36.0
 
 var is_open: bool = false
@@ -277,6 +278,7 @@ func _build() -> void:
 	_shell = Modal.build(self, {
 		"title": "角 色 · 装 备",
 		"kicker": "EMBER KNIGHT ATTRIBUTES & LOADOUT",
+		"object": ObjectKit.Kind.BOARD,
 		"size": Vector2(1060.0, 646.0),
 		"hint": "方向键 移动焦点 · 回车/点击 穿脱/替换 · I/Tab 关闭",
 		"back": "Esc 返回",
@@ -363,12 +365,13 @@ static func _tile_style(btn: Button, pad_x: float, pad_y: float) -> void:
 
 func _build_left_attributes(parent: Control) -> void:
 	# 属性列窄于背包列（比例 0.62 : 1）：属性是一行行数字，背包要放下装备名。
-	var column := _glass_card(parent, "AttributesPlaque", 12, 2, ATTR_W, 0.62)
+	var column := _glass_card(parent, "AttributesPlaque", 10, 1, ATTR_W, 0.62)
 	column.name = "Column"
 
 	# 1. Header: origin badge
 	origin_title_label = UiKit.label(_resolve_origin_title_text(), &"SubHeadLabel", HORIZONTAL_ALIGNMENT_CENTER)
 	origin_title_label.name = "OriginTitleLabel"
+	origin_title_label.add_theme_font_size_override("font_size", 21)
 	origin_title_label.modulate = UiKit.EMBER
 	column.add_child(origin_title_label)
 
@@ -404,6 +407,7 @@ func _build_left_attributes(parent: Control) -> void:
 		top_row.add_child(name_lbl)
 
 		var val_lbl := UiKit.label("0", &"SubHeadLabel", HORIZONTAL_ALIGNMENT_RIGHT)
+		val_lbl.add_theme_font_size_override("font_size", 20)
 		# 数值染色：高对比度色谱阶梯
 		var stat_color: Color = STAT_COLORS.get(key, UiKit.EMBER)
 		val_lbl.modulate = stat_color
@@ -433,7 +437,7 @@ func _build_left_attributes(parent: Control) -> void:
 	syn_scroll.name = "SynergiesScroll"
 	syn_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	syn_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	syn_scroll.custom_minimum_size = Vector2(0.0, 40.0)
+	syn_scroll.custom_minimum_size = Vector2(0.0, 28.0)
 	column.add_child(syn_scroll)
 
 	_synergies_container = VBoxContainer.new()
@@ -477,7 +481,7 @@ func _build_right_inventory(parent: Control) -> void:
 		btn_box.offset_bottom = -4.0
 		btn_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		btn_box.alignment = BoxContainer.ALIGNMENT_CENTER
-		btn_box.add_theme_constant_override("separation", 0)
+		btn_box.add_theme_constant_override("separation", 2)
 		btn.add_child(btn_box)
 
 		var top := HBoxContainer.new()
@@ -496,7 +500,8 @@ func _build_right_inventory(parent: Control) -> void:
 		stat_lbl.clip_text = true
 		top.add_child(stat_lbl)
 
-		var item_name_lbl := UiKit.label("【 空 】", &"SubHeadLabel")
+		var item_name_lbl := UiKit.label("【 空 】", &"BodyLabel")
+		item_name_lbl.add_theme_font_size_override("font_size", 18)
 		item_name_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		item_name_lbl.clip_text = true
 		item_name_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS

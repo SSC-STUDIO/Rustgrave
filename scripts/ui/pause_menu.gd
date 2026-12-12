@@ -37,6 +37,7 @@ const ID_TRIAL_EXIT := &"trial_exit"
 const ID_ARENA_RESTART := &"arena_restart"
 const ID_ARENA_EXIT := &"arena_exit"
 const TrialRunScript := preload("res://scripts/autoload/trial_run.gd")
+const MobaRunScript := preload("res://scripts/moba/moba_run.gd")
 
 ## 左列铁架：竖脊贴左缘，板面从 RAIL_X 挂出去；行距由空白节点控，主/次/第三层分开。
 ## 菜单自然高度 = 主行动 60 + 组距 14 + 铆钉线 16 + 组距 10 + 五格次行动 5×52 + 四道间距 4×6 + 第三层 52 = 436，
@@ -93,6 +94,10 @@ var _dossier_nests: Label
 var _dossier_viewport: Label
 ## 读数行前的菱形：key = 档案键（objective / cores / nests / viewport）。
 var _bullets: Dictionary = {}
+## 卷宗静态标签：切语言时要原地换字（分组题头 / 读数键名 / 脚注）。
+var _dossier_heads: Array = []
+var _dossier_keys: Array = []
+var _dossier_note: Label
 var _tracker: ObjectiveTracker
 
 
@@ -163,6 +168,16 @@ func _refresh_locale_texts() -> void:
 			if row != null and row_titles.has(row.id):
 				var zh := "继 续" if (list == _arena_menu and row.id == ID_RESUME) else String(row_titles[row.id])
 				row.set_text(LocaleCatalog.translate(zh))
+	for entry in _dossier_heads:
+		var head: Label = entry[0]
+		if is_instance_valid(head):
+			head.text = LocaleCatalog.translate(String(entry[1]))
+	for entry in _dossier_keys:
+		var key_label: Label = entry[0]
+		if is_instance_valid(key_label):
+			key_label.text = LocaleCatalog.translate(String(entry[1]))
+	if _dossier_note != null and is_instance_valid(_dossier_note):
+		_dossier_note.text = LocaleCatalog.translate("剑核随时可在插座台换装 · 进度在余烬巢刻录")
 	_refresh_dossier()
 
 
@@ -330,6 +345,12 @@ func _build_rail(parent: Control) -> void:
 	arena_gap_b.custom_minimum_size = Vector2(0.0, GAP_SECONDARY)
 	arena_gap_b.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_arena_menu.add_child(arena_gap_b)
+	# 3D 竞技场暂停也要能进设置（音量 / 画面 / 键位），和战役暂停一致。
+	_arena_menu.add_item(ID_SETTINGS, "设 置", false, MenuItem.Kind.SECONDARY)
+	var arena_gap_c := Control.new()
+	arena_gap_c.custom_minimum_size = Vector2(0.0, GAP_SECONDARY)
+	arena_gap_c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_arena_menu.add_child(arena_gap_c)
 	_arena_menu.add_item(ID_ARENA_EXIT, "退 出 竞 技 场", false, MenuItem.Kind.GHOST)
 	_arena_menu.chosen.connect(_on_chosen)
 	for list in [_menu, _trial_menu, _arena_menu]:
@@ -385,7 +406,7 @@ func _build_dossier(parent: Control) -> void:
 
 	var inner := VBoxContainer.new()
 	inner.name = "Inner"
-	inner.add_theme_constant_override("separation", 10)
+	inner.add_theme_constant_override("separation", 6)
 	plate.add_child(inner)
 
 	inner.add_child(_group_head("现 况"))
@@ -400,10 +421,10 @@ func _build_dossier(parent: Control) -> void:
 	_dossier_viewport = _readout_row(inner, "视 口", "viewport")
 
 	inner.add_child(GlassKit.spacer())
-	var note_lbl := UiKit.label("剑核随时可在插座台换装 · 进度在余烬巢刻录",
+	_dossier_note = UiKit.label(LocaleCatalog.translate("剑核随时可在插座台换装 · 进度在余烬巢刻录"),
 			&"FootnoteLabel")
-	note_lbl.add_theme_color_override("font_color", Color("#5C544D"))
-	inner.add_child(note_lbl)
+	_dossier_note.add_theme_color_override("font_color", UiKit.FORGED_ASH)
+	inner.add_child(_dossier_note)
 	var pin := ControlsPanel.PaperPin.new()
 	pin.name = "JourneyPin"
 	pin.bind_sheet(plate)
@@ -432,7 +453,8 @@ func _group_head(text: String) -> Control:
 	row.add_theme_constant_override("separation", 10)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var kicker := GlassKit.kicker(text)
-	kicker.add_theme_color_override("font_color", Color("#7A5420"))
+	kicker.add_theme_color_override("font_color", UiKit.EMBER)
+	_dossier_heads.append([kicker, text])
 	row.add_child(kicker)
 	var stub := Ornaments.stub_rule(false)
 	stub.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -459,7 +481,7 @@ func _readout_row(parent: VBoxContainer, key: String, id: String) -> Label:
 	row.name = "Row_" + id
 	row.add_theme_constant_override("separation", 12)
 	# 读数行给足一行 24px 的高度：一整列是账本式的疏朗，不是一堆挤在一起的小字。
-	row.custom_minimum_size = Vector2(0.0, 40.0)
+	row.custom_minimum_size = Vector2(0.0, 34.0)
 	parent.add_child(row)
 	var bullet := Bullet.new()
 	bullet.name = "Bullet"
@@ -467,8 +489,9 @@ func _readout_row(parent: VBoxContainer, key: String, id: String) -> Label:
 	_bullets[id] = bullet
 	var key_label := UiKit.label(key, &"TinyStrongLabel")
 	key_label.custom_minimum_size = Vector2(KEY_COLUMN, 0.0)
+	_dossier_keys.append([key_label, key])
 	key_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	key_label.add_theme_color_override("font_color", Color("#4A3E38"))
+	key_label.add_theme_color_override("font_color", UiKit.FORGED_ASH)
 	row.add_child(key_label)
 	var value := UiKit.label("—", &"BodyLabel", HORIZONTAL_ALIGNMENT_RIGHT)
 	value.name = "Value"
@@ -478,13 +501,13 @@ func _readout_row(parent: VBoxContainer, key: String, id: String) -> Label:
 	return value
 
 
-## 档案值的语义色：纸签墨水色调（深墨、温暖琥珀、铅笔视口）。
+## 档案值的语义色：暗铁底衬上的象牙白、余烬金与灰铜。
 const DOSSIER_COLORS := {
-	&"journey_chapter": Color("#35291F"),
-	&"objective": Color("#1A1412"),
-	&"cores": Color("#B45309"),
-	&"nests": Color("#B45309"),
-	&"viewport": Color("#5C544D"),
+	&"journey_chapter": UiKit.FORGED_IVORY,
+	&"objective": UiKit.FORGED_IVORY,
+	&"cores": UiKit.EMBER,
+	&"nests": UiKit.EMBER,
+	&"viewport": UiKit.FORGED_ASH,
 }
 
 
@@ -507,8 +530,8 @@ const Route := preload("res://scripts/data/campaign_route.gd")
 
 func _refresh_dossier() -> void:
 	if TrialRunScript.active():
-		_set_heading(HEAD_KICKER, "回 火 试 炼", -1)
-		_set_dossier(&"journey_chapter", "回火试炼")
+		_set_heading(LocaleCatalog.translate(HEAD_KICKER), LocaleCatalog.translate("回 火 试 炼"), -1)
+		_set_dossier(&"journey_chapter", LocaleCatalog.translate("回火试炼"))
 		_set_dossier(&"objective", TrialRunScript.status_line())
 		_set_dossier(&"cores", _cores_summary())
 		_set_dossier(&"nests", "—")
@@ -536,7 +559,7 @@ func _refresh_dossier() -> void:
 	_set_dossier(&"journey_chapter", String(heading[1]))
 	_set_dossier(&"objective", _objective_line())
 	_set_dossier(&"cores", _cores_summary())
-	_set_dossier(&"nests", "已刻录 %d 处" % SaveData.lit_nests.size())
+	_set_dossier(&"nests", LocaleCatalog.translate("已刻录 %d 处") % SaveData.lit_nests.size())
 	_set_dossier(&"viewport", DisplayFit.get_resolution_string())
 
 
@@ -610,7 +633,8 @@ func _cores_summary() -> String:
 	for core in sockets:
 		if core != null:
 			filled += 1
-	return "剑 %d/%d · 囊 %d" % [filled, sockets.size(), player.inventory.pouch.size()]
+	return LocaleCatalog.translate("剑 %d/%d · 囊 %d") % [
+			filled, sockets.size(), player.inventory.pouch.size()]
 
 
 func is_open() -> bool:
@@ -658,7 +682,7 @@ func open() -> void:
 	_closing = false
 	visible = true
 	# 试炼换成两格；竞技场对局换成三格。普通暂停菜单仍是原来那一列。
-	var arena_mode := MobaRun.active()
+	var arena_mode := MobaRunScript.active()
 	var trial_mode := not arena_mode and TrialRunScript.active()
 	_menu.visible = not trial_mode and not arena_mode
 	_trial_menu.visible = trial_mode
@@ -694,6 +718,40 @@ func open() -> void:
 	get_tree().paused = true
 	Director.suspend()
 	UiKit.sfx(&"ui_pause", &"ui_select")
+
+
+# --- 触控板入口（与桌面 M / I / Tab 短按同一条路径） --------------------------
+
+## 触控板"地图"键：打开暂停菜单并直接翻到地图页；关闭地图时一起回到游戏
+## （与桌面 M 热键同一语义，_map_from_hotkey）。
+func touch_map() -> void:
+	if sub_screen_open():
+		return
+	if not visible:
+		if not GameContext.gameplay_input_enabled() or Director.is_fading():
+			return
+		open()
+		if not visible:
+			return
+	_map_from_hotkey = true
+	_menu.active = false
+	_trial_menu.active = false
+	if _arena_menu != null:
+		_arena_menu.active = false
+	_map.open()
+
+
+## 触控板"装备"键：打开暂停菜单并直接翻到角色与装备面板（与 I / Tab 短按一致）。
+func touch_equipment() -> void:
+	if sub_screen_open():
+		return
+	if not visible:
+		if not GameContext.gameplay_input_enabled() or Director.is_fading():
+			return
+		open()
+		if not visible:
+			return
+	_on_chosen(ID_EQUIPMENT)
 
 
 ## 淡变期间按下、还没兑现的暂停请求。
@@ -782,7 +840,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if _journal != null and _journal.replaying():
 		return
 	if event.is_action_pressed("map") and not event.is_echo():
-		if MobaRun.active():
+		if MobaRunScript.active():
 			get_viewport().set_input_as_handled()
 			return
 		if not visible and GameContext.gameplay_input_enabled() and not Director.is_fading():
@@ -800,7 +858,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if not event.is_action_pressed("ui_cancel"):
 		return
-	# 大厅 / 倒计时 / 结算自己处理 Esc，这里不打开暂停，也不把键吃掉。
+	# 3D 城演武对局：关闭状态下不自己开。Esc 交给 RenderSpike._unhandled_input →
+	# _open_pause()，它会先清掉触摸 / 手柄残留输入并隐藏竞技场 HUD 再打开本菜单；
+	# 菜单已开着时仍由这里接 Esc 负责关闭。
+	if not visible and MobaRunScript.active():
+		return
 	if Director.choice_hold and not visible:
 		return
 	# 分镜在演：Esc 不碰暂停菜单。故事页回放里 Esc = 跳过整段，由播放器自己接（不吃掉这个键）。
@@ -886,11 +948,11 @@ func _release_arena_pause(restart: bool) -> void:
 		tree.paused = false
 	Director.resume()
 	if restart:
-		var arena := get_tree().get_first_node_in_group("moba_arena")
+		var arena := get_tree().get_first_node_in_group("moba_arena") if get_tree() != null else null
 		if arena != null and arena.has_method("restart_match"):
 			arena.call("restart_match")
 	else:
-		MobaRun.exit_to_title()
+		MobaRunScript.exit_to_title()
 
 
 ## 故事页开始回放分镜：本层卡片藏起来，让分镜播放器（回放层 24）露出来。

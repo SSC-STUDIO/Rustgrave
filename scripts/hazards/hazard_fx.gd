@@ -74,12 +74,11 @@ static func attach_hint(owner: Node2D, hint_id: StringName, local_rect: Rect2,
 	return area
 
 
-## 1px 整数像素矩形（所有机关绘制都走它，边缘不发虚）。
+## 平滑子像素矩形绘制（保留兼容函数名供机关视觉层调用）。
 static func px_rect(canvas: CanvasItem, rect: Rect2, color: Color) -> void:
-	var pos := Vector2(roundf(rect.position.x), roundf(rect.position.y))
-	var end := Vector2(roundf(rect.end.x), roundf(rect.end.y))
-	var size := Vector2(maxf(1.0, end.x - pos.x), maxf(1.0, end.y - pos.y))
-	canvas.draw_rect(Rect2(pos, size), color)
+	if rect.size.x <= 0.0 or rect.size.y <= 0.0:
+		return
+	canvas.draw_rect(rect, color)
 
 
 ## 把方向吸附到四个正方向（机关的朝向只允许 90° 的倍数，像素不会被旋转糊掉）。

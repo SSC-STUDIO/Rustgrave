@@ -44,13 +44,14 @@ func _ready() -> void:
 	_sprite.texture = _load_tex(BACK_PATH)
 	_sprite.centered = false
 	_sprite.position = -BACK_HILT_PX
-	_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_sprite.texture_filter = DensityTextures.preferred_canvas_filter()
 	_sprite.visible = _sprite.texture != null
 	add_child(_sprite)
 	set_process(true)
 
 
 static func _load_tex(path: String) -> Texture2D:
+	# P4: base pixel PNG may be retired; the HD route is authoritative.
 	if DensityTextures.image_exists(path):
 		return DensityTextures.load_texture(path)
 	return null
@@ -100,7 +101,7 @@ static func spawn_planted(host: Node2D, tip_world: Vector2) -> Sprite2D:
 	spr.name = "PlantedGreatsword"
 	spr.texture = tex
 	spr.centered = false
-	spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	spr.texture_filter = DensityTextures.preferred_canvas_filter()
 	spr.position = tip_world - PLANTED_TIP_PX
 	spr.z_index = 1
 	host.add_child(spr)

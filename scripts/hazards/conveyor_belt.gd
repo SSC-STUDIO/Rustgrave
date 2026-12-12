@@ -106,22 +106,36 @@ class StripeOverlay extends Node2D:
 			return
 		var v: float = float(owner_belt.call("current_velocity"))
 		var t: float = float(owner_belt.call("visual_time"))
-		var offset := fposmod(t * v, 8.0)
+		var step := 10.0
+		var offset := fposmod(t * v, step)
 		var moving := absf(v) > 0.5
-		var base := Color(0.1, 0.08, 0.07, 0.75)
-		HazardFx.px_rect(self, Rect2(0.0, 0.0, belt_size.x, 3.0), base)
-		var x := -8.0 + offset
+		# Recessed dark forged-iron tread track housing (matches dark foundry gunmetal!)
+		draw_rect(Rect2(0.0, 0.0, belt_size.x, 4.0), Color(0.07, 0.07, 0.08, 0.88))
+		draw_line(Vector2(0.0, 0.4), Vector2(belt_size.x, 0.4), Color(0.28, 0.27, 0.28, 0.75), 1.0, true)
+		draw_line(Vector2(0.0, 4.0), Vector2(belt_size.x, 4.0), Color(0.04, 0.04, 0.05, 0.90), 1.0, true)
+		# Articulated dark-iron tread slats + subtle warm-bronze directional rivets (NO neon yellow!)
+		var x := -step + offset
+		var slat_col := Color(0.24, 0.22, 0.23, 0.92) if moving else Color(0.18, 0.17, 0.18, 0.85)
+		var edge_col := Color(0.42, 0.36, 0.32, 0.72) if moving else Color(0.28, 0.25, 0.24, 0.55)
+		var stud_col := Color(0.76, 0.44, 0.18, 0.68) if moving else Color(0.42, 0.28, 0.16, 0.42)
 		while x < belt_size.x:
-			var c := Color(0.92, 0.62, 0.22, 0.85) if moving else Color(0.5, 0.35, 0.2, 0.6)
-			var x0 := clampf(x, 0.0, belt_size.x)
-			var x1 := clampf(x + 3.0, 0.0, belt_size.x)
-			if x1 > x0:
-				HazardFx.px_rect(self, Rect2(x0, 0.0, x1 - x0, 1.0), c)
-				if v >= 0.0:
-					HazardFx.px_rect(self, Rect2(clampf(x + 1.0, 0.0, belt_size.x), 1.0, 2.0, 1.0), c)
-				else:
-					HazardFx.px_rect(self, Rect2(clampf(x - 1.0, 0.0, belt_size.x), 1.0, 2.0, 1.0), c)
-			x += STRIPE
+			var x0 := clampf(x + 1.0, 1.0, belt_size.x - 1.0)
+			var x1 := clampf(x + step - 2.0, 1.0, belt_size.x - 1.0)
+			if x1 - x0 >= 2.0:
+				draw_rect(Rect2(x0, 0.8, x1 - x0, 2.4), slat_col)
+				var lead := x1 - 0.6 if v >= 0.0 else x0 + 0.6
+				draw_line(Vector2(lead, 0.8), Vector2(lead, 3.2), edge_col, 1.0, true)
+				# Subtle directional bronze wedge rivet
+				var cx := (x0 + x1) * 0.5
+				var dir_s := 1.4 if v >= 0.0 else -1.4
+				draw_line(Vector2(cx - dir_s * 0.6, 1.2), Vector2(cx + dir_s, 2.0), stud_col, 1.0, true)
+				draw_line(Vector2(cx + dir_s, 2.0), Vector2(cx - dir_s * 0.6, 2.8), stud_col, 1.0, true)
+			x += step
+		# Cast-iron end roller drums on both flanks of the belt
+		for rx in [4.5, belt_size.x - 4.5]:
+			draw_circle(Vector2(rx, 4.5), 3.4, Color(0.10, 0.09, 0.10, 0.95))
+			draw_circle(Vector2(rx, 4.5), 2.2, Color(0.28, 0.25, 0.24, 0.95))
+			draw_circle(Vector2(rx, 4.5), 0.9, Color(0.56, 0.42, 0.28, 0.85))
 
 
 ## 无搬运的完整停转窗口。运动中的带仍可走，但不能当作静止落脚点。

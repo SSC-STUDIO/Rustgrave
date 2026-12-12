@@ -58,6 +58,24 @@ const PAD_BUTTON_NAMES := {
 
 static var _device: StringName = DEVICE_KEYBOARD
 
+## label() 结果缓存：键名要过 DisplayServer 的布局查询，HUD 每帧刷新技能条/提示时
+## 不能反复走这条路。改键（Settings "keys"）或切语言（"locale"）时由信号清空。
+static var _label_cache: Dictionary = {}
+static var _cache_hooked := false
+
+
+static func _ensure_label_cache() -> void:
+	if _cache_hooked:
+		return
+	_cache_hooked = true
+	if is_instance_valid(Settings):
+		Settings.changed.connect(_on_settings_changed)
+
+
+static func _on_settings_changed(key: StringName) -> void:
+	if key == &"keys" or key == &"locale":
+		_label_cache.clear()
+
 
 static func device() -> StringName:
 	return _device
@@ -138,9 +156,16 @@ static func pad_token_label(token: String) -> String:
 
 ## 当前激活设备（键鼠 / 手柄）下绑定在 action 上的首个按键（Settings 说了算）。
 static func label(action: StringName) -> String:
+	_ensure_label_cache()
+	if _label_cache.has(action):
+		return String(_label_cache[action])
+	var out: String
 	if _device == DEVICE_GAMEPAD:
-		return Settings.pad_label(action)
-	return pretty(Settings.key_label(action))
+		out = Settings.pad_label(action)
+	else:
+		out = pretty(Settings.key_label(action))
+	_label_cache[action] = out
+	return out
 
 
 static func keyboard_label(action: StringName) -> String:

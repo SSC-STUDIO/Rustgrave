@@ -1,7 +1,7 @@
 extends TestCase
-## 14 节点 × 全房间多房拓扑与 LevelSanity 几何体检测试：
-##   按三组并发友好的独立用例遍历全部 14 个 StageLevel 场景及 56 间紧凑房间，验证：
-##   1. 房间列表与 NarrativeCatalog.STAGE_NODES 严丝合缝；
+## 活跃战役全部房间的拓扑与 LevelSanity 几何体检测试：
+##   将实际房间按索引分成三组，避免依赖旧战役的章节与房间数量，验证：
+##   1. 有剧情目录时房间列表与目录一致，目录为空时以构建器为准；
 ##   2. 每间房切入零报错、出生点在合法走廊内、所有 RoomGate 目标房间/目标节点均真实存在；
 ##   3. 每间房通过 LevelSanity 几何体检（无悬空道具/敌人、无埋没台面、无越界实体）。
 
@@ -20,26 +20,23 @@ func teardown() -> void:
 
 
 func test_main_spine_first_half_topology_and_sanity() -> void:
-	var rooms := await _audit_nodes(["stage01", "stage02", "stage03", "stage04"])
-	eq(rooms, 24, "stage01..stage04 total 24 rooms audited cleanly")
+	await _audit_nodes(0)
 
 
 func test_main_spine_second_half_topology_and_sanity() -> void:
-	var rooms := await _audit_nodes(["stage04b", "stage05", "stage06", "stage07"])
-	eq(rooms, 15, "stage04b..stage07 total 15 rooms audited cleanly")
+	await _audit_nodes(1)
 
 
 func test_rebellion_branches_and_true_core_sanity() -> void:
-	var rooms := await _audit_nodes([
-		"branch01", "branch02", "branch03", "branch04", "branch05", "stage08_true",
-	])
-	eq(rooms, 17, "branch01..branch05 + stage08_true total 17 rooms audited cleanly")
+	await _audit_nodes(2)
 
 
-func _audit_nodes(node_ids: Array[String]) -> int:
-	var total_rooms := 0
-	for node_id in node_ids:
+func _audit_nodes(shard: int) -> void:
+	var room_index := 0
+	for node_id in GameContext.LEVEL_ORDER:
 		ok(GameContext.LEVELS.has(node_id), "GameContext.LEVELS has %s" % node_id)
+		if not GameContext.LEVELS.has(node_id):
+			continue
 		var scene_path := String(GameContext.LEVELS[node_id])
 		ok(ResourceLoader.exists(scene_path), "scene exists: %s" % scene_path)
 		var packed := load(scene_path) as PackedScene
@@ -56,12 +53,23 @@ func _audit_nodes(node_ids: Array[String]) -> int:
 		await flush(2)
 
 		eq(stage.stage_id, node_id, "stage_id matches %s" % node_id)
-		var expected_rooms: Array = NarrativeCatalog.node_spec(node_id).get("rooms", [])
+		ok(stage.layout != null, "%s has a room builder" % node_id)
+		if stage.layout == null:
+			stage.queue_free()
+			await flush(2)
+			continue
 		var actual_rooms := stage.layout.room_ids()
-		eq(actual_rooms.size(), expected_rooms.size(), "%s room count matches catalog" % node_id)
+		ok(not actual_rooms.is_empty(), "%s builder has rooms" % node_id)
+		ok(actual_rooms.has(stage.layout.default_room()), "%s default room exists" % node_id)
+		var spec := NarrativeCatalog.node_spec(node_id)
+		if not spec.is_empty():
+			eq(actual_rooms, spec.get("rooms", []), "%s rooms match catalog" % node_id)
 
 		for room_id in actual_rooms:
-			total_rooms += 1
+			var this_index := room_index
+			room_index += 1
+			if this_index % 3 != shard:
+				continue
 			stage.load_room_immediate(room_id, "west")
 			await flush(1)
 			eq(stage.current_room_id, room_id, "%s switched to room %s" % [node_id, room_id])
@@ -75,8 +83,15 @@ func _audit_nodes(node_ids: Array[String]) -> int:
 						"%s/%s player x (%.1f) within 0..%.1f" % [node_id, room_id, p.global_position.x, east])
 
 			for gate in _find_room_gates(stage):
+				# A non-transition interaction may have no target at all (e.g. a
+				# completion gate); real room transitions must resolve.
+				if gate.target_stage == "" and gate.target_room == "":
+					ok(gate.mode == RoomGate.Mode.INTERACT, "%s/%s targetless gate is an interaction" % [node_id, room_id])
+					ok(gate.get_script() != preload("res://scripts/interactables/room_gate.gd"),
+							"%s/%s targetless gate implements a custom interaction" % [node_id, room_id])
+					continue
 				if gate.target_stage != "" and gate.target_stage != node_id:
-					ok(NarrativeCatalog.STAGE_NODES.has(gate.target_stage),
+					ok(GameContext.LEVELS.has(gate.target_stage),
 							"%s/%s gate %s target_stage '%s' exists" % [node_id, room_id, gate.name, gate.target_stage])
 					if gate.target_room != "":
 						var builder := GameContext.create_stage_layout(gate.target_stage) as StageRoomBuilder
@@ -86,6 +101,7 @@ func _audit_nodes(node_ids: Array[String]) -> int:
 						ok(builder.room_ids().has(gate.target_room),
 								"%s/%s gate %s target_room '%s' exists in %s" % [
 									node_id, room_id, gate.name, gate.target_room, gate.target_stage])
+						builder.free()
 				else:
 					ok(actual_rooms.has(gate.target_room),
 							"%s/%s gate %s intra-stage target_room '%s' exists" % [
@@ -98,9 +114,7 @@ func _audit_nodes(node_ids: Array[String]) -> int:
 
 		stage.queue_free()
 		await flush(2)
-
-	return total_rooms
-
+	ok(room_index > 0 or GameContext.LEVEL_ORDER.is_empty(), "each registered stage contributes rooms")
 
 func _find_room_gates(root: Node) -> Array[RoomGate]:
 	var out: Array[RoomGate] = []

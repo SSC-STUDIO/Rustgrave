@@ -519,10 +519,10 @@ func test_telegraph_table_matches_enemy_behaviour_constants() -> void:
 	almost(guard.charge_time, float(tg[&"gear_shield"]["time"]), 0.0001, "guard arm raise")
 	almost(guard.stagger_time, float(tg[&"gear_shield"]["punish"]), 0.0001, "guard shield break")
 	guard.free()
-	# 刽子手
+	# 守门首领
 	almost(ExecutionerBoss.SLASH_WINDUP, float(tg[&"executioner"]["time"]), 0.0001, "executioner axe zone")
 	almost(ExecutionerBoss.SLASH_RECOVERY, float(tg[&"executioner"]["punish"]), 0.0001, "executioner recovery")
-	# 梦魇（一阶段；二阶段的收紧值由 CombatRules 单独给出）
+	# 战马首领（一阶段；二阶段的收紧值由 CombatRules 单独给出）
 	var nightmare_script := load("res://scripts/enemies/nightmare_boss.gd") as Script
 	var nightmare := nightmare_script.new() as Node
 	almost(float(nightmare.get("windup_time")), float(tg[&"nightmare"]["time"]), 0.0001, "nightmare windup")
