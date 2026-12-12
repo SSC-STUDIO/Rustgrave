@@ -14,7 +14,7 @@ void fragment() {
 	float eddy = texture(foam, p * vec2(0.81, 0.40)).r;
 	vec3 streak = texture(foam, p * vec2(2.9, 0.22) + vec2(eddy * 0.13, 0.0)).rgb;
 	float froth = smoothstep(0.09, 0.44, streak.r + eddy * 0.28);
-	ALBEDO = mix(vec3(0.029,0.070,0.069), vec3(0.26,0.41,0.43), froth);
+	ALBEDO = mix(vec3(0.029,0.070,0.069), vec3(0.108,0.19,0.217), froth);
 	EMISSION = ALBEDO * 0.19;
 	ROUGHNESS = 0.34;
 	METALLIC = 0.05;

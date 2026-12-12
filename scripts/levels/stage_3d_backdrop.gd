@@ -420,20 +420,24 @@ func _build_campaign_hall(cfg: Dictionary) -> void:
 	var environment := (_world_root.get_node("Stage3DEnvironment") as WorldEnvironment).environment
 	environment.background_color = Color("#10151e")
 	environment.tonemap_exposure = 0.85
-	environment.ambient_light_energy = 0.55
-	environment.ambient_light_color = Color("#9195a7")
+	environment.ambient_light_energy = 0.46
+	environment.ambient_light_color = Color("#8997b3")
+	environment.ssao_enabled = not _performance and RenderingServer.get_current_rendering_method() == "forward_plus"
+	environment.ssao_radius = 0.65
+	environment.ssao_intensity = 2.25
+	environment.ssao_power = 1.35
 	environment.glow_bloom = 0.0
 	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	var key := _world_root.get_node("KeyLight3D") as DirectionalLight3D
-	key.light_color = Color("#dfd8d3")
-	key.light_energy = 0.53
+	key.light_color = Color("#d2daed")
+	key.light_energy = 0.63
 	key.rotation_degrees = Vector3(-41, -36, 0)
 	var rim := _world_root.get_node("ArchFillLight3D") as DirectionalLight3D
 	rim.rotation_degrees = Vector3(-28, 143, 0)
 	rim.light_color = Color("#819eba")
 	rim.light_energy = 0.46
 	rim.light_specular = 0.035
-	key.light_specular = 0.23
+	key.light_specular = 0.36
 	_world_root.get_node("BounceLight3D").light_energy = 0.10
 	if _ground_mode == 1:
 		_hall.river()
@@ -442,7 +446,7 @@ func _build_campaign_hall(cfg: Dictionary) -> void:
 	environment.fog_depth_end = CAM_DIST + 39.0
 	environment.fog_depth_curve = 1.3
 	environment.fog_density = 0.68
-	environment.fog_light_color = Color("#22293a")
+	environment.fog_light_color = Color("#172436")
 	environment.fog_sky_affect = 0.22
 	if _room == 16 or _room == 14:
 		_hall.panel("VotiveWindow", Vector3(0, 201, -501), Vector2(227, 341), _glass)
@@ -468,19 +472,24 @@ func _static_materials(cfg: Dictionary) -> Dictionary:
 	var far_wall := Paint.surface(masonry, wall_tint * Color(0.48, 0.52, 0.60), 0.29, true)
 	var accent := Paint.surface(cfg.accent_mat, cfg.accent_tint * Color(0.56, 0.56, 0.57), 0.41, true)
 	var deck := Paint.surface(path, cfg.deck_tint * Color(0.79, 0.78, 0.74), 0.45, true)
-	var curb := Paint.surface("iron" if path == "iron_deck" else "bone", cfg.curb_tint * Color(0.72, 0.68, 0.64), 0.75, true)
+	var curb := Paint.surface("iron" if path == "iron_deck" or _room > 0 else "bone", cfg.curb_tint * Color(0.72, 0.68, 0.64), 0.75, true)
 	var iron_steel := Paint.surface("iron", Color(0.54, 0.56, 0.59), 0.54, true)
 	var gear_mat := Paint.surface("iron", Color(0.88, 0.84, 0.81))
 	var bronze_mat := Paint.surface("brass")
 	var rail_bright := Paint.surface("iron", Color(0.68, 0.65, 0.62), 0.69, true)
 	var fg_sil := Paint.surface("iron", Color(0.23, 0.27, 0.32), 0.40, true)
 
+	if _room > 0:
+		bronze_mat.albedo_color = Color("#8f7970")
+		iron_steel.albedo_color = Color("#666373")
+		gear_mat.albedo_color = Color("#716f78")
+		gear_mat.uv1_scale = Vector3.ONE * 0.86
 	if _room > 0 and _theme_id in ["undercroft", "cathedral", "belltower"]:
-		deck.albedo_color = Color("#514f50")
-		curb.albedo_color = Color("#635957")
-		wall.albedo_color = Color("#544c48")
-		accent.albedo_color = Color("#625653")
-		wall_dark.albedo_color = Color("#392f33")
+		deck.albedo_color = Color("#515361")
+		curb.albedo_color = Color("#88868a")
+		wall.albedo_color = Color("#484956")
+		accent.albedo_color = Color("#595966")
+		wall_dark.albedo_color = Color("#32313d")
 	var lantern_bulb := StandardMaterial3D.new()
 	lantern_bulb.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	lantern_bulb.albedo_color = Color(1.0, 0.58, 0.22)

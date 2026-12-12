@@ -122,15 +122,15 @@ func palette(cfg: Dictionary) -> Dictionary:
 		"water": _water,
 		"glass": Paint.light(Color("#6fb8c3"), 0.48),
 		"wax": Paint.surface("bone", Color("#dbbe8c")),
-		"iron": Paint.surface("iron", Color("#766b65")),
-		"steel": Paint.surface("iron", Color("#998d83")),
-		"brass": Paint.surface("brass", Color("#947054")),
+		"iron": Paint.surface("iron", Color("#706c75"), 0.25),
+		"steel": Paint.surface("iron", Color("#8c8c93"), 0.29),
+		"brass": Paint.surface("brass", Color("#806956"), 0.31),
 		"stone": Paint.surface(cfg.wall_mat, Color("#646169"), 0.29),
 		"dark": Paint.surface("basalt", Color("#383236")),
 		"far": Paint.surface("basalt", Color("#26232b"), 0.16),
 		"kiln": _burner,
-		"gold": Paint.light(Color("#ffa451"), 0.92),
-		"coal": Paint.light(Color("#d9824f"), 0.31)
+		"gold": Paint.light(Color("#ffaf62"), 0.92),
+		"coal": Paint.light(Color("#d49062"), 0.15)
 	}
 
 
@@ -183,13 +183,13 @@ func _vista() -> void:
 	var art: String = SETS[_room][1]
 	if art != "vault":
 		sky.albedo_texture = load("res://assets/hd/env/authored/%s.png" % art)
-		sky.albedo_color = Color("#c2c5cf")
+		sky.albedo_color = Color("#9ea8bc")
 		var width := 3140.0 + (_room % 3) * 140
 		var x := (_room % 5 - 2) * 95.0
 		panel("Horizon", Vector3(x, 92, -1100), Vector2(width, width * 0.5625), sky)
 		return
 	sky.albedo_texture = preload("res://assets/hd/title/foundry_vault.png")
-	sky.albedo_color = Color("#a89b92")
+	sky.albedo_color = Color("#948880")
 	sky.texture_repeat = true
 	sky.uv1_scale = Vector3(3, 1, 1)
 	panel("Clerestory", Vector3(-118, -135, -1050), Vector2(2940, 1470), sky)

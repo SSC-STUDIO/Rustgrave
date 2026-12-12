@@ -1,4 +1,4 @@
-"""Bake the campaign's tileable surfaces from the four signed-off paint samples.
+"""Bake the campaign's tileable surfaces from the title furnace and four paint samples.
 
 Requires numpy, scipy and Pillow. Color is sRGB, normal is OpenGL tangent space.
 ORMH stores linear ambient occlusion, roughness, metalness and height, respectively.
@@ -16,14 +16,14 @@ OUT = SOURCE.parent / "foundry"
 # Sample, median color, roughness, metallic response, relief in texels.
 FINISHES = {
     "iron": (0, "727b86", .52, .55, 1.45),
-    "brass": (1, "bd8651", .44, .62, .98),
+    "brass": (1, "9e7957", .44, .62, .98),
     "bone": (2, "dacca9", .68, .03, .87),
     "velvet": (3, "384167", .85, .01, .42),
     "stone": (2, "87848a", .78, .02, 2.8),
     "moss": (2, "6c817a", .52, .01, 2.6),
     "basalt": (0, "584f55", .72, .10, 2.9),
     "iron_deck": (0, "70757c", .48, .42, 1.15),
-    "stone_deck": (2, "a39582", .63, .03, 1.65),
+    "stone_deck": (2, "81848a", .63, .03, 1.65),
 }
 N = 512
 
@@ -48,6 +48,17 @@ def tile(image, index):
     a -= gaussian_filter(a, 32, mode="reflect")
     a = feather(feather(a).T).T
     return np.asarray(Image.fromarray(a.astype("f")).resize((N, N), Image.Resampling.BICUBIC))
+
+
+def furnace_plate():
+    # Three unobstructed sheets of the title housing, above the arch.
+    with Image.open(ROOT / "assets/hd/title/mass_right.png") as title:
+        plate = title.convert("L").crop((161, 232, 429, 618))
+    sample = np.asarray(plate.resize((576, 576), Image.Resampling.LANCZOS), dtype=float)
+    value = np.log(8 + sample)
+    # Keep the rivets and soot trails. Remove the directional key light.
+    value -= gaussian_filter(value, 46, mode="reflect")
+    return feather(feather(value).T).T
 
 
 def repeat_distance(x, spacing):
@@ -81,6 +92,12 @@ def bake(key, samples):
     grain = samples[index]
     if key in ("moss", "basalt"):
         grain = .64 * grain + .36 * np.rot90(samples[0 if key == "moss" else 2])
+    if key in ("iron", "iron_deck", "brass"):
+        plate = furnace_plate()
+        if key == "iron":
+            grain = .82 * plate + .28 * grain
+        else:
+            grain = .54 * grain + .46 * (plate - blur(plate, 7))
     detail = np.clip(grain, -.58, .58)
     ridges = tooling(key, detail)
     height = .56 + .33 * detail + .22 * blur(detail, 1.2) + .34 * ridges
@@ -100,7 +117,7 @@ def bake(key, samples):
     if key == "moss":
         color += patina * np.array([-.12, -.03, -.14])
     elif metal > .3:
-        color += patina * np.array([.08, -.025, -.10])
+        color += patina * np.array([.025, -.014, -.042])
     return {"color": color, "normal": .5 + normal * .5, "ormh": orm}
 
 

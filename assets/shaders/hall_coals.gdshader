@@ -18,5 +18,5 @@ void fragment() {
 	vec3 surface = texture(clinker, uv + drift).rgb;
 	vec3 deep = texture(clinker, uv * 1.6 - drift * 0.28).rgb;
 	vec3 heat = surface * (0.58 + deep.r) + deep * 0.18;
-	ALBEDO = heat * (river ? 0.33 : 0.98) * (0.72 + 0.90 * power);
+	ALBEDO = heat * (river ? 0.19 : 0.65) * (0.72 + 0.53 * power);
 }
