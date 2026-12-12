@@ -150,6 +150,7 @@ var front_track: StringName = &""
 var boss_level: String = ""
 var boss_level_track: StringName = &""
 
+const CampaignRoute := preload("res://scripts/data/campaign_route.gd")
 var _boss_phase := 1
 var _danger_hold := 0.0
 var _poll_t := 0.0
@@ -202,6 +203,7 @@ func _ready() -> void:
 	for id in GameContext.LEVELS:
 		_path_level[GameContext.LEVELS[id]] = id
 	GameEvents.chapter_started.connect(_on_chapter_started)
+	GameEvents.room_entered.connect(_on_room_entered)
 	GameEvents.boss_intro_started.connect(_on_boss_intro)
 	GameEvents.boss_appeared.connect(_on_boss_appeared)
 	GameEvents.boss_phase_changed.connect(_on_boss_phase)
@@ -374,6 +376,8 @@ func slot_target(track: StringName, slot: int) -> float:
 		KIND_BOSS:
 			if slot == 0:
 				return 1.0
+			if slot == 1 and boss_level == "gauntlet_A25" and _boss_phase < 2:
+				return 0.45
 			return 1.0 if (slot == 1 and _boss_phase >= 2) else 0.0
 		KIND_ENDING:
 			return 1.0 if slot < 2 else 0.0
@@ -633,6 +637,9 @@ func _poll_world() -> void:
 
 
 func _on_world_loaded(world: Node) -> void:
+	if world is StageLevel and world.stage_id == "gauntlet":
+		_on_room_entered(world.stage_id, world.current_room_id)
+		return
 	reset_transient(true)
 	_world_level = String(_path_level.get(world.scene_file_path, ""))
 	boss_level = _world_level
@@ -651,6 +658,26 @@ func enter_title() -> void:
 
 
 # --- GameEvents -------------------------------------------------------------
+
+func _on_room_entered(stage: String, room: String) -> void:
+	if stage != "gauntlet":
+		return
+	var n := CampaignRoute.number(room)
+	if n == 0:
+		return
+	var world := get_tree().get_first_node_in_group("game_world")
+	if world is StageLevel and world.stage_id == stage:
+		_world_id = world.get_instance_id()
+	_world_level = stage
+	boss_level = stage + "_" + room
+	boss_level_track = CampaignRoute.BOSSES[n][2] if CampaignRoute.BOSSES.has(n) else &""
+	var region: Dictionary = CampaignRoute.SECTIONS[CampaignRoute.section_index(n)]
+	var changed: bool = theme_id != region.track
+	reset_transient(true)
+	set_theme(region.track)
+	if changed:
+		stinger(&"chapter")
+
 
 func _on_chapter_started(level_id: String) -> void:
 	var theme := theme_for_level(level_id)
