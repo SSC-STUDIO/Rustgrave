@@ -562,21 +562,10 @@ class ControlRoomChassis:
 				draw_string(font, Vector2(bus_bar.end.x - 166.0, bus_bar.position.y + 19.0),
 						cue, HORIZONTAL_ALIGNMENT_RIGHT, 148.0, 12, Color("#FFD390"))
 
-		# 右页槽位与空闲机架百叶板（精准包围 Pages，底框截止于 Pages 下缘，消除跨栏阴影）
+		# 右页槽位包围 Pages，底框截止于 Pages 下缘。
 		var pages_r := _card_local_rect("Pages")
 		var well_rect := Rect2(r_inner_x, 84.0, r_inner_w, maxf(180.0, pages_r.end.y + 4.0 - 84.0 if pages_r.size.y > 20.0 else tray_top - 90.0))
 		SettingsScreen._draw_cr_plate(self, "cr_bay.png", well_rect, 8.0)
-		if active_tab == TAB_AUDIO:
-			# 声音页仅 4 条推子，底部空闲槽位用拉丝百叶板衬托
-			var louver_start := well_rect.position.y + 4.0 * 70.0 + 8.0
-			while louver_start + 54.0 <= well_rect.end.y - 4.0:
-				var slot_r := Rect2(well_rect.position.x + 6.0, louver_start, well_rect.size.x - 12.0, 54.0)
-				SettingsScreen._draw_cr_plate(self, "cr_bay.png", slot_r, 6.0, Color(0.86, 0.84, 0.86, 0.72))
-				for ry in [slot_r.position.y + 21.0, slot_r.position.y + 31.0]:
-					draw_line(Vector2(slot_r.position.x + 28.0, ry), Vector2(slot_r.end.x - 28.0, ry), Color(0.04, 0.03, 0.04, 0.75), 3.0)
-					draw_line(Vector2(slot_r.position.x + 28.0, ry + 1.5), Vector2(slot_r.end.x - 28.0, ry + 1.5), Color(0.45, 0.36, 0.28, 0.25), 1.0)
-				louver_start += 64.0
-
 		# 右下操作区底座（包含退出/重置键）
 		var foot_r := _card_local_rect("Footer")
 		var rf_top := tray_top if docked else maxf(tray_top, foot_r.position.y - 4.0 if foot_r.size.y > 4.0 else tray_top)
@@ -929,6 +918,7 @@ var _row_plates: Dictionary = {}       # id -> RackRowPlate
 var _row_accents: Dictionary = {}      # id -> ColorRect（左缘灯口）
 var _value_cells: Dictionary = {}      # id -> ReadoutCell（读数舱）
 var _value_flash: Dictionary = {}      # id -> 剩余闪光 1..0（滑条值刚变时读数亮一下）
+var _output_meter: Control
 var _meter_bars: Dictionary = {}       # id -> CRTMeterBar
 var _meter_vals: Dictionary = {}       # id -> Label
 var _toggles: Dictionary = {}          # id -> Button
@@ -1227,7 +1217,7 @@ func _build_left_folio(parent: Control) -> void:
 	head_row.add_child(osc_spacer)
 	_osc_spacer = osc_spacer
 
-	# 1) CRT 屏幕四路实时荧光电平表（主音 / 乐音 / 音效 / 震颤）
+	# 1) CRT 屏幕四路实时荧光电平表（主音 / 音乐 / 音效 / 氛围）
 	var meters_box := VBoxContainer.new()
 	meters_box.name = "ControlRoomMeters"
 	meters_box.custom_minimum_size = Vector2(0.0, 44.0)
@@ -1244,12 +1234,13 @@ func _build_left_folio(parent: Control) -> void:
 	meters_grid.add_theme_constant_override("h_separation", 8)
 	meters_grid.add_theme_constant_override("v_separation", 2)
 	meters_box.add_child(meters_grid)
-	for spec in [[&"Master", "主音"], [&"Music", "乐音"], [&"Sfx", "音效"], [&"shake", "震颤"]]:
+	for spec in [[&"Master", "主音"], [&"Music", "音乐"], [&"Sfx", "音效"], [&"Ambience", "氛围"]]:
 		var mid: StringName = spec[0]
 		var mcell := HBoxContainer.new()
 		mcell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		mcell.add_theme_constant_override("separation", 4)
 		var mlbl := UiKit.label(String(spec[1]), &"FootnoteLabel")
+		mlbl.name = "MeterLabel"
 		mlbl.custom_minimum_size.x = 28.0
 		mlbl.add_theme_font_size_override("font_size", 11)
 		mlbl.add_theme_color_override("font_color", Color("#8EE888"))
@@ -1532,6 +1523,10 @@ func _build_audio_page(host: Control) -> Control:
 		if AudioServer.get_bus_index(bus) < 0:
 			continue
 		page.add_child(_slider_row(bus, String(BUS_NAMES.get(bus, String(bus)))))
+	var meter := preload("res://scripts/ui/stereo_peak_meter.gd").new()
+	meter.bezel = _cr_box("cr_nixie_well.png", 7.0)
+	_output_meter = meter
+	page.add_child(_output_meter)
 	return page
 
 
@@ -1931,7 +1926,12 @@ func _refresh_locale_texts() -> void:
 		_page_caption.text = LocaleCatalog.translate(TAB_TITLES[_tab]).replace(" ", "")
 	var meters_title := _book_column.find_child("MetersTitle", true, false) as Label
 	if meters_title != null:
-		meters_title.text = "Current settings" if english else "当前设置"
+		meters_title.text = "Mixer" if english else "混音设置"
+	var meter_names := {&"Master": "Main", &"Music": "Music", &"Sfx": "SFX", &"Ambience": "Amb"}
+	for bus in _meter_bars:
+		var label := (_meter_bars[bus] as Control).get_parent().get_node("MeterLabel") as Label
+		label.text = meter_names[bus] if english else ("主音" if bus == &"Master" else BUS_NAMES[bus])
+	_output_meter.queue_redraw()
 	_apply_hint()
 
 
@@ -2051,6 +2051,10 @@ func _on_setting_changed(key: StringName) -> void:
 		_sync_locale_choice()
 		_refresh_locale_texts()
 		_sync_keys()
+	elif String(key).begins_with("volume_"):
+		var bus := StringName(String(key).trim_prefix("volume_"))
+		if _sliders.has(bus):
+			_sync_slider(bus)
 	elif _sliders.has(key):
 		_sync_slider(key)
 

@@ -271,6 +271,34 @@ func test_settings_focus_chain_links_tabs_pages_and_footer() -> void:
 	await get_tree().process_frame
 
 
+func test_sound_meters_follow_the_mix_and_rest_when_hidden() -> void:
+	var screen := SettingsScreen.new()
+	add_child(screen)
+	screen.open()
+	await flush(3)
+	var meter = screen.find_child("StereoPeakMeter", true, false)
+	ok(meter.is_processing())
+	ok(screen._page_host.get_global_rect().encloses(meter.get_global_rect()))
+	for bus in Settings.VOLUME_BUSES:
+		ok(screen._meter_bars.has(bus))
+	screen.slider_for(&"Ambience").value = 35.0
+	eq(screen._meter_vals[&"Ambience"].text, "35%")
+	Settings.set_shake_scale(0.8, false)
+	almost(screen._meter_bars[&"Ambience"].ratio, 0.35)
+	Settings.set_volume_percent(&"Ambience", 55.0, false)
+	eq(screen._meter_vals[&"Ambience"].text, "55%")
+	meter._follow_peaks(Vector2(-18.0, 3.0), 2.0)
+	eq(meter.levels, Vector2(-18.0, 0.0))
+	meter._follow_peaks(Vector2(-80.0, -80.0), 0.25)
+	eq(meter.levels, Vector2(-26.0, -8.0))
+	meter._follow_peaks(Vector2(-INF, NAN), 2.0)
+	eq(meter.levels, Vector2(-48.0, -48.0))
+	screen.show_tab(SettingsScreen.TAB_DISPLAY)
+	ok(not meter.is_processing())
+	screen.queue_free()
+	await get_tree().process_frame
+
+
 func test_settings_rack_follows_focus_and_indicates_scroll_direction() -> void:
 	var screen := SettingsScreen.new()
 	add_child(screen)
