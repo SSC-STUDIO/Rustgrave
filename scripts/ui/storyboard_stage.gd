@@ -67,8 +67,6 @@ const TITLE_HALL := {
 		{"path": DIR_TITLE + "glow.png", "scroll": Vector2(0.1, 0.05),
 				"pos": Vector2(10, 290), "scale": 1.0, "tint": Color(1.0, 0.4, 0.14, 0.5),
 				"single": true, "additive": true},
-		{"path": DIR_TITLE + "roof.png", "scroll": Vector2(0.3, 0.1),
-				"pos": Vector2(-32, -10), "scale": 1.0, "tint": Color.WHITE, "single": true},
 	],
 }
 

@@ -432,8 +432,8 @@ func test_parallax_returns_to_origin_and_preserves_depth() -> void:
 	world._push_kick = 0.0
 	for i in 400:
 		world._process(1.0 / 60.0)
-	var roof := world.get_node("Roof") as Node2D
-	ok(roof.position.is_equal_approx(Vector2(-32.0, -10.0)), "指针归中后屋顶回到基准位 %s" % roof.position)
+	var hall_mid := world.get_node("HallMid") as Node2D
+	ok(hall_mid.position.is_equal_approx(Vector2(-32.0, -4.0)), "指针归中后中厅回到基准位 %s" % hall_mid.position)
 	# 近景（山体）比远景（厅尾）动得多
 	world.set_pointer(Vector2(1, 0))
 	for i in 240:

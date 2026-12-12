@@ -49,7 +49,6 @@ const BrazierScript := preload("res://scripts/ui/title_braziers.gd")
 const FlameScript := preload("res://scripts/ui/title_flame.gd")
 const GhostScript := preload("res://scripts/ui/title_ghosts.gd")
 const FarBackdropScript := preload("res://scripts/ui/title_far_backdrop.gd")
-const BridgeSupportsScript := preload("res://scripts/ui/title_bridge_supports.gd")
 const SoulScript := preload("res://scripts/ui/title_souls.gd")
 const MachineStationScript := preload("res://scripts/ui/title_machine_station.gd")
 const ControlRoomStageScript := preload("res://scripts/ui/title_control_room_stage.gd")
@@ -216,7 +215,6 @@ var _river: Sprite2D
 var _pool_mat: ShaderMaterial
 var _hall_mid_mat: ShaderMaterial
 var _bridge_lit_mat: ShaderMaterial
-var _supports: Node2D
 var _far_haze: Node2D
 var _river_current: Sprite2D
 var _current_mat: ShaderMaterial
@@ -260,7 +258,6 @@ var _grade: Dictionary = {}
 var _main_heat := 0.0
 ## 亮灯把头顶桁架 / 吊链烤暖的强度（0 = 全暗，1 = 十四盏全亮），平滑追赶、不逐帧分配。
 var _lantern_warm := 0.0
-## 头顶屋架的暖色梯度材质（吊灯真的烤热桁架 / 吊链；材质挂在既有 Roof 上，不加节点）。
 ## 近景铁件山体的掠射暖光材质（MassLeft / MassRight；材质挂在既有图层上，不加节点）。
 var _mass_left_mat: ShaderMaterial
 var _mass_right_mat: ShaderMaterial
@@ -698,11 +695,6 @@ func _build() -> void:
 	if _bridge_lit_mat != null:
 		bridge_ext.material = _bridge_lit_mat
 	bridge.add_child(bridge_ext)
-	# 桥下承重沉箱墩与左岸玄武岩岸基：对齐主桥钢柱中心线，中央拱洞留给坩埚铁水。
-	var supports := BridgeSupportsScript.new()
-	supports.z_index = -6
-	_stage.add_child(supports)
-	_supports = supports
 	# 桥面铁件：铆钉/锈水/拼板缝，叠在桥图之上、演员之下（stage z 10 + (-4)）。
 	var decals := BridgeDecalsScript.new()
 	decals.z_index = -4
@@ -734,7 +726,6 @@ func _build() -> void:
 	_build_chains()
 	_build_overhead_props()
 
-	var roof := _layer("Roof", "roof.png", Vector2(-32.0, -10.0), 0.5, 30, self, CENTER)
 	# 字标与铁架统一为世界内的重铸锈铁悬牌（共享视差、微摆与炉火/天光着色器）。
 	_sign = SignboardScript.new()
 	_sign.name = "TitleSign"
@@ -1336,8 +1327,6 @@ func _refresh_grade() -> void:
 	if _hall_mid_mat != null:
 		_hall_mid_mat.set_shader_parameter("heat_level", clampf(wall_heat * 1.15, 0.10, 1.25))
 		_hall_mid_mat.set_shader_parameter("ember_tint", Color(fc.r, fc.g, fc.b))
-	if _supports != null and _supports.has_method("set_magma_look"):
-		_supports.call("set_magma_look", _magma_time, clampf(main_heat * 1.15, 0.0, 1.30), fc)
 	if _bridge_lit_mat != null:
 		_bridge_lit_mat.set_shader_parameter("flow_time", _magma_time)
 		_bridge_lit_mat.set_shader_parameter("heat_level", clampf(main_heat * 1.10, 0.0, 1.28))
@@ -1536,8 +1525,6 @@ func _animate_props(delta: float) -> void:
 		if not _grade.is_empty():
 			var fc_mag: Color = _grade["furnace_color"]
 			var mag_heat := _main_heat * (1.0 + _surge * 0.35 + _flare * 0.20)
-			if _supports != null and _supports.has_method("set_magma_look"):
-				_supports.call("set_magma_look", _magma_time, clampf(mag_heat * 1.15, 0.0, 1.30), fc_mag)
 			if _bridge_lit_mat != null:
 				_bridge_lit_mat.set_shader_parameter("flow_time", _magma_time)
 				_bridge_lit_mat.set_shader_parameter("heat_level", clampf(mag_heat * 1.10, 0.0, 1.28))

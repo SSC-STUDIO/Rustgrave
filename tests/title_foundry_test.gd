@@ -91,6 +91,7 @@ func test_idle_forge_lights_stay_steady_between_events() -> void:
 
 func test_bridge_stays_seated_between_both_abutments_as_the_camera_moves() -> void:
 	var world := _open_world()
+	eq(world.get_node_or_null("Stage/BridgeSupports"), null, "retired piers are absent")
 	var bridge := world.get_node("Stage/Bridge") as Sprite2D
 	var left := world.get_node("MassLeft") as Sprite2D
 	var right := world.get_node("MassRight") as Sprite2D
@@ -128,14 +129,11 @@ func test_station_controls_clear_the_deck_and_follow_their_plaques() -> void:
 
 func test_overhead_hangers_stay_embedded_in_the_roof() -> void:
 	var world := _open_world()
-	var roof := world.get_node("Roof") as Sprite2D
+	eq(world.get_node_or_null("Roof"), null, "已移除废除的 roof.png 屋架贴图")
 	var chain = world.sword_chain()
 	var sockets: Array[Vector2] = []
 	for hx: float in chain.HANGER_XS:
 		sockets.append(Vector2(hx, chain.ANCHOR_Y))
-	var image := Image.load_from_file(ProjectSettings.globalize_path("res://assets/hd/title/roof.png"))
-	var texels_per_unit := Vector2(image.get_size()) / roof.texture.get_size()
-	ok(roof.z_index > chain.z_index, "屋架遮住送剑轨吊杆的埋入端")
 	for pointer: Vector2 in [Vector2.ZERO, Vector2(-1, 1), Vector2(1, -1)]:
 		world.set_pointer(pointer)
 		world._process(1.0)
@@ -148,8 +146,7 @@ func test_overhead_hangers_stay_embedded_in_the_roof() -> void:
 		for banner in world.banners():
 			points.append(banner.to_global(Vector2(0.0, -banner.SLING_HEIGHT)))
 		for point in points:
-			var pixel := Vector2i(roof.to_local(point) * texels_per_unit)
-			ok(image.get_pixelv(pixel).a > 0.95, "吊点 %s 落在实心屋架上" % point)
+			ok(point.y <= 24.0, "吊点 %s 仍锚定在顶部天花梁内 (%s)" % [point, pointer])
 
 
 func test_mesh_keeps_axle_spacing_and_tooth_phase() -> void:
