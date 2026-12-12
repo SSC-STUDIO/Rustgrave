@@ -149,3 +149,19 @@ static func route_scene(path: String) -> String:
 		pending_world_path = path
 		return PRESENTATION_PATH
 	return path
+
+
+## Call only at final application shutdown. The audio thread still owns the
+## last mixed playback after stop(), even after the player leaves the tree.
+static func drain_audio(tree: SceneTree) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	Music.set_process(false)
+	Sfx.set_process(false)
+	for kind in ["AudioStreamPlayer", "AudioStreamPlayer2D", "AudioStreamPlayer3D"]:
+		for player in tree.root.find_children("*", kind, true, false):
+			player.stop()
+			player.stream = null
+	# Give the mixer several buffers, even with VSync off or slow motion active.
+	var seconds := clampf(4.0 * AudioServer.get_time_to_next_mix(), 0.10, 0.25)
+	await tree.create_timer(seconds, true, false, true).timeout

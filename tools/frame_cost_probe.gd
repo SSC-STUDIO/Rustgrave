@@ -124,6 +124,7 @@ func _ready() -> void:
 	_fixture_root.queue_free()
 	await get_tree().process_frame
 	await get_tree().process_frame
+	await GameContext.drain_audio(get_tree())
 	print("FRAMECOST ", JSON.stringify({"label": label, "mode": mode,
 		"p95_ms": spots.map(func(spot: Dictionary) -> float: return spot["callback_interval_ms_p95"]),
 		"report": stem + ".json"}))

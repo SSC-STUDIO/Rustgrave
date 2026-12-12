@@ -3022,7 +3022,9 @@ func _finish_quit() -> void:
 	_fade.color.a = 1.0
 	if not quit_on_finish:
 		return
-	get_tree().quit()
+	var tree := get_tree()
+	await GameContext.drain_audio(tree)
+	tree.quit()
 
 
 func is_quitting() -> bool:

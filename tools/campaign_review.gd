@@ -84,4 +84,5 @@ func _run() -> void:
 	shell.queue_free()
 	for i in 3:
 		await get_tree().process_frame
+	await GameContext.drain_audio(get_tree())
 	get_tree().quit()
