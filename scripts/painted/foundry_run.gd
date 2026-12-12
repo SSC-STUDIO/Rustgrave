@@ -40,9 +40,9 @@ func setup(level) -> void:
 	arena = Encounter.new()
 	arena.z_index = 3
 	add_child(arena)
-	if id in ["A2","A3","A5","A6","B4"] and known(id,"read"):
+	if id in ["A2","A3","A4","A5","A6","B4"] and known(id,"read"):
 		arena.cleared = true
-		cleared = true
+		cleared = id!="A4"
 		won = true
 		s.horizon.power = 1.
 	else:
@@ -123,6 +123,8 @@ func offer() -> String:
 	var x := actor.position.x
 	if nest_light and (id!="A6" or cleared) and absf(x-nest_light.position.x)<34.:
 		return "在巢火旁休息" if lit else "点燃余烬巢"
+	if id=="A4" and x>800. and not arena.cleared:
+		return ""
 	var task := machines.prompt()
 	if task!="":
 		return task
@@ -190,6 +192,8 @@ func finish() -> void:
 	host._message(line,6.)
 
 func goal() -> String:
+	if id=="A4" and actor.position.x<600:
+		return machines.hint()
 	if not arena.cleared:
 		return arena.hint()
 	if cleared:

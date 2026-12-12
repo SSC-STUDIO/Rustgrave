@@ -3,6 +3,7 @@ extends Node2D
 ## Hitbox share one locked footprint. A dodge cannot drag the impact along.
 const BOLT := preload("res://scenes/combat/Projectile.tscn")
 const ART := {
+	"bones": preload("bones.webp"),
 	"scrap": preload("scrap.webp"),
 	"flue": preload("flue.webp"),
 	"judge": preload("judge.webp"),
@@ -160,7 +161,7 @@ func advance(dt: float, actor_x: float) -> void:
 			_face = signf(dx)
 	match state:
 		Move.REST:
-			if _time <= 0 and absf(dx) < (177 if kind == "scrap" else 290):
+			if _time <= 0 and absf(dx) < (177 if kind in ["scrap","bones"] else 290):
 				_enter(Move.APPROACH, 0)
 		Move.APPROACH:
 			if _next_fissure and actor_x >= 425 and absf(dx) <= 288:
@@ -169,8 +170,8 @@ func advance(dt: float, actor_x: float) -> void:
 				_prepare(Attack.CINDER, dx)
 			elif absf(dx) < (54 if boss else 31):
 				_prepare(Attack.PALM, dx)
-			elif kind == "scrap":
-				var next := clampf(position.x + _face * 52.0 * dt, 460.0, 780.0)
+			elif kind in ["scrap","bones"]:
+				var next := clampf(position.x + _face * 52.0 * dt, 660.0 if kind=="bones" else 460.0, 780.0)
 				_walking = not is_equal_approx(next, position.x)
 				position.x = next
 		Move.WINDUP:

@@ -4,6 +4,7 @@ const Fighter := preload("fighter.gd")
 const WAVES := {
 	"A2": [[["scrap", 576, 5]]],
 	"A3": [[["flue", 660, 2]], [["scrap", 690, 2]]],
+	"A4": [[["bones", 713, 2], ["bones", 779, 2]]],
 	"A5": [[["scrap", 540, 6]], [["scrap", 526, 5], ["flue", 743, 2]]],
 	"A6": [[["judge", 622, 22]]],
 	"B4": [[["scrap", 520, 4], ["scrap", 738, 4]]],
@@ -92,6 +93,7 @@ func hint() -> String:
 	match _id:
 		"A2": return "靠近后连按 %s 挥砍，红线亮起时按 %s 冲刺" % [attack, dash]
 		"A3": return "靠近守军，按 %s 挥砍" % attack if wave==2 else "面向青环，距两步时按 %s 弹反，也可近身攻击" % attack
+		"A4": return "清理名册台旁的锈骨残兵　·　靠近按 %s 挥砍" % attack
 		"A5": return "刑场前廊 · 第一拨　留意铁拳落点" if wave == 1 else "刑场前廊 · 第二拨　按 %s 弹回青环" % attack
 		"B4": return "逐个引开守军，按 %s 冲过红线" % dash
 	return ""

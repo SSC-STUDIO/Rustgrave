@@ -354,7 +354,7 @@ func _foundry() -> void:
 		await _use()
 		_check(room.foundry.lit,"light nest")
 		await _wait(85)
-	if not room.foundry.arena.cleared:
+	if id!="A4" and not room.foundry.arena.cleared:
 		await _fight()
 	match id:
 		"A4":
@@ -364,6 +364,7 @@ func _foundry() -> void:
 			await _walk(465)
 			await _wait(160)
 			_check(actor.position.x>535. and actor.is_on_floor(),"rode the carriage")
+			await _fight()
 		"B1":
 			await _walk(520)
 			var limit := ticks+530
