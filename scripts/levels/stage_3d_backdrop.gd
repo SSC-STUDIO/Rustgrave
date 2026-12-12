@@ -14,6 +14,7 @@ const WATERLINE_Y := 424.0
 const BOTTOM_Y := 490.0
 
 const CAMPAIGN_GLASS := preload("res://assets/textures/pbr3d/gauntlet_glass.webp")
+const Paint := preload("res://scripts/visuals/foundry_materials.gd")
 const PBR_DIR := "res://assets/textures/pbr3d/"
 const AUTH_DIR := "res://assets/hd/env/authored/"
 
@@ -30,9 +31,6 @@ const BIOME_CONFIG := {
 		"accent_tint": Color(0.92, 0.90, 0.88),
 		"deck_tint": Color(0.84, 0.86, 0.88),
 		"curb_tint": Color(0.76, 0.74, 0.72),
-		"metal_wall": 0.44,
-		"metal_deck": 0.36,
-		"rough_scale": 0.90,
 		"bg_col": Color(0.036, 0.050, 0.066),
 		"ambient_col": Color(0.36, 0.46, 0.58),
 		"ambient_energy": 0.74,
@@ -65,9 +63,6 @@ const BIOME_CONFIG := {
 		"accent_tint": Color(0.94, 1.12, 1.02),
 		"deck_tint": Color(0.82, 0.94, 0.82),
 		"curb_tint": Color(0.80, 0.90, 0.80),
-		"metal_wall": 0.08,
-		"metal_deck": 0.06,
-		"rough_scale": 0.84,
 		"bg_col": Color(0.032, 0.064, 0.058),
 		"ambient_col": Color(0.32, 0.56, 0.48),
 		"ambient_energy": 0.86,
@@ -100,9 +95,6 @@ const BIOME_CONFIG := {
 		"accent_tint": Color(0.88, 0.98, 0.92),
 		"deck_tint": Color(0.80, 0.88, 0.80),
 		"curb_tint": Color(0.82, 0.86, 0.78),
-		"metal_wall": 0.10,
-		"metal_deck": 0.06,
-		"rough_scale": 0.88,
 		"bg_col": Color(0.034, 0.056, 0.054),
 		"ambient_col": Color(0.34, 0.50, 0.46),
 		"ambient_energy": 0.82,
@@ -135,9 +127,6 @@ const BIOME_CONFIG := {
 		"accent_tint": Color(1.06, 1.12, 1.24),
 		"deck_tint": Color(0.90, 0.92, 0.98),
 		"curb_tint": Color(0.88, 0.90, 0.96),
-		"metal_wall": 0.08,
-		"metal_deck": 0.06,
-		"rough_scale": 0.90,
 		"bg_col": Color(0.042, 0.052, 0.078),
 		"ambient_col": Color(0.42, 0.48, 0.66),
 		"ambient_energy": 0.86,
@@ -170,9 +159,6 @@ const BIOME_CONFIG := {
 		"accent_tint": Color(1.16, 1.02, 0.82),
 		"deck_tint": Color(0.92, 0.90, 0.84),
 		"curb_tint": Color(0.90, 0.86, 0.78),
-		"metal_wall": 0.20,
-		"metal_deck": 0.12,
-		"rough_scale": 0.88,
 		"bg_col": Color(0.046, 0.048, 0.064),
 		"ambient_col": Color(0.46, 0.48, 0.58),
 		"ambient_energy": 0.88,
@@ -205,9 +191,6 @@ const BIOME_CONFIG := {
 		"accent_tint": Color(1.14, 0.92, 0.78),
 		"deck_tint": Color(0.94, 0.80, 0.70),
 		"curb_tint": Color(0.96, 0.74, 0.54),
-		"metal_wall": 0.34,
-		"metal_deck": 0.40,
-		"rough_scale": 0.88,
 		"bg_col": Color(0.072, 0.030, 0.022),
 		"ambient_col": Color(0.64, 0.32, 0.20),
 		"ambient_energy": 0.86,
@@ -240,9 +223,6 @@ const BIOME_CONFIG := {
 		"accent_tint": Color(0.68, 0.78, 0.82),
 		"deck_tint": Color(0.76, 0.80, 0.78),
 		"curb_tint": Color(0.74, 0.78, 0.76),
-		"metal_wall": 0.08,
-		"metal_deck": 0.05,
-		"rough_scale": 0.88,
 		"bg_col": Color(0.068, 0.105, 0.132),
 		"ambient_col": Color(0.36, 0.48, 0.56),
 		"ambient_energy": 0.74,
@@ -275,9 +255,6 @@ const BIOME_CONFIG := {
 		"accent_tint": Color(0.78, 0.76, 0.72),
 		"deck_tint": Color(0.80, 0.78, 0.72),
 		"curb_tint": Color(0.76, 0.74, 0.68),
-		"metal_wall": 0.08,
-		"metal_deck": 0.05,
-		"rough_scale": 0.92,
 		"bg_col": Color(0.088, 0.112, 0.128),
 		"ambient_col": Color(0.44, 0.48, 0.50),
 		"ambient_energy": 0.76,
@@ -438,80 +415,21 @@ func _load_tex(path: String) -> Texture2D:
 	return load(path) as Texture2D
 
 
-func _make_pbr_mat(
-	alb_path: String,
-	nrm_path: String,
-	rgh_path: String,
-	tint: Color,
-	metallic: float,
-	rough_scale: float,
-	tri_scale: float,
-	world_tri: bool = true
-) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.albedo_color = tint
-	var alb := _load_tex(alb_path)
-	if alb != null:
-		m.albedo_texture = alb
-	var nrm := _load_tex(nrm_path)
-	if nrm != null:
-		m.normal_enabled = true
-		m.normal_texture = nrm
-		m.normal_scale = 0.38
-	var rgh := _load_tex(rgh_path)
-	if rgh != null:
-		m.roughness_texture = rgh
-	m.roughness = rough_scale
-	m.metallic_specular = 0.26
-	m.metallic = metallic
-	m.uv1_triplanar = true
-	m.uv1_world_triplanar = world_tri
-	m.uv1_scale = Vector3(tri_scale, tri_scale, tri_scale)
-	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	return m
-
-
-func _mat_paths(key: String) -> Array[String]:
-	match key:
-		"iron":
-			return [AUTH_DIR + "mat_iron_riveted.png", PBR_DIR + "mat_iron_riveted_nrm.png", PBR_DIR + "mat_iron_riveted_rgh.png"]
-		"moss":
-			return [AUTH_DIR + "mat_moss_masonry.png", PBR_DIR + "mat_moss_masonry_nrm.png", PBR_DIR + "mat_moss_masonry_rgh.png"]
-		"basalt":
-			return [AUTH_DIR + "mat_basalt_forge.png", PBR_DIR + "mat_basalt_forge_nrm.png", PBR_DIR + "mat_basalt_forge_rgh.png"]
-		"iron_deck":
-			return [PBR_DIR + "deck_iron_grate_alb.png", PBR_DIR + "deck_iron_grate_nrm.png", PBR_DIR + "deck_iron_grate_rgh.png"]
-		"stone_deck":
-			return [PBR_DIR + "deck_stone_paver_alb.png", PBR_DIR + "deck_stone_paver_nrm.png", PBR_DIR + "deck_stone_paver_rgh.png"]
-		_:
-			return [AUTH_DIR + "mat_stone_weathered.png", PBR_DIR + "mat_stone_weathered_nrm.png", PBR_DIR + "mat_stone_weathered_rgh.png"]
-
-
 func _static_materials(cfg: Dictionary) -> Dictionary:
-	var wp := _mat_paths(String(cfg["wall_mat"]))
-	var ap := _mat_paths(String(cfg["accent_mat"]))
-	var dp := _mat_paths(String(cfg["deck_mat"]))
-	var ip := _mat_paths("iron")
-
-	var wall_tint: Color = cfg["wall_tint"]
-	var acc_tint: Color = cfg["accent_tint"]
-	var deck_tint: Color = cfg["deck_tint"]
-	var curb_tint: Color = cfg["curb_tint"]
-	var mw := float(cfg["metal_wall"])
-	var md := float(cfg["metal_deck"])
-	var rs := float(cfg["rough_scale"])
-
-	var wall := _make_pbr_mat(wp[0], wp[1], wp[2], wall_tint, mw, rs, 0.34, true)
-	var wall_dark := _make_pbr_mat(wp[0], wp[1], wp[2], wall_tint * Color(0.80, 0.82, 0.86), mw * 0.80, minf(rs + 0.06, 1.0), 0.30, true)
-	var far_wall := _make_pbr_mat(wp[0], wp[1], wp[2], wall_tint * Color(0.72, 0.76, 0.84), mw * 0.55, minf(rs + 0.10, 1.0), 0.24, true)
-	var accent := _make_pbr_mat(ap[0], ap[1], ap[2], acc_tint, minf(mw + 0.12, 0.65), maxf(rs - 0.08, 0.54), 0.40, true)
-	var deck := _make_pbr_mat(dp[0], dp[1], dp[2], deck_tint, md, maxf(rs - 0.10, 0.54), 0.42, true)
-	var curb := _make_pbr_mat(dp[0], dp[1], dp[2], curb_tint, minf(md + 0.08, 0.48), 0.62, 0.52, true)
-	var iron_steel := _make_pbr_mat(ip[0], ip[1], ip[2], Color(1.16, 1.22, 1.28), 0.62, 0.52, 0.50, true)
-	var gear_mat := _make_pbr_mat(ip[0], ip[1], ip[2], Color(1.02, 0.96, 0.92), 0.66, 0.50, 0.46, false)
-	var bronze_mat := _make_pbr_mat(ip[0], ip[1], ip[2], Color(1.12, 0.92, 0.62), 0.72, 0.42, 0.46, false)
-	var rail_bright := _make_pbr_mat(ip[0], ip[1], ip[2], Color(0.58, 0.56, 0.54), 0.66, 0.46, 0.72, true)
-	var fg_sil := _make_pbr_mat(ip[0], ip[1], ip[2], Color(0.24, 0.28, 0.32), 0.50, 0.68, 0.40, true)
+	var masonry := String(cfg.wall_mat)
+	var path := String(cfg.deck_mat)
+	var wall_tint: Color = cfg.wall_tint * Color(0.52, 0.54, 0.58)
+	var wall := Paint.surface(masonry, wall_tint, 0.37, true)
+	var wall_dark := Paint.surface(masonry, wall_tint * Color(0.67, 0.70, 0.74), 0.37, true)
+	var far_wall := Paint.surface(masonry, wall_tint * Color(0.48, 0.52, 0.60), 0.29, true)
+	var accent := Paint.surface(cfg.accent_mat, cfg.accent_tint * Color(0.56, 0.56, 0.57), 0.41, true)
+	var deck := Paint.surface(path, cfg.deck_tint * Color(0.79, 0.78, 0.74), 0.45, true)
+	var curb := Paint.surface("iron" if path == "iron_deck" else "bone", cfg.curb_tint * Color(0.72, 0.68, 0.64), 0.75, true)
+	var iron_steel := Paint.surface("iron", Color(0.54, 0.56, 0.59), 0.54, true)
+	var gear_mat := Paint.surface("iron", Color(0.88, 0.84, 0.81))
+	var bronze_mat := Paint.surface("brass")
+	var rail_bright := Paint.surface("iron", Color(0.68, 0.65, 0.62), 0.69, true)
+	var fg_sil := Paint.surface("iron", Color(0.23, 0.27, 0.32), 0.40, true)
 
 	var lantern_bulb := StandardMaterial3D.new()
 	lantern_bulb.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
