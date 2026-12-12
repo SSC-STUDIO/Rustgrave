@@ -292,6 +292,13 @@ func test_trial_entry_is_gated_by_unlock_flag() -> void:
 	eq((title.get_node("Menu") as MenuList).selected_id(), &"trial", "第三格是 trial")
 	ok(title.find_child("TrialLockHint", true, false) is Label, "灰态旁有解锁说明")
 	ok(items[2]._note != null and items[2]._note.visible, "灰态的条上有一行解锁小字")
+	eq(items[2]._note.text, "通关后解锁")
+	var lock_hint := title.find_child("TrialLockHint", true, false) as Label
+	ok(lock_hint.text.contains("通关主线"))
+	Settings.set_locale("en", false)
+	eq(items[2]._note.text, "After Gauntlet")
+	Settings.set_locale("zh_CN", false)
+	eq(items[2]._note.text, "通关后解锁")
 	title.queue_free()
 	await get_tree().process_frame
 

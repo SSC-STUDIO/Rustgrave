@@ -795,10 +795,10 @@ func _build_rail() -> void:
 	var trial_ready := _trial_ready()
 	var trial_item := _menu.add_item(ID_TRIAL, "回 火 试 炼", not trial_ready, MenuItem.Kind.SECONDARY, true)
 	if not trial_ready:
-		trial_item.set_note("%s后解锁" % TrialCatalogScript.unlock_chapter_label())
+		trial_item.set_note(_trial_lock_note())
 		# 禁用行不进键盘导航，但鼠标悬停时页脚仍交代它为什么锁着。
 		trial_item.mouse_entered.connect(
-				func() -> void: _set_footer_hint(LocaleCatalog.translate("回火试炼 · 通关%s后解锁") % TrialCatalogScript.unlock_chapter_label()))
+				func() -> void: _set_footer_hint(_trial_lock_hint()))
 		trial_item.mouse_exited.connect(
 				func() -> void: if _menu != null: _refresh_footer_hint(_menu.selected_id()))
 	_menu.add_item(ID_ARENA, "余 烬 竞 技 场", false, MenuItem.Kind.SECONDARY, true)
@@ -1799,6 +1799,16 @@ func _on_title_setting_changed(key: StringName) -> void:
 		_refresh_text_layout()
 
 
+static func _trial_lock_note() -> String:
+	return "After %s" % TrialCatalogScript.unlock_chapter_label() if LocaleCatalog.is_english() else "通关后解锁"
+
+
+static func _trial_lock_hint() -> String:
+	if LocaleCatalog.is_english():
+		return LocaleCatalog.translate("通关%s或任一结局后解锁「回火试炼」") % TrialCatalogScript.unlock_chapter_label()
+	return "通关主线或达成任一结局后解锁「回火试炼」"
+
+
 func _refresh_locale() -> void:
 	var english := LocaleCatalog.is_english()
 	if _subtitle != null:
@@ -1814,7 +1824,7 @@ func _refresh_locale() -> void:
 				(node as Label).text = LocaleCatalog.translate(String(node.get_meta(&"title_locale_source")))
 	var lock_hint := _card.find_child("TrialLockHint", true, false) as Label
 	if lock_hint != null:
-		lock_hint.text = LocaleCatalog.translate("通关%s或任一结局后解锁「回火试炼」") % TrialCatalogScript.unlock_chapter_label()
+		lock_hint.text = _trial_lock_hint()
 	var english_station_names := ["Settings", "Controls", "Quit"]
 	for i in _station_labels.size():
 		_station_labels[i].text = english_station_names[i] if english else STATION_NAMES[i]
@@ -1835,7 +1845,7 @@ func _refresh_locale() -> void:
 				row.set_text(LocaleCatalog.translate(String(row_titles[row.id])))
 				row.ghost = "" if english else String(MENU_GHOSTS.get(row.id, ""))
 				if row.id == ID_TRIAL and row.disabled:
-					row.set_note(LocaleCatalog.translate("%s后解锁") % TrialCatalogScript.unlock_chapter_label())
+					row.set_note(_trial_lock_note())
 	_ep_lines = _base_epitaph_lines()
 	_ep_index = mini(_ep_index, _ep_lines.size() - 1)
 	_epitaph.text = _ep_lines[_ep_index]
