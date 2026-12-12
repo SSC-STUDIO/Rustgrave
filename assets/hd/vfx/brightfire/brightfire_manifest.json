@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "kind": "brightfire",
+  "logical_frame": [
+    100,
+    100
+  ],
+  "physical_frame": [
+    200,
+    200
+  ],
+  "hd_scale": 2,
+  "hframes": 8,
+  "vframes": 8,
+  "logical_sheet": [
+    800,
+    800
+  ],
+  "physical_sheet": [
+    1600,
+    1600
+  ],
+  "frames": 61,
+  "populated": 61,
+  "blend": "additive ember; alpha-safe",
+  "note": "HD ember / flame-lick loop sheet. 61 painted frames populate the 8x8 grid, same logical 100x100 frame contract as the retired Kenney sheet (2x physical). Frame 61..63 stay empty by design (the runtime loops over the 61)."
+}

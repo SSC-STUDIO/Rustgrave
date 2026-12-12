@@ -1,4 +1,4 @@
-"""Generate Rustgrave's pixel UI kit into assets/ui/.
+"""Generate an offline preview of the retired UI kit outside the runtime assets.
 
 Everything here is authored on a *design grid* (1 design pixel) and written out
 at DESIGN_SCALE, so the shipped PNGs are integer-upscaled pixel art that stays
@@ -18,11 +18,11 @@ from PIL import Image, ImageFont
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-OUT = os.path.join(ROOT, "assets", "ui")
-FONT_JACQUARD = os.path.join(ROOT, "assets", "fonts", "Jacquard24-Regular.ttf")
-## CC0 火焰帧表（CodeManu Free Pixel Effects Pack）——余烬粒子与菜单火苗的来源。
-FIRE_SHEET = os.path.join(ROOT, "assets", "kenney_clean", "vfx",
-                          "9_brightfire_spritesheet.png")
+OUT = os.path.join(ROOT, ".tmp", "legacy-art", "ui")
+FONT_TITLE = os.path.join(ROOT, "assets", "fonts", "NotoSerifCJKsc-Regular.otf")
+## 预览使用项目的高清余烬帧表。
+FIRE_SHEET = os.path.join(ROOT, "assets", "hd", "vfx", "brightfire",
+                          "brightfire_sheet.png")
 FIRE_COLS, FIRE_ROWS, FIRE_FRAMES = 8, 8, 61
 
 ## UI art is authored at 1x and shipped at 2x so borders read chunky next to
@@ -499,13 +499,12 @@ TITLE_CAP = 40  # design px, so the shipped logo is 80 px tall at 2x
 def _threshold_glyphs(text: str, cap: int) -> list[list[bool]]:
     """Rasterize a blackletter word to a hard 1-bit design-grid bitmap.
 
-    Jacquard is an outline font whose diamond lattice never lands exactly on a
-    pixel grid, so we pick the point size whose inked height matches `cap` and
+    For the outline font we pick the point size whose inked height matches `cap` and
     then hard-threshold — that is what makes the shipped logo pixel-crisp.
     """
     best = None
     for size in range(cap, cap * 3):
-        font = ImageFont.truetype(FONT_JACQUARD, size)
+        font = ImageFont.truetype(FONT_TITLE, size)
         mask = font.getmask(text, mode="L")
         bbox = Image.frombytes("L", mask.size, bytes(mask)).getbbox()
         if bbox is None:
@@ -516,7 +515,7 @@ def _threshold_glyphs(text: str, cap: int) -> list[list[bool]]:
         if height > cap * 1.4:
             break
     _, size = best
-    font = ImageFont.truetype(FONT_JACQUARD, size)
+    font = ImageFont.truetype(FONT_TITLE, size)
     mask = font.getmask(text, mode="L")
     img = Image.frombytes("L", mask.size, bytes(mask))
     img = img.crop(img.getbbox())
@@ -675,7 +674,7 @@ def hud_kit() -> None:
 
 def main() -> None:
     os.makedirs(OUT, exist_ok=True)
-    print("generating assets/ui/ ...")
+    print("generating legacy previews under .tmp/legacy-art/ui/ ...")
     panel_stone()
     panel_ornate()
     panel_hud()

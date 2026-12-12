@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://f8qrncpuxn7c"
-path="res://.godot/imported/slash_spritesheet.png-40d53bd53c286b717b7bbc8d5abee337.ctex"
+uid="uid://bmm8wka2fyiuo"
+path="res://.godot/imported/weaponhit_sheet.png-6ef55f7b92c76f572c4d106a679444e8.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/kenney_clean/vfx/slash_spritesheet.png"
-dest_files=["res://.godot/imported/slash_spritesheet.png-40d53bd53c286b717b7bbc8d5abee337.ctex"]
+source_file="res://assets/hd/vfx/weaponhit/weaponhit_sheet.png"
+dest_files=["res://.godot/imported/weaponhit_sheet.png-6ef55f7b92c76f572c4d106a679444e8.ctex"]
 
 [params]
 

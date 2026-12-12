@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "kind": "weaponhit",
+  "logical_frame": [
+    100,
+    100
+  ],
+  "physical_frame": [
+    200,
+    200
+  ],
+  "hd_scale": 2,
+  "hframes": 6,
+  "vframes": 6,
+  "logical_sheet": [
+    600,
+    600
+  ],
+  "physical_sheet": [
+    1200,
+    1200
+  ],
+  "frames": 36,
+  "play_frames": 6,
+  "rows": [
+    "default",
+    "metal",
+    "bone",
+    "ghost",
+    "rust",
+    "ember"
+  ],
+  "blend": "additive for the flash; alpha-safe on dark ground",
+  "note": "HD impact burst sheet. Row 0 / columns 0..5 is the generic weapon hit (core flash -> painted shock ring -> sparks -> ash). Rows 1..5 are the metal / bone / ghost / rust / ember material variants at the same grid. Logical frame 100x100, 2x physical \u2014 same grid contract as the retired Kenney 6x6 sheet."
+}

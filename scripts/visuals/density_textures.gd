@@ -119,7 +119,7 @@ static func apply_to_scene(node: Node) -> void:
 		apply_to_scene(child)
 
 
-static func _load_image_from_path(path: String) -> Image:
+static func load_image_from_path(path: String) -> Image:
 	if RawTexture.should_use_raw(path):
 		var raw_tex := RawTexture.load_png(path)
 		if raw_tex != null:
@@ -176,7 +176,7 @@ static func load_texture(path: String) -> Texture2D:
 	if original == null and ResourceLoader.exists(path):
 		original = load(path) as Texture2D
 	if original == null and FileAccess.file_exists(path):
-		var raw_img := _load_image_from_path(path)
+		var raw_img := load_image_from_path(path)
 		if raw_img != null:
 			original = ImageTexture.create_from_image(raw_img)
 	if original != null and not original.has_meta("source_path"):
@@ -185,7 +185,7 @@ static func load_texture(path: String) -> Texture2D:
 	if hd_enabled or original == null:
 		var resolved_hd := hd_path(path)
 		if resolved_hd != "":
-			var hd_image := _load_image_from_path(resolved_hd)
+			var hd_image := load_image_from_path(resolved_hd)
 			if hd_image != null:
 				var logical := Vector2i(original.get_size()) if original != null else _logical_entry(resolved_hd)
 				if logical.x <= 0:
@@ -217,7 +217,7 @@ static func logical_image(texture: Texture2D) -> Image:
 	# P4: the base pixel PNG may be archived; never load() a retired path (engine error).
 	# Prefer the base image when it still exists, else derive a logical-resolution copy
 	# from the HD texels via the size override / manifest logical size.
-	var source := _load_image_from_path(source_path(texture))
+	var source := load_image_from_path(source_path(texture))
 	if source != null:
 		return source
 	var image := texture.get_image()

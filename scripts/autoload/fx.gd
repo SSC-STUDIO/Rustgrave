@@ -8,8 +8,7 @@ extends Node2D
 ## world space and free themselves; attach_ember parents to its target so
 ## scene reloads clean it up automatically.
 
-const WEAPONHIT_SHEET_PATH := "res://assets/kenney_clean/vfx/10_weaponhit_spritesheet.png"
-const BRIGHTFIRE_SHEET_PATH := "res://assets/kenney_clean/vfx/9_brightfire_spritesheet.png"
+const VfxTextures := preload("res://scripts/visuals/vfx_textures.gd")
 
 ## One-shot particles live under this autoload, which sits early in the tree
 ## (autoloads come before the current scene), so z_index must lift them above
@@ -109,10 +108,8 @@ func _ready() -> void:
 	if _headless:
 		set_process(false)
 		return
-	if ResourceLoader.exists(WEAPONHIT_SHEET_PATH):
-		_weaponhit_sheet = DensityTextures.load_texture(WEAPONHIT_SHEET_PATH)
-	if ResourceLoader.exists(BRIGHTFIRE_SHEET_PATH):
-		_brightfire_sheet = DensityTextures.load_texture(BRIGHTFIRE_SHEET_PATH)
+	_weaponhit_sheet = VfxTextures.weaponhit_sheet()
+	_brightfire_sheet = VfxTextures.brightfire_sheet()
 
 
 ## One-shot particles must render inside the world viewport. The level runs in

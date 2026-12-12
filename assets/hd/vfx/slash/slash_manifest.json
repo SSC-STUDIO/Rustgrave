@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "kind": "slash",
+  "logical_frame": [
+    64,
+    47
+  ],
+  "physical_frame": [
+    256,
+    188
+  ],
+  "hd_scale": 4,
+  "frames": 8,
+  "frame_files": [
+    "slash_0.png",
+    "slash_1.png",
+    "slash_2.png",
+    "slash_3.png",
+    "slash_4.png",
+    "slash_5.png",
+    "slash_6.png",
+    "slash_7.png"
+  ],
+  "play_seconds": 0.12,
+  "facing": "authored facing right; mirror with flip_h for a left swing",
+  "blend": "additive (colour x alpha)",
+  "note": "HD greatsword streak. 8 painted frames: white-hot core, amber body, rust falloff and brush-hair filaments. Physical frames are dense 4x; apply the logical_frame size override (DensityTextures-style) so placement matches the retired 64x47 pixel frames exactly."
+}

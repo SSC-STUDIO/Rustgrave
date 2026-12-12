@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://lhpqo8dp0j46"
-path="res://.godot/imported/9_brightfire_spritesheet.png-0becfa1a214017bf8d357f2aff2e13fe.ctex"
+uid="uid://s2jhk7elbofw"
+path="res://.godot/imported/slash_0.png-aaf27bc31e64fd1826d15b6173083f05.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/kenney_clean/vfx/9_brightfire_spritesheet.png"
-dest_files=["res://.godot/imported/9_brightfire_spritesheet.png-0becfa1a214017bf8d357f2aff2e13fe.ctex"]
+source_file="res://assets/hd/vfx/slash/slash_0.png"
+dest_files=["res://.godot/imported/slash_0.png-aaf27bc31e64fd1826d15b6173083f05.ctex"]
 
 [params]
 

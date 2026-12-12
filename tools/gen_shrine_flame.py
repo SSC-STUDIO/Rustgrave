@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Distill an 8-frame shrine flame strip from the CC0 CodeManu brightfire sheet.
+"""Preview a legacy 8-frame strip under .tmp/legacy-art using the HD flame sheet.
 
-Runtime NEAREST downscale of the 100px cells loses the wick (see gen_ui_kit.py);
+Runtime NEAREST downscale of the 200px cells loses the wick (see gen_ui_kit.py);
 this script area-averages each cropped frame onto a 12x16 design grid and snaps
 coverage to the rust/ember ramp so Godot can draw at 1:1.
 
@@ -15,9 +15,9 @@ from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-FIRE_SHEET = os.path.join(ROOT, "assets", "kenney_clean", "vfx",
-                          "9_brightfire_spritesheet.png")
-OUT = os.path.join(ROOT, "assets", "fx", "shrine_flame.png")
+FIRE_SHEET = os.path.join(ROOT, "assets", "hd", "vfx", "brightfire",
+                          "brightfire_sheet.png")
+OUT = os.path.join(ROOT, ".tmp", "legacy-art", "shrine_flame.png")
 
 FIRE_COLS, FIRE_ROWS, FIRE_FRAMES = 8, 8, 61
 CELL_W, CELL_H = 8, 12
