@@ -138,8 +138,9 @@ func _build_room_contents(room_id: String) -> void:
 	if stage_id == "stage01":
 		preload("res://scripts/levels/factory_equipment.gd").decorate(layout, self, room_id, layout.east_limit())
 	WorldClock.set_zone(WorldClock.Zone.INDOORS if layout.indoors() else WorldClock.Zone.OUTDOORS)
-	layout.finish(self)
-	PERSPECTIVE.apply(self, layout)
+	var use_3d := Stage3DBackdrop.supported()
+	layout.finish(self, not use_3d)
+	PERSPECTIVE.apply(self, layout, use_3d)
 
 
 func _clear_room_children() -> void:

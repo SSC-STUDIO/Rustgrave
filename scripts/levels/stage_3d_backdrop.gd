@@ -1,0 +1,1882 @@
+class_name Stage3DBackdrop
+extends CanvasLayer
+## One room-local 3D world rendered behind the 2D play canvas.
+## The off-axis camera sees the depth of the stage while keeping Z=0 attached to
+## 2D collision. The level builder owns all collision, actors and interactables.
+
+const UNIT := 0.02 # 100 logical px = 2.0 m (640x360 -> 12.8m x 7.2m at Z = 0)
+const CAM_DIST := 9.2
+const EYE_LIFT_PX := 34.0
+const NEAR_CLIP := 0.45
+const FAR_CLIP := 88.0
+const FLOOR_Y := ChapterLayout.FLOOR_Y
+const WATERLINE_Y := 424.0
+const BOTTOM_Y := 490.0
+
+const PBR_DIR := "res://assets/textures/pbr3d/"
+const AUTH_DIR := "res://assets/hd/env/authored/"
+
+const SHAFT_SHADER := preload("res://assets/shaders/stage3d_volumetric_shaft.gdshader")
+const WATER_LAVA_SHADER := preload("res://assets/shaders/stage3d_water_lava.gdshader")
+const FURNACE_GLOW_SHADER := preload("res://assets/shaders/stage3d_furnace_glow.gdshader")
+
+const BIOME_CONFIG := {
+	"industrial": {
+		"wall_mat": "iron",
+		"accent_mat": "stone",
+		"deck_mat": "iron_deck",
+		"wall_tint": Color(1.02, 1.08, 1.16),
+		"accent_tint": Color(0.92, 0.90, 0.88),
+		"deck_tint": Color(0.84, 0.86, 0.88),
+		"curb_tint": Color(0.76, 0.74, 0.72),
+		"metal_wall": 0.44,
+		"metal_deck": 0.36,
+		"rough_scale": 0.90,
+		"bg_col": Color(0.036, 0.050, 0.066),
+		"ambient_col": Color(0.36, 0.46, 0.58),
+		"ambient_energy": 0.74,
+		"fog_col": Color(0.062, 0.088, 0.114),
+		"fog_density": 0.026,
+		"key_col": Color(0.74, 0.86, 1.0),
+		"key_energy": 1.50,
+		"fill_col": Color(0.48, 0.58, 0.72),
+		"fill_energy": 0.64,
+		"warm_col": Color(1.0, 0.48, 0.16),
+		"warm_energy": 2.4,
+		"window_col": Color(0.68, 0.84, 0.98),
+		"window_energy": 1.35,
+		"shaft_col": Color(0.58, 0.76, 0.92),
+		"shaft_intensity": 0.25,
+		"pointed_arch": false,
+		"has_gears": true,
+		"has_catwalk": true,
+		"has_rails": true,
+		"has_furnaces": true,
+		"has_crane": true,
+		"has_bells": false,
+		"bay_px": 256.0,
+	},
+	"undercroft": {
+		"wall_mat": "moss",
+		"accent_mat": "stone",
+		"deck_mat": "stone_deck",
+		"wall_tint": Color(1.18, 1.36, 1.24),
+		"accent_tint": Color(0.94, 1.12, 1.02),
+		"deck_tint": Color(0.82, 0.94, 0.82),
+		"curb_tint": Color(0.80, 0.90, 0.80),
+		"metal_wall": 0.08,
+		"metal_deck": 0.06,
+		"rough_scale": 0.84,
+		"bg_col": Color(0.032, 0.064, 0.058),
+		"ambient_col": Color(0.32, 0.56, 0.48),
+		"ambient_energy": 0.86,
+		"fog_col": Color(0.058, 0.118, 0.105),
+		"fog_density": 0.030,
+		"key_col": Color(0.62, 0.92, 0.82),
+		"key_energy": 1.50,
+		"fill_col": Color(0.38, 0.66, 0.58),
+		"fill_energy": 0.72,
+		"warm_col": Color(0.98, 0.62, 0.28),
+		"warm_energy": 2.0,
+		"window_col": Color(0.56, 0.88, 0.78),
+		"window_energy": 1.25,
+		"shaft_col": Color(0.48, 0.80, 0.70),
+		"shaft_intensity": 0.22,
+		"pointed_arch": false,
+		"has_gears": false,
+		"has_catwalk": false,
+		"has_rails": false,
+		"has_furnaces": false,
+		"has_crane": false,
+		"has_bells": false,
+		"bay_px": 240.0,
+	},
+	"ossuary": {
+		"wall_mat": "moss",
+		"accent_mat": "stone",
+		"deck_mat": "stone_deck",
+		"wall_tint": Color(1.10, 1.24, 1.14),
+		"accent_tint": Color(0.88, 0.98, 0.92),
+		"deck_tint": Color(0.80, 0.88, 0.80),
+		"curb_tint": Color(0.82, 0.86, 0.78),
+		"metal_wall": 0.10,
+		"metal_deck": 0.06,
+		"rough_scale": 0.88,
+		"bg_col": Color(0.034, 0.056, 0.054),
+		"ambient_col": Color(0.34, 0.50, 0.46),
+		"ambient_energy": 0.82,
+		"fog_col": Color(0.058, 0.095, 0.088),
+		"fog_density": 0.032,
+		"key_col": Color(0.64, 0.84, 0.78),
+		"key_energy": 1.42,
+		"fill_col": Color(0.42, 0.58, 0.54),
+		"fill_energy": 0.68,
+		"warm_col": Color(0.98, 0.60, 0.28),
+		"warm_energy": 2.0,
+		"window_col": Color(0.58, 0.80, 0.74),
+		"window_energy": 1.05,
+		"shaft_col": Color(0.48, 0.72, 0.66),
+		"shaft_intensity": 0.19,
+		"pointed_arch": true,
+		"has_gears": false,
+		"has_catwalk": false,
+		"has_rails": false,
+		"has_furnaces": false,
+		"has_crane": false,
+		"has_bells": false,
+		"bay_px": 232.0,
+	},
+	"cathedral": {
+		"wall_mat": "stone",
+		"accent_mat": "stone",
+		"deck_mat": "stone_deck",
+		"wall_tint": Color(1.22, 1.28, 1.40),
+		"accent_tint": Color(1.06, 1.12, 1.24),
+		"deck_tint": Color(0.90, 0.92, 0.98),
+		"curb_tint": Color(0.88, 0.90, 0.96),
+		"metal_wall": 0.08,
+		"metal_deck": 0.06,
+		"rough_scale": 0.90,
+		"bg_col": Color(0.042, 0.052, 0.078),
+		"ambient_col": Color(0.42, 0.48, 0.66),
+		"ambient_energy": 0.86,
+		"fog_col": Color(0.072, 0.092, 0.135),
+		"fog_density": 0.024,
+		"key_col": Color(0.76, 0.86, 1.0),
+		"key_energy": 1.62,
+		"fill_col": Color(0.54, 0.62, 0.82),
+		"fill_energy": 0.76,
+		"warm_col": Color(1.0, 0.70, 0.34),
+		"warm_energy": 2.2,
+		"window_col": Color(0.70, 0.84, 1.0),
+		"window_energy": 1.40,
+		"shaft_col": Color(0.64, 0.78, 1.0),
+		"shaft_intensity": 0.25,
+		"pointed_arch": true,
+		"has_gears": false,
+		"has_catwalk": false,
+		"has_rails": false,
+		"has_furnaces": false,
+		"has_crane": false,
+		"has_bells": false,
+		"bay_px": 248.0,
+	},
+	"belltower": {
+		"wall_mat": "stone",
+		"accent_mat": "iron",
+		"deck_mat": "stone_deck",
+		"wall_tint": Color(1.26, 1.24, 1.18),
+		"accent_tint": Color(1.16, 1.02, 0.82),
+		"deck_tint": Color(0.92, 0.90, 0.84),
+		"curb_tint": Color(0.90, 0.86, 0.78),
+		"metal_wall": 0.20,
+		"metal_deck": 0.12,
+		"rough_scale": 0.88,
+		"bg_col": Color(0.046, 0.048, 0.064),
+		"ambient_col": Color(0.46, 0.48, 0.58),
+		"ambient_energy": 0.88,
+		"fog_col": Color(0.084, 0.090, 0.114),
+		"fog_density": 0.023,
+		"key_col": Color(0.86, 0.88, 0.98),
+		"key_energy": 1.58,
+		"fill_col": Color(0.62, 0.60, 0.68),
+		"fill_energy": 0.74,
+		"warm_col": Color(1.0, 0.68, 0.32),
+		"warm_energy": 2.3,
+		"window_col": Color(0.80, 0.84, 0.96),
+		"window_energy": 1.32,
+		"shaft_col": Color(0.76, 0.80, 0.92),
+		"shaft_intensity": 0.23,
+		"pointed_arch": true,
+		"has_gears": false,
+		"has_catwalk": true,
+		"has_rails": false,
+		"has_furnaces": false,
+		"has_crane": false,
+		"has_bells": true,
+		"bay_px": 252.0,
+	},
+	"forge": {
+		"wall_mat": "basalt",
+		"accent_mat": "iron",
+		"deck_mat": "iron_deck",
+		"wall_tint": Color(1.36, 1.12, 0.96),
+		"accent_tint": Color(1.14, 0.92, 0.78),
+		"deck_tint": Color(0.94, 0.80, 0.70),
+		"curb_tint": Color(0.96, 0.74, 0.54),
+		"metal_wall": 0.34,
+		"metal_deck": 0.40,
+		"rough_scale": 0.88,
+		"bg_col": Color(0.072, 0.030, 0.022),
+		"ambient_col": Color(0.64, 0.32, 0.20),
+		"ambient_energy": 0.86,
+		"fog_col": Color(0.14, 0.056, 0.034),
+		"fog_density": 0.023,
+		"key_col": Color(1.0, 0.78, 0.59),
+		"key_energy": 1.62,
+		"fill_col": Color(0.66, 0.47, 0.37),
+		"fill_energy": 0.62,
+		"warm_col": Color(1.0, 0.42, 0.12),
+		"warm_energy": 2.7,
+		"window_col": Color(0.74, 0.81, 0.92),
+		"window_energy": 1.45,
+		"shaft_col": Color(1.0, 0.58, 0.26),
+		"shaft_intensity": 0.22,
+		"pointed_arch": false,
+		"has_gears": true,
+		"has_catwalk": true,
+		"has_rails": true,
+		"has_furnaces": true,
+		"has_crane": true,
+		"has_bells": false,
+		"bay_px": 256.0,
+	},
+	"graveyard": {
+		"wall_mat": "moss",
+		"accent_mat": "stone",
+		"deck_mat": "stone_deck",
+		"wall_tint": Color(0.82, 0.90, 0.94),
+		"accent_tint": Color(0.68, 0.78, 0.82),
+		"deck_tint": Color(0.76, 0.80, 0.78),
+		"curb_tint": Color(0.74, 0.78, 0.76),
+		"metal_wall": 0.08,
+		"metal_deck": 0.05,
+		"rough_scale": 0.88,
+		"bg_col": Color(0.068, 0.105, 0.132),
+		"ambient_col": Color(0.36, 0.48, 0.56),
+		"ambient_energy": 0.74,
+		"fog_col": Color(0.115, 0.165, 0.195),
+		"fog_density": 0.020,
+		"key_col": Color(0.76, 0.88, 0.96),
+		"key_energy": 1.38,
+		"fill_col": Color(0.46, 0.62, 0.70),
+		"fill_energy": 0.56,
+		"warm_col": Color(1.0, 0.68, 0.34),
+		"warm_energy": 2.0,
+		"window_col": Color(0.76, 0.90, 0.98),
+		"window_energy": 1.20,
+		"shaft_col": Color(0.70, 0.84, 0.94),
+		"shaft_intensity": 0.24,
+		"pointed_arch": true,
+		"has_gears": false,
+		"has_catwalk": false,
+		"has_rails": false,
+		"has_furnaces": false,
+		"has_crane": false,
+		"has_bells": false,
+		"bay_px": 260.0,
+	},
+	"ramparts": {
+		"wall_mat": "stone",
+		"accent_mat": "stone",
+		"deck_mat": "stone_deck",
+		"wall_tint": Color(0.88, 0.86, 0.80),
+		"accent_tint": Color(0.78, 0.76, 0.72),
+		"deck_tint": Color(0.80, 0.78, 0.72),
+		"curb_tint": Color(0.76, 0.74, 0.68),
+		"metal_wall": 0.08,
+		"metal_deck": 0.05,
+		"rough_scale": 0.92,
+		"bg_col": Color(0.088, 0.112, 0.128),
+		"ambient_col": Color(0.44, 0.48, 0.50),
+		"ambient_energy": 0.76,
+		"fog_col": Color(0.135, 0.155, 0.172),
+		"fog_density": 0.018,
+		"key_col": Color(0.90, 0.90, 0.84),
+		"key_energy": 1.42,
+		"fill_col": Color(0.56, 0.62, 0.64),
+		"fill_energy": 0.58,
+		"warm_col": Color(1.0, 0.68, 0.34),
+		"warm_energy": 2.0,
+		"window_col": Color(0.88, 0.92, 0.90),
+		"window_energy": 1.15,
+		"shaft_col": Color(0.80, 0.88, 0.88),
+		"shaft_intensity": 0.22,
+		"pointed_arch": false,
+		"has_gears": false,
+		"has_catwalk": false,
+		"has_rails": false,
+		"has_furnaces": false,
+		"has_crane": false,
+		"has_bells": false,
+		"bay_px": 260.0,
+	},
+}
+
+var _host: Node2D
+var _theme_id: String = "industrial"
+var _ground_mode: int = 1
+var _outdoors: bool = false
+var _room_w: float = 960.0
+
+var _viewport_3d: SubViewport
+var _camera_3d: Camera3D
+var _world_root: Node3D
+var _image: TextureRect
+var _box_batches: Dictionary = {}
+
+var _time: float = 0.0
+var _gears: Array[Dictionary] = [] # {node: Node3D, speed: float}
+var _swayers: Array[Dictionary] = [] # {node: Node3D, phase: float, amp: float, freq: float}
+var _shader_mats: Array[ShaderMaterial] = []
+var _dynamic_lights: Array[Dictionary] = []
+var _player_light: OmniLight3D
+var _furnace_lights: Array[Dictionary] = [] # {light: OmniLight3D, base: float, phase: float}
+
+
+static func supported() -> bool:
+	return (DisplayServer.get_name() != "headless"
+			and RenderingServer.get_current_rendering_method() in ["forward_plus", "mobile"]
+			and OS.get_environment("RUSTGRAVE_STAGE_3D") != "0")
+
+
+func setup(
+	host: Node2D,
+	theme_id: String,
+	ground_mode: int,
+	outdoors: bool,
+	room_w: float,
+	spans: Array[Dictionary],
+	pits: Array[Vector2],
+	elevated: Array[Rect2],
+	pal: Dictionary
+) -> void:
+	_host = host
+	_theme_id = theme_id
+	_ground_mode = ground_mode
+	_outdoors = outdoors
+	_room_w = room_w
+	layer = -9
+	process_priority = 100
+
+	_viewport_3d = SubViewport.new()
+	_viewport_3d.name = "RoomViewport"
+	_viewport_3d.own_world_3d = true
+	_viewport_3d.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
+	add_child(_viewport_3d)
+
+	_world_root = Node3D.new()
+	_world_root.name = "StageWorld"
+	_viewport_3d.add_child(_world_root)
+
+	_camera_3d = Camera3D.new()
+	_camera_3d.name = "StageCamera"
+	_world_root.add_child(_camera_3d)
+	_camera_3d.make_current()
+
+	_image = TextureRect.new()
+	_image.name = "StageImage"
+	_image.texture = _viewport_3d.get_texture()
+	_image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_image.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	_image.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_image)
+
+	var cfg: Dictionary = BIOME_CONFIG.get(_theme_id, BIOME_CONFIG["industrial"])
+	var mats := _build_materials(cfg)
+	_build_environment_and_lights(cfg, pal)
+	_build_walkable_deck_and_foundation(cfg, mats, spans, pits, pal)
+	_build_elevated_platforms(cfg, mats, elevated)
+	if outdoors:
+		_build_outdoor_horizon(cfg, mats)
+	else:
+		_build_indoor_hall(cfg, mats)
+	_flush_box_batches()
+	_bind_gameplay_lights()
+	sync_camera_now()
+
+
+func _exit_tree() -> void:
+	if is_instance_valid(_image):
+		_image.texture = null
+
+
+func _load_tex(path: String) -> Texture2D:
+	if not ResourceLoader.exists(path):
+		return null
+	return load(path) as Texture2D
+
+
+func _make_pbr_mat(
+	alb_path: String,
+	nrm_path: String,
+	rgh_path: String,
+	tint: Color,
+	metallic: float,
+	rough_scale: float,
+	tri_scale: float,
+	world_tri: bool = true
+) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = tint
+	var alb := _load_tex(alb_path)
+	if alb != null:
+		m.albedo_texture = alb
+	var nrm := _load_tex(nrm_path)
+	if nrm != null:
+		m.normal_enabled = true
+		m.normal_texture = nrm
+		m.normal_scale = 0.38
+	var rgh := _load_tex(rgh_path)
+	if rgh != null:
+		m.roughness_texture = rgh
+	m.roughness = rough_scale
+	m.metallic_specular = 0.26
+	m.metallic = metallic
+	m.uv1_triplanar = true
+	m.uv1_world_triplanar = world_tri
+	m.uv1_scale = Vector3(tri_scale, tri_scale, tri_scale)
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	return m
+
+
+func _mat_paths(key: String) -> Array[String]:
+	match key:
+		"iron":
+			return [AUTH_DIR + "mat_iron_riveted.png", PBR_DIR + "mat_iron_riveted_nrm.png", PBR_DIR + "mat_iron_riveted_rgh.png"]
+		"moss":
+			return [AUTH_DIR + "mat_moss_masonry.png", PBR_DIR + "mat_moss_masonry_nrm.png", PBR_DIR + "mat_moss_masonry_rgh.png"]
+		"basalt":
+			return [AUTH_DIR + "mat_basalt_forge.png", PBR_DIR + "mat_basalt_forge_nrm.png", PBR_DIR + "mat_basalt_forge_rgh.png"]
+		"iron_deck":
+			return [PBR_DIR + "deck_iron_grate_alb.png", PBR_DIR + "deck_iron_grate_nrm.png", PBR_DIR + "deck_iron_grate_rgh.png"]
+		"stone_deck":
+			return [PBR_DIR + "deck_stone_paver_alb.png", PBR_DIR + "deck_stone_paver_nrm.png", PBR_DIR + "deck_stone_paver_rgh.png"]
+		_:
+			return [AUTH_DIR + "mat_stone_weathered.png", PBR_DIR + "mat_stone_weathered_nrm.png", PBR_DIR + "mat_stone_weathered_rgh.png"]
+
+
+func _build_materials(cfg: Dictionary) -> Dictionary:
+	var wp := _mat_paths(String(cfg["wall_mat"]))
+	var ap := _mat_paths(String(cfg["accent_mat"]))
+	var dp := _mat_paths(String(cfg["deck_mat"]))
+	var ip := _mat_paths("iron")
+
+	var wall_tint: Color = cfg["wall_tint"]
+	var acc_tint: Color = cfg["accent_tint"]
+	var deck_tint: Color = cfg["deck_tint"]
+	var curb_tint: Color = cfg["curb_tint"]
+	var mw := float(cfg["metal_wall"])
+	var md := float(cfg["metal_deck"])
+	var rs := float(cfg["rough_scale"])
+
+	var wall := _make_pbr_mat(wp[0], wp[1], wp[2], wall_tint, mw, rs, 0.34, true)
+	var wall_dark := _make_pbr_mat(wp[0], wp[1], wp[2], wall_tint * Color(0.80, 0.82, 0.86), mw * 0.80, minf(rs + 0.06, 1.0), 0.30, true)
+	var far_wall := _make_pbr_mat(wp[0], wp[1], wp[2], wall_tint * Color(0.72, 0.76, 0.84), mw * 0.55, minf(rs + 0.10, 1.0), 0.24, true)
+	var accent := _make_pbr_mat(ap[0], ap[1], ap[2], acc_tint, minf(mw + 0.12, 0.65), maxf(rs - 0.08, 0.54), 0.40, true)
+	var deck := _make_pbr_mat(dp[0], dp[1], dp[2], deck_tint, md, maxf(rs - 0.10, 0.54), 0.42, true)
+	var curb := _make_pbr_mat(dp[0], dp[1], dp[2], curb_tint, minf(md + 0.08, 0.48), 0.62, 0.52, true)
+	var iron_steel := _make_pbr_mat(ip[0], ip[1], ip[2], Color(1.16, 1.22, 1.28), 0.62, 0.52, 0.50, true)
+	var gear_mat := _make_pbr_mat(ip[0], ip[1], ip[2], Color(1.02, 0.96, 0.92), 0.66, 0.50, 0.46, false)
+	var bronze_mat := _make_pbr_mat(ip[0], ip[1], ip[2], Color(1.12, 0.92, 0.62), 0.72, 0.42, 0.46, false)
+	var rail_bright := _make_pbr_mat(ip[0], ip[1], ip[2], Color(0.58, 0.56, 0.54), 0.66, 0.46, 0.72, true)
+	var fg_sil := _make_pbr_mat(ip[0], ip[1], ip[2], Color(0.24, 0.28, 0.32), 0.50, 0.68, 0.40, true)
+
+	var lantern_bulb := StandardMaterial3D.new()
+	lantern_bulb.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	lantern_bulb.albedo_color = Color(1.0, 0.58, 0.22)
+	lantern_bulb.emission_enabled = true
+	lantern_bulb.emission = Color(1.0, 0.52, 0.16)
+	lantern_bulb.emission_energy_multiplier = 1.75
+
+	var glass_mat := StandardMaterial3D.new()
+	var gtex := _load_tex(PBR_DIR + "clerestory_glass.png")
+	if gtex != null:
+		glass_mat.albedo_texture = gtex
+		glass_mat.emission_texture = gtex
+	var wcol: Color = cfg["window_col"]
+	glass_mat.albedo_color = wcol * 0.78
+	glass_mat.emission_enabled = true
+	glass_mat.emission = wcol
+	glass_mat.emission_energy_multiplier = float(cfg["window_energy"])
+	glass_mat.roughness = 0.45
+	glass_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+
+	var furnace_mat := ShaderMaterial.new()
+	furnace_mat.shader = FURNACE_GLOW_SHADER
+	furnace_mat.set_shader_parameter("core_col", cfg["warm_col"])
+	furnace_mat.set_shader_parameter("bars", 5.0)
+	furnace_mat.set_shader_parameter("arched", 1.0)
+	furnace_mat.set_shader_parameter("subfloor", 0.0)
+	furnace_mat.set_shader_parameter("glow_energy", 1.45 if _theme_id == "forge" else 1.25)
+	_shader_mats.append(furnace_mat)
+
+	var sub_glow_mat := ShaderMaterial.new()
+	sub_glow_mat.shader = FURNACE_GLOW_SHADER
+	sub_glow_mat.set_shader_parameter("core_col", cfg["warm_col"])
+	sub_glow_mat.set_shader_parameter("bars", 0.0)
+	sub_glow_mat.set_shader_parameter("arched", 0.0)
+	sub_glow_mat.set_shader_parameter("subfloor", 1.0)
+	sub_glow_mat.set_shader_parameter("glow_energy", 0.95 if _theme_id == "industrial" else 1.45)
+	_shader_mats.append(sub_glow_mat)
+
+	return {
+		"wall": wall,
+		"wall_dark": wall_dark,
+		"far_wall": far_wall,
+		"accent": accent,
+		"deck": deck,
+		"curb": curb,
+		"iron": iron_steel,
+		"gear": gear_mat,
+		"bronze": bronze_mat,
+		"rail": rail_bright,
+		"fg": fg_sil,
+		"lantern": lantern_bulb,
+		"glass": glass_mat,
+		"furnace": furnace_mat,
+		"sub_glow": sub_glow_mat,
+	}
+
+
+func _build_environment_and_lights(cfg: Dictionary, pal: Dictionary) -> void:
+	var env := Environment.new()
+	if _outdoors:
+		var sky_mat := ProceduralSkyMaterial.new()
+		var bg: Color = cfg["bg_col"]
+		var fog_c: Color = cfg["fog_col"]
+		sky_mat.sky_top_color = bg.darkened(0.32)
+		sky_mat.sky_horizon_color = fog_c.lightened(0.28)
+		sky_mat.sky_curve = 0.24
+		sky_mat.ground_bottom_color = bg.darkened(0.55)
+		sky_mat.ground_horizon_color = fog_c
+		sky_mat.sun_angle_max = 0.0
+		var sky := Sky.new()
+		sky.sky_material = sky_mat
+		env.background_mode = Environment.BG_SKY
+		env.sky = sky
+	else:
+		env.background_mode = Environment.BG_COLOR
+		env.background_color = cfg["bg_col"]
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = cfg["ambient_col"]
+	env.ambient_light_energy = float(cfg["ambient_energy"])
+	env.fog_enabled = true
+	env.fog_mode = Environment.FOG_MODE_EXPONENTIAL
+	env.fog_light_color = cfg["fog_col"]
+	env.fog_density = float(cfg["fog_density"])
+	env.fog_aerial_perspective = 0.30
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.tonemap_exposure = 1.15
+	env.glow_enabled = RenderingServer.get_current_rendering_method() == "forward_plus"
+	env.glow_intensity = 0.32
+	env.glow_strength = 0.68
+	env.glow_bloom = 0.06
+	env.glow_hdr_threshold = 0.96
+	env.ssao_enabled = false
+
+	var we := WorldEnvironment.new()
+	we.name = "Stage3DEnvironment"
+	we.environment = env
+	_world_root.add_child(we)
+
+	# Primary diagonal clerestory / moonlight key light angled gently across front faces
+	var key := DirectionalLight3D.new()
+	key.name = "KeyLight3D"
+	key.light_color = cfg["key_col"]
+	key.light_energy = float(cfg["key_energy"]) * 0.85
+	key.rotation_degrees = Vector3(-26.0, -24.0, 0.0)
+	key.shadow_enabled = true
+	key.shadow_bias = 0.08
+	key.shadow_blur = 2.0
+	key.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	key.directional_shadow_max_distance = 40.0
+	_world_root.add_child(key)
+
+	# Soft opposing architectural rim/fill light so upper arches, gears, & catwalks read crisply in 3D
+	var fill := DirectionalLight3D.new()
+	fill.name = "ArchFillLight3D"
+	fill.light_color = cfg.get("fill_col", cfg["ambient_col"])
+	fill.light_energy = float(cfg.get("fill_energy", 0.72))
+	fill.rotation_degrees = Vector3(-16.0, 36.0, 0.0)
+	fill.shadow_enabled = false
+	_world_root.add_child(fill)
+
+	# Underside bounce fill (canal water sheen or warm furnace-pit updraft)
+	var bounce := DirectionalLight3D.new()
+	bounce.name = "BounceLight3D"
+	bounce.light_color = pal.get("water_bounce", cfg["warm_col"])
+	bounce.light_energy = 0.62 if _theme_id == "forge" else 0.36
+	bounce.rotation_degrees = Vector3(54.0, -18.0, 0.0)
+	bounce.shadow_enabled = false
+	_world_root.add_child(bounce)
+
+
+func _water_material(palette: Dictionary, toxin: bool = false) -> ShaderMaterial:
+	var material := ShaderMaterial.new()
+	material.shader = WATER_LAVA_SHADER
+	material.set_shader_parameter("deep_col", Color(0.06, 0.16, 0.08) if toxin else palette["deep_water"])
+	material.set_shader_parameter("sky_refl_col", Color(0.35, 0.47, 0.23) if toxin else palette["sky_refl"])
+	material.set_shader_parameter("foam_col", Color(0.66, 0.76, 0.41) if toxin else palette["foam"])
+	material.set_shader_parameter("is_forge", 0.0 if toxin else float(palette["forge"]))
+	_shader_mats.append(material)
+	return material
+
+
+func _add_water(parent: Node3D, material: ShaderMaterial, center: Vector2, depth: float, size: Vector2) -> void:
+	var plane := PlaneMesh.new()
+	plane.size = size
+	var water := MeshInstance3D.new()
+	water.mesh = plane
+	water.material_override = material
+	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	water.position = _point(center, depth)
+	parent.add_child(water)
+
+
+func _build_walkable_deck_and_foundation(
+	cfg: Dictionary,
+	mats: Dictionary,
+	spans: Array[Dictionary],
+	pits: Array[Vector2],
+	pal: Dictionary
+) -> void:
+	var deck_root := Node3D.new()
+	deck_root.name = "WalkableStage3D"
+	_world_root.add_child(deck_root)
+
+	var z_front := 0.0
+	var z_curb_back := -0.30
+	var z_back := -4.30
+
+	if _ground_mode == 0 or not pits.is_empty():
+		var deep_water := _water_material(pal)
+		_add_water(deck_root, deep_water, Vector2(_room_w * 0.5, WATERLINE_Y), -10.5,
+				Vector2((_room_w + 640.0) * UNIT, 34.0))
+
+	var toxin_water: ShaderMaterial
+	for area in _host.find_children("*", "Area2D", true, false):
+		var pool := area as ToxinPool
+		if pool == null:
+			continue
+		if toxin_water == null:
+			toxin_water = _water_material(pal, true)
+		var rect := pool.surface_rect()
+		var front := _host.to_local(Vector2(rect.get_center().x, rect.position.y))
+		_add_water(deck_root, toxin_water, front, z_back * 0.5,
+				Vector2(rect.size.x * UNIT, -z_back))
+
+	# Build each solid floor span with real 3D walkway depth + biome foundation
+	for seg in spans:
+		var x0 := float(seg["x0"])
+		var x1 := float(seg["x1"])
+		var w := x1 - x0
+		if w < 8.0:
+			continue
+
+		var deck := Node3D.new()
+		deck.position.y = (FLOOR_Y - float(seg["y"])) * UNIT
+		deck_root.add_child(deck)
+		# The near edge lies on the same plane as the actors' feet.
+		_add_box(deck, x0, x1, FLOOR_Y, FLOOR_Y + 9.0, z_front, z_curb_back, mats["curb"])
+		_add_box(deck, x0, x1, FLOOR_Y, FLOOR_Y + 16.0, z_curb_back, z_back, mats["deck"])
+
+		# 3. Biome-specific 3D walkable deck surface features
+		if bool(cfg["has_rails"]):
+			# Industrial narrow-gauge ore cart steel tracks receding in true 3D perspective
+			for rail_z in [-0.75, -2.05]:
+				_add_box(deck, x0 + 4.0, x1 - 4.0, FLOOR_Y - 1.6, FLOOR_Y + 0.2, rail_z + 0.06, rail_z - 0.06, mats["rail"])
+			# Cross steel sleepers every 36px
+			var sx := x0 + 18.0
+			while sx < x1 - 16.0:
+				_add_box(deck, sx - 3.5, sx + 3.5, FLOOR_Y - 0.8, FLOOR_Y + 0.4, -0.52, -2.28, mats["wall_dark"])
+				sx += 36.0
+
+		# 4. Rear walkway curb + low iron balustrade / stone parapet along Z = -3.95..-4.35
+		_add_box(deck, x0, x1, FLOOR_Y - 6.0, FLOOR_Y + 2.0, -3.92, -4.36, mats["accent"])
+		_build_rear_parapet(deck, cfg, mats, x0, x1, -4.12)
+
+		# 5. Biome-authentic 3D foundation below FLOOR_Y (y = 328..BOTTOM_Y)
+		match _ground_mode:
+			0:
+				_build_viaduct_foundation(deck, cfg, mats, x0, x1, z_front - 0.06)
+			1:
+				_build_factory_subfloor_3d(deck, cfg, mats, x0, x1, z_front - 0.06)
+			2:
+				_build_earth_mound_3d(deck, mats, x0, x1, z_front - 0.08)
+			3:
+				_build_cathedral_foundation_3d(deck, mats, x0, x1, z_front - 0.06)
+			_:
+				_build_battlement_foundation_3d(deck, mats, x0, x1, z_front - 0.06)
+
+	# 6. Recessed 3D pit sluice back walls & side abutments for open gaps
+	for pit in pits:
+		var px0 := pit.x
+		var px1 := pit.y
+		if px1 - px0 < 12.0:
+			continue
+		# Dark recessed sluice back wall behind the pit
+		_add_box(deck_root, px0 - 6.0, px1 + 6.0, FLOOR_Y + 8.0, BOTTOM_Y, -3.70, -4.35, mats["wall_dark"])
+		# Inner left/right masonry abutment cheeks showing real 3D bridge thickness
+		_add_box(deck_root, px0 - 4.0, px0 + 4.0, FLOOR_Y + 8.0, WATERLINE_Y + 12.0, z_front - 0.10, -3.70, mats["accent"])
+		_add_box(deck_root, px1 - 4.0, px1 + 4.0, FLOOR_Y + 8.0, WATERLINE_Y + 12.0, z_front - 0.10, -3.70, mats["accent"])
+
+
+func _build_rear_parapet(parent: Node3D, cfg: Dictionary, mats: Dictionary, x0: float, x1: float, z_pos: float) -> void:
+	if _theme_id == "ramparts":
+		# Crenellated stone merlons overlooking the misty valley
+		var mx := x0 + 18.0
+		while mx < x1 - 24.0:
+			_add_box(parent, mx, minf(mx + 34.0, x1 - 8.0), FLOOR_Y - 28.0, FLOOR_Y - 5.0, z_pos + 0.24, z_pos - 0.24, mats["wall"])
+			_add_box(parent, mx - 2.0, minf(mx + 36.0, x1 - 6.0), FLOOR_Y - 31.0, FLOOR_Y - 27.0, z_pos + 0.28, z_pos - 0.28, mats["curb"])
+			mx += 62.0
+		return
+	if _theme_id in ["industrial", "forge"]:
+		# Heavy cast-iron industrial safety handrail along rear of bridge/walkway
+		_add_box(parent, x0 + 4.0, x1 - 4.0, FLOOR_Y - 32.0, FLOOR_Y - 28.5, z_pos + 0.06, z_pos - 0.06, mats["iron"])
+		_add_box(parent, x0 + 4.0, x1 - 4.0, FLOOR_Y - 19.0, FLOOR_Y - 16.5, z_pos + 0.05, z_pos - 0.05, mats["iron"])
+		var px := x0 + 16.0
+		while px < x1 - 12.0:
+			_add_box(parent, px - 2.5, px + 2.5, FLOOR_Y - 33.0, FLOOR_Y - 5.0, z_pos + 0.08, z_pos - 0.08, mats["iron"])
+			px += 52.0
+		return
+	if _theme_id == "graveyard":
+		# Wrought-iron cemetery fence with spaced stone gate piers
+		_add_box(parent, x0 + 4.0, x1 - 4.0, FLOOR_Y - 34.0, FLOOR_Y - 31.5, z_pos + 0.05, z_pos - 0.05, mats["iron"])
+		_add_box(parent, x0 + 4.0, x1 - 4.0, FLOOR_Y - 14.0, FLOOR_Y - 11.5, z_pos + 0.05, z_pos - 0.05, mats["iron"])
+		var fx := x0 + 14.0
+		var idx := 0
+		while fx < x1 - 12.0:
+			if idx % 7 == 0:
+				_add_box(parent, fx - 7.0, fx + 7.0, FLOOR_Y - 46.0, FLOOR_Y - 4.0, z_pos + 0.16, z_pos - 0.16, mats["accent"])
+				_add_box(parent, fx - 9.0, fx + 9.0, FLOOR_Y - 50.0, FLOOR_Y - 45.0, z_pos + 0.20, z_pos - 0.20, mats["curb"])
+			else:
+				_add_box(parent, fx - 1.3, fx + 1.3, FLOOR_Y - 38.0, FLOOR_Y - 5.0, z_pos + 0.04, z_pos - 0.04, mats["iron"])
+			fx += 16.0
+			idx += 1
+		return
+	# Undercroft / cathedral / belltower: low carved stone balustrade curb & piers
+	var bx := x0 + 24.0
+	while bx < x1 - 24.0:
+		_add_box(parent, bx - 6.0, bx + 6.0, FLOOR_Y - 26.0, FLOOR_Y - 5.0, z_pos + 0.16, z_pos - 0.16, mats["accent"])
+		bx += 76.0
+	_add_box(parent, x0 + 8.0, x1 - 8.0, FLOOR_Y - 28.0, FLOOR_Y - 23.0, z_pos + 0.19, z_pos - 0.19, mats["curb"])
+
+
+func _build_viaduct_foundation(parent: Node3D, cfg: Dictionary, mats: Dictionary, x0: float, x1: float, z_front: float) -> void:
+	var w := x1 - x0
+	var depth := 5.2
+	var h_px := WATERLINE_Y + 10.0 - (FLOOR_Y + 8.0)
+	var pointed := bool(cfg["pointed_arch"])
+
+	if w < 164.0:
+		_add_box(parent, x0, x1, FLOOR_Y + 8.0, WATERLINE_Y + 12.0, z_front, z_front - depth, mats["wall"])
+		return
+
+	var pad := 26.0
+	var inner_w := w - pad * 2.0
+	var count := maxi(1, roundi(inner_w / 220.0))
+	var period := inner_w / float(count)
+	var arch_rx := clampf(period * 0.35, 44.0, 82.0)
+	var arch_ry := clampf(h_px * 0.72, 54.0, 78.0)
+
+	# Solid end abutments
+	_add_box(parent, x0, x0 + pad, FLOOR_Y + 8.0, WATERLINE_Y + 14.0, z_front, z_front - depth, mats["wall"])
+	_add_box(parent, x1 - pad, x1, FLOOR_Y + 8.0, WATERLINE_Y + 14.0, z_front, z_front - depth, mats["wall"])
+
+	var arch_mesh := _make_arch_spandrel_mesh(period * UNIT, h_px * UNIT, arch_rx * UNIT, arch_ry * UNIT, depth, pointed)
+	for i in count:
+		var bx := x0 + pad + (float(i) + 0.5) * period
+		var inst := MeshInstance3D.new()
+		inst.mesh = arch_mesh
+		inst.material_override = mats["wall"]
+		inst.position = Vector3(bx * UNIT, -(WATERLINE_Y + 10.0) * UNIT, z_front)
+		parent.add_child(inst)
+
+		# Projecting stone/iron pier buttress between arches
+		var pier_x := x0 + pad + float(i) * period
+		_add_box(parent, pier_x - 10.0, pier_x + 10.0, FLOOR_Y + 12.0, WATERLINE_Y + 16.0, z_front + 0.14, z_front - 0.40, mats["accent"])
+		_add_box(parent, pier_x - 13.0, pier_x + 13.0, WATERLINE_Y - 12.0, WATERLINE_Y + 16.0, z_front + 0.24, z_front - 0.55, mats["wall_dark"])
+
+
+func _build_factory_subfloor_3d(parent: Node3D, cfg: Dictionary, mats: Dictionary, x0: float, x1: float, z_front: float) -> void:
+	# Replaces the flat grey wall with deep 3D riveted I-beam bays, recessed steam pipes, X-braces, and warm sub-pit glow!
+	var top_y := FLOOR_Y + 8.0
+	var bot_y := BOTTOM_Y
+
+	# Heavy projecting upper & lower horizontal box-girder flanges
+	_add_box(parent, x0, x1, top_y, top_y + 14.0, z_front + 0.08, z_front - 0.65, mats["iron"])
+	_add_box(parent, x0, x1, top_y + 112.0, bot_y, z_front + 0.05, z_front - 2.2, mats["wall_dark"])
+
+	# Deep recessed mechanical back bulkhead behind the steel bays (Z = -1.65m)
+	_add_box(parent, x0, x1, top_y + 10.0, bot_y, -1.35, -2.35, mats["wall_dark"])
+
+	var bay_w := 172.0
+	var count := maxi(1, roundi((x1 - x0) / bay_w))
+	var step := (x1 - x0) / float(count)
+
+	for i in count + 1:
+		var px := x0 + float(i) * step
+		# Projecting 3D H-beam pier flange + recessed web receding into -Z
+		_add_box(parent, px - 13.0, px + 13.0, top_y + 10.0, bot_y, z_front + 0.06, z_front - 0.20, mats["iron"])
+		_add_box(parent, px - 7.0, px + 7.0, top_y + 10.0, bot_y, z_front - 0.20, -1.45, mats["wall"])
+		# Riveted base shoe gusset
+		_add_box(parent, px - 16.0, px + 16.0, top_y + 100.0, top_y + 116.0, z_front + 0.14, z_front - 0.45, mats["accent"])
+
+	for i in count:
+		var bx0 := x0 + float(i) * step + 13.0
+		var bx1 := x0 + float(i + 1) * step - 13.0
+		var bw := bx1 - bx0
+		if bw < 32.0:
+			continue
+		var mid_x := (bx0 + bx1) * 0.5
+
+		# Upper angled steel knee-braces + diagonal X-truss cross-struts inside each recessed bay
+		_add_box(parent, bx0, bx0 + 18.0, top_y + 14.0, top_y + 34.0, z_front - 0.12, -0.45, mats["accent"])
+		_add_box(parent, bx1 - 18.0, bx1, top_y + 14.0, top_y + 34.0, z_front - 0.12, -0.45, mats["accent"])
+		var bay_h := 94.0
+		var diag_len := sqrt(bw * bw + bay_h * bay_h) * UNIT
+		var diag_ang := atan2(bay_h, bw)
+		for dir_s in [-1.0, 1.0]:
+			var strut := BoxMesh.new()
+			strut.size = Vector3(diag_len * 0.94, 0.16, 0.24)
+			var st_inst := MeshInstance3D.new()
+			st_inst.mesh = strut
+			st_inst.material_override = mats["iron"]
+			st_inst.position = Vector3(mid_x * UNIT, -(top_y + 62.0) * UNIT, 0.34)
+			st_inst.rotation = Vector3(0.0, 0.0, diag_ang * dir_s)
+			parent.add_child(st_inst)
+
+		# Recessed horizontal 3D steam pipes with bolted flange collars inside the bay
+		for pipe_y in [top_y + 38.0, top_y + 72.0]:
+			var pipe := CylinderMesh.new()
+			pipe.top_radius = 0.16
+			pipe.bottom_radius = 0.16
+			pipe.height = bw * UNIT
+			pipe.radial_segments = 10
+			var p_inst := MeshInstance3D.new()
+			p_inst.mesh = pipe
+			p_inst.material_override = mats["iron"]
+			p_inst.position = Vector3(mid_x * UNIT, -pipe_y * UNIT, -0.35)
+			p_inst.rotation_degrees = Vector3(0.0, 0.0, 90.0)
+			parent.add_child(p_inst)
+
+			# Flange ring collars
+			for c_off in [-0.28, 0.28]:
+				var collar := CylinderMesh.new()
+				collar.top_radius = 0.23
+				collar.bottom_radius = 0.23
+				collar.height = 0.14
+				collar.radial_segments = 10
+				var c_inst := MeshInstance3D.new()
+				c_inst.mesh = collar
+				c_inst.material_override = mats["accent"]
+				c_inst.position = Vector3((mid_x + bw * c_off) * UNIT, -pipe_y * UNIT, -0.35)
+				c_inst.rotation_degrees = Vector3(0.0, 0.0, 90.0)
+				parent.add_child(c_inst)
+
+		# Soft low-rising slag-pit radiance behind the pipes & X-bracing (NO checkerboard grid!)
+		if i % 2 == 0 or _theme_id == "forge":
+			var glow_q := QuadMesh.new()
+			glow_q.size = Vector2((bw - 6.0) * UNIT, 84.0 * UNIT)
+			var g_inst := MeshInstance3D.new()
+			g_inst.mesh = glow_q
+			g_inst.material_override = mats["sub_glow"]
+			g_inst.position = Vector3(mid_x * UNIT, -(top_y + 68.0) * UNIT, -1.28)
+			parent.add_child(g_inst)
+
+			if i % 2 == 0:
+				var gl := OmniLight3D.new()
+				gl.light_color = cfg["warm_col"]
+				gl.light_energy = 1.65 if _theme_id == "forge" else 1.15
+				gl.omni_range = 4.4
+				gl.omni_attenuation = 1.5
+				gl.position = Vector3(mid_x * UNIT, -(top_y + 72.0) * UNIT, -0.35)
+				parent.add_child(gl)
+				_furnace_lights.append({"light": gl, "base": gl.light_energy, "phase": float(i) * 1.7})
+
+
+func _build_earth_mound_3d(parent: Node3D, mats: Dictionary, x0: float, x1: float, z_front: float) -> void:
+	var top_y := FLOOR_Y + 8.0
+	_add_box(parent, x0, x1, top_y, top_y + 24.0, z_front, z_front - 3.6, mats["wall"])
+	_add_box(parent, x0, x1, top_y + 22.0, BOTTOM_Y, z_front + 0.10, z_front - 3.8, mats["wall_dark"])
+	var sx := x0 + 54.0
+	var idx := 0
+	while sx < x1 - 44.0:
+		var bw := 38.0 + float((idx * 17) % 24)
+		var bh := 26.0 + float((idx * 23) % 34)
+		_add_box(parent, sx - bw * 0.5, sx + bw * 0.5, top_y + 26.0, top_y + 26.0 + bh, z_front + 0.24, z_front - 0.35, mats["accent"])
+		sx += 116.0
+		idx += 1
+
+
+func _build_cathedral_foundation_3d(parent: Node3D, mats: Dictionary, x0: float, x1: float, z_front: float) -> void:
+	var top_y := FLOOR_Y + 8.0
+	_add_box(parent, x0, x1, top_y, top_y + 12.0, z_front + 0.08, z_front - 0.5, mats["curb"])
+	_add_box(parent, x0, x1, top_y + 12.0, BOTTOM_Y, z_front - 0.72, z_front - 3.5, mats["wall_dark"])
+
+	var bay_w := 148.0
+	var count := maxi(1, roundi((x1 - x0) / bay_w))
+	var step := (x1 - x0) / float(count)
+	var arch_mesh := _make_arch_spandrel_mesh(step * UNIT, 98.0 * UNIT, step * 0.33 * UNIT, 68.0 * UNIT, 0.72, true)
+	for i in count:
+		var cx := x0 + (float(i) + 0.5) * step
+		var inst := MeshInstance3D.new()
+		inst.mesh = arch_mesh
+		inst.material_override = mats["wall"]
+		inst.position = Vector3(cx * UNIT, -(top_y + 110.0) * UNIT, z_front)
+		parent.add_child(inst)
+	for i in count + 1:
+		var px := x0 + float(i) * step
+		_add_box(parent, px - 11.0, px + 11.0, top_y + 10.0, BOTTOM_Y, z_front + 0.14, z_front - 0.72, mats["accent"])
+
+
+func _build_battlement_foundation_3d(parent: Node3D, mats: Dictionary, x0: float, x1: float, z_front: float) -> void:
+	var top_y := FLOOR_Y + 8.0
+	_add_box(parent, x0, x1, top_y, top_y + 16.0, z_front + 0.12, z_front - 0.65, mats["curb"])
+	_add_box(parent, x0, x1, top_y + 16.0, BOTTOM_Y, z_front - 0.10, z_front - 4.0, mats["wall"])
+	var px := x0 + 60.0
+	while px < x1 - 40.0:
+		_add_box(parent, px - 16.0, px + 16.0, top_y + 16.0, BOTTOM_Y, z_front + 0.32, z_front - 0.20, mats["accent"])
+		_add_box(parent, px - 19.0, px + 19.0, top_y + 14.0, top_y + 28.0, z_front + 0.38, z_front - 0.25, mats["curb"])
+		px += 168.0
+
+
+func _build_elevated_platforms(cfg: Dictionary, mats: Dictionary, elevated: Array[Rect2]) -> void:
+	if elevated.is_empty():
+		return
+	var root := Node3D.new()
+	root.name = "ElevatedPlatforms3D"
+	_world_root.add_child(root)
+	var mat_top: Material = mats["curb"]
+	var mat_body: Material = mats["iron"] if bool(cfg["has_rails"]) else mats["accent"]
+
+	for r in elevated:
+		var x0 := r.position.x
+		var x1 := r.position.x + r.size.x
+		var y0 := r.position.y
+		var y1 := r.end.y
+		var lip := minf(r.size.y, 4.0)
+		_add_box(root, x0, x1, y0, y0 + lip, 0.0, -1.55, mat_top)
+		_add_box(root, x0, x1, y0 + lip, y1, 0.0, -1.45, mat_body)
+		# Underside structural corbels / steel knee brackets every ~80px
+		var bx := x0 + 18.0
+		while bx < x1 - 14.0:
+			_add_box(root, bx - 5.0, bx + 5.0, y1, y1 + 9.0, -0.2, -1.35, mats["wall_dark"])
+			bx += 72.0
+
+
+func _build_indoor_hall(cfg: Dictionary, mats: Dictionary) -> void:
+	var hall := Node3D.new()
+	hall.name = "VaultedHall3D"
+	_world_root.add_child(hall)
+
+	var bay_px := float(cfg["bay_px"])
+	var pad_px := 480.0
+	var x_start := -pad_px
+	var x_end := _room_w + pad_px
+	var count := maxi(4, ceili((x_end - x_start) / bay_px))
+	var pointed := bool(cfg["pointed_arch"])
+
+	var z_near := -4.60
+	var z_mid := -10.80
+	var z_far := -18.20
+
+	# --- 1. Overhead receding 3D ceiling deck + transverse vaulted ribs ---
+	_add_box(hall, x_start, x_end, -86.0, -42.0, 2.2, z_far - 1.5, mats["wall_dark"])
+	# Longitudinal overhead gantry/nave main beams at three depths
+	_add_box(hall, x_start, x_end, -42.0, -16.0, z_near + 0.55, z_near - 0.55, mats["iron"] if bool(cfg["has_catwalk"]) else mats["accent"])
+	_add_box(hall, x_start, x_end, -48.0, -18.0, z_mid + 0.65, z_mid - 0.65, mats["wall_dark"])
+
+	# --- 2. Deep rear floor extending across the cavernous aisle behind the walkway ---
+	_add_box(hall, x_start, x_end, FLOOR_Y + 46.0, FLOOR_Y + 78.0, z_near - 0.2, z_far - 1.2, mats["wall_dark"])
+
+	# --- 3. Zone 2: Near-Rear Colonnade Bays (Z = -4.60m, 1.35m thick real 3D arches & compound piers) ---
+	var near_arch_h := 240.0
+	var near_arch_mesh := _make_arch_spandrel_mesh(
+		bay_px * UNIT,
+		near_arch_h * UNIT,
+		bay_px * 0.38 * UNIT,
+		118.0 * UNIT,
+		1.35,
+		pointed
+	)
+
+	for i in count:
+		var bx0 := x_start + float(i) * bay_px
+		var bcx := bx0 + bay_px * 0.5
+
+		# Compound 3D structural pier between bays
+		_build_compound_pier(hall, cfg, mats, bx0, z_near, 1.35, FLOOR_Y + 46.0, -44.0)
+
+		# Wall-sconce iron cage lantern mounted on alternate colonnade piers — illuminates arches, capitals & vaults!
+		if i % 2 == 0 and bx0 > -140.0 and bx0 < _room_w + 140.0:
+			_build_pier_sconce_lantern(hall, cfg, mats, bx0, 152.0, z_near + 0.92, float(i) * 1.9)
+
+		# Transverse ceiling rib spanning forward from pier toward the play plane (dramatic 1-pt perspective!)
+		_add_box(hall, bx0 - 11.0, bx0 + 11.0, -46.0, -14.0, 1.4, z_far + 0.4, mats["accent"])
+
+		# Spanning bay arch at top of colonnade
+		var arch_inst := MeshInstance3D.new()
+		arch_inst.mesh = near_arch_mesh
+		arch_inst.material_override = mats["wall"]
+		arch_inst.position = Vector3(bcx * UNIT, -(FLOOR_Y - 120.0) * UNIT, z_near + 0.65)
+		hall.add_child(arch_inst)
+
+		# Industrial / Forge elevated steel catwalk gallery behind the colonnade
+		if bool(cfg["has_catwalk"]):
+			var cat_y := 188.0
+			_add_box(hall, bx0 + 14.0, bx0 + bay_px - 14.0, cat_y, cat_y + 11.0, z_near - 0.85, z_near - 2.35, mats["iron"])
+			_add_box(hall, bx0 + 14.0, bx0 + bay_px - 14.0, cat_y - 26.0, cat_y - 22.5, z_near - 0.90, z_near - 1.00, mats["iron"])
+			_add_box(hall, bx0 + 14.0, bx0 + bay_px - 14.0, cat_y - 14.0, cat_y - 11.5, z_near - 0.90, z_near - 0.98, mats["iron"])
+			for r_idx in 5:
+				var rx := bx0 + 28.0 + float(r_idx) * ((bay_px - 56.0) / 4.0)
+				_add_box(hall, rx - 2.2, rx + 2.2, cat_y - 27.0, cat_y, z_near - 0.90, z_near - 1.02, mats["iron"])
+			# Underside triangular corbel braces supporting catwalk from piers
+			_add_box(hall, bx0 + 14.0, bx0 + 34.0, cat_y + 10.0, cat_y + 32.0, z_near - 0.95, z_near - 2.20, mats["accent"])
+			_add_box(hall, bx0 + bay_px - 34.0, bx0 + bay_px - 14.0, cat_y + 10.0, cat_y + 32.0, z_near - 0.95, z_near - 2.20, mats["accent"])
+
+		# Industrial vertical boiler pipe stacks flanking alternate piers
+		if _theme_id in ["industrial", "forge"] and i % 2 == 0:
+			for p_off in [-28.0, -18.0]:
+				var vpipe := CylinderMesh.new()
+				vpipe.top_radius = 0.14
+				vpipe.bottom_radius = 0.14
+				vpipe.height = 410.0 * UNIT
+				vpipe.radial_segments = 10
+				var vp_inst := MeshInstance3D.new()
+				vp_inst.mesh = vpipe
+				vp_inst.material_override = mats["iron"]
+				vp_inst.position = Vector3((bx0 + p_off) * UNIT, -145.0 * UNIT, z_near - 0.45)
+				hall.add_child(vp_inst)
+
+		# Grounded 3D Arched Smelter / Furnace Hearths resting firmly on the rear foundry floor + tall exhaust flue!
+		if bool(cfg["has_furnaces"]) and i % 2 == 1:
+			var f_bot := FLOOR_Y + 46.0
+			var f_top := FLOOR_Y - 102.0
+			var fz_front := z_mid + 2.65
+			var fz_back := z_mid + 1.05
+			# Heavy stepped furnace masonry casing + side pilasters + top hood cornice
+			_add_box(hall, bcx - 62.0, bcx + 62.0, f_top, f_bot, fz_front - 0.12, fz_back, mats["wall"])
+			_add_box(hall, bcx - 66.0, bcx - 42.0, f_top - 4.0, f_bot, fz_front + 0.18, fz_front - 0.18, mats["iron"])
+			_add_box(hall, bcx + 42.0, bcx + 66.0, f_top - 4.0, f_bot, fz_front + 0.18, fz_front - 0.18, mats["iron"])
+			_add_box(hall, bcx - 70.0, bcx + 70.0, f_top - 16.0, f_top + 4.0, fz_front + 0.30, fz_back, mats["accent"])
+			# Tall riveted vertical iron exhaust chimney flue rising from furnace hood into the vaulted ceiling
+			_add_box(hall, bcx - 32.0, bcx + 32.0, -52.0, f_top - 14.0, fz_front - 0.25, fz_back, mats["iron"])
+			# Arched glowing coal-bed firebox opening (organic ember glow + vertical firebars only)
+			var fq := QuadMesh.new()
+			fq.size = Vector2(82.0 * UNIT, 98.0 * UNIT)
+			var f_inst := MeshInstance3D.new()
+			f_inst.mesh = fq
+			f_inst.material_override = mats["furnace"]
+			f_inst.position = Vector3(bcx * UNIT, -(FLOOR_Y - 40.0) * UNIT, fz_front - 0.08)
+			hall.add_child(f_inst)
+			if bcx > -140.0 and bcx < _room_w + 140.0:
+				var fl := OmniLight3D.new()
+				fl.light_color = cfg["warm_col"]
+				fl.light_energy = float(cfg["warm_energy"])
+				fl.omni_range = 9.0
+				fl.omni_attenuation = 1.4
+				fl.position = Vector3(bcx * UNIT, -(FLOOR_Y - 46.0) * UNIT, fz_front + 1.15)
+				hall.add_child(fl)
+				_furnace_lights.append({"light": fl, "base": fl.light_energy, "phase": float(i) * 2.3})
+
+		# Hanging 3D chain & hook / counterweight swinging gently at Z = -2.8m
+		if i % 2 == 0 and bcx > 40.0 and bcx < _room_w - 40.0:
+			_build_hanging_chain_3d(hall, mats, bcx + 36.0, -2.75, 118.0 + float((i * 29) % 52), float(i) * 1.4)
+
+	# --- 3b. True 3D Overhead Traveling Gantry Bridge Crane (Industrial / Forge signature!) ---
+	if bool(cfg.get("has_crane", false)):
+		_build_overhead_gantry_crane_3d(hall, mats, x_start, x_end)
+
+	# --- 4. Zone 3: Mid-Depth Hall Machinery, Rotating 3D Gears, or Giant Bells (Z = -8.8m..-13.5m) ---
+	if bool(cfg["has_gears"]):
+		_build_rotating_gears_3d(hall, mats, x_start, x_end)
+	if bool(cfg["has_bells"]):
+		_build_hanging_bells_3d(hall, mats, x_start, x_end)
+
+	# Mid-depth secondary vaulted nave piers creating multi-aisle depth
+	var mid_bay := bay_px * 1.25
+	var mid_count := maxi(3, ceili((x_end - x_start) / mid_bay))
+	var mid_arch_mesh := _make_arch_spandrel_mesh(
+		mid_bay * UNIT,
+		290.0 * UNIT,
+		mid_bay * 0.36 * UNIT,
+		134.0 * UNIT,
+		1.55,
+		pointed
+	)
+	for i in mid_count:
+		var mx0 := x_start + float(i) * mid_bay + 90.0
+		var mcx := mx0 + mid_bay * 0.5
+		_add_box(hall, mx0 - 20.0, mx0 + 20.0, -52.0, FLOOR_Y + 60.0, z_mid + 0.75, z_mid - 0.80, mats["wall_dark"])
+		var m_inst := MeshInstance3D.new()
+		m_inst.mesh = mid_arch_mesh
+		m_inst.material_override = mats["wall_dark"]
+		m_inst.position = Vector3(mcx * UNIT, -(FLOOR_Y - 125.0) * UNIT, z_mid + 0.75)
+		hall.add_child(m_inst)
+
+	# --- 5. Zone 4: Far Clerestory Wall with Recessed 3D Arched Windows & Volumetric God Rays (Z = -18.2m) ---
+	var win_bay := 296.0
+	var win_count := maxi(4, ceili((x_end - x_start) / win_bay))
+	var win_h := 240.0
+	var win_arch_mesh := _make_arch_spandrel_mesh(
+		win_bay * UNIT,
+		win_h * UNIT,
+		win_bay * 0.25 * UNIT,
+		142.0 * UNIT,
+		1.35,
+		pointed or _theme_id in ["cathedral", "belltower"]
+	)
+
+	# Solid lower dado far wall below the tall clerestory sill
+	_add_box(hall, x_start, x_end, 168.0, BOTTOM_Y, z_far + 0.65, z_far - 0.90, mats["far_wall"])
+	# Upper cornice frieze above clerestory windows
+	_add_box(hall, x_start, x_end, -110.0, -68.0, z_far + 0.70, z_far - 0.90, mats["far_wall"])
+
+	var beam_mesh := _make_volumetric_beam_mesh(2.6, 5.4, 15.5, 4.4)
+	for i in win_count:
+		var wx0 := x_start + float(i) * win_bay
+		var wcx := wx0 + win_bay * 0.5
+
+		# 3D arched stone/iron window embrasure (1.35m deep reveal!)
+		var w_inst := MeshInstance3D.new()
+		w_inst.mesh = win_arch_mesh
+		w_inst.material_override = mats["far_wall"]
+		w_inst.position = Vector3(wcx * UNIT, -170.0 * UNIT, z_far + 0.65)
+		hall.add_child(w_inst)
+
+		# Frosted glowing leaded-glass plane recessed at back of the 3D window embrasure!
+		var gq := QuadMesh.new()
+		gq.size = Vector2(win_bay * 0.56 * UNIT, 200.0 * UNIT)
+		var g_inst := MeshInstance3D.new()
+		g_inst.mesh = gq
+		g_inst.material_override = mats["glass"]
+		g_inst.position = Vector3(wcx * UNIT, -72.0 * UNIT, z_far - 0.62)
+		hall.add_child(g_inst)
+
+		# 3D central window mullion protruding in front of the glass for genuine window parallax
+		_add_box(hall, wcx - 4.5, wcx + 4.5, -24.0, 170.0, z_far - 0.12, z_far - 0.52, mats["wall_dark"])
+
+		# Volumetric diagonal light shaft pouring down from every clerestory window into the hall
+		if float(cfg["shaft_intensity"]) > 0.01:
+			var smat := ShaderMaterial.new()
+			smat.shader = SHAFT_SHADER
+			smat.set_shader_parameter("beam_color", cfg["shaft_col"])
+			smat.set_shader_parameter("intensity", float(cfg["shaft_intensity"]))
+			smat.set_shader_parameter("phase", float(i) * 1.37)
+			_shader_mats.append(smat)
+
+			var b_inst := MeshInstance3D.new()
+			b_inst.mesh = beam_mesh
+			b_inst.material_override = smat
+			b_inst.position = Vector3(wcx * UNIT, -18.0 * UNIT, z_far + 1.2)
+			hall.add_child(b_inst)
+
+
+func _build_compound_pier(
+	parent: Node3D,
+	cfg: Dictionary,
+	mats: Dictionary,
+	cx_px: float,
+	z_center: float,
+	depth: float,
+	y_bot: float,
+	y_top: float
+) -> void:
+	var zf := z_center + depth * 0.5
+	var zb := z_center - depth * 0.5
+	# Main shaft
+	_add_box(parent, cx_px - 18.0, cx_px + 18.0, y_top, y_bot, zf, zb, mats["wall"])
+	# Projecting front & side pilasters / steel flanges
+	_add_box(parent, cx_px - 11.0, cx_px + 11.0, y_top + 14.0, y_bot, zf + 0.22, zb - 0.14, mats["accent"])
+	# Stepped heavy base plinth
+	_add_box(parent, cx_px - 26.0, cx_px + 26.0, FLOOR_Y - 26.0, y_bot, zf + 0.34, zb - 0.24, mats["wall_dark"])
+	# Corbel capital near springing line
+	var cap_y := 136.0 if not bool(cfg["pointed_arch"]) else 124.0
+	_add_box(parent, cx_px - 25.0, cx_px + 25.0, cap_y - 12.0, cap_y + 8.0, zf + 0.30, zb - 0.20, mats["curb"])
+
+
+func _build_pier_sconce_lantern(
+	parent: Node3D,
+	cfg: Dictionary,
+	mats: Dictionary,
+	x_px: float,
+	y_px: float,
+	z_front: float,
+	phase: float
+) -> void:
+	# Wrought-iron gothic wall-sconce cage with dark peaked cap, finial cup, 4 vertical cage bars & warm amber flame core
+	var lx := x_px * UNIT
+	var ly := -(y_px - 8.0) * UNIT
+	var lz := z_front + 0.22
+	# Wall mount arm & iron backplate
+	_add_box(parent, x_px - 4.0, x_px + 4.0, y_px - 22.0, y_px + 6.0, z_front + 0.04, z_front - 0.16, mats["wall_dark"])
+	_add_box(parent, x_px - 2.2, x_px + 2.2, y_px - 21.0, y_px - 17.5, lz + 0.04, z_front - 0.06, mats["wall_dark"])
+	# Stepped gothic lantern hood cap & bottom iron cup
+	_add_box(parent, x_px - 8.5, x_px + 8.5, y_px - 18.0, y_px - 14.0, lz + 0.17, lz - 0.17, mats["wall_dark"])
+	_add_box(parent, x_px - 5.0, x_px + 5.0, y_px - 22.0, y_px - 18.0, lz + 0.10, lz - 0.10, mats["wall_dark"])
+	_add_box(parent, x_px - 7.0, x_px + 7.0, y_px - 1.5, y_px + 2.5, lz + 0.14, lz - 0.14, mats["wall_dark"])
+	_add_box(parent, x_px - 2.6, x_px + 2.6, y_px + 2.5, y_px + 7.0, lz + 0.05, lz - 0.05, mats["wall_dark"])
+	# 4 slender wrought-iron cage ribs framing the warm glowing glass
+	for sx in [-6.5, 6.5]:
+		for sz in [-0.13, 0.13]:
+			_add_box(parent, x_px + sx - 1.1, x_px + sx + 1.1, y_px - 14.5, y_px - 1.0, lz + sz + 0.02, lz + sz - 0.02, mats["fg"])
+
+	# Small warm amber lantern glass core inside the iron cage
+	var bulb := CylinderMesh.new()
+	bulb.top_radius = 0.095
+	bulb.bottom_radius = 0.075
+	bulb.height = 0.25
+	bulb.radial_segments = 8
+	var b_inst := MeshInstance3D.new()
+	b_inst.mesh = bulb
+	b_inst.material_override = mats["lantern"]
+	b_inst.position = Vector3(lx, ly, lz)
+	parent.add_child(b_inst)
+
+	var light := OmniLight3D.new()
+	light.light_color = cfg["warm_col"]
+	light.light_energy = 1.65 if _theme_id != "forge" else 2.10
+	light.omni_range = 7.4
+	light.omni_attenuation = 1.4
+	light.position = Vector3(lx, ly, lz + 0.55)
+	parent.add_child(light)
+	_furnace_lights.append({"light": light, "base": light.light_energy, "phase": phase})
+
+
+func _build_overhead_gantry_crane_3d(parent: Node3D, mats: Dictionary, x_start: float, x_end: float) -> void:
+	# Longitudinal overhead crane runway rail beams running along the upper foundry nave (y = 66..80)
+	var runway_y := 68.0
+	_add_box(parent, x_start, x_end, runway_y, runway_y + 13.0, -3.55, -4.15, mats["iron"])
+	_add_box(parent, x_start, x_end, runway_y, runway_y + 13.0, -8.35, -8.95, mats["iron"])
+
+	# One heroic 3D traveling overhead bridge crane spanning across Z from front rail (-3.5m) to mid rail (-8.8m)
+	var crane_x := clampf(_room_w * 0.48, 280.0, _room_w - 220.0)
+	_add_box(parent, crane_x - 24.0, crane_x + 24.0, runway_y - 18.0, runway_y + 4.0, -3.40, -9.10, mats["accent"])
+	_add_box(parent, crane_x - 32.0, crane_x + 32.0, runway_y - 22.0, runway_y - 16.0, -3.35, -9.15, mats["iron"])
+	# Central hoist drum carriage hanging beneath the crane bridge
+	_add_box(parent, crane_x - 20.0, crane_x + 20.0, runway_y + 4.0, runway_y + 26.0, -5.20, -6.90, mats["iron"])
+	_build_hanging_chain_3d(parent, mats, crane_x - 9.0, -6.05, 86.0, 0.7)
+	_build_hanging_chain_3d(parent, mats, crane_x + 9.0, -6.05, 92.0, 2.1)
+
+
+func _build_hanging_chain_3d(parent: Node3D, mats: Dictionary, x_px: float, z_pos: float, len_px: float, phase: float) -> void:
+	var pivot := Node3D.new()
+	pivot.position = Vector3(x_px * UNIT, 26.0 * UNIT, z_pos)
+	parent.add_child(pivot)
+
+	var link_h := 0.24
+	var links := maxi(3, int((len_px * UNIT) / link_h))
+	for k in links:
+		var link := BoxMesh.new()
+		link.size = Vector3(0.065 if k % 2 == 0 else 0.115, link_h * 0.92, 0.115 if k % 2 == 0 else 0.065)
+		var l_inst := MeshInstance3D.new()
+		l_inst.mesh = link
+		l_inst.material_override = mats["wall_dark"]
+		l_inst.position = Vector3(0.0, -(float(k) + 0.5) * link_h, 0.0)
+		pivot.add_child(l_inst)
+
+	var end_y := -float(links) * link_h
+	if _theme_id == "cathedral":
+		# Hanging gothic wrought-iron censer ring with faint ember glow
+		var cap := CylinderMesh.new()
+		cap.top_radius = 0.06
+		cap.bottom_radius = 0.22
+		cap.height = 0.24
+		cap.radial_segments = 8
+		var c_inst := MeshInstance3D.new()
+		c_inst.mesh = cap
+		c_inst.material_override = mats["wall_dark"]
+		c_inst.position = Vector3(0.0, end_y - 0.12, 0.0)
+		pivot.add_child(c_inst)
+		var bowl := CylinderMesh.new()
+		bowl.top_radius = 0.24
+		bowl.bottom_radius = 0.10
+		bowl.height = 0.22
+		bowl.radial_segments = 8
+		var bw_inst := MeshInstance3D.new()
+		bw_inst.mesh = bowl
+		bw_inst.material_override = mats["wall_dark"]
+		bw_inst.position = Vector3(0.0, end_y - 0.34, 0.0)
+		pivot.add_child(bw_inst)
+	else:
+		# Sculpted cast-iron pulley sheave & forged hook prong (no boxy cube!)
+		var wheel := CylinderMesh.new()
+		wheel.top_radius = 0.16
+		wheel.bottom_radius = 0.16
+		wheel.height = 0.10
+		wheel.radial_segments = 12
+		var w_inst := MeshInstance3D.new()
+		w_inst.mesh = wheel
+		w_inst.material_override = mats["wall_dark"]
+		w_inst.position = Vector3(0.0, end_y - 0.14, 0.0)
+		w_inst.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+		pivot.add_child(w_inst)
+		var hook_stem := CylinderMesh.new()
+		hook_stem.top_radius = 0.045
+		hook_stem.bottom_radius = 0.045
+		hook_stem.height = 0.24
+		hook_stem.radial_segments = 8
+		var hs_inst := MeshInstance3D.new()
+		hs_inst.mesh = hook_stem
+		hs_inst.material_override = mats["iron"]
+		hs_inst.position = Vector3(0.0, end_y - 0.34, 0.0)
+		pivot.add_child(hs_inst)
+		var hook_tip := BoxMesh.new()
+		hook_tip.size = Vector3(0.18, 0.07, 0.07)
+		var ht_inst := MeshInstance3D.new()
+		ht_inst.mesh = hook_tip
+		ht_inst.material_override = mats["iron"]
+		ht_inst.position = Vector3(0.06, end_y - 0.45, 0.0)
+		ht_inst.rotation_degrees = Vector3(0.0, 0.0, 22.0)
+		pivot.add_child(ht_inst)
+
+	_swayers.append({"node": pivot, "phase": phase, "amp": 0.032, "freq": 0.65})
+
+
+func _build_rotating_gears_3d(parent: Node3D, mats: Dictionary, x_start: float, x_end: float) -> void:
+	var gear_big := _make_spoked_gear_mesh(2.55, 2.02, 0.54, 24, 6, 0.42)
+	var gear_mid := _make_spoked_gear_mesh(1.62, 1.24, 0.38, 16, 5, 0.36)
+	var mat: Material = mats["bronze"] if _theme_id == "belltower" else mats["gear"]
+
+	var gx := x_start + 210.0
+	var idx := 0
+	while gx < x_end - 120.0:
+		var big_y := 184.0 if idx % 2 == 0 else 156.0
+		var big_z := -9.2 if idx % 2 == 0 else -13.2
+		var g1 := MeshInstance3D.new()
+		g1.mesh = gear_big
+		g1.material_override = mat
+		g1.position = Vector3(gx * UNIT, -big_y * UNIT, big_z)
+		parent.add_child(g1)
+		_gears.append({"node": g1, "speed": 0.18 if idx % 2 == 0 else -0.15})
+
+		# Interlocking companion pinion gear
+		var g2 := MeshInstance3D.new()
+		g2.mesh = gear_mid
+		g2.material_override = mat
+		g2.position = Vector3((gx + 162.0) * UNIT, -(big_y + 74.0) * UNIT, big_z - 0.45)
+		parent.add_child(g2)
+		_gears.append({"node": g2, "speed": -0.28 if idx % 2 == 0 else 0.24})
+
+		gx += 410.0
+		idx += 1
+
+
+func _build_hanging_bells_3d(parent: Node3D, mats: Dictionary, x_start: float, x_end: float) -> void:
+	var bell_mesh := _make_bell_mesh(1.14, 1.90)
+	var bay_px := 252.0
+	var count := maxi(4, ceili((x_end - x_start) / bay_px))
+	for i in range(1, count, 2):
+		var bx := x_start + (float(i) + 0.5) * bay_px
+		var depth := -4.0
+		_add_box(parent, bx - 70.0, bx + 70.0, 40.0, 52.0, depth + 0.45, depth - 3.2, mats["iron"])
+		for hanger_x in [bx - 36.0, bx + 36.0]:
+			_add_box(parent, hanger_x - 2.0, hanger_x + 2.0, 48.0, 77.0, depth + 0.12, depth - 0.12, mats["rail"])
+		var pivot := Node3D.new()
+		pivot.position = _point(Vector2(bx, 69.0), depth)
+		parent.add_child(pivot)
+
+		# Heavy timber/iron headstock beam + twin suspension hangers
+		var beam := BoxMesh.new()
+		beam.size = Vector3(2.4, 0.36, 0.50)
+		var b_inst := MeshInstance3D.new()
+		b_inst.mesh = beam
+		b_inst.material_override = mats["iron"]
+		b_inst.position = Vector3(0.0, -0.30, 0.0)
+		pivot.add_child(b_inst)
+
+		var bell := MeshInstance3D.new()
+		bell.mesh = bell_mesh
+		bell.material_override = mats["bronze"]
+		bell.position = Vector3(0.0, -2.24, 0.0)
+		pivot.add_child(bell)
+
+		_swayers.append({"node": pivot, "phase": float(i) * 1.7, "amp": 0.055, "freq": 0.48})
+
+
+func _build_outdoor_horizon(cfg: Dictionary, mats: Dictionary) -> void:
+	var out := Node3D.new()
+	out.name = "OutdoorHorizon3D"
+	_world_root.add_child(out)
+
+	var x_start := -720.0
+	var x_end := _room_w + 720.0
+
+	# Deep hand-painted atmospheric outdoor sky & misty distant mountain vista at Z = -36m
+	# (Eliminates flat ProceduralSky horizon seam while preserving genuine 3D parallax in front!)
+	var sky_file := "biome_graveyard_sky.png" if _theme_id == "graveyard" else "biome_ramparts_sky.png"
+	var sky_tex := _load_tex(AUTH_DIR + sky_file)
+	if sky_tex != null:
+		var sky_mat := StandardMaterial3D.new()
+		sky_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		sky_mat.albedo_texture = sky_tex
+		sky_mat.albedo_color = Color(0.86, 0.90, 0.94) if _theme_id == "graveyard" else Color(0.90, 0.92, 0.92)
+		sky_mat.disable_fog = true
+		var sky_q := QuadMesh.new()
+		sky_q.size = Vector2((_room_w + 2600.0) * UNIT, 1680.0 * UNIT)
+		var s_inst := MeshInstance3D.new()
+		s_inst.name = "OutdoorSkyPlate3D"
+		s_inst.mesh = sky_q
+		s_inst.material_override = sky_mat
+		s_inst.position = Vector3(_room_w * 0.5 * UNIT, -220.0 * UNIT, -38.0)
+		out.add_child(s_inst)
+
+	# Connected multi-bay ruined 3D gothic aqueduct & fortress silhouettes emerging from depth fog
+	var bay_w := 240.0
+	var arch_mesh := _make_arch_spandrel_mesh(bay_w * UNIT, 200.0 * UNIT, 78.0 * UNIT, 118.0 * UNIT, 1.45, true)
+	var rx := x_start + 80.0
+	var idx := 0
+	while rx < x_end - 80.0:
+		if idx % 3 == 0:
+			# Stepped gothic ruined spire tower with pitched pointed roof (never a flat rectangle!)
+			var z_t := -16.5 if (idx / 3) % 2 == 0 else -23.0
+			var tw := 72.0 + float((idx * 19) % 24)
+			var th := 195.0 + float((idx * 37) % 85)
+			_add_box(out, rx - tw * 0.5, rx + tw * 0.5, FLOOR_Y - th, FLOOR_Y + 130.0, z_t + 0.85, z_t - 0.85, mats["far_wall"])
+			# Stepped lower buttress skirt
+			_add_box(out, rx - tw * 0.66, rx + tw * 0.66, FLOOR_Y - th * 0.45, FLOOR_Y + 130.0, z_t + 1.0, z_t - 1.0, mats["far_wall"])
+			# Pointed octagonal gothic roof spire cap
+			var roof := CylinderMesh.new()
+			roof.top_radius = 0.04
+			roof.bottom_radius = tw * 0.58 * UNIT
+			roof.height = 96.0 * UNIT
+			roof.radial_segments = 6
+			var r_inst := MeshInstance3D.new()
+			r_inst.mesh = roof
+			r_inst.material_override = mats["wall_dark"]
+			r_inst.position = Vector3(rx * UNIT, -(FLOOR_Y - th - 48.0) * UNIT, z_t)
+			out.add_child(r_inst)
+		else:
+			# Connected twin ruined aqueduct arch bays at mid-depth Z = -12.5m
+			var z_a := -12.8
+			var a_inst := MeshInstance3D.new()
+			a_inst.mesh = arch_mesh
+			a_inst.material_override = mats["wall_dark"]
+			a_inst.position = Vector3(rx * UNIT, -(FLOOR_Y + 70.0) * UNIT, z_a)
+			out.add_child(a_inst)
+			# Coping cornice along top of ruined aqueduct span
+			_add_box(out, rx - bay_w * 0.5, rx + bay_w * 0.5, FLOOR_Y - 134.0, FLOOR_Y - 122.0, z_a + 0.14, z_a - 1.55, mats["accent"])
+		rx += bay_w
+		idx += 1
+
+	# Diagonal volumetric moonlight shafts cutting across the misty outdoor horizon
+	if float(cfg["shaft_intensity"]) > 0.01:
+		var beam_mesh := _make_volumetric_beam_mesh(3.2, 6.2, 17.0, 5.2)
+		var sx := x_start + 220.0
+		var bi := 0
+		while sx < x_end - 120.0:
+			var smat := ShaderMaterial.new()
+			smat.shader = SHAFT_SHADER
+			smat.set_shader_parameter("beam_color", cfg["shaft_col"])
+			smat.set_shader_parameter("intensity", float(cfg["shaft_intensity"]) * 0.78)
+			smat.set_shader_parameter("phase", float(bi) * 1.9)
+			_shader_mats.append(smat)
+			var b_inst := MeshInstance3D.new()
+			b_inst.mesh = beam_mesh
+			b_inst.material_override = smat
+			b_inst.position = Vector3(sx * UNIT, 16.0 * UNIT, -10.5)
+			out.add_child(b_inst)
+			sx += 380.0
+			bi += 1
+
+
+func _bind_gameplay_lights() -> void:
+	_player_light = OmniLight3D.new()
+	_player_light.name = "PlayerLight"
+	_player_light.light_color = Color(1.0, 0.74, 0.48)
+	_player_light.omni_range = 5.4
+	_player_light.omni_attenuation = 1.65
+	_player_light.hide()
+	_world_root.add_child(_player_light)
+
+	for node in _host.find_children("*", "Node2D", true, false):
+		if node is EmberNest or node is TorchLight:
+			var light := OmniLight3D.new()
+			light.light_color = Color(1.0, 0.54, 0.18) if node is EmberNest else (node as TorchLight).light_color
+			light.omni_range = 6.4
+			light.omni_attenuation = 1.45
+			_world_root.add_child(light)
+			_dynamic_lights.append({"source": weakref(node), "light": light})
+
+
+func _process(delta: float) -> void:
+	if not WorldClock.is_frozen():
+		_time += delta
+
+	# Animate 3D rotating gears
+	for g in _gears:
+		var n := g["node"] as Node3D
+		if n != null:
+			n.rotation.z += float(g["speed"]) * delta if not WorldClock.is_frozen() else 0.0
+
+	# Animate hanging chains & tolling bells
+	for s in _swayers:
+		var n := s["node"] as Node3D
+		if n != null:
+			n.rotation.z = sin(_time * float(s["freq"]) + float(s["phase"])) * float(s["amp"])
+
+	# Sync shader time uniforms
+	for sm in _shader_mats:
+		sm.set_shader_parameter("time_sec", _time)
+
+	# Flicker ambient furnace lights
+	for fl in _furnace_lights:
+		var l := fl["light"] as OmniLight3D
+		if l != null:
+			var ph := float(fl["phase"])
+			l.light_energy = float(fl["base"]) * (0.88 + 0.12 * sin(_time * 4.7 + ph) + 0.06 * sin(_time * 11.3 + ph * 2.1))
+
+	_sync_dynamic_lights()
+	sync_camera_now()
+
+
+func _sync_dynamic_lights() -> void:
+	var player := _host.get_node_or_null("Player") as Node2D
+	_player_light.visible = player != null
+	if player != null:
+		var feet := _host.to_local(player.global_position)
+		_player_light.position = _point(feet - Vector2(0, 38), 0.72)
+		_player_light.light_energy = 0.70 + 0.06 * sin(_time * 5.2)
+
+	for binding in _dynamic_lights:
+		var source := (binding["source"] as WeakRef).get_ref() as Node2D
+		var light: OmniLight3D = binding["light"]
+		light.visible = source != null and source.is_visible_in_tree()
+		if light.visible:
+			var feet := _host.to_local(source.global_position)
+			light.position = _point(feet - Vector2(0, 20), 0.25)
+			var energy := 1.65 if source is TorchLight else (2.30 if (source as EmberNest).is_lit() else 0.0)
+			light.light_energy = energy * (0.91 + 0.09 * sin(_time * 6.4 + feet.x * 0.05))
+
+
+func sync_camera_now() -> void:
+	var viewport := _host.get_viewport()
+	var view := viewport.get_visible_rect()
+	var to_world := _host.get_global_transform_with_canvas().affine_inverse()
+	var height := view.size.y * to_world.y.length()
+	var width := view.size.x * to_world.x.length()
+	# Use the visible 2D rectangle, including expanded aspect ratios. The color
+	# buffer only controls sampling density and can be smaller than that viewport.
+	var physical := Vector2(viewport.size)
+	var target_height := minf(720.0, physical.y)
+	var target_width := target_height * width / height
+	if target_width > 1280.0:
+		target_height *= 1280.0 / target_width
+		target_width = 1280.0
+	var target := Vector2i(maxi(2, roundi(target_width)), maxi(2, roundi(target_height)))
+	if _viewport_3d.size != target:
+		_viewport_3d.size = target
+	if _image.size != view.size:
+		_image.size = view.size
+		_image.position = view.position
+
+	# The inverse canvas transform includes camera limits, zoom, shake offsets
+	# and roll. Raise the eye along camera up and cancel the lift at Z=0.
+	var lift := -to_world.y * EYE_LIFT_PX
+	var center := to_world * view.get_center()
+	var near_ratio := NEAR_CLIP / CAM_DIST
+	_camera_3d.position = _point(center + lift, CAM_DIST)
+	_camera_3d.rotation.z = -to_world.get_rotation()
+	_camera_3d.set_frustum(height * UNIT * near_ratio,
+			Vector2(0.0, -lift.length() * UNIT * near_ratio), NEAR_CLIP, FAR_CLIP)
+
+
+static func _point(p: Vector2, z: float) -> Vector3:
+	return Vector3(p.x * UNIT, -p.y * UNIT, z)
+
+
+func _add_box(
+	parent: Node3D,
+	x0: float,
+	x1: float,
+	y0: float,
+	y1: float,
+	z_front: float,
+	z_back: float,
+	mat: Material
+) -> void:
+	var size := Vector3((x1 - x0) * UNIT, (y1 - y0) * UNIT, z_front - z_back).abs()
+	if size.x < 0.002 or size.y < 0.002 or size.z < 0.002:
+		return
+	if not _box_batches.has(parent):
+		_box_batches[parent] = {}
+	var materials: Dictionary = _box_batches[parent]
+	if not materials.has(mat):
+		materials[mat] = []
+	var center := _point(Vector2((x0 + x1) * 0.5, (y0 + y1) * 0.5), (z_front + z_back) * 0.5)
+	materials[mat].append(Transform3D(Basis.from_scale(size), center))
+
+
+func _flush_box_batches() -> void:
+	var unit_box := BoxMesh.new()
+	unit_box.size = Vector3.ONE
+	for parent: Node3D in _box_batches:
+		var materials: Dictionary = _box_batches[parent]
+		for mat: Material in materials:
+			var transforms: Array = materials[mat]
+			var batch := MultiMesh.new()
+			batch.transform_format = MultiMesh.TRANSFORM_3D
+			batch.mesh = unit_box
+			batch.instance_count = transforms.size()
+			for i in transforms.size():
+				batch.set_instance_transform(i, transforms[i])
+			var boxes := MultiMeshInstance3D.new()
+			boxes.multimesh = batch
+			boxes.material_override = mat
+			parent.add_child(boxes)
+	_box_batches.clear()
+
+
+# Godot culls counterclockwise faces. Use the face normal to keep the
+# visible side consistent through jambs, arches, gear teeth and caps.
+static func _add_face(surface: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, normal: Vector3) -> void:
+	surface.set_normal(normal)
+	if (c - a).cross(b - a).dot(normal) < 0.0:
+		surface.add_vertex(a)
+		surface.add_vertex(c)
+		surface.add_vertex(b)
+		surface.add_vertex(a)
+		surface.add_vertex(d)
+		surface.add_vertex(c)
+	else:
+		surface.add_vertex(a)
+		surface.add_vertex(b)
+		surface.add_vertex(c)
+		surface.add_vertex(a)
+		surface.add_vertex(c)
+		surface.add_vertex(d)
+
+
+static func _make_arch_spandrel_mesh(
+	w: float,
+	h: float,
+	rx: float,
+	ry: float,
+	depth: float,
+	pointed: bool
+) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+
+	var hw := w * 0.5
+	var clamped_rx := minf(rx, hw * 0.88)
+	var clamped_ry := minf(ry, h * 0.84)
+	var spring_y := maxf(0.0, clamped_ry * 0.28)
+	var crown_h := maxf(0.15, clamped_ry - spring_y)
+
+	var segs := 14
+	var curve: Array[Vector2] = []
+	# Left vertical jamb from bottom to spring_y
+	curve.append(Vector2(-clamped_rx, 0.0))
+	for i in segs + 1:
+		var t := float(i) / float(segs) # 0 (left) -> 1 (right)
+		var ang := PI * (1.0 - t)
+		var px := cos(ang) * clamped_rx
+		var py: float
+		if pointed:
+			# Pointed Gothic lancet arch profile
+			var u := absf(px) / maxf(clamped_rx, 0.001)
+			py = spring_y + crown_h * pow(maxf(0.0, 1.0 - pow(u, 1.45)), 0.72)
+		else:
+			py = spring_y + sin(ang) * crown_h
+		curve.append(Vector2(px, py))
+	curve.append(Vector2(clamped_rx, 0.0))
+
+	# 1. Left & right vertical pier solid blocks from y = 0..h
+	var z0 := 0.0
+	var z1 := -depth
+	# Left pier front & back
+	_add_face(st, Vector3(-hw, 0.0, z0), Vector3(-clamped_rx, 0.0, z0), Vector3(-clamped_rx, h, z0), Vector3(-hw, h, z0), Vector3(0, 0, 1))
+	_add_face(st, Vector3(-clamped_rx, 0.0, z1), Vector3(-hw, 0.0, z1), Vector3(-hw, h, z1), Vector3(-clamped_rx, h, z1), Vector3(0, 0, -1))
+	# Right pier front & back
+	_add_face(st, Vector3(clamped_rx, 0.0, z0), Vector3(hw, 0.0, z0), Vector3(hw, h, z0), Vector3(clamped_rx, h, z0), Vector3(0, 0, 1))
+	_add_face(st, Vector3(hw, 0.0, z1), Vector3(clamped_rx, 0.0, z1), Vector3(clamped_rx, h, z1), Vector3(hw, h, z1), Vector3(0, 0, -1))
+
+	# Outer left, right, and top caps
+	_add_face(st, Vector3(-hw, 0.0, z1), Vector3(-hw, 0.0, z0), Vector3(-hw, h, z0), Vector3(-hw, h, z1), Vector3(-1, 0, 0))
+	_add_face(st, Vector3(hw, 0.0, z0), Vector3(hw, 0.0, z1), Vector3(hw, h, z1), Vector3(hw, h, z0), Vector3(1, 0, 0))
+	_add_face(st, Vector3(-hw, h, z0), Vector3(hw, h, z0), Vector3(hw, h, z1), Vector3(-hw, h, z1), Vector3(0, 1, 0))
+
+	# 2. Spandrel strips above the arch curve (front & back) + true 3D recessed barrel-vault soffit
+	for i in curve.size() - 1:
+		var p0 := curve[i]
+		var p1 := curve[i + 1]
+		# Skip vertical jambs for spandrel top strip (x0 == x1), still build soffit wall!
+		if absf(p1.x - p0.x) > 0.001:
+			# Front spandrel quad (from arch curve up to y = h)
+			_add_face(st,
+				Vector3(p0.x, p0.y, z0),
+				Vector3(p1.x, p1.y, z0),
+				Vector3(p1.x, h, z0),
+				Vector3(p0.x, h, z0),
+				Vector3(0, 0, 1)
+			)
+			# Back spandrel quad
+			_add_face(st,
+				Vector3(p1.x, p1.y, z1),
+				Vector3(p0.x, p0.y, z1),
+				Vector3(p0.x, h, z1),
+				Vector3(p1.x, h, z1),
+				Vector3(0, 0, -1)
+			)
+
+		# Inner barrel-vault soffit / jamb reveal facing INTO the arch opening
+		var seg_dir := (p1 - p0).normalized()
+		# As curve runs left-bottom -> crown -> right-bottom, inward normal points right/down/left: (seg_dir.y, -seg_dir.x, 0)
+		var n_in := Vector3(seg_dir.y, -seg_dir.x, 0.0).normalized()
+		_add_face(st,
+			Vector3(p0.x, p0.y, z1),
+			Vector3(p1.x, p1.y, z1),
+			Vector3(p1.x, p1.y, z0),
+			Vector3(p0.x, p0.y, z0),
+			n_in
+		)
+
+	return st.commit()
+
+
+## True 3D spoked cast-iron toothed gear wheel in the XY plane (thickness along Z).
+static func _make_spoked_gear_mesh(
+	outer_r: float,
+	inner_r: float,
+	hub_r: float,
+	teeth: int,
+	spokes: int,
+	thickness: float
+) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var hz := thickness * 0.5
+
+	# Helper: solid annular ring segment between r_in..r_out across angles a0..a1
+	var add_ring_seg := func(r_in: float, r_out: float, a0: float, a1: float, zf: float, zb: float) -> void:
+		var c0 := cos(a0)
+		var s0 := sin(a0)
+		var c1 := cos(a1)
+		var s1 := sin(a1)
+		var p0i := Vector2(c0 * r_in, s0 * r_in)
+		var p1i := Vector2(c1 * r_in, s1 * r_in)
+		var p0o := Vector2(c0 * r_out, s0 * r_out)
+		var p1o := Vector2(c1 * r_out, s1 * r_out)
+		# Front & back
+		_add_face(st, Vector3(p0i.x, p0i.y, zf), Vector3(p0o.x, p0o.y, zf), Vector3(p1o.x, p1o.y, zf), Vector3(p1i.x, p1i.y, zf), Vector3(0, 0, 1))
+		_add_face(st, Vector3(p1i.x, p1i.y, zb), Vector3(p1o.x, p1o.y, zb), Vector3(p0o.x, p0o.y, zb), Vector3(p0i.x, p0i.y, zb), Vector3(0, 0, -1))
+		# Outer & inner rim edges
+		var n_out := Vector3(cos((a0 + a1) * 0.5), sin((a0 + a1) * 0.5), 0.0)
+		_add_face(st, Vector3(p0o.x, p0o.y, zb), Vector3(p0o.x, p0o.y, zf), Vector3(p1o.x, p1o.y, zf), Vector3(p1o.x, p1o.y, zb), n_out)
+		if r_in > 0.01:
+			_add_face(st, Vector3(p1i.x, p1i.y, zb), Vector3(p1i.x, p1i.y, zf), Vector3(p0i.x, p0i.y, zf), Vector3(p0i.x, p0i.y, zb), -n_out)
+
+	# 1. Outer rim ring & extruded gear teeth
+	var rim_r := outer_r * 0.88
+	var step := TAU / float(teeth)
+	for i in teeth:
+		var a0 := float(i) * step
+		var a1 := a0 + step
+		add_ring_seg.call(inner_r, rim_r, a0, a1, hz, -hz)
+		# Tooth covering 46% of tooth pitch
+		var ta0 := a0 + step * 0.18
+		var ta1 := a0 + step * 0.64
+		add_ring_seg.call(rim_r * 0.99, outer_r, ta0, ta1, hz * 0.92, -hz * 0.92)
+		# Tooth radial flank walls
+		for edge_ang in [ta0, ta1]:
+			var ce := cos(edge_ang)
+			var se := sin(edge_ang)
+			var sign_n := -1.0 if edge_ang == ta0 else 1.0
+			var nf := Vector3(-se * sign_n, ce * sign_n, 0.0)
+			var r_a := Vector2(ce * rim_r, se * rim_r)
+			var r_b := Vector2(ce * outer_r, se * outer_r)
+			if sign_n > 0.0:
+				_add_face(st, Vector3(r_a.x, r_a.y, -hz * 0.92), Vector3(r_b.x, r_b.y, -hz * 0.92), Vector3(r_b.x, r_b.y, hz * 0.92), Vector3(r_a.x, r_a.y, hz * 0.92), nf)
+			else:
+				_add_face(st, Vector3(r_b.x, r_b.y, -hz * 0.92), Vector3(r_a.x, r_a.y, -hz * 0.92), Vector3(r_a.x, r_a.y, hz * 0.92), Vector3(r_b.x, r_b.y, hz * 0.92), nf)
+
+	# 2. Central flanged hub (12 segments)
+	var hub_segs := 12
+	for i in hub_segs:
+		var a0 := float(i) * TAU / float(hub_segs)
+		var a1 := float(i + 1) * TAU / float(hub_segs)
+		add_ring_seg.call(0.0, hub_r, a0, a1, hz * 1.25, -hz * 1.25)
+
+	# 3. Structural radial spokes connecting hub to rim
+	var sp_hw := maxf(0.10, hub_r * 0.28)
+	var sp_hz := hz * 0.72
+	for s in spokes:
+		var ang := float(s) * TAU / float(spokes)
+		var dir := Vector2(cos(ang), sin(ang))
+		var perp := Vector2(-dir.y, dir.x) * sp_hw
+		var p_in := dir * (hub_r * 0.85)
+		var p_out := dir * (inner_r * 1.03)
+		var a := p_in - perp
+		var b := p_out - perp
+		var c := p_out + perp
+		var d := p_in + perp
+		_add_face(st, Vector3(a.x, a.y, sp_hz), Vector3(b.x, b.y, sp_hz), Vector3(c.x, c.y, sp_hz), Vector3(d.x, d.y, sp_hz), Vector3(0, 0, 1))
+		_add_face(st, Vector3(d.x, d.y, -sp_hz), Vector3(c.x, c.y, -sp_hz), Vector3(b.x, b.y, -sp_hz), Vector3(a.x, a.y, -sp_hz), Vector3(0, 0, -1))
+		var n_side := Vector3(perp.x, perp.y, 0.0).normalized()
+		_add_face(st, Vector3(d.x, d.y, sp_hz), Vector3(c.x, c.y, sp_hz), Vector3(c.x, c.y, -sp_hz), Vector3(d.x, d.y, -sp_hz), n_side)
+		_add_face(st, Vector3(b.x, b.y, sp_hz), Vector3(a.x, a.y, sp_hz), Vector3(a.x, a.y, -sp_hz), Vector3(b.x, b.y, -sp_hz), -n_side)
+
+	return st.commit()
+
+
+## Revolved 3D gothic church bell silhouette (origin at bottom lip, height upwards).
+static func _make_bell_mesh(radius: float, height: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var profile: Array[Vector2] = [
+		Vector2(radius * 1.00, 0.00),
+		Vector2(radius * 0.94, height * 0.10),
+		Vector2(radius * 0.72, height * 0.28),
+		Vector2(radius * 0.56, height * 0.56),
+		Vector2(radius * 0.48, height * 0.80),
+		Vector2(radius * 0.34, height * 0.94),
+		Vector2(radius * 0.14, height * 1.00),
+	]
+	var segs := 16
+	for r_i in profile.size() - 1:
+		var p0 := profile[r_i]
+		var p1 := profile[r_i + 1]
+		var tang := (p1 - p0).normalized()
+		var nr := Vector2(tang.y, -tang.x) # outward normal in (r, y)
+		for s in segs:
+			var a0 := float(s) * TAU / float(segs)
+			var a1 := float(s + 1) * TAU / float(segs)
+			var c0 := cos(a0)
+			var s0 := sin(a0)
+			var c1 := cos(a1)
+			var s1 := sin(a1)
+			var v00 := Vector3(c0 * p0.x, p0.y, s0 * p0.x)
+			var v10 := Vector3(c1 * p0.x, p0.y, s1 * p0.x)
+			var v11 := Vector3(c1 * p1.x, p1.y, s1 * p1.x)
+			var v01 := Vector3(c0 * p1.x, p1.y, s0 * p1.x)
+			var n0 := Vector3(c0 * nr.x, nr.y, s0 * nr.x).normalized()
+			var n1 := Vector3(c1 * nr.x, nr.y, s1 * nr.x).normalized()
+			st.set_normal(n0)
+			st.add_vertex(v00)
+			st.set_normal(n1)
+			st.add_vertex(v10)
+			st.set_normal(n1)
+			st.add_vertex(v11)
+			st.set_normal(n0)
+			st.add_vertex(v00)
+			st.set_normal(n1)
+			st.add_vertex(v11)
+			st.set_normal(n0)
+			st.add_vertex(v01)
+	return st.commit()
+
+
+## Crossed volumetric god-ray shaft slanted diagonally from clerestory window into hall.
+static func _make_volumetric_beam_mesh(top_w: float, bot_w: float, length: float, skew_x: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var ht := top_w * 0.5
+	var hb := bot_w * 0.5
+	var dz := 7.2 # sweeps forward from clerestory wall into the hall!
+	# Primary front-facing slanted plane
+	var tl := Vector3(-ht, 0.0, 0.0)
+	var tr := Vector3(ht, 0.0, 0.0)
+	var bl := Vector3(-hb + skew_x, -length, dz)
+	var br := Vector3(hb + skew_x, -length, dz)
+	var n := (tr - tl).cross(bl - tl).normalized()
+	st.set_normal(n)
+	st.set_uv(Vector2(0.0, 0.0)); st.add_vertex(tl)
+	st.set_uv(Vector2(1.0, 0.0)); st.add_vertex(tr)
+	st.set_uv(Vector2(1.0, 1.0)); st.add_vertex(br)
+	st.set_uv(Vector2(0.0, 0.0)); st.add_vertex(tl)
+	st.set_uv(Vector2(1.0, 1.0)); st.add_vertex(br)
+	st.set_uv(Vector2(0.0, 1.0)); st.add_vertex(bl)
+	return st.commit()

@@ -1,10 +1,7 @@
 extends Node2D
-## 2.5D 斜视透视舞台视觉系统：保持 `FLOOR_Y = 320` 物理与判定完全不变，
-## 通过抬高相机观察角、为地面补充斜向踩面纵深（石板接缝/积水反光/后沿碎草）、
-## 将下方砖墙替换为带立体拱腹的跨水拱桥（开阔湖面/暗渠/熔槽）与前景枯草/铁构遮罩，
-## 以及体积斜光柱与多层雨丝，纯 2D 还原《BV1mQsh6NECB》t=20.1 的纵深横版效果。
+## Coordinates the shared room dressing and chooses a 3D stage or the layered 2D fallback.
 
-const FLOOR_Y := 320.0
+const FLOOR_Y := ChapterLayout.FLOOR_Y
 const CAMERA_BOTTOM_LIMIT := 468
 const CAMERA_VERTICAL_OFFSET := -32.0
 
@@ -277,9 +274,13 @@ var _vista_mat: ShaderMaterial
 var _horizon_sprite: Node2D
 var _foreground_node: _ForegroundFrameLayer
 var _deck_detail: _DeckDetailLayer
+var _actor_shadows: _ActorContactShadowLayer
+var _use_3d_stage: bool = false
+var _elevated_rects: Array[Rect2] = []
+var _shadow_surfaces: Array[Rect2] = []
 
 
-static func apply(host: Node2D, layout: StageRoomBuilder) -> Node2D:
+static func apply(host: Node2D, layout: StageRoomBuilder, use_3d: bool) -> Node2D:
 	if host == null or not is_instance_valid(host) or layout == null:
 		return null
 	for old_name in ["PerspectiveStage", "PerspectiveAtmosphere", "PerspectiveForeground"]:
@@ -292,6 +293,7 @@ static func apply(host: Node2D, layout: StageRoomBuilder) -> Node2D:
 	var stage := self_script.new() as Node2D
 	stage.name = "PerspectiveStage"
 	stage._host = host
+	stage._use_3d_stage = use_3d
 	var stage_id := layout.level_id()
 	var room_id := String(host.get("current_room_id")) if host.get("current_room_id") != null else ""
 	stage._stage_id = stage_id
@@ -377,18 +379,37 @@ func _build(layout: StageRoomBuilder) -> void:
 	MEGA_SET_DRESSING.decorate(_host, _stage_id, _room_id, pal, spans, _outdoors, _room_w)
 	_add_prop_contact_shadows(pal)
 	var specs := _compute_arch_specs(spans)
-	var pits := _collect_pit_spans(specs)
-	var mask_tex := _build_bridge_mask_tex(specs)
+	var pits := _collect_pit_spans(spans)
 
-	if _ground_mode == 0 or not pits.is_empty():
-		_build_water_plane(pal, mask_tex)
-	_build_pit_basins(pal, pits)
-	_build_bridge_geometry(pal, specs)
+	if _use_3d_stage:
+		var stage_3d := Stage3DBackdrop.new()
+		stage_3d.name = "Stage3DBackdrop"
+		add_child(stage_3d)
+		stage_3d.setup(_host, _theme_id, _ground_mode, _outdoors,
+				_room_w, spans, pits, _elevated_rects, pal)
+		_build_actor_contact_shadows(pal)
+	else:
+		if _ground_mode == 0 or not pits.is_empty():
+			_build_water_plane(pal, _build_bridge_mask_tex(specs))
+		_build_pit_basins(pal, pits)
+		_build_bridge_geometry(pal, specs)
+		_build_atmosphere_backdrop(pal)
+
 	_build_deck_details(pal, specs)
-	_build_atmosphere_backdrop(pal)
 	_build_foreground_framing(pal)
 	_sync_uniforms(0.0)
 	call_deferred("_tame_platform_toplights")
+
+
+func _build_actor_contact_shadows(pal: Dictionary) -> void:
+	_actor_shadows = _ActorContactShadowLayer.new()
+	_actor_shadows.name = "ActorContactShadows"
+	_actor_shadows.z_index = -3
+	_actor_shadows.host = _host
+	_actor_shadows.surfaces = _shadow_surfaces
+	var tint: Color = pal["soffit"]
+	_actor_shadows.shadow_col = Color(tint.r, tint.g, tint.b, 0.56)
+	add_child(_actor_shadows)
 
 
 func _tame_platform_toplights() -> void:
@@ -418,49 +439,55 @@ func _fix_authored_site_framing() -> void:
 
 
 func _collect_and_switch_floor_spans() -> Array[Dictionary]:
-	var plats := _host.get_node_or_null("Platforms")
-	if plats == null:
-		return [{"x0": 0.0, "x1": _room_w}]
-	var raw_spans: Array[Vector2] = []
-	for child in plats.get_children():
-		var sp := child as SolidPlatform
-		if sp == null:
-			continue
-		var nm := String(sp.name)
-		var tl := sp.get_node_or_null("TopLight") as CanvasItem
-		if tl != null:
-			tl.modulate.a = minf(tl.modulate.a, 0.22)
-		if sp.position.y >= FLOOR_Y + 12.0:
-			sp.set_bridge_deck_mode(true)
-			continue
-		if nm.begins_with("Ceiling") or nm.begins_with("Wall") or nm.begins_with("Side"):
-			continue
-		if absf(sp.position.y - FLOOR_Y) <= 3.5 and sp.size.y >= 40.0 and sp.size.x >= 16.0:
-			sp.set_bridge_deck_mode(true)
-			raw_spans.append(Vector2(sp.position.x, sp.position.x + sp.size.x))
+	var platforms := _host.get_node_or_null("Platforms")
+	var floor_rects: Array[Rect2] = []
+	if platforms != null:
+		for child in platforms.get_children():
+			var platform := child as SolidPlatform
+			if platform == null:
+				continue
+			var label := String(platform.name)
+			if label.begins_with("Ceiling") or label.begins_with("Wall") or label.begins_with("Side"):
+				continue
+			var rect := Rect2(platform.position, platform.size)
+			if rect.position.y >= FLOOR_Y + 12.0:
+				# Pit beds are dressed by the water and basin instead of the floor.
+				platform.set_bridge_deck_mode(true)
+			elif absf(rect.position.y - FLOOR_Y) <= 3.5 and rect.size.y >= 40.0 and rect.size.x >= 16.0:
+				platform.set_bridge_deck_mode(true)
+				floor_rects.append(rect)
+				_shadow_surfaces.append(rect)
+			else:
+				_shadow_surfaces.append(rect)
+				if _use_3d_stage and rect.size.x >= 12.0 and rect.size.y <= 32.0:
+					platform.set_bridge_deck_mode(true)
+					_elevated_rects.append(rect)
+				else:
+					platform.use_painterly_beam()
+
+	if floor_rects.is_empty() and not _use_3d_stage:
+		return [{"x0": 0.0, "x1": _room_w, "y": FLOOR_Y}]
+
+	floor_rects.sort_custom(func(a: Rect2, b: Rect2) -> bool: return a.position.x < b.position.x)
+	var spans: Array[Dictionary] = []
+	for rect in floor_rects:
+		if spans.is_empty() or rect.position.x > float(spans[-1]["x1"]) or rect.position.y != float(spans[-1]["y"]):
+			spans.append({"x0": rect.position.x, "x1": rect.end.x, "y": rect.position.y})
 		else:
-			sp.use_painterly_beam()
-
-	if raw_spans.is_empty():
-		return [{"x0": 0.0, "x1": _room_w}]
-
-	raw_spans.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.x < b.x)
-	var merged: Array[Dictionary] = []
-	for seg in raw_spans:
-		if merged.is_empty() or seg.x > float(merged[-1]["x1"]) + 2.0:
-			merged.append({"x0": seg.x, "x1": seg.y})
-		else:
-			merged[-1]["x1"] = maxf(float(merged[-1]["x1"]), seg.y)
-	return merged
+			spans[-1]["x1"] = maxf(float(spans[-1]["x1"]), rect.end.x)
+	return spans
 
 
-func _collect_pit_spans(specs: Array[Dictionary]) -> Array[Vector2]:
+func _collect_pit_spans(spans: Array[Dictionary]) -> Array[Vector2]:
 	var pits: Array[Vector2] = []
-	for i in specs.size() - 1:
-		var x0 := float(specs[i]["x1"])
-		var x1 := float(specs[i + 1]["x0"])
-		if x1 - x0 >= 16.0:
-			pits.append(Vector2(x0, x1))
+	if spans.is_empty():
+		return pits
+	var right := float(spans[0]["x1"])
+	for i in range(1, spans.size()):
+		var next_left := float(spans[i]["x0"])
+		if next_left - right >= 16.0:
+			pits.append(Vector2(right, next_left))
+		right = maxf(right, float(spans[i]["x1"]))
 	return pits
 
 
@@ -878,7 +905,6 @@ func _build_foreground_framing(pal: Dictionary) -> void:
 	_rain_rect = ColorRect.new()
 	_rain_rect.name = "PerspectiveRain"
 	_rain_rect.position = Vector2.ZERO
-	_rain_rect.size = Vector2(640.0, 360.0)
 	_rain_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_rain_mat = ShaderMaterial.new()
 	_rain_mat.shader = RAIN_SHADER
@@ -886,13 +912,14 @@ func _build_foreground_framing(pal: Dictionary) -> void:
 	_rain_rect.material = _rain_mat
 	fg.add_child(_rain_rect)
 
-	# Screen corners support the biome silhouette without crossing the playfield.
-	_foreground_node = _ForegroundFrameLayer.new()
-	_foreground_node.name = "ForegroundCornerFrame"
-	_foreground_node.outdoors = _outdoors
-	_foreground_node.theme_id = _theme_id
-	_foreground_node.frame_shadow = pal["frame_shadow"]
-	fg.add_child(_foreground_node)
+	if not _use_3d_stage or (_outdoors and _theme_id == "graveyard"):
+		# Screen corners support the biome silhouette without crossing the playfield.
+		_foreground_node = _ForegroundFrameLayer.new()
+		_foreground_node.name = "ForegroundCornerFrame"
+		_foreground_node.outdoors = _outdoors
+		_foreground_node.theme_id = _theme_id
+		_foreground_node.frame_shadow = pal["frame_shadow"]
+		fg.add_child(_foreground_node)
 
 
 func _process(delta: float) -> void:
@@ -922,7 +949,8 @@ func _sync_uniforms(_delta: float) -> void:
 	if _vista_mat != null:
 		_vista_mat.set_shader_parameter("cam_x", cam_pos.x)
 
-	if _rain_mat != null and _rain_rect != null:
+	if _rain_rect != null:
+		_rain_rect.size = get_viewport_rect().size
 		_rain_rect.visible = rain > 0.01
 		_rain_mat.set_shader_parameter("time_sec", _time)
 		_rain_mat.set_shader_parameter("rain_alpha", rain)
@@ -933,7 +961,7 @@ func _sync_uniforms(_delta: float) -> void:
 		var px := fposmod(-cam_pos.x * 0.14, 1280.0)
 		_horizon_sprite.position.x = px - 1280.0
 
-	if is_instance_valid(_foreground_node) and _outdoors and _theme_id == "graveyard":
+	if is_instance_valid(_foreground_node):
 		_foreground_node.cam_x = cam_pos.x
 		_foreground_node.time_sec = _time
 		_foreground_node.wind_heading = WorldClock.wind_heading
@@ -944,6 +972,9 @@ func _sync_uniforms(_delta: float) -> void:
 		_deck_detail.rain_level = rain
 		_deck_detail.wind_heading = WorldClock.wind_heading
 		_deck_detail.queue_redraw()
+
+	if _actor_shadows != null and is_instance_valid(_actor_shadows):
+		_actor_shadows.queue_redraw()
 
 
 static func _get_ruin_island_tex() -> Texture2D:
@@ -1138,6 +1169,9 @@ class _ForegroundFrameLayer:
 	var wind_heading: float = 1.0
 
 	func _draw() -> void:
+		# Use the expanded viewport edges rather than the nominal 640x360 center.
+		var view := get_viewport_rect().size
+		draw_set_transform(Vector2.ZERO, 0.0, view / Vector2(PresentationMetrics.WORLD_SIZE))
 		if not outdoors:
 			# Subtle out-of-frame dark lower corner iron truss gussets (bottom 26px only).
 			var c_iron := Color(frame_shadow, 0.72)
@@ -1161,7 +1195,8 @@ class _ForegroundFrameLayer:
 		var plate := edge.duplicate()
 		plate.append(Vector2(0, 360))
 		for side in [Vector2(0, 1), Vector2(PresentationMetrics.WORLD_SIZE.x, -1)]:
-			draw_set_transform(Vector2(side.x, 0), 0.0, Vector2(side.y, 1))
+			var scale_to_view := get_viewport_rect().size / Vector2(PresentationMetrics.WORLD_SIZE)
+			draw_set_transform(Vector2(side.x * scale_to_view.x, 0), 0.0, Vector2(side.y, 1) * scale_to_view)
 			draw_colored_polygon(plate, Color(frame_shadow, 0.88))
 			draw_polyline(edge, Color(frame_shadow.lightened(0.11), 0.60), 1.0, true)
 			for rivet in [Vector2(7, 331), Vector2(8, 350), Vector2(31, 347)]:
@@ -1180,3 +1215,36 @@ class _ForegroundFrameLayer:
 				var middle := base + Vector2(lean * 0.4, -height * 0.6)
 				draw_line(base, middle, frame_shadow, 1.9, true)
 				draw_line(middle, base + Vector2(lean, -height), frame_shadow, 0.9, true)
+
+
+class _ActorContactShadowLayer:
+	extends Node2D
+	var host: Node2D
+	var surfaces: Array[Rect2] = []
+	var shadow_col: Color
+
+	func _draw() -> void:
+		var texture := FxParticles.soft_glow()
+		if texture == null:
+			return
+		var player := host.get_node_or_null("Player") as Node2D
+		if player != null:
+			_draw_shadow(player, texture)
+		for enemy in get_tree().get_nodes_in_group("enemies"):
+			if enemy is Node2D and host.is_ancestor_of(enemy):
+				_draw_shadow(enemy, texture)
+
+	func _draw_shadow(actor: Node2D, texture: Texture2D) -> void:
+		if not actor.is_visible_in_tree():
+			return
+		var feet := to_local(actor.global_position)
+		var ground := INF
+		for surface in surfaces:
+			if feet.x >= surface.position.x and feet.x <= surface.end.x and feet.y <= surface.position.y + 1.0:
+				ground = minf(ground, surface.position.y)
+		var strength := clampf(1.0 - (ground - feet.y) / 96.0, 0.0, 1.0)
+		if strength > 0.0:
+			var size := Vector2(lerpf(12.0, 29.0, strength), lerpf(3.0, 7.0, strength))
+			var center := Vector2(feet.x, ground + 1.0)
+			var tint := Color(shadow_col, shadow_col.a * strength * strength)
+			draw_texture_rect(texture, Rect2(center - size * 0.5, size), false, tint)

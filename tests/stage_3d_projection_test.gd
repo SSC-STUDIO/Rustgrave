@@ -1,0 +1,74 @@
+extends TestCase
+
+const PERSPECTIVE := preload("res://scripts/levels/stage_perspective.gd")
+
+
+func test_3d_deck_and_ledges_follow_the_play_plane() -> void:
+	var play := SubViewport.new()
+	play.disable_3d = true
+	play.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	play.size_2d_override_stretch = true
+	add_child(play)
+	var room := Node2D.new()
+	play.add_child(room)
+	var camera := Camera2D.new()
+	camera.ignore_rotation = false
+	room.add_child(camera)
+	camera.make_current()
+
+	var stage := Stage3DBackdrop.new()
+	room.add_child(stage)
+	var spans: Array[Dictionary] = [{"x0": 64.0, "x1": 620.0, "y": 318.0}]
+	var ledge := Rect2(356, 230, 92, 16)
+	var ledges: Array[Rect2] = [ledge]
+	stage.setup(room, "industrial", 1, false, 880, spans, [], ledges, PERSPECTIVE.THEME_PALETTES["industrial"])
+	stage._viewport_3d.render_target_update_mode = SubViewport.UPDATE_DISABLED
+
+	var deck := Rect2(Vector2(64, 318), Vector2(556, 9))
+	# The headless dummy server has no instance buffers to read back.
+	if DisplayServer.get_name() != "headless":
+		ok(_has_front_edge(stage, "WalkableStage3D", deck), "deck starts at its actual collision height")
+		ok(_has_front_edge(stage, "ElevatedPlatforms3D", ledge), "ledge starts on the collision plane")
+	for logical_size: Vector2i in [Vector2i(640, 360), Vector2i(853, 360), Vector2i(640, 462)]:
+		play.size_2d_override = logical_size
+		play.size = logical_size * 3
+		for zoom in [1.0, 1.45]:
+			camera.position = Vector2(395.25, 259.0)
+			camera.zoom = Vector2.ONE * zoom
+			camera.offset = Vector2(-7.0, 4.3) if zoom > 1.0 else Vector2.ZERO
+			camera.rotation = 0.012 if zoom > 1.0 else 0.0
+			camera.force_update_scroll()
+			stage.sync_camera_now()
+			var view := play.get_visible_rect().size
+			var raster := Vector2(stage._viewport_3d.size)
+			eq(stage._image.size, view, "render fills the play viewport at %s" % logical_size)
+			for point: Vector2 in [deck.position, Vector2(deck.end.x, deck.position.y), ledge.position]:
+				var p3 := Vector3(point.x, -point.y, 0.0) * Stage3DBackdrop.UNIT
+				var expected := room.get_global_transform_with_canvas() * point
+				var actual := stage._camera_3d.unproject_position(p3) * view / raster
+				almost(actual.distance_to(expected), 0.0, 0.5, "collision edge at %s with zoom %.2f" % [point, zoom])
+
+
+func _has_front_edge(stage: Stage3DBackdrop, group_name: String, surface: Rect2) -> bool:
+	var root := stage._world_root.get_node(group_name)
+	var unit := Stage3DBackdrop.UNIT
+	for child: MultiMeshInstance3D in root.find_children("*", "MultiMeshInstance3D", true, false):
+		var batch := child.multimesh
+		for i in batch.instance_count:
+			var instance := child.global_transform * batch.get_instance_transform(i)
+			var half := instance.basis.get_scale() * 0.5
+			var top_left := instance.origin + Vector3(-half.x, half.y, half.z)
+			if top_left.is_equal_approx(Vector3(surface.position.x * unit, -surface.position.y * unit, 0.0)) \
+					and is_equal_approx(half.x * 2.0, surface.size.x * unit):
+				return true
+	return false
+
+
+func test_arch_faces_wind_toward_their_normal() -> void:
+	var mesh := Stage3DBackdrop._make_arch_spandrel_mesh(4, 3, 1.4, 2.4, 0.8, true)
+	var arrays := mesh.surface_get_arrays(0)
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	for i in range(0, vertices.size(), 3):
+		var outward := (vertices[i + 2] - vertices[i]).cross(vertices[i + 1] - vertices[i])
+		ok(outward.dot(normals[i]) > 0.0, "triangle %d faces its normal" % (i / 3))

@@ -56,7 +56,7 @@ const THEMES := {
 			{"path": BACKDROP_DIR + "forge_near.png", "scroll": Vector2(0.62, 0.14), "pos": Vector2(0, 120), "scale": 2.1, "tint": Color(1, 1, 1, 0.9)},
 		],
 	},
-	# 炉心深处：地窟的拱窗内景烧成暗红——终关是一座被火从里面舔过的殿。
+	# 中央区域深处：地窟的拱窗内景烧成暗红——终关是一座被火从里面舔过的殿。
 	"forge_core": {
 		"look": {"far": 0.62, "near": 0.74, "glow": Color(1.0, 0.24, 0.2, 0.07), "glow_stops": "centre", "top_light": Color(1.0, 0.52, 0.4, 0.4)},
 		"indoors": true,
@@ -198,14 +198,47 @@ static func is_indoor_theme(theme_id: String) -> bool:
 	return bool((THEMES.get(theme_id, {}) as Dictionary).get("indoors", true))
 
 
-func build(host: Node2D, theme_id: String, _camera_top: float = -48.0) -> void:
-	if preload("res://scripts/levels/authored_site_art.gd").build_backdrop(host):
+func build(host: Node2D, theme_id: String, _camera_top: float = -48.0, with_plates: bool = true) -> void:
+	if with_plates and preload("res://scripts/levels/authored_site_art.gd").build_backdrop(host):
 		return
-	if theme_id == "graveyard":
+	if theme_id == "graveyard" and with_plates:
 		_build_graveyard(host)
 		return
 	var theme: Dictionary = THEMES.get(theme_id, THEMES["undercroft"])
-	_indoors = bool(theme.get("indoors", true))
+	_indoors = is_indoor_theme(theme_id)
+	if theme_id == "graveyard":
+		theme = {"grade": NIGHT_GRAVEYARD, "look": NIGHT_GRAVEYARD}
+	var backdrop: CanvasLayer
+	if with_plates:
+		backdrop = _build_theme_plates(host, theme)
+	var grade: Dictionary = theme.get("grade", {})
+	if not grade.is_empty():
+		Level01Parallax.grade_play_layer(host, grade, PLAY_FOLDERS)
+	ChapterLook.apply(host, backdrop, theme.get("look", {}))
+	var tint := host.get_node_or_null("MoodTint") as CanvasModulate
+	if tint == null:
+		tint = CanvasModulate.new()
+		tint.name = "MoodTint"
+		host.add_child(tint)
+	_base_mood = theme.get("mood", Color.WHITE)
+	tint.color = _base_mood
+	_mood = tint
+	if host.get_node_or_null("CineFx") == null:
+		var cine := CineFx.new()
+		cine.name = "CineFx"
+		host.add_child(cine)
+	if not _indoors:
+		if host.get_node_or_null("WeatherFx") == null:
+			var wx := WeatherFx.new()
+			wx.name = "WeatherFx"
+			host.add_child(wx)
+		if host.get_node_or_null("WindFx") == null:
+			var wind := WindFx.new()
+			wind.name = "WindFx"
+			host.add_child(wind)
+
+
+func _build_theme_plates(host: Node2D, theme: Dictionary) -> CanvasLayer:
 	var backdrop := host.get_node_or_null("ParallaxBackdrop") as CanvasLayer
 	if backdrop == null:
 		backdrop = CanvasLayer.new()
@@ -232,32 +265,7 @@ func build(host: Node2D, theme_id: String, _camera_top: float = -48.0) -> void:
 	var grade: Dictionary = theme.get("grade", {})
 	if not grade.is_empty():
 		Level01Parallax.grade_plates(backdrop, grade)
-		Level01Parallax.grade_play_layer(host, grade, PLAY_FOLDERS)
-	ChapterLook.apply(host, backdrop, theme.get("look", {}))
-	# Do not copy these strips up a tall shaft. Each plate is a scene with its
-	# ground line on the bottom edge (hall at y=320, columns at y=336). A copy
-	# shifted by the texture height plants that same wall in the air.
-	var tint := host.get_node_or_null("MoodTint") as CanvasModulate
-	if tint == null:
-		tint = CanvasModulate.new()
-		tint.name = "MoodTint"
-		host.add_child(tint)
-	_base_mood = theme.get("mood", Color.WHITE)
-	tint.color = _base_mood
-	_mood = tint
-	if host.get_node_or_null("CineFx") == null:
-		var cine := CineFx.new()
-		cine.name = "CineFx"
-		host.add_child(cine)
-	if not _indoors:
-		if host.get_node_or_null("WeatherFx") == null:
-			var wx := WeatherFx.new()
-			wx.name = "WeatherFx"
-			host.add_child(wx)
-		if host.get_node_or_null("WindFx") == null:
-			var wind := WindFx.new()
-			wind.name = "WindFx"
-			host.add_child(wind)
+	return backdrop
 
 
 ## Level01's authored sky stack, rebuilt in code, then handed to Level01Parallax
@@ -297,7 +305,7 @@ func _build_graveyard(host: Node2D) -> void:
 
 func _add_plate(parent: Node, plate_name: String, path: String, scroll: Vector2, pos: Vector2, scale_k: float,
 		tint: Color = Color.WHITE) -> void:
-	if not ResourceLoader.exists(path):
+	if not DensityTextures.image_exists(path):
 		return
 	var layer := Parallax2D.new()
 	layer.name = plate_name
@@ -308,7 +316,7 @@ func _add_plate(parent: Node, plate_name: String, path: String, scroll: Vector2,
 	spr.name = "Sprite"
 	spr.texture = DensityTextures.load_texture(path)
 	spr.centered = false
-	spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	spr.texture_filter = DensityTextures.preferred_canvas_filter()
 	spr.position = pos
 	spr.scale = Vector2(scale_k, scale_k)
 	spr.modulate = tint
@@ -326,7 +334,7 @@ func _process(delta: float) -> void:
 
 func _add_layer(parent: Node, layer_name: String, def: Dictionary) -> Parallax2D:
 	var path: String = def.get("path", "")
-	if not ResourceLoader.exists(path):
+	if not DensityTextures.image_exists(path):
 		return null
 	var tex := DensityTextures.load_texture(path)
 	if tex == null:
@@ -340,7 +348,7 @@ func _add_layer(parent: Node, layer_name: String, def: Dictionary) -> Parallax2D
 	spr.name = "Sprite"
 	spr.texture = tex
 	spr.centered = false
-	spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	spr.texture_filter = DensityTextures.preferred_canvas_filter()
 	spr.position = def.get("pos", Vector2.ZERO)
 	var k: float = def.get("scale", 1.0)
 	spr.scale = Vector2(k, k)

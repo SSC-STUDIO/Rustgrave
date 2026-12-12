@@ -298,7 +298,7 @@ func _harmonize_fill(node: Node, key: String) -> void:
 	if fill == null or fill.texture == null or not DECOR.has(key):
 		return
 	var path: String = PropCatalog.path_for(key, theme())
-	if path == String(DECOR[key]) or not ResourceLoader.exists(path):
+	if path == String(DECOR[key]) or not DensityTextures.image_exists(path):
 		return
 	var tex := DensityTextures.load_texture(path)
 	if tex != null:
@@ -615,7 +615,7 @@ func prop(host: Node2D, key_or_path: String, feet: Vector2, scale_k: float = 1.0
 		push_warning("ChapterLayout: prop '%s' not in theme '%s' allowlist" % [key_or_path, theme()])
 		return null
 	var path := preload("res://scripts/levels/authored_site_art.gd").path_for(level_id(), key_or_path, PropCatalog.path_for(key_or_path, theme()))
-	if not ResourceLoader.exists(path):
+	if not DensityTextures.image_exists(path):
 		return null
 	var tex := DensityTextures.load_texture(path)
 	if tex == null:
@@ -623,7 +623,7 @@ func prop(host: Node2D, key_or_path: String, feet: Vector2, scale_k: float = 1.0
 	var spr := Sprite2D.new()
 	spr.texture = tex
 	spr.centered = false
-	spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	spr.texture_filter = DensityTextures.preferred_canvas_filter()
 	spr.scale = Vector2(scale_k, scale_k)
 	var pinned := feet.round()
 	var w := float(tex.get_width()) * scale_k
@@ -674,7 +674,7 @@ func hanging(host: Node2D, key_or_path: String, top: Vector2, tint: Color = Colo
 		push_warning("ChapterLayout: hanging '%s' not in theme '%s' allowlist" % [key_or_path, theme()])
 		return null
 	var path := preload("res://scripts/levels/authored_site_art.gd").path_for(level_id(), key_or_path, PropCatalog.path_for(key_or_path, theme()))
-	if not ResourceLoader.exists(path):
+	if not DensityTextures.image_exists(path):
 		return null
 	var tex := DensityTextures.load_texture(path)
 	if tex == null:
@@ -682,7 +682,7 @@ func hanging(host: Node2D, key_or_path: String, top: Vector2, tint: Color = Colo
 	var spr := Sprite2D.new()
 	spr.texture = tex
 	spr.centered = false
-	spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	spr.texture_filter = DensityTextures.preferred_canvas_filter()
 	spr.position = Vector2(roundf(top.x - float(tex.get_width()) * 0.5), roundf(top.y))
 	spr.modulate = tint
 	spr.set_meta("hang_top", top.round())
@@ -706,27 +706,31 @@ func waymark(host: Node2D, feet: Vector2, text: String) -> Node2D:
 	root.position = feet
 	signs.add_child(root)
 	var origin := Vector2(-17.0, -35.0)
-	if ResourceLoader.exists(SIGN_TEX):
+	if DensityTextures.image_exists(SIGN_TEX):
 		var spr := Sprite2D.new()
 		spr.name = "Board"
 		spr.texture = DensityTextures.load_texture(SIGN_TEX)
 		spr.centered = false
-		spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		spr.texture_filter = DensityTextures.preferred_canvas_filter()
 		spr.position = origin
 		root.add_child(spr)
 	var lab := Label.new()
 	lab.name = "Text"
 	lab.text = text
-	lab.add_theme_font_size_override("font_size", SIGN_FONT_SIZE)
-	lab.add_theme_color_override("font_color", Palette.PALE)
-	lab.add_theme_color_override("font_outline_color", Palette.VOID)
+	var hd_sign := DensityTextures.hd_enabled and DensityTextures.has_hd(SIGN_TEX)
+	lab.add_theme_font_size_override("font_size", 7 if hd_sign else SIGN_FONT_SIZE)
+	lab.add_theme_color_override("font_color", Color("#f2e4c8") if hd_sign else Palette.PALE)
+	lab.add_theme_color_override("font_outline_color", Color(0.04, 0.03, 0.05, 0.96) if hd_sign else Palette.VOID)
 	lab.add_theme_constant_override("outline_size", 1)
+	lab.add_theme_constant_override("shadow_offset_x", 0)
+	lab.add_theme_constant_override("shadow_offset_y", 0)
 	lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lab.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(lab)
-	lab.position = (origin + SIGN_PLANK.position).round()
-	lab.size = SIGN_PLANK.size
+	var plank := Rect2(3, 5, 29, 11) if hd_sign else SIGN_PLANK
+	lab.position = (origin + plank.position).round()
+	lab.size = plank.size
 	return root
 
 
@@ -734,12 +738,12 @@ const _OVERHAUL := preload("res://scripts/levels/chapter_overhaul.gd")
 
 
 ## 整关气氛区（室内主题）+ 背景。build() 末尾调一次。
-func finish(host: Node2D) -> void:
+func finish(host: Node2D, with_parallax_plates: bool = true) -> void:
 	_OVERHAUL.dress(self, host)
 	var backdrop := ThemeBackdrop.new()
 	backdrop.name = "Backdrop"
 	host.add_child(backdrop)
-	backdrop.build(host, theme(), camera_top())
+	backdrop.build(host, theme(), camera_top(), with_parallax_plates)
 	var flavor := motes()
 	if flavor != "" and ThemeMotes.has_flavor(flavor) and host.get_node_or_null("ThemeMotes") == null:
 		var specks := ThemeMotes.new()

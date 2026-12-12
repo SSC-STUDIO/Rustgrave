@@ -66,11 +66,18 @@ func test_campaign_rooms_and_encounters() -> void:
 	if stage.layout.room_ids().size() != 25 or GameContext.WORLD_PATH != "res://scenes/levels/Gauntlet.tscn" \
 			or TitleScreen.LEVEL_PATH != GameContext.WORLD_PATH or GameContext.LEVEL_ORDER != ["gauntlet"]:
 		_fail("setup", "campaign registration or room count")
+	var use_3d := Stage3DBackdrop.supported()
 	for n in range(1, 26):
+		var old_stage := stage.get_node_or_null("PerspectiveStage/Stage3DBackdrop")
 		var id := "A%d" % n
 		stage.load_room_immediate(id, "west")
 		await get_tree().process_frame
 		eq(stage.current_room_id, id, "load room " + id)
+		var new_stage := stage.get_node_or_null("PerspectiveStage/Stage3DBackdrop") as Stage3DBackdrop
+		eq(new_stage != null, use_3d, "%s uses the active renderer" % id)
+		if use_3d:
+			ok(not is_instance_valid(old_stage), "%s released the previous 3D world" % id)
+			ok(stage.get_node_or_null("ParallaxBackdrop") == null, "%s skipped the fallback plates" % id)
 		var expected_theme := "industrial" if n <= 6 else ("undercroft" if n <= 11 else ("cathedral" if n <= 16 else ("belltower" if n <= 21 else "forge_core")))
 		var expected_perspective := "forge" if n >= 22 else expected_theme
 		var perspective := stage.get_node_or_null("PerspectiveStage")
