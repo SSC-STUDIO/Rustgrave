@@ -29,6 +29,9 @@ func _run() -> void:
 		await frames(12)
 		if "--low" in args:
 			root.get_node("Settings").set_value(&"stage_quality",1,false)
+	# Distribution packs omit the review scenes. Load the external input driver
+	# against the exported game, with the same route used in the source project.
+	if "--mode=perf" in args or "--mode=route" in args:
 		var tester := load(get_script().resource_path.get_base_dir().path_join("painted_replay.gd")) as Script
 		var runner = tester.new()
 		root.add_child(runner)
