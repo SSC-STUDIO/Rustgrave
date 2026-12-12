@@ -8,6 +8,7 @@ const FONT := preload("res://assets/fonts/NotoSansCJK-Medium.ttc")
 const CASE_SIZE := Vector2(1024, 700)
 const MATCH_SCALE := 0.54
 const FACE := Rect2(146, 54, 732, 548)
+const CURVATURE := 0.105
 const INK := Color("#AACBA0")
 const DIM := Color("#829F79")
 const PAPER := Color("#0C1810")
@@ -29,7 +30,8 @@ const HINTS_EN := [
 ]
 
 var _ui: Control
-var _tube: ShaderMaterial
+var _tube: TubeGlass
+var _reflection: TubeGlass
 var _header: Label
 var _status: Label
 var _cue: Label
@@ -37,6 +39,31 @@ var _scroll: ScrollContainer
 var _names := {}
 var _rows := {}
 var _boot_tween: Tween
+
+
+class TubeGlass extends ColorRect:
+	var _surface := ShaderMaterial.new()
+
+	func _init(overlay := false) -> void:
+		position = FACE.position
+		size = FACE.size
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_surface.shader = GLASS
+		_surface.set_shader_parameter("face_size", FACE.size)
+		_surface.set_shader_parameter("curvature", CURVATURE)
+		_surface.set_shader_parameter("overlay", overlay)
+		material = _surface
+
+	func _ready() -> void:
+		Settings.changed.connect(_settings_changed)
+		_settings_changed(&"flash")
+
+	func _settings_changed(key: StringName) -> void:
+		if key == &"flash":
+			_surface.set_shader_parameter("flash_scale", Settings.flash_scale)
+
+	func set_power(amount: float) -> void:
+		_surface.set_shader_parameter("power", amount)
 
 
 func setup(s: SettingsScreen) -> void:
@@ -49,7 +76,8 @@ func setup(s: SettingsScreen) -> void:
 	frame.size = CASE_SIZE
 	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(frame)
-	_tube = _glass()
+	_tube = TubeGlass.new()
+	add_child(_tube)
 	_ui = Control.new()
 	_ui.size = CASE_SIZE
 	_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -90,21 +118,10 @@ func setup(s: SettingsScreen) -> void:
 		bar.custom_minimum_size.x = 6
 		bar.value_changed.connect(_update_cue.unbind(1))
 		bar.changed.connect(_update_cue)
+	_reflection = TubeGlass.new(true)
+	add_child(_reflection)
 	set_page(s)
 	translate_panel(s)
-
-
-func _glass() -> ShaderMaterial:
-	var rect := ColorRect.new()
-	rect.position = FACE.position
-	rect.size = FACE.size
-	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var mat := ShaderMaterial.new()
-	mat.shader = GLASS
-	mat.set_shader_parameter("face_size", FACE.size)
-	rect.material = mat
-	add_child(rect)
-	return mat
 
 
 func _type(item: Control, points: int, col: Color) -> void:
@@ -112,7 +129,8 @@ func _type(item: Control, points: int, col: Color) -> void:
 	item.add_theme_font_size_override("font_size", points)
 	item.add_theme_color_override("font_color", col)
 	item.add_theme_color_override("font_shadow_color", Color.TRANSPARENT)
-	item.add_theme_constant_override("outline_size", 0)
+	item.add_theme_color_override("font_outline_color", Color(0.38, 0.57, 0.34, 0.36))
+	item.add_theme_constant_override("outline_size", 2)
 
 
 func _text(bounds: Rect2, points: int, col: Color, right := false) -> Label:
@@ -127,8 +145,15 @@ func _text(bounds: Rect2, points: int, col: Color, right := false) -> Label:
 
 
 func _draw_rules() -> void:
-	for y in [184.0, 476.0]:
-		_ui.draw_rect(Rect2(LEFT, y, WIDTH, 1), Color(DIM, 0.55))
+	var center := FACE.get_center()
+	for y: float in [184.0, 476.0]:
+		var curve := PackedVector2Array()
+		for i in range(25):
+			var x := LEFT + WIDTH * float(i) / 24.0
+			var across := (x - center.x) / (FACE.size.x * 0.5)
+			var glass_y := center.y + (y - center.y) / (1.0 + CURVATURE * across * across)
+			curve.append(Vector2(x, glass_y))
+		_ui.draw_polyline(curve, Color(DIM, 0.55), 1.0, true)
 
 
 func _place(item: Control, bounds: Rect2) -> void:
@@ -313,7 +338,8 @@ func translate_panel(s: SettingsScreen) -> void:
 
 
 func set_power(amount: float) -> void:
-	_tube.set_shader_parameter("power", amount)
+	_tube.set_power(amount)
+	_reflection.set_power(amount)
 	_ui.modulate.a = smoothstep(0.68, 1.0, amount)
 
 

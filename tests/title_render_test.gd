@@ -1,6 +1,7 @@
 extends TestCase
 
 const TITLE := preload("res://scenes/ui/TitleScreen.tscn")
+const Terminal := preload("res://scripts/ui/title_terminal.gd")
 const SwordChain := preload("res://scripts/ui/title_sword_chain.gd")
 const SWATCH_SIZE := Vector2i(16, 16)
 const MIDTONE := Color(0.35, 0.53, 0.72)
@@ -118,6 +119,51 @@ func _make_viewport(hdr: bool) -> SubViewport:
 	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	add_child(viewport)
 	return viewport
+
+
+func test_terminal_glass_bows_inward_and_keeps_scanning_after_boot() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var old_flash := Settings.flash_scale
+	Settings.set_flash_scale(0.0, false)
+	var viewport := _make_viewport(false)
+	viewport.size = Vector2i(Terminal.FACE.size)
+	var backing := ColorRect.new()
+	backing.color = Color("#512721")
+	backing.size = viewport.size
+	viewport.add_child(backing)
+	for overlay in [false, true]:
+		var glass := Terminal.TubeGlass.new(overlay)
+		glass.position = Vector2.ZERO
+		glass.set_power(1.0)
+		viewport.add_child(glass)
+
+	var middle := viewport.size / 2
+	var steady := await _draw_viewport(viewport)
+	almost(steady.get_pixel(6, middle.y / 2).r, backing.color.r, 0.015, "凸屏边缘向角部收进外壳")
+	ok(steady.get_pixel(6, middle.y).r < backing.color.r - 0.1, "玻璃两侧在中线向外鼓起")
+	ok(steady.get_pixelv(middle).g > steady.get_pixelv(middle + Vector2i(0, 1)).g + 0.008,
+			"关闭闪光后仍能看到逐行光栅")
+
+	Settings.set_flash_scale(1.0, false)
+	var beam_positions := PackedInt32Array()
+	for i in range(5):
+		if i > 0:
+			await get_tree().create_timer(0.25).timeout
+		var frame := await _draw_viewport(viewport)
+		var brightest := 0.05
+		var beam_y := -1
+		for y in range(24, viewport.size.y - 24):
+			var lift := frame.get_pixel(middle.x, y).g - steady.get_pixel(middle.x, y).g
+			if lift > brightest:
+				brightest = lift
+				beam_y = y
+		if beam_y >= 0:
+			beam_positions.append(beam_y)
+	ok(beam_positions.size() >= 2 and abs(beam_positions[0] - beam_positions[-1]) > 20,
+			"通电完成后扫描束继续沿屏幕移动")
+	Settings.set_flash_scale(old_flash, false)
+	viewport.queue_free()
 
 
 func test_title_preserves_4k_raster_without_loading_legacy_upscales() -> void:
