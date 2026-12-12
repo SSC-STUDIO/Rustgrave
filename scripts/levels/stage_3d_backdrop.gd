@@ -297,6 +297,7 @@ var _box_batches: Dictionary = {}
 var _power := 1.0
 var _region_end := 0
 var _room := 0
+var _moving_decks: Array[Dictionary] = []
 var _hall: Hall
 var _lift: Node3D
 var _canal: MeshInstance3D
@@ -398,12 +399,14 @@ func setup(
 	_build_walkable_deck_and_foundation(cfg, mats, spans, pits, pal)
 	_build_elevated_platforms(cfg, mats, elevated)
 	if Hall.SETS.has(_room):
+		_build_platform_frames(mats)
 		_build_campaign_hall(cfg)
 	elif outdoors:
 		_build_outdoor_horizon(cfg, mats)
 	else:
 		_build_indoor_hall(cfg, mats)
 	_flush_box_batches()
+	_sync_decks()
 	_bind_gameplay_lights()
 	sync_camera_now()
 
@@ -473,8 +476,8 @@ func _static_materials(cfg: Dictionary) -> Dictionary:
 	var fg_sil := Paint.surface("iron", Color(0.23, 0.27, 0.32), 0.40, true)
 
 	if _room > 0 and _theme_id in ["undercroft", "cathedral", "belltower"]:
-		deck.albedo_color = Color("#635e5b")
-		curb.albedo_color = Color("#827670")
+		deck.albedo_color = Color("#514f50")
+		curb.albedo_color = Color("#635957")
 		wall.albedo_color = Color("#544c48")
 		accent.albedo_color = Color("#625653")
 		wall_dark.albedo_color = Color("#392f33")
@@ -706,6 +709,12 @@ func _build_walkable_deck_and_foundation(
 		if Hall.SETS.has(_room):
 			_add_box(deck, x0, x1, FLOOR_Y - 4.0, FLOOR_Y + 2.0, -1.35, -1.53, mats.iron)
 			_build_rear_parapet(deck, cfg, mats, x0, x1, -1.43)
+			_add_box(deck, x0, x1, FLOOR_Y + 8, FLOOR_Y + 11, 0.012, -0.42, mats.iron)
+			var joints := maxi(1, roundi(w / 46.0))
+			for j in joints:
+				var x := x0 + j * w / joints
+				_add_box(deck, x, x + 0.9, FLOOR_Y, FLOOR_Y + 8, 0.015, -0.015, mats.wall_dark)
+				_add_box(deck, x + 3, x + 5, FLOOR_Y + 3, FLOOR_Y + 5, 0.018, -0.012, mats.bronze)
 			if _ground_mode == 3:
 				_build_cathedral_foundation_3d(deck, mats, x0, x1, z_front - 0.06)
 			else:
@@ -1021,11 +1030,146 @@ func _build_elevated_platforms(cfg: Dictionary, mats: Dictionary, elevated: Arra
 			_add_box(root, x0 + 5, x1 - 5, y0 + lip, y1, -1.44, -4.35, mats["wall_dark"])
 		else:
 			_add_box(root, x0 + 2, x1 - 2, y0 + lip, y0 + lip + 1.5, 0.01, -0.05, mats.bronze)
+		if Hall.SETS.has(_room):
+			continue
 		# Underside structural corbels / steel knee brackets every ~80px
 		var bx := x0 + 18.0
 		while bx < x1 - 14.0:
 			_add_box(root, bx - 5.0, bx + 5.0, y1, y1 + 9.0, -0.2, -1.35, mats["wall_dark"])
 			bx += 72.0
+
+
+# The structural solver also lays out the fallback. Read its actual bearings,
+# including stacked platforms, before the first render instead of guessing a floor.
+func _build_platform_frames(mats: Dictionary) -> void:
+	var platforms := _host.get_node_or_null("Platforms")
+	if platforms == null:
+		return
+	preload("res://scripts/world/terrain_structures.gd").build(_host)
+	var frames := Node3D.new()
+	frames.name = "BearingFrames"
+	_world_root.add_child(frames)
+	for body in platforms.get_children():
+		if body is SolidPlatform and body.has_node("MasonryPlinth"):
+			var plinth := body.get_node("MasonryPlinth") as SolidPlatform
+			plinth.set_bridge_deck_mode(true)
+			var p := _host.to_local(plinth.global_position)
+			_add_box(frames, p.x, p.x + plinth.size.x, p.y - 1, p.y + plinth.size.y, -0.03, -1.35, mats.wall)
+			_add_box(frames, p.x, p.x + plinth.size.x, p.y, p.y + 1.3, -0.01, -0.04, mats.iron)
+		if body.has_meta(&"structure_piers"):
+			_frame(frames, body, mats)
+		if body is GearPlatform:
+			_stepping_gear(frames, body, mats)
+		elif body is CollapsingPlatform or body is CandleBridge or body is ConveyorBelt:
+			_mechanical_deck(frames, body, mats)
+	# Collapsing platforms leave their permanent supports on the parent.
+	for support in platforms.find_children("*", "Node2D", true, false):
+		if support.get_script() == preload("res://scripts/world/structure_sketch.gd") and support.has_meta(&"terrain_structure_generated"):
+			support.hide()
+
+
+func _frame(root: Node3D, body: Node2D, mats: Dictionary) -> void:
+	var steel: bool = body.get_meta(&"structure_system") == "steel_frame"
+	var stone_arch: bool = body.get_meta(&"structure_arch") in ["round", "pointed", "segmental"]
+	var previous := Rect2()
+	for bearing: Rect2 in body.get_meta(&"structure_piers"):
+		var r := Rect2(_host.to_local(bearing.position), bearing.size)
+		var p := r.position
+		var q := r.end
+		if r.size.y < 1:
+			continue
+		var upright: Material = mats.iron if steel else mats.wall_dark
+		_add_box(root, p.x, q.x, p.y - 2, q.y, -0.41, -1.17, upright)
+		_add_box(root, p.x - 2, q.x + 2, p.y - 1, minf(q.y, p.y + 4), -0.35, -1.23, mats.accent)
+		_add_box(root, p.x - 2, q.x + 2, maxf(p.y, q.y - 4), q.y, -0.35, -1.23, mats.wall)
+		if r.size.y > 14:
+			_add_box(root, p.x + 1, q.x - 1, p.y + 4, q.y - 4, -0.39, -0.45, mats.iron if steel else mats.wall)
+		if previous.has_area():
+			var a := previous.end.x
+			var span := p.x - a
+			var drop := minf(previous.size.y, r.size.y)
+			if stone_arch and span > 10 and drop > 15:
+				var h := minf(drop - 3, span * 0.63 + 6)
+				var arch := MeshInstance3D.new()
+				arch.mesh = _make_arch_spandrel_mesh((span + 8) * UNIT, h * UNIT,
+						span * 0.5 * UNIT, (h - 2) * UNIT, 0.72, _theme_id == "cathedral")
+				arch.material_override = mats.wall
+				arch.position = _point(Vector2(a + span * 0.5, p.y + h - 1), -0.40)
+				root.add_child(arch)
+			elif steel and drop > 30:
+				var center := _point(Vector2(a + span * 0.5, p.y + drop * 0.5), -0.74)
+				var size := Vector3(Vector2(span, drop - 8).length() * UNIT, 0.049, 0.11)
+				for side in [-1, 1]:
+					var basis := Basis(Vector3.BACK, side * atan2(drop - 8, span)).scaled_local(size)
+					_box_batches[root][mats.iron].append(Transform3D(basis, center))
+			else:
+				_add_box(root, a, p.x, p.y - 1, p.y + minf(4, drop), -0.5, -1.1, upright)
+		previous = r
+
+
+func _stepping_gear(root: Node3D, gear: GearPlatform, mats: Dictionary) -> void:
+	for child in gear.get_children():
+		if child is Sprite2D or child is Polygon2D:
+			child.hide()
+	var rim := MeshInstance3D.new()
+	var radius := gear.radius * UNIT
+	rim.mesh = _make_spoked_gear_mesh(radius * 0.91, radius * 0.64, radius * 0.23, 16, 6, 0.38)
+	rim.material_override = mats.gear
+	rim.position = _point(gear.position, -0.22)
+	root.add_child(rim)
+	var half := sin(PI / 8) * gear.radius
+	var top := gear.position.y - cos(PI / 8) * gear.radius
+	_add_box(root, gear.position.x - half, gear.position.x + half, top, top + 3, 0, -0.49, mats.bronze)
+	_add_box(root, gear.position.x - 3, gear.position.x + 3, gear.position.y - 3, gear.position.y + 3, 0, -0.92, mats.bronze)
+
+
+func _mechanical_deck(frames: Node3D, platform: SolidPlatform, mats: Dictionary) -> void:
+	var deck := Node3D.new()
+	deck.name = platform.name
+	frames.add_child(deck)
+	var p := platform.position
+	var w := platform.size.x
+	var h := platform.size.y
+	var candle := platform is CandleBridge
+	var fragile := platform is CollapsingPlatform
+	if platform is ConveyorBelt:
+		platform.set_bridge_deck_mode(true)
+	else:
+		var skin := platform.get_node("Skin") as Node2D
+		for piece in skin.get_children():
+			if piece is CanvasItem:
+				piece.hide()
+		_moving_decks.append({"deck": deck, "skin": skin, "body": platform})
+	var segments := maxi(1, roundi(w / (18.0 if fragile else 32.0)))
+	_add_box(deck, p.x, p.x + w, p.y, p.y + 2, 0, -1.14, mats.curb)
+	_add_box(deck, p.x, p.x + w, p.y + 2, p.y + h, -0.04, -1.08, mats.iron)
+	for i in segments:
+		var x := p.x + i * w / segments
+		var end := p.x + (i + 1) * w / segments
+		_add_box(deck, x + 0.6, end - 0.6, p.y + 3, p.y + h - 1, -0.005, -0.06,
+				mats.wall if candle else mats.accent)
+		_add_box(deck, x + 2, x + 4, p.y + 5, p.y + 7, 0.014, -0.04, mats.lantern if candle else mats.bronze)
+
+
+func _sync_decks() -> void:
+	for link in _moving_decks:
+		var deck := link.deck as Node3D
+		if not is_instance_valid(link.skin):
+			deck.hide()
+			continue
+		var skin := link.skin as Node2D
+		deck.position = _point(skin.position, 0)
+		deck.visible = skin.visible and (not link.body is CandleBridge or link.body.is_lit())
+		if deck.visible:
+			# GL has no per-instance transparency. Keep the candle warning overlay
+			# and use a short vertical reveal on returning slabs on that renderer.
+			var alpha := skin.modulate.a
+			if RenderingServer.get_current_rendering_method() == "forward_plus":
+				for part: GeometryInstance3D in deck.get_children():
+					part.transparency = 1.0 - alpha
+			elif link.body is CollapsingPlatform:
+				deck.visible = alpha > 0.04
+				deck.position.y -= (1.0 - alpha) * 0.10
 
 
 func _build_indoor_hall(cfg: Dictionary, mats: Dictionary) -> void:
@@ -1648,6 +1792,7 @@ func _bind_gameplay_lights() -> void:
 
 
 func _process(delta: float) -> void:
+	_sync_decks()
 	if WorldClock.is_frozen():
 		sync_camera_now()
 		return

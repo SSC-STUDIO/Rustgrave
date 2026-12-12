@@ -139,3 +139,43 @@ func test_power_is_local_to_the_section_and_survives_backtracking() -> void:
 	SaveData.delete_save()
 	SaveData.flags = flags
 	SaveData.save_path = original_path
+
+
+func test_recessed_frames_and_temporary_decks_match_the_hazard_state() -> void:
+	var stage := preload("res://scenes/levels/Gauntlet.tscn").instantiate() as StageLevel
+	add_child(stage)
+	for room in ["A14", "B19"]:
+		stage.load_room_immediate(room)
+		var rig := (stage.get_node("PerspectiveStage") as PERSPECTIVE)._rig as Stage3DBackdrop
+		if rig == null:
+			rig = Stage3DBackdrop.new()
+			stage.add_child(rig)
+			rig.setup(stage, "cathedral", 3, false, 960, [], [], [], PERSPECTIVE.THEME_PALETTES["cathedral"])
+		eq(rig._moving_decks.size(), 3)
+		for node in stage.get_node("Platforms").find_children("*", "Node2D", true, false):
+			if node.get_script() == preload("res://scripts/world/structure_sketch.gd"):
+				ok(not node.visible, "double support in " + room)
+		for link in rig._moving_decks:
+			if link.body is CandleBridge:
+				link.body.ignite()
+				rig._sync_decks()
+				ok(link.deck.visible)
+				link.body.extinguish()
+				rig._sync_decks()
+				ok(not link.deck.visible)
+			else:
+				var slab := link.body as CollapsingPlatform
+				slab.trigger()
+				slab.tick(slab.shake_time + 0.1)
+				slab.tick(0.15)
+				rig._sync_decks()
+				ok(link.deck.position.y < 0.0)
+				slab.tick(0.6)
+				rig._sync_decks()
+				ok(not link.deck.visible)
+				slab.tick(slab.respawn_time)
+				slab.tick(0.5)
+				rig._sync_decks()
+				ok(link.deck.visible)
+				eq(link.deck.position, Vector3.ZERO)
+	Director.abort()
