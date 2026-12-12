@@ -10,6 +10,7 @@ const PRESENTATION_PATH := "res://scenes/ui/GamePresentation.tscn"
 ## Starting world and fallback when a save names an unknown scene.
 const WORLD_PATH := "res://scenes/levels/Gauntlet.tscn"
 
+## Older scene paths are data for CampaignMigration, never loadable scenes.
 const LEVELS := {"gauntlet": WORLD_PATH}
 
 const LEVEL_ORDER: Array[String] = ["gauntlet"]

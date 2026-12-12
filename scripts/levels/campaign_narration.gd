@@ -15,11 +15,6 @@ static func enter(id: String) -> void:
 	if SaveData.campaign_read_only() or Director.narrative() == null or not Director.narrative().is_live():
 		return
 	var n := Route.number(id)
-	if n == 23 and SaveData.campaign_rooms("route_rewards").has("A22"):
-		if SaveData.record_campaign_room("story_arrivals", id):
-			read_relic("A22")
-			SaveData.persist_progress()
-		return
 	if not Text.WAKE.has(n) or not SaveData.record_campaign_room("story_arrivals", id):
 		return
 	if Text.CROSSING.has(n):

@@ -11,7 +11,7 @@ const ROUTES := {
 	"A9": ["闸室侧门 · 热锻熔门", "Melt the sluice door"],
 	"A14": ["高窗 · 趁踏板坍塌前起跳", "Race the crumbling ledge"],
 	"A18": ["废料高台 · 余烬步二段跳", "Double jump to the loft"],
-	"A22": ["炉顶 · 脱钩后再跳", "Jump after releasing the hook"],
+	"A23": ["炉顶 · 脱钩后再跳", "Jump after releasing the hook"],
 }
 var room_id: String
 var _hero: Player
@@ -39,7 +39,7 @@ func _ready() -> void:
 
 
 func _on_jump(extra: bool) -> void:
-	if extra and (room_id == "A18" or (room_id == "A22" and _hooked)):
+	if extra and (room_id == "A18" or (room_id == "A23" and _hooked)):
 		_jumped = true
 		_window = 1.1
 
@@ -77,7 +77,7 @@ func eligible(hero: Player) -> bool:
 			return door == null or door.is_queued_for_deletion()
 		"A14": return _window > 0.0
 		"A18": return _jumped and hero.inventory.has_ability(AbilityIds.EMBER_STEP)
-		"A22": return _hooked and _jumped and hero.inventory.has_pair(AbilityIds.EMBER_STEP, AbilityIds.HOOKSHOT_TETHER)
+		"A23": return _hooked and _jumped and hero.inventory.has_pair(AbilityIds.EMBER_STEP, AbilityIds.HOOKSHOT_TETHER)
 	return false
 
 
@@ -90,8 +90,7 @@ func _claim() -> void:
 	Sfx.play(&"pickup")
 	Fx.hit_sparks(global_position)
 	var label := Narration.Text.relic(room_id)
-	if room_id != "A22":
-		Narration.read_relic(room_id)
+	Narration.read_relic(room_id)
 	GameEvents.announcement.emit("%s  %s  ·  +%d XP" % [room_id, label, XP])
 	queue_free()
 

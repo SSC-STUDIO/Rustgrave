@@ -1,5 +1,5 @@
 extends RefCounted
-## Narrative v5. Relics deliberately keep their original A-room save keys.
+## Narrative v5. CampaignMigration translates the old A22 treaty reward into A23.
 const Route := preload("res://scripts/data/campaign_route.gd")
 const EVIDENCE := {
 	"A4": ["《断腕降兵名册》", "Roll of the Surrendered",
@@ -10,7 +10,7 @@ const EVIDENCE := {
 			"前半页赞颂和平安定，撕开糊死的夹层，背面却是当年王室下令「销毁和约正本、重修史册」的真实祷文。", "Beneath the hymn lies an order to destroy the treaty and rewrite the record."],
 	"A18": ["《活祭熔炉配料单》", "Furnace Ledger",
 			"发黑的铜蚀工单，冰冷地将「生铁、炭灰、活俘三百」并列记作「王室神兵铸造配比」。", "Iron, ash and three hundred captives appear on the same list of materials."],
-	"A22": ["《撕毁的和约残片》", "Broken Treaty",
+	"A23": ["《撕毁的和约残片》", "Broken Treaty",
 			"被焦黑熔渣半包裹的百年前停战盟约残角，印证整场百年灾厄始于背信弃义的一念之恶。", "The charred edge of the armistice still bears the royal seal."],
 }
 const WAKE := {

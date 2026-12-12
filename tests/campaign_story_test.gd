@@ -33,7 +33,7 @@ func test_legacy_clear_can_upgrade_and_cannot_lose_either_ending() -> void:
 	ok(SaveData.load_game())
 	eq(SaveData.ending, "rest")
 	var xp := SaveData.ember_xp
-	SaveData.record_campaign_room("route_rewards", "A22")
+	SaveData.record_campaign_room("route_rewards", "A23")
 	eq(Story.verdict(SaveData.lit_nests.slice(1), Story.EVIDENCE.keys()), "rest")
 	eq(Narration.settle(null), "keep")
 	ok(SaveData.load_game())

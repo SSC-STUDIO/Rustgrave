@@ -19,6 +19,10 @@ const TrialRunScript := preload("res://scripts/autoload/trial_run.gd")
 ## loading. Loading an older save keeps
 ## every old field and fills the new ones with defaults — no migration step needed.
 const SAVE_VERSION := 3
+const CampaignGraph := preload("res://scripts/data/campaign_graph.gd")
+const Migration := preload("res://scripts/data/campaign_migration.gd")
+const CAMPAIGN_SLOT := "user://rustgrave_save.cfg"
+const SAMPLE_SLOT := "user://rustgrave_sample.cfg"
 
 const RETIRED_LEVEL_SCENES := {
 	"level01": "res://scenes/levels/Level01_Static.tscn",
@@ -46,7 +50,11 @@ const DEFAULT_EQUIPMENT := {
 	"bag": []
 }
 
-var save_path := "user://rustgrave_save.cfg"
+## Sample builds cannot overwrite the player's progress, including during title
+## initialization, slot recovery and deletion. Test-specific paths stay configurable.
+var save_path: String = SAMPLE_SLOT if CampaignGraph.PREVIEW else CAMPAIGN_SLOT:
+	set(value):
+		save_path = SAMPLE_SLOT if CampaignGraph.PREVIEW and value == CAMPAIGN_SLOT else value
 
 ## Currently loaded save dictionary (empty until load_game / save_game).
 ## Structure:
@@ -327,6 +335,7 @@ func init_new_game(origin_id: Variant = &"ember_vanguard", loadout: Dictionary =
 	var cfg := ConfigFile.new()
 	cfg.set_value("meta", "version", SAVE_VERSION)
 	cfg.set_value("meta", "scene", GameContext.WORLD_PATH)
+	cfg.set_value("meta", "campaign_layout", Migration.LAYOUT_VERSION)
 	cfg.set_value("meta", "saved_at", saved_at)
 	cfg.set_value("meta", "ending", "")
 	for key in fresh_profile:
@@ -411,6 +420,8 @@ func save_game(scene_path: String, player: Node, spawn_override: Vector2 = Vecto
 	}
 	cfg.set_value("meta", "version", SAVE_VERSION)
 	cfg.set_value("meta", "scene", scene_path)
+	if scene_path == GameContext.WORLD_PATH:
+		cfg.set_value("meta", "campaign_layout", Migration.LAYOUT_VERSION)
 	cfg.set_value("meta", "saved_at", data["meta"]["saved_at"])
 	_write_profile_to_cfg(cfg)
 	var ps: Dictionary = player_state
@@ -528,51 +539,25 @@ func load_game(migrate_retired_scene: bool = false) -> bool:
 
 
 func _migrate_retired_scene(cfg: ConfigFile) -> bool:
-	var scene := String(cfg.get_value("meta", "scene", ""))
-	if not RETIRED_LEVEL_SCENES.values().has(scene):
+	var version := int(cfg.get_value("meta", "campaign_layout", 0))
+	if version == Migration.LAYOUT_VERSION:
 		return true
-	var stage_id := GameContext.level_id(GameContext.WORLD_PATH)
-	var layout := GameContext.create_stage_layout(stage_id)
+	# Never copy an old slot into a campaign with only the three sample rooms.
+	if CampaignGraph.PREVIEW or version != 0:
+		return false
+	var layout := GameContext.create_stage_layout("gauntlet")
 	if layout == null:
 		return false
-	var room: String = layout.call("default_room")
-	var spawn: Vector2 = layout.call("spawn_for_room", room, "west")
+	var converted := Migration.prepare(cfg, GameContext.WORLD_PATH, RETIRED_LEVEL_SCENES,
+			Callable(layout, "spawn_for_room"))
 	layout.free()
-	if room == "" or not spawn.is_finite():
-		return false
-
-	cfg.set_value("meta", "scene", GameContext.WORLD_PATH)
-	cfg.set_value("player", "pos_x", spawn.x)
-	cfg.set_value("player", "pos_y", spawn.y)
-	var stored_extras: Variant = cfg.get_value("profile", "extras", {})
-	var arrival: Dictionary = stored_extras if stored_extras is Dictionary else {}
-	arrival["saved_stage"] = stage_id
-	arrival["saved_room"] = room
-	arrival["saved_spawn_tag"] = "west"
-	cfg.set_value("profile", "extras", arrival)
-	cfg.set_value("story", "opening_pending", false)
-	if cfg.has_section("world"):
-		for path in cfg.get_section_keys("world"):
-			if not _keep_migrated_world_path(path):
-				cfg.erase_section_key("world", path)
-	for section in ["consumed", "lit_nests"]:
-		var paths: Array[String] = []
-		for path in cfg.get_value(section, "paths", []):
-			if _keep_migrated_world_path(String(path)):
-				paths.append(String(path))
-		cfg.set_value(section, "paths", paths)
-	if not _write_cfg(cfg):
+	if not converted or not Migration.backup_slot(save_path) or not _write_cfg(cfg):
 		return false
 	StageRoomMemory.clear_all()
 	pending_spawn = Vector2.INF
 	entering_from_checkpoint = false
 	checkpoint_notice_pending = false
 	return true
-
-
-func _keep_migrated_world_path(path: String) -> bool:
-	var separator := path.find(":")
-	return separator > 0 and not RETIRED_LEVEL_SCENES.has(path.left(separator))
 
 
 ## Repair only the obsolete pristine identity initializer, never a progressed save.
@@ -1320,12 +1305,11 @@ func _write_cfg(cfg: ConfigFile) -> bool:
 		if DirAccess.copy_absolute(save_path, _backup_path()) != OK:
 			_remove_if_exists(tmp)
 			return false
-		if DirAccess.remove_absolute(save_path) != OK:
-			_remove_if_exists(tmp)
-			return false
+	# Same-directory rename replaces the file atomically on supported filesystems.
+	# If replacement fails, keep the original primary slot in place.
 	err = DirAccess.rename_absolute(tmp, save_path)
 	if err != OK:
-		if had_save:
+		if had_save and not FileAccess.file_exists(save_path):
 			DirAccess.copy_absolute(_backup_path(), save_path)
 		_remove_if_exists(tmp)
 	return err == OK
