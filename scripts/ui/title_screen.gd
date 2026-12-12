@@ -272,6 +272,7 @@ const QUIT_CAPTION := "余 烬 熄 灭。"
 ## 退场字幕烧尽的时长（之后熔铁幕接手）。
 const QUIT_BURN_SEC := 1.35
 
+const SampleGraph := preload("res://scripts/data/campaign_graph.gd")
 const ID_NEW := &"new"
 const ID_CONTINUE := &"continue"
 const ID_TRIAL := &"trial"
@@ -776,7 +777,7 @@ func _build_rail() -> void:
 	_menu.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_menu)
 
-	var has_save := SaveData.has_save()
+	var has_save := not SampleGraph.PREVIEW and SaveData.has_save()
 	# 无存档时「继续」行隐藏：整列下移一行，「离开锈墓」仍落在墓志基线 QUIT_CENTER_Y。
 	if not has_save:
 		_menu.position.y += MenuItem.HEIGHT
@@ -788,9 +789,9 @@ func _build_rail() -> void:
 	# 无存档：不摆一条灰掉的空行，「继续」行保留在列表里但隐藏、禁用，导航跳过它。
 	if has_save:
 		_continue_item = _menu.add_item(ID_CONTINUE, cont, false, MenuItem.Kind.PRIMARY, true)
-		_menu.add_item(ID_NEW, "点 燃 余 烬", false, MenuItem.Kind.PRIMARY, true)
+		_menu.add_item(ID_NEW, ("关 卡 样 板" if SampleGraph.PREVIEW else "点 燃 余 烬"), false, MenuItem.Kind.PRIMARY, true)
 	else:
-		_menu.add_item(ID_NEW, "点 燃 余 烬", false, MenuItem.Kind.PRIMARY, true)
+		_menu.add_item(ID_NEW, ("关 卡 样 板" if SampleGraph.PREVIEW else "点 燃 余 烬"), false, MenuItem.Kind.PRIMARY, true)
 		_continue_item = _menu.add_item(ID_CONTINUE, cont, true, MenuItem.Kind.PRIMARY, true)
 		_continue_item.visible = false
 	# 行内小注是"上次行程"的真话：结局 / 章节+进度。
@@ -1818,10 +1819,14 @@ func _on_title_setting_changed(key: StringName) -> void:
 
 
 static func _trial_lock_note() -> String:
+	if SampleGraph.PREVIEW:
+		return "暂未开放"
 	return "After %s" % TrialCatalogScript.unlock_chapter_label() if LocaleCatalog.is_english() else "通关后解锁"
 
 
 static func _trial_lock_hint() -> String:
+	if SampleGraph.PREVIEW:
+		return "样板阶段暂未开放试炼"
 	if LocaleCatalog.is_english():
 		return LocaleCatalog.translate("通关%s或任一结局后解锁「回火试炼」") % TrialCatalogScript.unlock_chapter_label()
 	return "通关主线或达成任一结局后解锁「回火试炼」"
@@ -1850,7 +1855,7 @@ func _refresh_locale() -> void:
 		var cont := "回 看 余 烬" if _continue_opens_recap else "继 续 旅 程"
 		var row_titles := {
 			ID_CONTINUE: cont,
-			ID_NEW: "点 燃 余 烬",
+			ID_NEW: ("关 卡 样 板" if SampleGraph.PREVIEW else "点 燃 余 烬"),
 			ID_TRIAL: "回 火 试 炼",
 			ID_ARENA: "余 烬 竞 技 场",
 			ID_SETTINGS: "设 置",
@@ -2434,6 +2439,8 @@ func _on_focus_changed(id: StringName) -> void:
 ## 页脚右侧的说明：这一行是什么（MENU_HINTS）。「继续」行在有结局时是「回看余烬」。
 ## 不认识的 id 返回空串。
 static func hint_for(id: StringName, recap_row: bool = false) -> String:
+	if id == ID_NEW and SampleGraph.PREVIEW:
+		return "三处样板   ·   F1 / F2 / F3 切换   ·   正式存档不变"
 	if id == ID_CONTINUE and recap_row:
 		return LocaleCatalog.translate(RECAP_HINT)
 	return LocaleCatalog.translate(String(MENU_HINTS.get(id, "")))
@@ -2508,8 +2515,11 @@ func _on_chosen(id: StringName) -> void:
 		_skip_intro()
 	match id:
 		ID_NEW, ID_CONTINUE:
-			GameContext.pending_world_path = GameContext.WORLD_PATH
-			_leave_for(GameContext.PRESENTATION_PATH)
+			if not _prepare_launch(GameContext.WORLD_PATH):
+				return
+			Sfx.play(&"gate")
+			_confirm_effect()
+			_leave_for(GameContext.WORLD_PATH)
 		ID_TRIAL:
 			_restore_after_launch_failure("试炼场重建中 · 旅程存档已保留")
 			return
@@ -2778,6 +2788,8 @@ func _fade_title_menu(alpha: float) -> void:
 
 ## 标题还没读档时，试炼解锁只在磁盘旗标里。内存空着不能把钟楼之后的存档显示成未解锁。
 func _trial_ready() -> bool:
+	if SampleGraph.PREVIEW:
+		return false
 	if TrialCatalogScript.unlocked():
 		return true
 	if not SaveData.data.is_empty():

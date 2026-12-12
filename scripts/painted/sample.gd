@@ -9,7 +9,7 @@ const FONT := preload("res://assets/fonts/LXGWWenKai-Medium.ttf")
 const PROFILE := "user://painted_review.cfg"
 const LEDGER := "停运百年的运棺簿上，最后一栏只有编号。"
 const STARTS := {"A1":"铁锈又在矿道里蔓延了。提起剑——别带恨意。","A9":"闸门背后，还封着一份王室密令。","A14":"烛火映着一行被反复涂抹的祷词。"}
-static var start_room := "A1"
+var can_save := true
 var set_piece: Painted
 var device: Mechanisms
 var sound: Bed
@@ -40,12 +40,12 @@ func _ready() -> void:
 	layout = create_layout()
 	add_child(layout)
 	if FileAccess.file_exists(PROFILE):
-		journal.load(PROFILE)
+		can_save = journal.load(PROFILE)==OK
 	sound = Bed.new()
 	add_child(sound)
 	WorldClock.set_zone(WorldClock.Zone.INDOORS)
 	_build_hud()
-	var wanted := start_room
+	var wanted := "A1"
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--sample=") and arg.substr(9) in Graph.SAMPLE_ROOMS:
 			wanted = arg.substr(9)
@@ -75,7 +75,8 @@ func _build_hud() -> void:
 	heading = _label(Rect2(40,24,680,46),33,Color("ffe2a9"))
 	goal = _label(Rect2(42,71,730,32),20,Color("d2d9dc"))
 	keys = _label(Rect2(540,26,699,36),18,Color("e1d6c4"),HORIZONTAL_ALIGNMENT_RIGHT)
-	keys.text = "A D  移动    空格  跳跃    E  交互    F1–F3  选关    H  界面    R  重试    Esc  返回"
+	keys.text = "%s %s  移动   %s  跳跃   %s  交互   F1–F3  选关   H  界面   退格  重试   Esc  返回" % [
+		KeyLabels.label(&"move_left"),KeyLabels.label(&"move_right"),KeyLabels.label(&"jump"),KeyLabels.label(&"interact")]
 	hint = _label(Rect2(150,588,980,46),25,Color("ffdd96"),HORIZONTAL_ALIGNMENT_CENTER)
 	narration = _label(Rect2(10,646,1260,48),21,Color("fff1dc"),HORIZONTAL_ALIGNMENT_CENTER)
 	_flash = ColorRect.new()
@@ -95,7 +96,6 @@ func load_room_immediate(id:String, tag:String="west") -> void:
 	add_child(scene_root)
 	current_room_id = id
 	current_spawn_tag = tag
-	start_room = id
 	switch_pending = false
 	elapsed = 0
 	lit = false
@@ -136,6 +136,7 @@ func load_room_immediate(id:String, tag:String="west") -> void:
 	hint.text = ""
 	_message(STARTS[id],4.5)
 	room_changed.emit(id,tag)
+	GameEvents.room_entered.emit(stage_id,id)
 
 func _extra_geometry() -> void:
 	var clues := set_piece.layers[7]
@@ -247,7 +248,7 @@ func _interact() -> void:
 			_glow.show()
 		sound.cue("pickup")
 		_message(LEDGER if current_room_id=="A1" else Story.relic(current_room_id,true),7.)
-	if journal.save(PROFILE)!=OK:
+	if not can_save or journal.save(PROFILE)!=OK:
 		_message("样板记录未写入，当前探索仍可继续。")
 
 func _switch(id:String) -> void:
@@ -258,15 +259,23 @@ func _switch(id:String) -> void:
 
 func _leave() -> void:
 	GameContext.pending_world_path = GameContext.WORLD_PATH
-	get_tree().change_scene_to_file.call_deferred("res://scenes/ui/TitleScreen.tscn")
+	switch_pending = true
+	Director.fade_to("res://scenes/ui/TitleScreen.tscn")
 
 func _input(event:InputEvent) -> void:
+	if switch_pending:
+		return
+	if event.is_action_pressed(&"ui_cancel"):
+		_leave()
+		return
 	if event is InputEventKey and event.pressed and not event.echo:
+		if Settings.key_owner(event.physical_keycode)!=&"":
+			return
 		match event.keycode:
 			KEY_F1, KEY_F2, KEY_F3: _switch(Graph.SAMPLE_ROOMS[event.keycode-KEY_F1])
 			KEY_H: _hud.visible = not _hud.visible
 			KEY_ESCAPE: _leave()
-			KEY_R: _switch(current_room_id)
+			KEY_BACKSPACE: _switch(current_room_id)
 
 func _physics_process(delta:float) -> void:
 	if not is_instance_valid(_player) or switch_pending:
@@ -304,7 +313,7 @@ func _physics_process(delta:float) -> void:
 	note_left -= delta
 	narration.visible = note_left>0.
 	var action := _offer()
-	hint.text = "〔 E 〕 "+action if not action.is_empty() else ""
+	hint.text = "〔 %s 〕 %s" % [KeyLabels.label(&"interact"),action] if not action.is_empty() else ""
 	if recovered:
 		goal.text = "已查阅《"+set_piece.spec.reward+"》   ·   前往右侧出口"
 	elif device.activated:
