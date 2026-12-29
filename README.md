@@ -1,12 +1,40 @@
-# Rustgrave（锈墓）
+# Rustgrave · 锈墓
 
-机械哥特风格的横版动作探索游戏。重制分支使用 **Godot 4.7.2 原生 2D**。在炉厅选「第一幕」进入铸造厂，现有 6 间主线、5 间支线，另可用 F2、F3 查看闸室与圣水池样板。试玩进度单独保存。
+**[浏览器试玩 · 旧版 0.2.0](http://39.103.57.85/download/rustgrave/play/)**　·　[Windows 与 Linux 下载](http://39.103.57.85/download/rustgrave/)　·　[运行重制版](#运行重制版)　·　[校验下载](#校验下载)
 
-[第一幕试玩、地形与验收记录](docs/painted-foundry/README.md) · [定稿剧本](docs/story.md) · [原画清单](docs/painted-foundry/masters.json)
+从矿厂点亮第一座余烬巢，借吊篮横渡熔渣渠，在铸铁刑庭迎战处刑者。挥剑也能弹反，时机就在攻击落下的那一刻。
 
-首次打开时用 Godot 导入本目录的 `project.godot`，按 F5 运行。也可以在资源导入完成后运行 `godot --path .`。A / D 移动，空格跳跃，Shift 冲刺，J 挥砍或弹反，E 交互，H 切换界面。
+![锈墓重制版实机画面，骑士站在崩裂圣水池的彩窗与烛台前](.github/images/holy-pool.webp)
 
-共享素材署名与许可见 [CREDITS](assets/external/CREDITS.md)。
+*Rustgrave is a side-scrolling action game built in Godot. [Play the earlier pixel-art demo](http://39.103.57.85/download/rustgrave/play/) with a keyboard, or run the remake from source to explore the painted foundry shown above.*
+
+| 版本 | 从哪里开始 |
+| --- | --- |
+| [网页版和桌面版 0.2.0](http://39.103.57.85/download/rustgrave/) | 旧版像素画面。在标题页选「点燃余烬」，确认角色和装备后出发。网页初次加载约 100 MB，建议使用电脑键盘。 |
+| 当前源码 · 重制版 | 在炉厅选「第一幕」，探索铸造厂的 6 间主线和 5 间支线。另有断桥闸室和崩裂圣水池两间独立样板。 |
+
+## 运行重制版
+
+用 [Godot](https://godotengine.org/download/) 导入根目录的 `project.godot`，等资源导入完成后按 **F5**。项目使用 Godot 4.7.2 制作，也已在 Godot 4.8 验证过第一幕入口。也可以从项目目录运行 `godot --path .`。
+
+**A / D** 移动，**空格** 跳跃，**Shift** 冲刺，**J** 挥剑或弹反，**E** 交互，**H** 隐藏界面。按 **F2** 前往断桥闸室，**F3** 看上图的圣水池，**F1** 回到矿厂。
+
+[第一幕路线和机关](docs/painted-foundry/README.md#地形机关与行动路线) · [定稿剧本](docs/story.md) · [原画清单](docs/painted-foundry/masters.json) · [素材署名与许可](assets/external/CREDITS.md)
+
+## 校验下载
+
+<details>
+<summary>0.2.0 压缩包的 SHA-256 校验值</summary>
+
+下载站目前使用 HTTP。运行前，请用 PowerShell 的 `Get-FileHash` 或 Linux 的 `sha256sum` 计算压缩包的 SHA-256，与本页对应的值逐字对照。
+
+```text
+d72a233945f8a43308cbf04de2cb1e78c9c2265656042ac211f62e2272bd4c24 *Rustgrave-0.2.0-windows-x86_64.zip
+254d037792c8af53d7ab0d93f93adc9b70f420b018b9b98105cb9378adc8a29b *Rustgrave-0.2.0-linux-x86_64.zip
+df997f58a8da1a4eadf51f24777dd40fd71ade61f87d1b4b1285688cf7b99cdd *Rustgrave-0.2.0-web.zip
+```
+
+</details>
 
 <details>
 <summary>旧版战役、操作和开发说明（历史存档）</summary>
