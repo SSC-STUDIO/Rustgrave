@@ -1,16 +1,16 @@
 # Rustgrave · 锈墓
 
-**[浏览器试玩 · 旧版 0.2.0](http://39.103.57.85/download/rustgrave/play/)**　·　[Windows 与 Linux 下载](http://39.103.57.85/download/rustgrave/)　·　[运行重制版](#运行重制版)　·　[校验下载](#校验下载)
+**[浏览器试玩 · 旧版 0.2.0](https://39.103.57.85:8443/download/rustgrave/play/)**　·　[Windows 与 Linux 下载](https://39.103.57.85:8443/download/rustgrave/)　·　[运行重制版](#运行重制版)　·　[校验下载](#校验下载)
 
 从矿厂点亮第一座余烬巢，借吊篮横渡熔渣渠，在铸铁刑庭迎战处刑者。挥剑也能弹反，时机就在攻击落下的那一刻。
 
 ![锈墓重制版实机画面，骑士站在崩裂圣水池的彩窗与烛台前](.github/images/holy-pool.webp)
 
-*Rustgrave is a side-scrolling action game built in Godot. [Play the earlier pixel-art demo](http://39.103.57.85/download/rustgrave/play/) with a keyboard, or run the remake from source to explore the painted foundry shown above.*
+*Rustgrave is a side-scrolling action game built in Godot. [Play the earlier pixel-art demo](https://39.103.57.85:8443/download/rustgrave/play/) with a keyboard, or run the remake from source to explore the painted foundry shown above.*
 
 | 版本 | 从哪里开始 |
 | --- | --- |
-| [网页版和桌面版 0.2.0](http://39.103.57.85/download/rustgrave/) | 旧版像素画面。在标题页选「点燃余烬」，确认角色和装备后出发。网页初次加载约 100 MB，建议使用电脑键盘。 |
+| [网页版和桌面版 0.2.0](https://39.103.57.85:8443/download/rustgrave/) | 旧版像素画面。在标题页选「点燃余烬」，确认角色和装备后出发。网页初次加载约 100 MB，建议使用电脑键盘。 |
 | 当前源码 · 重制版 | 在炉厅选「第一幕」，探索铸造厂的 6 间主线和 5 间支线。另有断桥闸室和崩裂圣水池两间独立样板。 |
 
 ## 运行重制版
@@ -26,7 +26,7 @@
 <details>
 <summary>0.2.0 压缩包的 SHA-256 校验值</summary>
 
-下载站目前使用 HTTP。运行前，请用 PowerShell 的 `Get-FileHash` 或 Linux 的 `sha256sum` 计算压缩包的 SHA-256，与本页对应的值逐字对照。
+运行下载的游戏前，请用 PowerShell 的 `Get-FileHash` 或 Linux 的 `sha256sum` 计算压缩包的 SHA-256，与本页对应的值逐字对照。
 
 ```text
 d72a233945f8a43308cbf04de2cb1e78c9c2265656042ac211f62e2272bd4c24 *Rustgrave-0.2.0-windows-x86_64.zip
